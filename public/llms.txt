@@ -18,7 +18,7 @@ FYPro provides a 5-step workflow:
 
 - **Free** — the first three steps (3 runs each) and one Defence Simulator trial
 - **Student Plan** — ₦2,000 one-time. Higher limits, Literature Map and Project Reviewer
-- **Defense Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
+- **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
 
 Payments via Paystack. No subscriptions.
 

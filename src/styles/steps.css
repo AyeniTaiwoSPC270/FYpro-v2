@@ -14,7 +14,7 @@
 .st-card p, .st-card li { color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
 .st-form { display: grid; gap: 22px; }
 .st-form > .fy-btn { justify-self: start; }
-.st-hint { font-size: 0.875rem; color: var(--ink-3) !important; }
+.st-hint { font-size: 0.875rem; color: var(--ink-3); }
 .st-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .st-list { margin-top: 8px; padding-left: 20px; list-style: disc; }
 .st-list li + li { margin-top: 5px; }
@@ -110,8 +110,8 @@
 .st-working { display: grid; justify-items: center; gap: 18px; text-align: center; padding-block: 64px; }
 .st-working__spin { color: var(--blue); }
 .st-working .st-meter { width: min(360px, 100%); }
-.fy-loading-status { font-size: 1.125rem; font-weight: 600; color: var(--ink) !important; font-style: normal; }
-.fy-loading-long-wait { margin-top: 6px; color: var(--ink-3) !important; }
+.fy-loading-status { font-size: 1.125rem; font-weight: 600; color: var(--ink); }
+.fy-loading-long-wait { margin-top: 6px; color: var(--ink-3); }
 
 .st-limit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; border-radius: 16px; background: var(--amber-wash); padding: 18px 20px; }
 .st-limit p { flex: 1 1 260px; }

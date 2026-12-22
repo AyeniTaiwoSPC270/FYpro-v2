@@ -33,8 +33,8 @@ export const NOTIFICATION_ICONS: Record<NotificationType, NotificationIconStyle>
 
 const FALLBACK: NotificationIconStyle = {
   glyph: 'bell',
-  bg: 'var(--bg-input)',
-  stroke: 'var(--text-muted)',
+  bg: 'var(--ground-deep)',
+  stroke: 'var(--ink-3)',
   fill: 'rgba(100, 105, 115,0.25)',
 }
 

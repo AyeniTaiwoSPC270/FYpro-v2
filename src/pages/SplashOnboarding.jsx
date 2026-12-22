@@ -1,54 +1,23 @@
 import { useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { UNIVERSITIES, getFaculties, getDepartments } from '../data/universities'
 import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
 import { readDraftTopic, clearDraftTopic } from '../lib/draftTopic'
 import AuthLayout from '../components/AuthLayout'
+import SchoolFields from '../components/SchoolFields'
 
-const LEVELS = ['400', '500', 'HND 2']
-const OTHER = 'other'
 const SOURCES = ['Friend or colleague', 'WhatsApp', 'Lecturer', 'Google Search', 'TikTok', 'Instagram', 'Twitter / X', 'Other']
-
-// One list plus "not on the list": shows a text box when the school, faculty
-// or department is missing, so nobody gets stuck at sign-up.
-function PickOrType({ id, label, options, value, onChange, disabled }) {
-  const [typing, setTyping] = useState(false)
-  if (typing || options.length === 0) {
-    return (
-      <div className="fy-field">
-        <label htmlFor={id}>{label}</label>
-        <input id={id} className="fy-input" type="text" maxLength={120} disabled={disabled} required value={value} onChange={(e) => onChange(e.target.value)} />
-      </div>
-    )
-  }
-  return (
-    <div className="fy-field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id} className="fy-input" disabled={disabled} required value={value}
-        onChange={(e) => {
-          if (e.target.value === OTHER) { setTyping(true); onChange('') } else onChange(e.target.value)
-        }}
-      >
-        <option value="">Choose…</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-        <option value={OTHER}>Not on this list</option>
-      </select>
-    </div>
-  )
-}
 
 export default function SplashOnboarding() {
   const navigate = useNavigate()
   const { set, state, isOnboarded } = useApp()
 
-  const [university, setUniversity] = useState(state.university || '')
-  const [faculty, setFaculty]       = useState(state.faculty || '')
-  const [department, setDepartment] = useState(state.department || '')
-  const [level, setLevel]           = useState(state.level || '')
+  const [school, setSchool] = useState({
+    university: state.university || '', faculty: state.faculty || '', department: state.department || '', level: state.level || '',
+  })
+  const { university, faculty, department, level } = school
   const [topic, setTopic]           = useState(() => state.roughTopic || readDraftTopic())
   const [source, setSource]         = useState('')
   const [submitError, setSubmitError]   = useState(null)
@@ -99,30 +68,7 @@ export default function SplashOnboarding() {
   return (
     <AuthLayout wide title="Set up your project" intro="Every step uses these details, so you only enter them once.">
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 18 }}>
-        <PickOrType
-          id="setup-university" label="School" options={Object.keys(UNIVERSITIES)} value={university}
-          onChange={(v) => { setUniversity(v); setFaculty(''); setDepartment('') }}
-        />
-        <PickOrType
-          key={`f-${university}`} id="setup-faculty" label="Faculty" options={getFaculties(university)} value={faculty}
-          disabled={!university.trim()} onChange={(v) => { setFaculty(v); setDepartment('') }}
-        />
-        <PickOrType
-          key={`d-${university}-${getFaculties(university).includes(faculty) ? faculty : ''}`}
-          id="setup-department" label="Department" options={getDepartments(university, faculty)} value={department}
-          disabled={!faculty.trim()} onChange={setDepartment}
-        />
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="fy-label" style={{ marginBottom: 8 }}>Level</legend>
-          <div className="fy-choices">
-            {LEVELS.map(l => (
-              <label key={l} className="fy-choice">
-                <input type="radio" name="level" value={l} checked={level === l} onChange={() => setLevel(l)} />
-                <span>{l}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <SchoolFields value={school} onChange={setSchool} />
         <div className="fy-field">
           <label htmlFor="setup-topic">Your topic so far <span className="fy-muted" style={{ fontWeight: 400 }}>(optional)</span></label>
           <textarea

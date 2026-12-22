@@ -1,30 +1,14 @@
 /*
- * Entry stylesheet — pure @import manifest, no rules.
- *
- * These imports are inlined by Vite (postcss-import) BEFORE Tailwind runs,
- * so Tailwind processes everything as ONE stylesheet. This matters:
- * Tailwind v3 appends variant utilities (hover:, sm:, md:, ...) to the END
- * of the stylesheet it processes. Splitting these into separate JS imports
- * would emit variants before the custom CSS and change cascade priority.
- *
- * ORDER IS THE CASCADE. Do not reorder, and do not convert these to
- * JS imports in main.jsx.
+ * Entry stylesheet: only imports. Order is the cascade.
+ * Keep these as CSS imports, not JS imports: Tailwind v3 puts its variants at
+ * the end of the stylesheet it processes, so they all have to be one file.
  */
 @import './styles/base.css';
-@import './styles/steps-core.css';
-@import './styles/defense.css';
-@import './styles/design-system.css';
-@import './styles/step-accents.css';
-@import './styles/utilities-shared.css';
-@import './styles/defense-premium.css';
-@import './styles/theme-responsive.css';
-@import './styles/onboarding-questions.css';
-@import './styles/light-mode.css';
-@import './styles/touch-targets.css';
-@import './styles/responsive.css';
+@import './styles/theme.css';
+@import './styles/site.css';
 @import './styles/landing.css';
 @import './styles/home.css';
 @import './styles/workspace.css';
 @import './styles/steps.css';
-@import './styles/avatar-editor.css';
-@import './styles/site.css';
+@import './styles/defence-room.css';
+@import './styles/account.css';

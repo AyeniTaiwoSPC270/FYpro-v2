@@ -1,287 +1,49 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchMyCertificates } from '../../lib/certificate'
-import { useTheme } from '../../context/ThemeContext'
 import CertificateDownloadModal from '../../components/defense/CertificateDownloadModal'
+import AccountLayout from '../../features/account/AccountLayout'
 
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  })
-}
-
-function ScorePill({ score }) {
-  const s   = Number(score)
-  const col = s >= 8 ? '#0A7A4F' : s >= 7 ? '#1556FF' : '#A35200'
-  return (
-    <span style={{
-      fontFamily:    "'Onest', 'Courier New', monospace",
-      fontSize:      '0.72rem',
-      fontWeight:    700,
-      background:    col,
-      color:         '#FFFFFF',
-      padding:       '3px 10px',
-      borderRadius:  999,
-      letterSpacing: '0.4px',
-      whiteSpace:    'nowrap',
-    }}>
-      {Number.isInteger(s) ? s : s.toFixed(1)}/10
-    </span>
-  )
-}
-
-function CertRow({ cert, onDownload, isDark }) {
-  return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: '1fr auto', gap: 16,
-      padding: '18px 22px',
-      background: isDark
-        ? 'linear-gradient(145deg, rgba(255, 255, 255,0.06) 0%, rgba(255, 255, 255,0.025) 100%)'
-        : 'linear-gradient(145deg, #ffffff 0%, #EAF0FF 100%)',
-      borderRadius: 12,
-      border: isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(10, 20, 51,0.08)',
-      boxShadow: isDark ? '0 4px 20px rgba(0, 0, 0,0.35)' : '0 4px 16px rgba(0, 0, 0,0.06)',
-      marginBottom: 12, animation: 'card-enter 0.4s ease forwards',
-    }}>
-      {/* Left: info */}
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-          <ScorePill score={cert.score} />
-          <span style={{
-            fontFamily: "'Onest', 'Courier New', monospace",
-            fontSize: '0.68rem', fontWeight: 500,
-            color: isDark ? 'rgba(255, 255, 255,0.3)' : 'rgba(10, 20, 51,0.35)',
-            letterSpacing: '0.3px',
-          }}>
-            {cert.certificate_number}
-          </span>
-        </div>
-        <p style={{
-          fontFamily: "'Onest', sans-serif",
-          fontSize: '0.95rem', color: isDark ? '#FFFFFF' : '#0A1433',
-          lineHeight: 1.4, marginBottom: 4,
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
-          {cert.topic_title}
-        </p>
-        <p style={{
-          fontFamily: "'Onest', sans-serif", fontSize: '0.75rem',
-          color: isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(10, 20, 51,0.5)', margin: 0,
-        }}>
-          Issued {formatDate(cert.issued_at)} · {cert.recipient_name}
-        </p>
-      </div>
-
-      {/* Right: open modal */}
-      <div style={{ display: 'flex', alignItems: 'center' }}>
-        <button
-          onClick={onDownload}
-          aria-label={`Download certificate ${cert.certificate_number}`}
-          style={{
-            padding: '9px 16px', borderRadius: 10,
-            background: '#1556FF', color: '#FFFFFF', border: 'none',
-            fontFamily: "'Onest', sans-serif", fontWeight: 600, fontSize: '0.8rem',
-            cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.2s ease',
-          }}
-          onMouseOver={e => { e.currentTarget.style.background = '#0E41CC' }}
-          onMouseOut={e => { e.currentTarget.style.background = '#1556FF' }}
-        >
-          ⬇ Download
-        </button>
-      </div>
-    </div>
-  )
-}
+const day = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export default function MyCertificates() {
-  const [certs,      setCerts]      = useState([])
-  const [loading,    setLoading]    = useState(true)
-  const [fetchError, setFetchError] = useState(null)
-  const [activeCert, setActiveCert] = useState(null) // { defenseSessionId, topic }
-  const { theme } = useTheme()
-  const isDark = theme === 'dark'
+  const [certs, setCerts] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [downloading, setDownloading] = useState(null)
 
   useEffect(() => {
     fetchMyCertificates()
-      .then(data => setCerts(data))
-      .catch(err => setFetchError(err.message || 'Failed to load certificates'))
-      .finally(() => setLoading(false))
-  }, [])
-
-  const pageBg        = isDark ? '#060E18' : '#F3F6FE'
-  const dotColor      = isDark ? 'rgba(21, 86, 255,0.08)' : 'rgba(21, 86, 255,0.10)'
-  const textPrimary   = isDark ? '#FFFFFF' : '#0A1433'
-  const textSecondary = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(10, 20, 51,0.6)'
-  const textMuted     = isDark ? 'rgba(255, 255, 255,0.4)' : 'rgba(10, 20, 51,0.45)'
-  const emptyBg       = isDark
-    ? 'linear-gradient(145deg, rgba(255, 255, 255,0.05) 0%, rgba(255, 255, 255,0.02) 100%)'
-    : 'linear-gradient(145deg, #ffffff 0%, #EAF0FF 100%)'
-  const emptyBorder   = isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(10, 20, 51,0.08)'
-  const emptyMuted    = isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(10, 20, 51,0.5)'
-  const countText     = isDark ? 'rgba(255, 255, 255,0.35)' : 'rgba(10, 20, 51,0.4)'
+      .then(data => { setFailed(false); setCerts(data) })
+      .catch(() => setFailed(true))
+  }, [attempt])
 
   return (
-    <div style={{
-      minHeight:      '100vh',
-      background:     pageBg,
-      backgroundImage: `radial-gradient(circle, ${dotColor} 1.2px, transparent 1px)`,
-      backgroundSize: '28px 28px',
-      padding:        '40px 24px',
-    }}>
-      <div style={{ maxWidth: 660, margin: '0 auto' }}>
-
-        {/* Back link */}
-        <Link
-          to="/dashboard"
-          style={{
-            display:        'inline-flex',
-            alignItems:     'center',
-            gap:            6,
-            fontFamily:     "'Onest', sans-serif",
-            fontSize:       '0.82rem',
-            color:          textMuted,
-            textDecoration: 'none',
-            marginBottom:   28,
-          }}
-        >
-          ← Back to Dashboard
-        </Link>
-
-        {/* Page header */}
-        <div style={{ marginBottom: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-          <h1 style={{
-            fontFamily:   "'Onest', sans-serif",
-            fontSize:     '2rem',
-            fontWeight:   600,
-            color:        textPrimary,
-            lineHeight:   1.2,
-            marginBottom: 8,
-          }}>
-            My Certificates
-          </h1>
-          <p style={{
-            fontFamily: "'Onest', sans-serif",
-            fontSize:   '0.875rem',
-            color:      textSecondary,
-            lineHeight: 1.6,
-            margin:     0,
-          }}>
-            Download your earned Defence Readiness certificates. Each certificate is generated from your verified session score — scores are never self-reported.
-          </p>
+    <AccountLayout title="My certificates" intro="You get one each time you score 7 or more out of 10 in the Defence Simulator.">
+      {failed ? (
+        <div className="fy-note fy-note--bad fy-error" style={{ marginTop: 24 }}>
+          <p>Your certificates did not load.</p>
+          <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setAttempt(a => a + 1)}>Try again</button>
         </div>
-
-        {/* Loading state */}
-        {loading && (
-          <div style={{
-            display:       'flex',
-            flexDirection: 'column',
-            alignItems:    'center',
-            gap:           12,
-            padding:       48,
-            color:         textMuted,
-            fontFamily:    "'Onest', sans-serif",
-            fontSize:      '0.875rem',
-          }}>
-            <div style={{
-              width:       28,
-              height:      28,
-              border:      '2px solid rgba(21, 86, 255,0.3)',
-              borderTop:   '2px solid #1556FF',
-              borderRadius: '50%',
-              animation:   'spin 1s linear infinite',
-            }} />
-            Loading certificates…
-          </div>
-        )}
-
-        {/* Fetch error */}
-        {!loading && fetchError && (
-          <div style={{
-            background:   '#FFEDEF',
-            border:       '1px solid rgba(208, 40, 58,0.3)',
-            borderLeft:   '4px solid #D0283A',
-            borderRadius: 12,
-            padding:      '16px 20px',
-            fontFamily:   "'Onest', sans-serif",
-            fontSize:     '0.875rem',
-            color:        '#A01C2B',
-          }}>
-            {fetchError}
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!loading && !fetchError && certs.length === 0 && (
-          <div style={{
-            background:   emptyBg,
-            borderRadius: 16,
-            border:       emptyBorder,
-            boxShadow:    isDark ? '0 4px 24px rgba(0, 0, 0,0.4)' : '0 4px 24px rgba(0, 0, 0,0.06)',
-            padding:      '48px 40px',
-            textAlign:    'center',
-          }}>
-            <p style={{ fontSize: '2.5rem', marginBottom: 16 }}>🎓</p>
-            <p style={{
-              fontFamily:   "'Onest', sans-serif",
-              fontSize:     '1.25rem',
-              color:        textPrimary,
-              marginBottom: 8,
-            }}>
-              No certificates yet
-            </p>
-            <p style={{
-              fontFamily: "'Onest', sans-serif",
-              fontSize:   '0.875rem',
-              color:      emptyMuted,
-              lineHeight: 1.6,
-              maxWidth:   380,
-              margin:     '0 auto',
-            }}>
-              Complete a Defence Simulator session with a score of 7/10 or above to earn your first certificate.
-            </p>
-          </div>
-        )}
-
-        {/* Certificate list */}
-        {!loading && !fetchError && certs.length > 0 && (
-          <>
-            <p style={{
-              fontFamily:   "'Onest', 'Courier New', monospace",
-              fontSize:     '0.7rem',
-              color:        countText,
-              letterSpacing: '0.6px',
-              textTransform: 'uppercase',
-              marginBottom: 16,
-            }}>
-              {certs.length} certificate{certs.length !== 1 ? 's' : ''} earned
-            </p>
-            {certs.map(cert => (
-              <CertRow
-                key={cert.id}
-                cert={cert}
-                onDownload={() => setActiveCert({ defenseSessionId: cert.defense_session_id, topic: cert.topic_title })}
-                isDark={isDark}
-              />
-            ))}
-          </>
-        )}
-
-        <CertificateDownloadModal
-          isOpen={activeCert !== null}
-          onClose={() => setActiveCert(null)}
-          defenseSessionId={activeCert?.defenseSessionId ?? ''}
-        />
-
-        <style>{`
-          @keyframes card-enter {
-            from { opacity: 0; transform: translateY(12px); }
-            to   { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes spin {
-            to { transform: rotate(360deg); }
-          }
-        `}</style>
-      </div>
-    </div>
+      ) : !certs ? (
+        <div className="skeleton-shimmer" style={{ height: 180, marginTop: 24, borderRadius: 24 }} aria-hidden="true" />
+      ) : certs.length === 0 ? (
+        <section className="ac-card">
+          <h2 className="fy-h3">None yet</h2>
+          <p className="ac-intro">Finish a defence with a score of 7 or more and it will be here.</p>
+          <Link to="/dashboard" className="fy-btn fy-btn--blue" style={{ marginTop: 18 }}>Go to my projects</Link>
+        </section>
+      ) : (
+        <section className="ac-card">
+          {certs.map(c => (
+            <div key={c.id} className="ac-row">
+              <p><b>{c.topic_title}</b>{Number(c.score)}/10 on {day(c.issued_at)}<br /><Link to={`/verify/${c.certificate_number}`} className="fy-link">{c.certificate_number}</Link></p>
+              <button type="button" className="fy-btn fy-btn--line" onClick={() => setDownloading(c.defense_session_id)}>Download</button>
+            </div>
+          ))}
+        </section>
+      )}
+      <CertificateDownloadModal isOpen={downloading !== null} onClose={() => setDownloading(null)} defenseSessionId={downloading ?? ''} />
+    </AccountLayout>
   )
 }

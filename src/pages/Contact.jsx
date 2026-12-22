@@ -49,7 +49,7 @@ export default function Contact() {
           Stuck, charged wrongly, or found a bug? Send a message and we reply within 24 hours on weekdays.
         </p>
 
-        <div className="lp-panel">
+        <div className="ac-contact">
           <form onSubmit={handleSubmit} className="fy-card" style={{ padding: 28, display: 'grid', gap: 18 }}>
             <div className="fy-field">
               <label htmlFor="contact-name">Full name</label>

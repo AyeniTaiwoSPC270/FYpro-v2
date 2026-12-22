@@ -10,6 +10,7 @@ const RUN_NAMES = {
   methodology_advisor: 'method plans',
   literature_map:      'literature maps',
   project_reviewer:    'draft reviews',
+  defense_simulator:   'practice defences',
 }
 
 export function StepHead({ title, children }) {

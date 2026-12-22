@@ -1,15 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-// send-nurture-email.ts imports supabase-admin.js, which throws at import time
-// if these env vars are unset. Static `import` statements are hoisted above
-// any other code in the module, so a plain `process.env.X = ...` above a
-// static import runs too late. Set the env vars, then use a dynamic import
-// (same pattern as auth.test.js / payments.test.js) — we're only exercising
-// the pure render functions here, not touching Supabase.
-process.env.SUPABASE_URL = 'https://test.supabase.co'
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key'
-
-const { renderHtml, renderText } = await import('./send-nurture-email')
+import { renderHtml, renderText } from './emails.js'
 
 const meta = { ip: '105.112.1.1', userAgent: 'Mozilla/5.0 Test', loginAt: '2026-07-24T13:32:00.000Z' }
 
@@ -64,10 +55,12 @@ describe('login_alert email', () => {
   })
 })
 
-describe('existing email types still render (regression)', () => {
-  it('welcome is unaffected by the login_alert changes', () => {
-    const html = renderHtml('welcome', 'Ada', 'https://fypro.com.ng')
+describe('emails sent on a schedule', () => {
+  it('welcome links to the email settings and escapes the name', () => {
+    const html = renderHtml('welcome', '<b>Ada</b>', 'https://fypro.com.ng')
     expect(html).toContain('Manage preferences')
-    expect(html).toContain('Validate your topic now')
+    expect(html).toContain('/settings#emails')
+    expect(html).toContain('Check my topic')
+    expect(html).not.toContain('<b>Ada')
   })
 })

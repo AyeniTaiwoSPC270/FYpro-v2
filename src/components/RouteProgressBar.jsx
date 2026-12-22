@@ -61,8 +61,7 @@ export default function RouteProgressBar() {
           height: '100%',
           width: '0%',
           opacity: 0,
-          background: 'linear-gradient(to right, #1556FF, #1556FF)',
-          boxShadow: '0 0 10px rgba(21, 86, 255, 0.55)',
+          background: 'var(--blue)',
         }}
       />
     </div>

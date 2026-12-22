@@ -60,18 +60,8 @@
       "count": 1
     }
   },
-  "src/components/defense/CertificateUnlock.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/components/feedback/FeedbackThumbs.jsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/profile/AvatarEditor.jsx": {
-    "no-unused-vars": {
       "count": 1
     }
   },
@@ -97,20 +87,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "src/features/defensePrep/DefensePrep.jsx": {
-    "no-unused-vars": {
-      "count": 3
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    },
-    "react-hooks/refs": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
     }
   },
   "src/features/literatureMap/LiteratureMap.jsx": {
@@ -164,44 +140,12 @@
       "count": 1
     }
   },
-  "src/pages/Profile.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    },
-    "react-hooks/static-components": {
-      "count": 2
-    }
-  },
   "src/pages/ResetPassword.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "src/pages/Settings.jsx": {
-    "no-unused-vars": {
-      "count": 3
-    },
-    "react-hooks/static-components": {
-      "count": 2
-    }
-  },
-  "src/pages/VerifyCertificate.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/pages/VerifyEmail.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/account/EmailPreferences.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

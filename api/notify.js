@@ -5,6 +5,7 @@
 // POST with { action, payload } + JWT           → outbound admin alerts (defense complete, project created)
 
 import { Resend } from 'resend'
+import { announcementHtml, inboxHtml } from './_lib/emails.js'
 import { Sentry } from './_lib/sentry-server.js'
 import { supabaseAdmin } from './_lib/supabase-admin.js'
 import { sendTelegramAlert, sendTelegramAlertOnce, escapeTgHtml } from './_lib/telegram.js'
@@ -48,57 +49,6 @@ function timeAgo(iso) {
 function bar(value, max, len = 10) {
   const filled = max > 0 ? Math.min(len, Math.round((value / max) * len)) : 0
   return '█'.repeat(filled) + '░'.repeat(len - filled)
-}
-
-function buildBroadcastHtml(body) {
-  const safe = body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br>')
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background-color:#060E18;font-family:Arial,Helvetica,sans-serif;">
-<div style="max-width:560px;margin:0 auto;padding:32px 16px;">
-  <div style="height:3px;background-color:#0891B2;border-radius:8px 8px 0 0;"></div>
-  <div style="background:linear-gradient(160deg,#0D1B2A 0%,#0a1520 100%);padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background-color:#0D1B2A;padding:22px 22px 20px;border-radius:0 0 8px 8px;border:1px solid rgba(255,255,255,0.06);border-top:none;">
-    <div style="display:inline-block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-radius:4px;padding:3px 8px;margin-bottom:14px;border:1px solid rgba(8,145,178,0.3);background:rgba(8,145,178,0.08);color:#22D3EE;">Announcement</div>
-    <h1 style="font-size:17px;font-weight:700;color:#f8fafc;line-height:1.35;margin:0 0 14px;">A message from FYPro</h1>
-    <div style="background:rgba(8,145,178,0.08);border-left:3px solid #0891B2;border-radius:0 6px 6px 0;padding:12px 16px;margin-bottom:18px;">
-      <p style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.75;margin:0;">${safe}</p>
-    </div>
-    <div style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:18px 0 14px;"></div>
-    <p style="font-size:10.5px;color:rgba(255,255,255,0.2);line-height:1.6;margin:0;">You're receiving this because you have an account at fypro.com.ng.<br>FYPro &middot; Lagos, Nigeria</p>
-  </div>
-</div>
-</body></html>`
-}
-
-function buildReportEmail({ email, type, description, context }) {
-  const typeColor = type === 'error' ? '#DC2626' : '#0066FF'
-  const typeLabel = type === 'error' ? 'Error Report' : 'General Report'
-  const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background-color:#F0F4F8;font-family:Arial,sans-serif;">
-<div style="max-width:560px;margin:32px auto;">
-  <div style="height:3px;background-color:${typeColor};border-radius:8px 8px 0 0;"></div>
-  <div style="background:#0D1B2A;padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background:#fff;padding:32px;border-radius:0 0 8px 8px;border:1px solid #E5E7EB;border-top:none;">
-    <div style="display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;border-radius:4px;padding:3px 10px;margin-bottom:16px;background:${typeColor}22;color:${typeColor};border:1px solid ${typeColor}55;">${typeLabel}</div>
-    <h1 style="font-size:18px;font-weight:700;color:#0D1B2A;margin:0 0 16px;">User Issue Report</h1>
-    <div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">From</div><div style="font-size:14px;color:#111827;">${esc(email)}</div></div>
-    <div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">URL</div><div style="font-size:14px;color:#111827;">${esc(context.url)}</div></div>
-    ${context.step_name ? `<div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">Step</div><div style="font-size:14px;color:#111827;">${esc(context.step_name)}</div></div>` : ''}
-    ${context.error_message ? `<div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">Error</div><div style="font-size:13px;color:#DC2626;font-family:monospace;background:#FFF5F5;padding:8px 10px;border-radius:4px;">${esc(context.error_message)}</div></div>` : ''}
-    <div><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Description</div><div style="font-size:14px;color:#111827;white-space:pre-wrap;background:#F9FAFB;padding:12px;border-radius:6px;border:1px solid #E5E7EB;">${esc(description)}</div></div>
-    <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0 12px;">
-    <p style="font-size:11px;color:#9CA3AF;margin:0;">Manage in <a href="https://www.fypro.com.ng/admin/health" style="color:#0066FF;">Mission Control</a> or use /resolve-report in Telegram.</p>
-  </div>
-</div>
-</body></html>`
 }
 
 // ─── Telegram send ────────────────────────────────────────────────────────────
@@ -628,7 +578,7 @@ async function cmdBroadcast(body, paidOnly) {
 
   // 4. Send emails in batches of 10
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const html   = buildBroadcastHtml(body)
+  const html   = announcementHtml(body)
   let sentCount = 0
 
   for (let i = 0; i < targetUsers.length; i += 10) {
@@ -639,7 +589,7 @@ async function cmdBroadcast(body, paidOnly) {
           const { error } = await resend.emails.send({
             from:    'FYPro <hello@fypro.com.ng>',
             to:      u.email,
-            subject: 'FYPro Announcement',
+            subject: 'A message from FYPro',
             html,
           })
           if (!error) sentCount++
@@ -1305,35 +1255,12 @@ async function handleContact(req, res) {
 
   const resend = new Resend(process.env.RESEND_API_KEY)
 
-  const html = `<!DOCTYPE html><html><head>
-    <style>
-      body { margin:0; padding:0; background:#F0F4F8; font-family:'Poppins',Arial,sans-serif; }
-      .wrapper { max-width:560px; margin:32px auto; }
-      .header { background:#0f172a; border-radius:12px 12px 0 0; padding:24px; text-align:center; }
-      .header img { height:36px; width:auto; }
-      .box { background:#fff; border-radius:0 0 12px 12px; padding:40px; }
-      h1 { font-size:20px; font-weight:700; color:#0D1B2A; margin:0 0 20px; }
-      .row { margin-bottom:14px; }
-      .label { font-size:12px; font-weight:600; color:#6B7280; text-transform:uppercase; letter-spacing:0.05em; }
-      .value { font-size:15px; color:#111827; margin-top:2px; white-space:pre-wrap; }
-      hr { border:none; border-top:1px solid #E5E7EB; margin:24px 0; }
-      .foot { font-size:12px; color:#9CA3AF; }
-    </style>
-  </head><body>
-    <div class="wrapper">
-      <div class="header">
-        <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" />
-      </div>
-      <div class="box">
-        <h1>New Contact Form Submission</h1>
-        <div class="row"><div class="label">From</div><div class="value">${safeName} &lt;${safeEmail}&gt;</div></div>
-        <div class="row"><div class="label">Subject</div><div class="value">${safeSubject}</div></div>
-        <div class="row"><div class="label">Message</div><div class="value">${safeMessage.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div></div>
-        <hr>
-        <p class="foot">Sent via fypro.com.ng/contact · Reply directly to respond to ${safeName}.</p>
-      </div>
-    </div>
-  </body></html>`
+  const html = inboxHtml({
+    title:   'New message from the contact page',
+    facts:   [['From', `${safeName} <${safeEmail}>`], ['Subject', safeSubject]],
+    message: safeMessage,
+    footer:  'Reply to this email to answer them.',
+  })
 
   try {
     const { error } = await resend.emails.send({
@@ -1428,7 +1355,12 @@ async function handleSubmitReport(req, res) {
         from:    'FYPro <hello@fypro.com.ng>',
         to:      'hello@fypro.com.ng',
         subject: `[FYPro Report] ${type} — ${step}`,
-        html:    buildReportEmail({ email, type, description: description.trim(), context: safeContext }),
+        html:    inboxHtml({
+          title:   type === 'error' ? 'A student reported an error' : 'A student sent a report',
+          facts:   [['From', email], ['Page', safeContext.url], ['Step', safeContext.step_name], ['Error', safeContext.error_message]],
+          message: description.trim(),
+          footer:  'See it in the <a href="https://www.fypro.com.ng/admin/health">admin dashboard</a>, or use /resolve-report in Telegram.',
+        }),
       })
     } catch (err) {
       console.error('[notify/submit-report] Resend error:', err.message)

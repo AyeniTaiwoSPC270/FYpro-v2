@@ -3,8 +3,6 @@
 // Every read is automatically scoped to the authenticated user by RLS.
 
 import { supabase } from './supabase'
-import { computeProfileStats } from './profileStats'
-import type { ProfileStats, ProjectRow, StepRow } from './profileStats'
 
 // ─── Types matching architecture-decisions.md ───────────────────────────────
 
@@ -224,23 +222,6 @@ export async function getAllUserProjects(userId: string): Promise<Project[]> {
   return (data as Project[]) ?? []
 }
 
-// ─── Profile stats (/profile) ──
-
-export async function getProfileStats(userId: string): Promise<ProfileStats> {
-  const [projectsRes, stepsRes] = await Promise.all([
-    supabase.from('projects').select('id, updated_at').eq('user_id', userId),
-    supabase.from('project_steps').select('project_id, step_type').eq('user_id', userId),
-  ])
-
-  if (projectsRes.error) console.error('[db] getProfileStats projects:', projectsRes.error.message)
-  if (stepsRes.error) console.error('[db] getProfileStats steps:', stepsRes.error.message)
-
-  return computeProfileStats(
-    (projectsRes.data as ProjectRow[] | null) ?? [],
-    (stepsRes.data as StepRow[] | null) ?? []
-  )
-}
-
 export async function archiveAllActiveProjects(): Promise<void> {
   const user = await sessionUser()
   if (!user) return
@@ -271,10 +252,11 @@ export async function deleteProject(projectId: string, userId: string): Promise<
 }
 
 export async function deleteAllUserData(userId: string): Promise<void> {
-  const { data: projects } = await supabase
+  const { data: projects, error } = await supabase
     .from('projects')
     .select('id')
     .eq('user_id', userId)
+  if (error) throw error
 
   const ids = (projects ?? []).map(p => p.id)
   if (ids.length === 0) return
@@ -283,13 +265,13 @@ export async function deleteAllUserData(userId: string): Promise<void> {
     .from('project_steps')
     .delete()
     .in('project_id', ids)
-  if (stepsError) console.error('[resetProject] delete failed', stepsError)
+  if (stepsError) throw stepsError
 
   const { error: projectsError } = await supabase
     .from('projects')
     .delete()
     .in('id', ids)
-  if (projectsError) console.error('[resetProject] delete failed', projectsError)
+  if (projectsError) throw projectsError
 }
 
 // ─── Profile update ──────────────────────────────────────────────────────────

@@ -47,27 +47,14 @@ export function ToastProvider() {
     return () => { Object.values(timers.current).forEach(clearTimeout) }
   }, [])
 
-  const ICONS = { success: '✓', error: '⚠', unlock: '→' }
-
   if (!mounted) return null
 
   return createPortal(
-    <div id="fy-toast-container">
+    <div className="fy-toasts">
       {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`fy-toast fy-toast--${t.type || 'success'} fy-toast--visible`}
-          role="status"
-        >
-          <span className="fy-toast-icon">{ICONS[t.type] || '✓'}</span>
+        <div key={t.id} className={`fy-toast${t.type === 'error' ? ' fy-toast--bad' : ''}`} role="status">
           <span>{t.message}</span>
-          <button
-            onClick={() => remove(t.id)}
-            aria-label="Dismiss"
-            style={{ marginLeft: 8, background: 'none', border: 'none', cursor: 'pointer', opacity: 0.6, fontSize: '0.8rem', color: 'inherit' }}
-          >
-            ✕
-          </button>
+          <button type="button" onClick={() => remove(t.id)}>Close</button>
         </div>
       ))}
     </div>,

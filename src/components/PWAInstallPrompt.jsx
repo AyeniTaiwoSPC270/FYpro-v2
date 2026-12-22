@@ -82,58 +82,36 @@ export default function PWAInstallPrompt() {
     trackEvent('pwa_prompt_dismissed')
   }
 
+  function handleUpdate() {
+    setShowUpdate(false)
+    // Wait for the new SW to take control before reloading, so we don't
+    // reload before skipWaiting() resolves and end up on the old version.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        window.location.reload()
+      }, { once: true })
+    }
+    updateServiceWorker(false)
+  }
+
   return (
     <>
       {showInstall && (
-        <>
-          <div className="pwa-backdrop" onClick={handleDismiss} />
-          <div className="pwa-sheet">
-            <div className="pwa-sheet__header">
-              <img src="/shield-star.svg" alt="" className="pwa-sheet__icon" />
-              <div>
-                <div className="pwa-sheet__title">Install FYPro</div>
-                <div className="pwa-sheet__subtitle">
-                  Add to your home screen for faster access
-                </div>
-              </div>
-            </div>
-            <div className="pwa-sheet__actions">
-              <button className="pwa-sheet__btn pwa-sheet__btn--primary" onClick={handleInstall}>
-                Install
-              </button>
-              <button className="pwa-sheet__btn pwa-sheet__btn--ghost" onClick={handleDismiss}>
-                Not now
-              </button>
-            </div>
+        <div className="fy-bar" role="region" aria-label="Install FYPro">
+          <p><b>Put FYPro on your home screen</b>It opens faster and shows your last project offline.</p>
+          <div>
+            <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={handleDismiss}>Not now</button>
+            <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={handleInstall}>Install</button>
           </div>
-        </>
+        </div>
       )}
-
       {showUpdate && (
-        <div className="pwa-update-toast">
-          <span>New version available</span>
-          <button
-            className="pwa-update-toast__reload"
-            onClick={() => {
-              setShowUpdate(false)
-              // Wait for the new SW to take control before reloading, so we don't
-              // reload before skipWaiting() resolves and end up on the old version.
-              if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                  window.location.reload()
-                }, { once: true })
-              }
-              updateServiceWorker(false)
-            }}
-          >
-            Reload
-          </button>
-          <button
-            className="pwa-update-toast__close"
-            onClick={() => setShowUpdate(false)}
-          >
-            ✕
-          </button>
+        <div className="fy-bar" role="status">
+          <p><b>FYPro has been updated</b>Reload to get the new version.</p>
+          <div>
+            <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setShowUpdate(false)}>Later</button>
+            <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={handleUpdate}>Reload</button>
+          </div>
         </div>
       )}
     </>

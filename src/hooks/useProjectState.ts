@@ -405,13 +405,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
   }, [projectId, ensureProject])
 
   async function resetProject() {
-    if (userRef.current) {
-      try {
-        await deleteAllUserData(userRef.current.id)
-      } catch (err) {
-        console.error('[resetProject] delete failed', err)
-      }
-    }
+    if (userRef.current) await deleteAllUserData(userRef.current.id)
     clearSnapshot()
     setProjectId(null)
     if (channelRef.current) {

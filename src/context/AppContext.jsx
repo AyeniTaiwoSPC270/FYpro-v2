@@ -38,10 +38,7 @@ const DEFAULT_STATE = {
   redFlags:           null,
   defenseMode:        'text',
   defenseStarted:     false,
-  defenseApiMessages: [],
-  defenseDisplayHistory: [],
   defenseSummary:     null,
-  defenseQuestionCount: 0,
 
   // Progress — 5 steps
   stepsCompleted: [false, false, false, false, false],

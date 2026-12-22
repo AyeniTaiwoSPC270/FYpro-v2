@@ -7,6 +7,7 @@ import { creditUser } from './_lib/credit-user.js';
 import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
 import { Resend } from 'resend';
+import { receiptHtml } from './_lib/emails.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { validate, PaymentInitiateSchema } from './_lib/validate.js';
 
@@ -40,28 +41,8 @@ async function sendReceiptEmail(toEmail, plan, amount, reference) {
   await resend.emails.send({
     from: 'FYPro <hello@fypro.com.ng>',
     to: toEmail,
-    subject: `Your FYPro receipt — ${planDisplay}`,
-    html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background-color:#060E18;font-family:Arial,Helvetica,sans-serif;">
-<div style="max-width:560px;margin:0 auto;padding:32px 16px;">
-  <div style="height:3px;background-color:#D97706;border-radius:8px 8px 0 0;"></div>
-  <div style="background:linear-gradient(160deg,#0D1B2A 0%,#0a1520 100%);padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background-color:#0D1B2A;padding:22px 22px 20px;border-radius:0 0 8px 8px;border:1px solid rgba(255,255,255,0.06);border-top:none;">
-    <div style="display:inline-block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-radius:4px;padding:3px 8px;margin-bottom:14px;border:1px solid rgba(217,119,6,0.3);background:rgba(217,119,6,0.08);color:#F59E0B;">Payment Confirmed</div>
-    <h1 style="font-size:17px;font-weight:700;color:#f8fafc;line-height:1.35;margin:0 0 16px;">Your FYPro access is unlocked.</h1>
-    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:14px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Plan</span><span style="font-size:12px;color:rgba(255,255,255,0.75);font-weight:600;">${planDisplay}</span></div>
-      <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Amount paid</span><span style="font-size:12px;color:#F59E0B;font-weight:600;">&#x20A6;${amount}</span></div>
-      <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Reference</span><span style="font-size:11px;color:rgba(255,255,255,0.6);font-family:monospace;">${reference}</span></div>
-    </div>
-    <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.75;margin:0 0 16px;">You now have full access. Log in to continue.</p>
-    <a href="https://fypro.com.ng/dashboard" style="display:inline-block;background-color:#D97706;color:#ffffff;border-radius:8px;padding:11px 20px;font-size:13px;font-weight:700;text-decoration:none;">Go to my dashboard &#8594;</a>
-    <div style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:18px 0 14px;"></div>
-    <p style="font-size:10.5px;color:rgba(255,255,255,0.2);line-height:1.6;margin:0;">Keep this email as your receipt.<br>FYPro &middot; Lagos, Nigeria &middot; <a href="mailto:hello@fypro.com.ng" style="color:rgba(255,255,255,0.3);">hello@fypro.com.ng</a></p>
-  </div>
-</div>
-</body></html>`
+    subject: `Your FYPro receipt: ${planDisplay}`,
+    html: receiptHtml({ plan: planDisplay, amount, reference }),
   });
 }
 

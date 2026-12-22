@@ -1,11 +1,8 @@
-import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { SUPPORT_URL } from '../data/support'
 
-
 export default function WhatsAppButton() {
   const { state } = useApp()
-  const [hovered, setHovered] = useState(false)
 
   // Out of the way once a defence session has started (step index 4).
   if (state.currentStep === 4 && state.defenseStarted) return null
@@ -17,69 +14,7 @@ export default function WhatsAppButton() {
       rel="noopener noreferrer"
       aria-label="Get help on WhatsApp"
       className="fy-help"
-      style={{
-        position: 'fixed',
-        bottom: '24px',
-        right: '24px',
-        width: '52px',
-        height: '52px',
-        borderRadius: '50%',
-        background: '#25D366',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: hovered
-          ? '0 6px 24px rgba(37, 211, 102,0.55)'
-          : '0 4px 16px rgba(37, 211, 102,0.35)',
-        cursor: 'pointer',
-        // Sit above the Sentry feedback widget (which uses z-index ~999)
-        zIndex: 1050,
-        textDecoration: 'none',
-        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
-        transform: hovered ? 'scale(1.08)' : 'scale(1)',
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
-      {/* Tooltip */}
-      <span
-        role="tooltip"
-        style={{
-          position: 'absolute',
-          right: '60px',
-          top: '50%',
-          transform: 'translateY(-50%)',
-          background: '#0A1433',
-          color: '#ffffff',
-          fontFamily: "'Onest', sans-serif",
-          fontSize: '0.75rem',
-          fontWeight: 500,
-          padding: '6px 12px',
-          borderRadius: '8px',
-          whiteSpace: 'nowrap',
-          opacity: hovered ? 1 : 0,
-          pointerEvents: 'none',
-          transition: 'opacity 0.2s ease',
-          userSelect: 'none',
-        }}
-      >
-        Need help?
-        {/* Arrow pointing right toward the button */}
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: '-4px',
-            top: '50%',
-            transform: 'translateY(-50%) rotate(45deg)',
-            width: '8px',
-            height: '8px',
-            background: '#0A1433',
-            borderRadius: '2px',
-          }}
-        />
-      </span>
-
       {/* WhatsApp logo */}
       <svg
         xmlns="http://www.w3.org/2000/svg"

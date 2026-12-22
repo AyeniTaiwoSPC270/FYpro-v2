@@ -72,7 +72,6 @@ const SplashOnboarding  = safeLazy(() => import('./pages/SplashOnboarding'))
 const Dashboard         = safeLazy(() => import('./pages/Dashboard'))
 const Profile           = safeLazy(() => import('./pages/Profile'))
 const Settings          = safeLazy(() => import('./pages/Settings'))
-const EmailPreferences  = safeLazy(() => import('./pages/account/EmailPreferences'))
 const MyCertificates    = safeLazy(() => import('./pages/account/MyCertificates'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
@@ -147,7 +146,7 @@ function AppRoutes() {
       <Route path="/start"     element={<ProtectedRoute><S fallback={<AuthPageSkeleton />}><SplashOnboarding /></S></ProtectedRoute>} />
       <Route path="/profile"   element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><Profile /></S></ProtectedRoute>} />
       <Route path="/settings"  element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><Settings /></S></ProtectedRoute>} />
-      <Route path="/account/email-preferences" element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><EmailPreferences /></S></ProtectedRoute>} />
+      <Route path="/account/email-preferences" element={<Navigate to="/settings#emails" replace />} />
       <Route path="/account/certificates"      element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><MyCertificates /></S></ProtectedRoute>} />
       <Route path="/payment-success"           element={<ProtectedRoute><S fallback={<PublicPageSkeleton />}><PaymentSuccess /></S></ProtectedRoute>} />
       <Route path="/admin/health"              element={<ProtectedRoute adminOnly><S fallback={<DashboardPageSkeleton />}><AdminHealth /></S></ProtectedRoute>} />
