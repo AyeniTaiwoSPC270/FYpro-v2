@@ -97,6 +97,33 @@ describe('section drafts', () => {
   })
 })
 
+describe('defence slides', () => {
+  const slides = { mode: 'slides', section: 'slides', title: 'Defence slides', text: '', minutes: 10, others: [{ title: 'Chapter One', text: words(250) }], figures: ['Table: Age'], student: { topic: 'Savings' }, plan: { method: 'Survey' } }
+  const made = n => ({ slides: Array.from({ length: n }, (_, i) => ({ title: `Slide ${i}`, points: ['One'], notes: 'Say it.', figure: i ? null : 1 })) })
+
+  it('sends the chapters and charts, and counts one run', async () => {
+    h.claude = vi.fn(async () => reply(made(4)))
+    const res = await call(slides)
+    expect(res.code).toBe(200)
+    expect(res.out.slides).toHaveLength(4)
+    expect(res.out.slides[0].figure).toBe(0)
+    expect(h.synced).toMatchObject({ dbKey: 'project_slides' })
+    const sent = h.claude.mock.calls[0][0]
+    expect(sent.system).toContain('slides')
+    expect(sent.messages[0].content).toContain('word249')
+    expect(sent.messages[0].content).toContain('[1] Table: Age')
+  })
+
+  it('needs some writing and a length, and gives the run back for a useless answer', async () => {
+    h.claude = vi.fn(async () => reply(made(1)))
+    expect((await call({ ...slides, others: [{ title: 'One', text: 'Too short.' }] })).code).toBe(400)
+    expect((await call({ ...slides, minutes: undefined })).code).toBe(400)
+    expect(h.claude).not.toHaveBeenCalled()
+    expect((await call(slides)).code).toBe(422)
+    expect(h.refund).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('cleanCitations', () => {
   const clean = t => cleanCitations(t, 2).text
   it('removes citations written from memory', () => {

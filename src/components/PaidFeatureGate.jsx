@@ -11,7 +11,7 @@ const OFFERS = {
     title: 'Get your draft reviewed',
     price: '₦2,000',
     button: 'Get the Student Plan',
-    points: ['A likely grade and what to fix first', 'Five questions your panel could ask, from your own work', '10 full reviews, and 40 AI Supervisor checks while you write', 'The Literature Map, with real papers on your topic'],
+    points: ['A likely grade and what to fix first', 'Five questions your panel could ask, from your own work', '10 full reviews, 40 AI Supervisor checks and 10 sets of defence slides', 'The Literature Map, with real papers on your topic'],
   },
   defense_pack: {
     title: 'Practise your defence out loud',

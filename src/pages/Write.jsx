@@ -277,7 +277,7 @@ export default function Write() {
             <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} features={features} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
-            <div hidden={panel !== 'plan'}><PlanPanel section={section} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
+            <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
         </aside>
       </div>

@@ -135,6 +135,18 @@
 .lp-outline { list-style: none; margin: auto 0 0; padding: 30px 0 0; display: grid; gap: 7px; }
 .lp-outline li { background: var(--surface); border-radius: 10px; width: var(--w); min-width: 158px; padding: 10px 16px; font-weight: 600; font-size: 0.9375rem; }
 .lp-outline li:nth-child(2) { background: var(--blue); color: #fff; }
+.lp-cite { margin-top: auto; padding-top: 30px; display: grid; gap: 12px; }
+.lp-cite > * { margin: 0; background: var(--surface); border-radius: 14px; padding: 16px 20px; font-size: 1rem; line-height: 1.55; }
+.lp-cite > div { color: var(--ink-2); font-size: 0.9375rem; }
+.lp-cite mark { background: var(--mark-blue); color: inherit; border-radius: 4px; padding: 1px 3px; }
+.lp-cite small { display: block; margin-bottom: 4px; font-size: 0.875rem; font-weight: 600; color: var(--ink-3); }
+.lp-slide { margin: 26px 0 0; display: grid; gap: 14px 24px; padding: 24px 26px; border-radius: 14px; background: var(--surface); box-shadow: var(--card-shadow); }
+.lp-slide b { grid-column: 1 / -1; font-size: 1.1875rem; letter-spacing: -0.02em; }
+.lp-slide ul { display: grid; gap: 8px; align-content: start; padding-left: 1.1em; list-style: disc; font-size: 0.9375rem; line-height: 1.4; color: var(--ink-2); }
+.lp-slide div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; height: 150px; }
+.lp-slide span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; font-size: 0.75rem; color: var(--ink-3); }
+.lp-slide i { width: 100%; height: var(--h); flex: 0 1 auto; margin-bottom: 6px; border-radius: 4px 4px 0 0; background: var(--blue); }
+.lp-slide em { font-style: normal; font-weight: 600; color: var(--ink); }
 .lp-tile--navy { background: var(--navy); color: #fff; gap: 36px; }
 .lp-tile--navy p { color: var(--navy-text); }
 .lp-tile--navy .fy-btn { margin-top: 26px; }
@@ -146,7 +158,8 @@
 @media (min-width: 900px) {
   .lp-tiles { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .lp-tile { padding: 40px; grid-column: span 5; min-height: 470px; }
-  .lp-tile:first-child { grid-column: span 7; }
+  .lp-tile:first-child, .lp-tile:nth-child(4) { grid-column: span 7; }
+  .lp-slide { margin-top: auto; grid-template-columns: 1fr 1fr; }
   .lp-tile.lp-tile--navy { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; padding: 56px; }
   .lp-tile--navy h3 { font-size: 2.6rem; }
   .lp-panel li:nth-child(2) { margin-left: 28px; margin-right: -28px; }

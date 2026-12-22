@@ -24,6 +24,7 @@ const QUESTIONS = [
   { q: 'How do I pay?',                              a: 'By card, bank transfer or USSD through Paystack. You pay once. There is no subscription.' },
   { q: 'Can I use it on my phone?',                  a: 'Yes. Every step works on a phone. Long writing is easier on a laptop.' },
   { q: 'I already started in Word. Do I start again?', a: 'No. Import the Word file and each chapter goes to its place. You can download everything as Word again at any time, free.' },
+  { q: 'Does it make up references?',                 a: 'You cite papers you found through the paper search or typed in yourself. AI drafts can only cite papers from that search. Open each one and check that it says what you are citing it for.' },
   { q: 'What if my topic changes?',                  a: 'Start a new project for free. The old one stays in your account.' },
 ]
 
@@ -162,6 +163,23 @@ export default function LandingPage() {
               <ol className="lp-outline">
                 {['Introduction', 'Literature Review', 'Methodology', 'Results', 'Conclusion'].map((name, i) => <li key={name} style={{ '--w': `${[62, 100, 74, 82, 46][i]}%` }}><span>{name}</span></li>)}
               </ol>
+            </div>
+            <div className="lp-tile">
+              <h3>References in the right style</h3>
+              <p>Search for a paper and cite it. The reference list builds itself in APA, Harvard or IEEE.</p>
+              <div className="lp-cite">
+                <p>The easier a tool looks, the more likely people are to use it <mark className="is-blue">(Davis, 1989)</mark>.</p>
+                <div><small>References</small>Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. <i>MIS Quarterly, 13</i>(3), 319–340.</div>
+              </div>
+            </div>
+            <div className="lp-tile">
+              <h3>Your numbers as charts, your chapters as slides</h3>
+              <p>Paste your survey answers and get the table and chart. When you finish, your chapters become a PowerPoint with notes on what to say.</p>
+              <figure className="lp-slide" aria-label="Example of a defence slide">
+                <b>Most traders save weekly</b>
+                <ul><li>62 of 100 save every week</li><li>Few save every month</li></ul>
+                <div aria-hidden="true">{[['Daily', 24], ['Weekly', 62], ['Monthly', 14]].map(([label, n]) => <span key={label} style={{ '--h': `${n}%` }}><em>{n}</em><i />{label}</span>)}</div>
+              </figure>
             </div>
             <div className="lp-tile lp-tile--navy">
               <div>

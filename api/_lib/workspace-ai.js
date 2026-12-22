@@ -23,7 +23,7 @@ import { findQuote } from './quote.js';
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
-  slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 5000, effort: 'low' },
+  slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 7000, effort: 'low' },
 };
 
 const KINDS = ['problem', 'source', 'panel', 'good'];

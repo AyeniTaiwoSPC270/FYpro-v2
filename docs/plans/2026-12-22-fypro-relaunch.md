@@ -49,10 +49,10 @@ Database tables and data stay. Git history keeps the removed code.
 
 | By | Feature | Note |
 |---|---|---|
-| 12 Jan | Citations (APA, IEEE, Harvard) | |
-| 16 Jan | Charts from the student's own data | |
-| 20 Jan | Research guides for 2–3 faculties | You check the content is accurate |
-| 31 Jan | Slide generator, editor and .pptx export | Largest item |
+| 12 Jan | Citations (APA, IEEE, Harvard) | Built 22 December |
+| 16 Jan | Charts from the student's own data | Built 22 December |
+| 20 Jan | Research guides for 2–3 faculties | Built 22 December. You check the content is accurate |
+| 31 Jan | Slide generator, editor and .pptx export | Built 22 December |
 
 ## Still open
 

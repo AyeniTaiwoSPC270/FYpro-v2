@@ -1,0 +1,38 @@
+/* GUIDES: gd- prefix. The free guides at /guides. */
+
+.gd-list { padding-block: 64px 96px; }
+.gd-list .fy-lead { max-width: 620px; margin-top: 18px; }
+.gd-list ul { margin-top: 48px; border-top: 1px solid var(--rule); }
+.gd-list li { position: relative; display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px 40px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
+.gd-list li p { color: var(--ink-2); line-height: 1.6; }
+.gd-list li .gd-list__who { grid-column: 2; font-size: 0.9375rem; color: var(--ink-3); }
+.gd-list a { color: var(--blue); }
+.gd-list a::after { content: ''; position: absolute; inset: 0; }
+.gd-list li:hover a { text-decoration: underline; text-underline-offset: 4px; }
+
+.gd-guide { display: grid; grid-template-columns: 250px minmax(0, 700px); gap: 72px; align-items: start; padding-block: 56px 96px; }
+.gd-guide nav { position: sticky; top: 88px; font-size: 0.9375rem; }
+.gd-guide nav > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--blue); }
+.gd-guide nav li a { display: block; padding: 7px 0; color: var(--ink-2); line-height: 1.4; }
+.gd-guide nav li a:hover { color: var(--blue); }
+.gd-guide .fy-lead { margin-top: 18px; }
+.gd-guide .fy-note { margin-top: 24px; }
+.gd-guide section { scroll-margin-top: 80px; }
+.gd-guide section > ul { list-style: disc; padding-left: 1.25em; margin-top: 14px; }
+.gd-guide section > ul li { margin-top: 10px; padding-left: 4px; line-height: 1.65; }
+.gd-guide section > ul li::marker { color: var(--blue); }
+.gd-table { margin-top: 18px; overflow-x: auto; }
+.gd-example { margin-top: 24px; padding: 22px 24px; border-radius: 16px; background: var(--blue-wash); }
+.gd-example h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+.gd-example p { margin: 10px 0 0; }
+.gd-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--rule); }
+.gd-next p { margin: 0; font-weight: 700; color: var(--ink); }
+
+@media (max-width: 859px) {
+  .gd-list, .gd-guide { padding-block: 36px 64px; }
+  .gd-list li { grid-template-columns: 1fr; }
+  .gd-list li .gd-list__who { grid-column: 1; }
+  .gd-guide { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .gd-guide nav { position: static; order: 1; padding-top: 20px; border-top: 1px solid var(--rule); }
+  .gd-guide nav li a { padding: 11px 0; }
+}

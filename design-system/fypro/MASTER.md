@@ -30,7 +30,8 @@ large. It should feel quick and clear on a phone with a slow connection.
 | `--navy`, `--navy-2`, `--navy-text`, `--blue-on-navy` | Defence room |
 
 Use the variables in CSS. Plain hex is only allowed where variables don't work: emails,
-PDFs, certificates and the admin page.
+PDFs, certificates, the admin page, charts (`write/chart.js`, because they become pictures) and the
+PowerPoint file (`slides/toSlides.js`).
 
 ## Type
 
@@ -64,6 +65,8 @@ One prefix per file. Never use a prefix outside its own area.
 | `workspace.css` | `ws-` | Sidebar and frame around the steps |
 | `steps.css` | `st-` | The five steps |
 | `write.css` | `wr-` | The writing editor at /write. The page itself is set in the student's document font |
+| `slides.css` | `sl-` | Defence slides |
+| `guides.css` | `gd-` | Project guides |
 | `defence-room.css` | `dr-` | Defence Simulator |
 | `account.css` | `ac-`, `av-` | Profile, settings, certificates |
 

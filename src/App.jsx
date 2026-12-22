@@ -73,6 +73,7 @@ const Profile           = safeLazy(() => import('./pages/Profile'))
 const Settings          = safeLazy(() => import('./pages/Settings'))
 const MyCertificates    = safeLazy(() => import('./pages/account/MyCertificates'))
 const Write             = safeLazy(() => import('./pages/Write'))
+const Guides            = safeLazy(() => import('./pages/Guides'))
 const Slides            = safeLazy(() => import('./pages/Slides'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
@@ -155,6 +156,8 @@ function AppRoutes() {
       {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
 
+      <Route path="/guides"          element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
+      <Route path="/guides/:slug"    element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
       <Route path="/slides"          element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Slides /></S></ProtectedRoute>} />
       <Route path="/write"           element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Write /></S></ProtectedRoute>} />
 

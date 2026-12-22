@@ -4,6 +4,7 @@ import FyproLogo from './FyproLogo'
 
 const LINKS = [
   { label: 'How it works', href: '/#how-it-works' },
+  { label: 'Guides',        href: '/guides' },
   { label: 'Prices',        href: '/pricing' },
   { label: 'About',         href: '/about' },
   { label: 'Contact',       href: '/contact' },
@@ -48,6 +49,7 @@ function PublicFooter() {
       <div className="fy-wrap fy-foot__row">
         <span>© 2026 FYPro, Lagos, Nigeria</span>
         <nav aria-label="Footer">
+          <a href="/guides">Guides</a>
           <a href="/pricing">Prices</a>
           <a href="/contact">Contact</a>
           <a href="/privacy">Privacy</a>

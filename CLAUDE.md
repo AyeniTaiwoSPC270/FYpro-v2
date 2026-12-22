@@ -19,7 +19,8 @@ Expansion planned: Ghana, Kenya, South Africa (v3+).
 
 The five steps: Topic Validator → Chapter Architect (with the Literature Map) →
 Methodology Advisor → Project Reviewer → Defense Simulator.
-Between steps 3 and 4 students write in the editor at /write (v2.1). It is not a numbered step.
+Between steps 3 and 4 students write in the editor at /write (v2.1), and before step 5 they can make
+defence slides at /slides. Neither is a numbered step. Free project guides are public at /guides.
 
 **Removed December 2026 (v2.1 rebuild, phase 3) — do not bring back:** Express Defence as a
 separate product, Defence Brief, Writing Planner, Abstract Generator, Instrument Builder,
@@ -85,6 +86,8 @@ fypro-v2/
 │   │   ├── Dashboard.jsx          # Current project first, older projects below
 │   │   ├── Profile, Settings, account/MyCertificates
 │   │   ├── Write.jsx              # /write: chapters, page, AI Supervisor / Draft / Plan panels
+│   │   ├── Slides.jsx             # /slides: slide list, preview, words, PowerPoint download
+│   │   ├── Guides.jsx             # /guides and /guides/:slug, public
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control. Keeps its own dark look, only the owner sees it
@@ -93,6 +96,9 @@ fypro-v2/
 │   │   ├── topicValidator/ chapterArchitect/ literatureMap/ methodology/ projectReviewer/
 │   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
 │   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
+│   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
+│   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
+│   │   ├── guides/                # guides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
 │   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
 │   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
 │   │   ├── dashboard/             # DashTopBar, DashModals
@@ -120,7 +126,8 @@ fypro-v2/
 │   │                              #   + submit-report handler + /data command (query any of 31 tables)
 │   ├── payments.js                # Paystack initiate/verify/webhook/consume-reset (CAS guard)
 │   ├── project-reviewer.js        # PDF upload + Claude review (Defense Pack only, 4 MB cap)
-│   ├── research.js                # Semantic Scholar + OpenAlex + Claude
+│   ├── research.js                # Semantic Scholar + OpenAlex + Claude. action=cite: paper search for the editor,
+│   │                              #   no AI, login needed, 100/user/day and 300/IP/day
 │   ├── send-nurture-email.ts      # Welcome + Day 3 + Day 7 email sequences
 │   ├── speak.js                   # ElevenLabs TTS proxy (gated on defense_pack)
 │   ├── _lib/                      # Shared utilities (not Vercel functions)
@@ -137,7 +144,7 @@ fypro-v2/
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
-│   │   ├── workspace-ai.js        # Editor AI: chapter checks and section drafts (/api/ai?action=workspace)
+│   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
@@ -422,7 +429,8 @@ No longer read by the app: old express projects show in My Projects like any oth
 
 ### workspace_documents (migration 0044)
 - id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
-- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page style), 'sources' (cited papers)
+- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
+  'slides' ({ minutes, items })
 - title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words
 - version (integer) — a save only lands if the row still has the version the browser started from
 - UNIQUE (project_id, section_key). Own-row SELECT/INSERT/UPDATE/DELETE policies; the client writes it directly.
@@ -515,7 +523,8 @@ The ANTHROPIC_API_KEY is NEVER in the frontend.
 Actions handled by /api/ai:
 - general workflow (topic_validator, chapter_architect, etc.)
 - defense (Defense Simulator turns; reads the student's chapters from the editor)
-- workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft. Drafts cite only
+- workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft, 'slides' = defence
+  slides from the chapters. Drafts cite only
   papers from our own search, and stay marked in the editor until the student says they checked them.
 
 Hardening (June 2026):
@@ -533,7 +542,7 @@ Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
 - Defense: 5 sessions/user/day
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
-- Editor: 3 free chapter checks and 3 free section drafts, 40 each on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
+- Editor: 3 free chapter checks, 3 free section drafts and 1 free set of slides; 40, 40 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
@@ -732,7 +741,8 @@ table update, isNewUser guard on signup side effects (commits be84760..1b222de).
 
 ## 16. WHAT IS LIVE
 
-The five steps, the writing editor (Word import and export, AI Supervisor, AI drafts), Literature Map, Project Reviewer (PDF/DOCX/TXT, 4 MB cap), Defense Simulator with
+The five steps, the writing editor (Word import and export, AI Supervisor, AI drafts,
+citations in APA/Harvard/IEEE, charts and frequency tables), defence slides, project guides, Literature Map, Project Reviewer (PDF/DOCX/TXT, 4 MB cap), Defense Simulator with
 ElevenLabs voices, Past Sessions, certificates with a public verify page, multi-project dashboard,
 PDF progress report, in-app notifications, user reports, PWA install and offline snapshot,
 Paystack (Student Pack, Defense Pack, Defense Pack Upgrade), nurture and receipt emails, the
@@ -769,14 +779,14 @@ Session discipline:
 
 CSS naming prefixes (one per file, never mix):
 fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
-wr- write.css · dr- defence-room.css · ac- and av- account.css
+wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css
 
 index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
 of the stylesheet).
 
 Page weight matters, students are on mobile data:
 - The offline list in vite.config.js is downloaded by every visitor. Don't widen it.
-- The editor (TipTap), docx and mammoth load only when used. Never import src/features/write/extensions.js
+- The editor (TipTap), docx, mammoth and pptxgenjs load only when used. Never import src/features/write/extensions.js
   or the editor components from another page; doc.js, reading.js and useWritten.js are light and fine to share.
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.

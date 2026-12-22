@@ -12,15 +12,17 @@ FYPro provides a 5-step workflow:
 2. **Chapter Architect** — a full chapter outline with a Literature Map that groups real papers by theme
 3. **Methodology Advisor** — recommends a research methodology and how to justify it
 
-Then students write in the **editor**: Word import and download, automatic section numbers, an **AI Supervisor** that comments on exact lines of a chapter, and AI first drafts of a section.
+Then students write in the **editor**: Word import and download, automatic section numbers, an **AI Supervisor** that comments on exact lines of a chapter, AI first drafts of a section, a paper search with references in APA, Harvard or IEEE, and frequency tables and charts from the student's own data.
 
 4. **Project Reviewer** — AI review of an uploaded draft (PDF, Word or text)
+**Defence slides** turns the chapters into an editable PowerPoint with speaking notes.
+
 5. **Defence Simulator** — three AI examiners whose questions adapt to the student's answers. A score of 7/10 or higher unlocks a certificate.
 
 ## Pricing
 
-- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks and 3 section drafts, and one Defence Simulator trial
-- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 40 section drafts, Literature Map and Project Reviewer
+- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks 3 section drafts and 1 set of slides, and one Defence Simulator trial
+- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 40 section drafts, 10 sets of slides, Literature Map and Project Reviewer
 - **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
 
 Payments via Paystack. No subscriptions.
@@ -44,6 +46,7 @@ Payments via Paystack. No subscriptions.
 ## Pages
 
 - Homepage: https://www.fypro.com.ng/
+- Project guides by faculty (free): https://www.fypro.com.ng/guides
 - Pricing: https://www.fypro.com.ng/pricing
 - About: https://www.fypro.com.ng/about
 - Contact: https://www.fypro.com.ng/contact
