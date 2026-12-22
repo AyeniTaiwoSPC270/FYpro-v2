@@ -28,9 +28,9 @@ export default function OfflineBanner({ isOfflineMode = false }: Props) {
         aria-live="polite"
         className="w-full flex items-center justify-between px-4 py-2 font-sans text-[0.78rem] font-medium"
         style={{
-          background: 'rgba(143, 95, 10,0.12)',
-          borderBottom: '1px solid rgba(143, 95, 10,0.25)',
-          color: '#8F5F0A',
+          background: 'rgba(163, 82, 0,0.12)',
+          borderBottom: '1px solid rgba(163, 82, 0,0.25)',
+          color: '#A35200',
         }}
       >
         <span>Viewing your last saved project — connect to generate new content.</span>
@@ -46,12 +46,12 @@ export default function OfflineBanner({ isOfflineMode = false }: Props) {
       className="w-full flex items-center justify-between px-4 py-2 font-sans text-[0.78rem] font-medium"
       style={{
         background: status === 'reconnecting'
-          ? 'rgba(143, 95, 10,0.12)'
-          : 'rgba(178, 51, 43,0.10)',
+          ? 'rgba(163, 82, 0,0.12)'
+          : 'rgba(208, 40, 58,0.10)',
         borderBottom: `1px solid ${status === 'reconnecting'
-          ? 'rgba(143, 95, 10,0.25)'
-          : 'rgba(178, 51, 43,0.2)'}`,
-        color: status === 'reconnecting' ? '#8F5F0A' : '#B2332B',
+          ? 'rgba(163, 82, 0,0.25)'
+          : 'rgba(208, 40, 58,0.2)'}`,
+        color: status === 'reconnecting' ? '#A35200' : '#D0283A',
       }}
     >
       <span>

@@ -121,7 +121,7 @@ export default function VerifyEmail() {
   if (phase === 'success') {
     return (
       <AuthLayout title="Email confirmed" intro={destination === '/start' ? 'Next, set up your project.' : 'Taking you to your projects…'}>
-        <button type="button" className="fy-btn fy-btn--pen fy-btn--wide" onClick={() => navigate(destination, { replace: true })}>Continue</button>
+        <button type="button" className="fy-btn fy-btn--blue fy-btn--wide" onClick={() => navigate(destination, { replace: true })}>Continue</button>
       </AuthLayout>
     )
   }

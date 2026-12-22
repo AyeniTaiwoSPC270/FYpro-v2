@@ -1,7 +1,7 @@
-const pen   = { 50: '#EEF1FA', 100: '#DDE4F5', 200: '#BAC7EA', 300: '#1F3FA8', 400: '#1F3FA8', 500: '#1F3FA8', 600: '#1F3FA8', 700: '#17307F', 800: '#17307F', 900: '#EEF1FA', 950: '#EEF1FA' }
-const tick  = { 50: '#EDF4EF', 100: '#EDF4EF', 300: '#2C6A4B', 400: '#2C6A4B', 500: '#2C6A4B', 600: '#2C6A4B', 700: '#21523A', 900: '#EDF4EF', 950: '#EDF4EF' }
-const mark  = { 50: '#FAEFEE', 100: '#FAEFEE', 300: '#B2332B', 400: '#B2332B', 500: '#B2332B', 600: '#B2332B', 700: '#8C241E', 900: '#FAEFEE', 950: '#FAEFEE' }
-const amber = { 50: '#F8F2E3', 100: '#F8F2E3', 300: '#8F5F0A', 400: '#8F5F0A', 500: '#8F5F0A', 600: '#8F5F0A', 700: '#6E4906' }
+const blue  = { 50: '#EAF0FF', 100: '#D5E2FF', 200: '#A9C2FF', 300: '#1556FF', 400: '#1556FF', 500: '#1556FF', 600: '#1556FF', 700: '#0E41CC', 800: '#0E41CC', 900: '#EAF0FF', 950: '#EAF0FF' }
+const green  = { 50: '#E3F7EE', 100: '#E3F7EE', 300: '#0A7A4F', 400: '#0A7A4F', 500: '#0A7A4F', 600: '#0A7A4F', 700: '#075C3B', 900: '#E3F7EE', 950: '#E3F7EE' }
+const red  = { 50: '#FFEDEF', 100: '#FFEDEF', 300: '#D0283A', 400: '#D0283A', 500: '#D0283A', 600: '#D0283A', 700: '#A01C2B', 900: '#FFEDEF', 950: '#FFEDEF' }
+const amber = { 50: '#FFF2DD', 100: '#FFF2DD', 300: '#A35200', 400: '#A35200', 500: '#A35200', 600: '#A35200', 700: '#7A3D00' }
 
 export default {
   content: [
@@ -11,25 +11,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        serif: ["'Literata'", "Georgia", "serif"],
-        sans:  ["'Public Sans'", "system-ui", "sans-serif"],
-        mono:  ["'Public Sans'", "system-ui", "sans-serif"],
+        serif: ["'Onest'", "system-ui", "sans-serif"],
+        sans:  ["'Onest'", "system-ui", "sans-serif"],
+        mono:  ["'Onest'", "system-ui", "sans-serif"],
       },
       colors: {
-        blue: pen, green: tick, red: mark, amber,
-        page:         "#F1F2EF",
-        sidebar:      "#F1F2EF",
+        blue, green, red, amber,
+        page:         "#F3F6FE",
+        sidebar:      "#F3F6FE",
         card:         "#FFFFFF",
         input:        "#FFFFFF",
         surface:      "#FFFFFF",
-        "blue-brand": "#1F3FA8",
-        "blue-light": "#1F3FA8",
-        "green-brand":"#2C6A4B",
-        "amber-brand":"#8F5F0A",
-        "red-brand":  "#B2332B",
-        "border-dim": "#DADDD6",
+        "blue-brand": "#1556FF",
+        "blue-light": "#1556FF",
+        "green-brand":"#0A7A4F",
+        "amber-brand":"#A35200",
+        "red-brand":  "#D0283A",
+        "border-dim": "#E1E7F5",
       },
-      borderRadius: { md: "4px", lg: "5px", xl: "6px", "2xl": "8px", "3xl": "8px" },
+      borderRadius: { md: "8px", lg: "10px", xl: "12px", "2xl": "16px", "3xl": "20px" },
       animation: {
         "fade-up":   "fadeUp 0.4s ease forwards",
         "fade-in":   "fadeIn 0.3s ease forwards",

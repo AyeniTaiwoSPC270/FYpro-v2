@@ -1,5 +1,5 @@
 /* ============================================================
-   THEME — one light theme: the writing desk (December 2026)
+   THEME — one light theme: white, bright blue, navy ink (December 2026)
    Every page reads these tokens. See design-system/fypro/MASTER.md.
    ============================================================ */
 
@@ -7,31 +7,38 @@
 :root[data-theme="light"],
 .light {
   /* Core palette */
-  --desk:        #F1F2EF;
-  --desk-deep:   #E7E9E4;
-  --paper:       #FFFFFF;
-  --ink:         #1B1E24;
-  --ink-2:       #40454E;
-  --ink-3:       #646973;
-  --rule:        #DADDD6;
-  --rule-strong: #B9BEB4;
-  --pen:         #1F3FA8;
-  --pen-dark:    #17307F;
-  --pen-wash:    #EEF1FA;
-  --red-pen:     #B2332B;
-  --red-wash:    #FAEFEE;
-  --tick:        #2C6A4B;
-  --tick-wash:   #EDF4EF;
-  --caution:     #8F5F0A;
-  --caution-wash:#F8F2E3;
-  --marker:      #F6E9A6;
-  --sheet-shadow: 0 1px 2px rgba(27, 30, 36, 0.06), 0 10px 30px -14px rgba(27, 30, 36, 0.18);
+  --ground:        #F3F6FE;
+  --ground-deep:   #E6ECFA;
+  --surface:       #FFFFFF;
+  --ink:         #0A1433;
+  --ink-2:       #3A4568;
+  --ink-3:       #5A6484;
+  --rule:        #E1E7F5;
+  --rule-strong: #C3CDE4;
+  --blue:         #1556FF;
+  --blue-dark:    #0E41CC;
+  --blue-wash:    #EAF0FF;
+  --red:     #D0283A;
+  --red-wash:    #FFEDEF;
+  --green:        #0A7A4F;
+  --green-wash:   #E3F7EE;
+  --amber:     #A35200;
+  --amber-wash:#FFF2DD;
+  --mark-amber:      #FFE7C2;
+  --card-shadow:  0 1px 2px rgba(10, 20, 51, 0.05), 0 14px 34px -22px rgba(10, 20, 51, 0.3);
+  --lift-shadow:  0 40px 80px -34px rgba(4, 16, 63, 0.55);
+  --navy:         #0A1433;
+  --navy-2:       #1B2959;
+  --navy-text:    #B5C0E4;
+  --blue-on-navy: #9DB4FF;
+  --mark-green:   #CDF3E1;
+  --mark-blue:    #D5E2FF;
 
   /* Names used by the older components */
-  --bg-base:    var(--desk);
-  --bg-card:    var(--paper);
-  --bg-input:   var(--paper);
-  --bg-sidebar: var(--desk);
+  --bg-base:    var(--ground);
+  --bg-card:    var(--surface);
+  --bg-input:   var(--surface);
+  --bg-sidebar: var(--surface);
   --border-color:        var(--rule);
   --border-subtle:       var(--rule);
   --text-primary:        var(--ink);
@@ -40,17 +47,16 @@
   --color-text-primary:   var(--ink);
   --color-text-secondary: var(--ink-2);
   --color-text-muted:     var(--ink-3);
-  --color-text-faint:     #8B9098;
-  --accent:              var(--pen);
-  --accent-hover:        var(--pen-dark);
-  --card-shadow:         var(--sheet-shadow);
+  --color-text-faint:     #7782A0;
+  --accent:              var(--blue);
+  --accent-hover:        var(--blue-dark);
   --dot-bg-image:        none;
-  --pub-bg:           var(--desk);
-  --pub-bg-mid:       var(--desk-deep);
-  --pub-bg-alt:       var(--desk);
-  --pub-nav-bg:       var(--desk);
-  --pub-nav-scrolled: var(--desk);
-  --pub-nav-solid:    var(--desk);
+  --pub-bg:           var(--surface);
+  --pub-bg-mid:       var(--ground-deep);
+  --pub-bg-alt:       var(--surface);
+  --pub-nav-bg:       var(--surface);
+  --pub-nav-scrolled: var(--surface);
+  --pub-nav-solid:    var(--surface);
   --pub-text:         var(--ink);
   --pub-text-muted:   var(--ink-3);
   --pub-text-em:      var(--ink-2);
@@ -58,15 +64,15 @@
   --pub-border-dim:   var(--rule);
   --header-btn-bg:       transparent;
   --header-btn-border:   var(--rule);
-  --badge-inactive-bg:   var(--desk-deep);
+  --badge-inactive-bg:   var(--ground-deep);
   --badge-inactive-border: var(--rule);
   --badge-locked-text:   var(--ink-3);
-  --bg-green-mid:        var(--tick-wash);
-  --sidebar-gradient-end: var(--desk);
+  --bg-green-mid:        var(--green-wash);
+  --sidebar-gradient-end: var(--surface);
   --dropdown-border:     var(--rule);
   --dropdown-divider:    var(--rule);
-  --skeleton-base:       #E4E6E0;
-  --skeleton-shimmer:    #EFF0EC;
+  --skeleton-base:       #E6ECFA;
+  --skeleton-shimmer:    #F5F8FF;
   --toggle-track:        var(--ink-3);
   --toggle-track-off:    var(--rule-strong);
 }
@@ -171,7 +177,7 @@ html, body {
 
 /* ── Prevent horizontal overflow globally ────────────────────── */
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ── Onboarding: give card breathing room on narrow phones ───── */
@@ -191,20 +197,20 @@ body {
   margin-top: 10px;
   padding: 11px 14px;
   background: transparent;
-  color: var(--color-text-secondary, rgba(27, 30, 36,0.6));
-  font-family: 'Public Sans', sans-serif;
+  color: var(--color-text-secondary, rgba(10, 20, 51,0.6));
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-sm, 0.75rem);
   font-weight: 500;
-  border: 1.5px solid var(--color-border, rgba(27, 30, 36,0.1));
+  border: 1.5px solid var(--color-border, rgba(10, 20, 51,0.1));
   border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: color var(--transition-fast), border-color var(--transition-fast),
               background var(--transition-fast);
 }
 .pr-btn-skip:hover {
-  color: var(--color-blue-primary, #1F3FA8);
-  border-color: var(--color-blue-primary, #1F3FA8);
-  background: var(--color-blue-glow, rgba(31, 63, 168,0.05));
+  color: var(--color-blue-primary, #1556FF);
+  border-color: var(--color-blue-primary, #1556FF);
+  background: var(--color-blue-glow, rgba(21, 86, 255,0.05));
 }
 
 /* ── sidebar__back-dashboard — bottom ghost nav button ────────── */
@@ -215,7 +221,7 @@ body {
   padding: 10px 16px;
   background: transparent;
   color: rgba(255, 255, 255,0.55);
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.75rem;
   font-weight: 500;
   border: 1px solid rgba(255, 255, 255,0.1);
@@ -236,20 +242,20 @@ body {
   width: calc(100% - 32px);
   margin: 0 16px 8px;
   padding: 10px 16px;
-  background: rgba(31, 63, 168,0.08);
+  background: rgba(21, 86, 255,0.08);
   color: rgba(255, 255, 255,0.75);
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.75rem;
   font-weight: 600;
-  border: 1px solid rgba(31, 63, 168,0.25);
+  border: 1px solid rgba(21, 86, 255,0.25);
   border-radius: 10px;
   cursor: pointer;
   text-align: left;
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 .sidebar__bonus-btn:hover {
-  background: rgba(31, 63, 168,0.15);
-  border-color: rgba(31, 63, 168,0.45);
+  background: rgba(21, 86, 255,0.15);
+  border-color: rgba(21, 86, 255,0.45);
   color: #fff;
 }
 

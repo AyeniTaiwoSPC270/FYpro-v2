@@ -6,10 +6,10 @@
 
 /* ── Card shell ──────────────────────────────────────────── */
 .dp-card {
-  background: linear-gradient(145deg, #ffffff 0%, #FAEFEE 100%);
+  background: linear-gradient(145deg, #ffffff 0%, #FFEDEF 100%);
   border-radius: 16px;
   border: 1px solid rgba(0, 0, 0, 0.07);
-  border-left: 4px solid #B2332B;
+  border-left: 4px solid #D0283A;
   box-shadow: 0 4px 24px rgba(0, 0, 0,0.08), 0 1px 4px rgba(0, 0, 0,0.04);
   padding: 36px 40px 40px;
   width: 100%;
@@ -24,10 +24,10 @@
 
 /* ── Step label + scan subtext ───────────────────────────── */
 .dp-step-label {
-  font-family: 'Literata', Georgia, serif;
+  font-family: 'Onest', sans-serif;
   font-size: 1.4rem;
   font-weight: 600;
-  color: #1B1E24;
+  color: #0A1433;
   margin-bottom: 6px;
 }
 
@@ -48,10 +48,10 @@
 }
 
 .dp-flags-header {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.65rem;
   font-weight: 700;
-  color: rgba(27, 30, 36, 0.4);
+  color: rgba(10, 20, 51, 0.4);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-bottom: 4px;
@@ -60,7 +60,7 @@
 /* ── Individual flag card ────────────────────────────────── */
 .dp-flag-item {
   background: #ffffff;
-  border: 1.5px solid rgba(27, 30, 36, 0.09);
+  border: 1.5px solid rgba(10, 20, 51, 0.09);
   border-radius: 14px;
   padding: 20px 24px;
   display: flex;
@@ -95,22 +95,22 @@
   flex-shrink: 0;
   margin-top: 4px;
 }
-.dp-flag-dot--critical   { background: #B2332B; }
-.dp-flag-dot--serious    { background: #8F5F0A; }
-.dp-flag-dot--minor      { background: #646973; }
+.dp-flag-dot--critical   { background: #D0283A; }
+.dp-flag-dot--serious    { background: #A35200; }
+.dp-flag-dot--minor      { background: #5A6484; }
 
 .dp-flag-title {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #1B1E24;
+  color: #0A1433;
   line-height: 1.4;
 }
 
 .dp-flag-description {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.82rem;
-  color: rgba(27, 30, 36, 0.62);
+  color: rgba(10, 20, 51, 0.62);
   line-height: 1.6;
 }
 
@@ -122,18 +122,18 @@
 }
 
 .dp-flag-meta-label {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(27, 30, 36, 0.35);
+  color: rgba(10, 20, 51, 0.35);
 }
 
 .dp-flag-meta-text {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.82rem;
-  color: rgba(27, 30, 36, 0.7);
+  color: rgba(10, 20, 51, 0.7);
   line-height: 1.55;
 }
 
@@ -149,18 +149,18 @@
 .dp-btn-enter-defense {
   width: 100%;
   padding: 13px;
-  background: #1F3FA8;
+  background: #1556FF;
   border: none;
   border-radius: 10px;
   color: #ffffff;
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 .dp-btn-enter-defense:hover {
-  box-shadow: 0 0 20px rgba(31, 63, 168, 0.4);
+  box-shadow: 0 0 20px rgba(21, 86, 255, 0.4);
   transform: translateY(-1px);
 }
 .dp-btn-enter-defense:active { transform: translateY(0); }
@@ -169,19 +169,19 @@
   width: 100%;
   padding: 12px;
   background: transparent;
-  border: 1.5px solid rgba(27, 30, 36, 0.2);
+  border: 1.5px solid rgba(10, 20, 51, 0.2);
   border-radius: 10px;
-  color: rgba(27, 30, 36, 0.6);
-  font-family: 'Public Sans', sans-serif;
+  color: rgba(10, 20, 51, 0.6);
+  font-family: 'Onest', sans-serif;
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 .dp-btn-go-back:hover {
-  border-color: rgba(27, 30, 36, 0.4);
-  color: #1B1E24;
-  background: rgba(27, 30, 36, 0.03);
+  border-color: rgba(10, 20, 51, 0.4);
+  color: #0A1433;
+  background: rgba(10, 20, 51, 0.03);
 }
 
 
@@ -196,7 +196,7 @@
   background: #060E18;
   display: flex;
   flex-direction: column;
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
 }
 
 /* ── Header ──────────────────────────────────────────────── */
@@ -212,19 +212,19 @@
 .dp-defense-end-btn {
   padding: 7px 16px;
   background: transparent;
-  border: 1.5px solid rgba(178, 51, 43, 0.55);
+  border: 1.5px solid rgba(208, 40, 58, 0.55);
   border-radius: 8px;
-  color: #B2332B;
-  font-family: 'Public Sans', sans-serif;
+  color: #D0283A;
+  font-family: 'Onest', sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .dp-defense-end-btn:hover {
-  background: rgba(178, 51, 43, 0.12);
-  border-color: #B2332B;
-  color: #B2332B;
+  background: rgba(208, 40, 58, 0.12);
+  border-color: #D0283A;
+  color: #D0283A;
 }
 
 /* ── Chat area ───────────────────────────────────────────── */
@@ -258,7 +258,7 @@
 }
 
 .dp-examiner-label {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -282,7 +282,7 @@
 }
 
 .dp-examiner-text {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.875rem;
   color: rgba(255, 255, 255, 0.88);
   line-height: 1.7;
@@ -299,13 +299,13 @@
 }
 
 .dp-student-bubble {
-  background: #1F3FA8;
+  background: #1556FF;
   border-radius: 12px 0 12px 12px;
   padding: 14px 18px;
 }
 
 .dp-student-text {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.875rem;
   color: #ffffff;
   line-height: 1.65;
@@ -315,7 +315,7 @@
 
 /* ── Score badge ─────────────────────────────────────────── */
 .dp-score-badge {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.07em;
@@ -332,13 +332,13 @@
   transform: translateY(0);
 }
 
-.dp-score-badge--fail        { color: #B2332B; border-color: #B2332B; background: rgba(178, 51, 43, 0.12); }
-.dp-score-badge--pass        { color: #8F5F0A; border-color: #8F5F0A; background: rgba(143, 95, 10, 0.12); }
-.dp-score-badge--merit       { color: #1F3FA8; border-color: #1F3FA8; background: rgba(31, 63, 168, 0.12); }
-.dp-score-badge--distinction { color: #2C6A4B; border-color: #2C6A4B; background: rgba(44, 106, 75, 0.12); }
+.dp-score-badge--fail        { color: #D0283A; border-color: #D0283A; background: rgba(208, 40, 58, 0.12); }
+.dp-score-badge--pass        { color: #A35200; border-color: #A35200; background: rgba(163, 82, 0, 0.12); }
+.dp-score-badge--merit       { color: #1556FF; border-color: #1556FF; background: rgba(21, 86, 255, 0.12); }
+.dp-score-badge--distinction { color: #0A7A4F; border-color: #0A7A4F; background: rgba(10, 122, 79, 0.12); }
 
 .dp-score-reasoning {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.4);
   line-height: 1.55;
@@ -358,7 +358,7 @@
 }
 
 .dp-typing-label {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -409,7 +409,7 @@
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   color: rgba(255, 255, 255, 0.9);
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.875rem;
   line-height: 1.6;
   resize: vertical;
@@ -418,8 +418,8 @@
 }
 .dp-student-input::placeholder { color: rgba(255, 255, 255, 0.25); }
 .dp-student-input:focus {
-  border-color: rgba(31, 63, 168, 0.65);
-  box-shadow: 0 0 0 3px rgba(31, 63, 168, 0.18);
+  border-color: rgba(21, 86, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(21, 86, 255, 0.18);
 }
 .dp-student-input:disabled {
   opacity: 0.4;
@@ -434,18 +434,18 @@
 
 .dp-send-btn {
   padding: 10px 26px;
-  background: #1F3FA8;
+  background: #1556FF;
   border: none;
   border-radius: 8px;
   color: #ffffff;
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 .dp-send-btn:hover:not(:disabled) {
-  box-shadow: 0 0 16px rgba(31, 63, 168, 0.45);
+  box-shadow: 0 0 16px rgba(21, 86, 255, 0.45);
   transform: translateY(-1px);
 }
 .dp-send-btn:active:not(:disabled) { transform: translateY(0); }
@@ -489,16 +489,16 @@
 }
 
 .dp-summary-verdict {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 1rem;
-  color: #1B1E24;
+  color: #0A1433;
   line-height: 1.7;
 }
 
 /* Overall score badge */
 .dp-summary-score-badge {
   display: inline-block;
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 0.88rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -506,10 +506,10 @@
   border-radius: 10px;
   align-self: flex-start;
 }
-.dp-summary-score--fail        { background: #FAEFEE; color: #B2332B; }
-.dp-summary-score--pass        { background: #F8F2E3; color: #6E4906; }
-.dp-summary-score--merit       { background: #EEF1FA; color: #17307F; }
-.dp-summary-score--distinction { background: #EDF4EF; color: #21523A; }
+.dp-summary-score--fail        { background: #FFEDEF; color: #D0283A; }
+.dp-summary-score--pass        { background: #FFF2DD; color: #7A3D00; }
+.dp-summary-score--merit       { background: #EAF0FF; color: #0E41CC; }
+.dp-summary-score--distinction { background: #E3F7EE; color: #075C3B; }
 
 /* Strengths / Gaps sections */
 .dp-summary-section {
@@ -519,12 +519,12 @@
 }
 
 .dp-summary-section-label {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(27, 30, 36, 0.38);
+  color: rgba(10, 20, 51, 0.38);
 }
 
 .dp-summary-list {
@@ -536,48 +536,48 @@
 
 .dp-summary-list--strengths li::before {
   content: '\25CF\00A0'; /* ● */
-  color: #2C6A4B;
+  color: #0A7A4F;
   font-size: 0.65rem;
 }
 .dp-summary-list--gaps li::before {
   content: '\25CF\00A0'; /* ● */
-  color: #B2332B;
+  color: #D0283A;
   font-size: 0.65rem;
 }
 
 .dp-summary-list li {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.865rem;
-  color: rgba(27, 30, 36, 0.75);
+  color: rgba(10, 20, 51, 0.75);
   line-height: 1.6;
 }
 
 .dp-summary-advice {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.875rem;
   font-style: italic;
-  color: rgba(27, 30, 36, 0.55);
+  color: rgba(10, 20, 51, 0.55);
   line-height: 1.65;
-  border-top: 1px solid rgba(27, 30, 36, 0.08);
+  border-top: 1px solid rgba(10, 20, 51, 0.08);
   padding-top: 16px;
 }
 
 .dp-summary-done-btn {
   width: 100%;
   padding: 14px;
-  background: #1F3FA8;
+  background: #1556FF;
   border: none;
   border-radius: 10px;
   color: #ffffff;
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 .dp-summary-done-btn:hover {
-  background: #17307F;
-  box-shadow: 0 0 20px rgba(31, 63, 168, 0.4);
+  background: #0E41CC;
+  box-shadow: 0 0 20px rgba(21, 86, 255, 0.4);
   transform: translateY(-1px);
 }
 .dp-summary-done-btn:active { transform: translateY(0); }
@@ -591,7 +591,7 @@
 }
 
 .dp-trial-locked {
-  background: linear-gradient(145deg, #ffffff 0%, #F1F2EF 100%);
+  background: linear-gradient(145deg, #ffffff 0%, #F3F6FE 100%);
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-amber);
   border-radius: var(--radius-lg);
@@ -601,13 +601,13 @@
 }
 .dp-trial-locked__icon { font-size: 2rem; margin-bottom: var(--space-sm); }
 .dp-trial-locked__heading {
-  font-family: 'Literata', Georgia, serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-xl);
   color: var(--color-text-primary);
   margin: 0 0 var(--space-sm);
 }
 .dp-trial-locked__body {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-base);
   color: var(--color-text-secondary);
   margin: 0;
@@ -615,39 +615,39 @@
 }
 
 .dp-trial-sell {
-  background: linear-gradient(145deg, #1B1E24 0%, #091420 100%);
-  border: 1px solid rgba(31, 63, 168, 0.2);
+  background: linear-gradient(145deg, #0A1433 0%, #091420 100%);
+  border: 1px solid rgba(21, 86, 255, 0.2);
   border-radius: var(--radius-lg);
   padding: var(--space-xl) var(--space-xl) var(--space-lg);
-  box-shadow: var(--shadow-card), 0 0 40px rgba(31, 63, 168, 0.08);
+  box-shadow: var(--shadow-card), 0 0 40px rgba(21, 86, 255, 0.08);
   animation: card-enter 0.4s ease forwards;
 }
 .dp-trial-nudge {
-  background: rgba(143, 95, 10, 0.12);
-  border: 1px solid rgba(143, 95, 10, 0.25);
+  background: rgba(163, 82, 0, 0.12);
+  border: 1px solid rgba(163, 82, 0, 0.25);
   border-radius: var(--radius-sm);
   padding: var(--space-sm) var(--space-md);
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-sm);
   color: var(--color-amber);
   margin-bottom: var(--space-md);
 }
 .dp-trial-sell__eyebrow {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-xs);
   color: var(--color-blue-primary);
   letter-spacing: 0.12em;
   margin-bottom: var(--space-sm);
 }
 .dp-trial-sell__heading {
-  font-family: 'Literata', Georgia, serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-2xl);
   color: var(--color-text-white);
   margin: 0 0 var(--space-md);
   line-height: 1.25;
 }
 .dp-trial-sell__body {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-base);
   color: var(--color-text-white-dim);
   margin: 0 0 var(--space-md);
@@ -662,7 +662,7 @@
   gap: var(--space-sm);
 }
 .dp-trial-sell__list li {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-base);
   color: var(--color-text-white-dim);
   padding-left: 1.5rem;
@@ -676,14 +676,14 @@
   font-weight: 700;
 }
 .dp-trial-sell__note {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-sm);
   color: rgba(255, 255, 255, 0.35);
   margin: var(--space-md) 0 0;
 }
 
 .dp-trial-paywall {
-  background: linear-gradient(145deg, #ffffff 0%, #F1F2EF 100%);
+  background: linear-gradient(145deg, #ffffff 0%, #F3F6FE 100%);
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-blue-primary);
   border-radius: var(--radius-lg);
@@ -702,14 +702,14 @@
   border-radius: var(--radius-md);
 }
 .dp-trial-paywall__score-label {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-xs);
   color: rgba(255, 255, 255,0.4);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .dp-trial-paywall__score-value {
-  font-family: 'Public Sans', monospace;
+  font-family: 'Onest', sans-serif;
   font-size: 3rem;
   font-weight: 700;
   color: var(--color-text-white);
@@ -728,7 +728,7 @@
   gap: 4px;
 }
 .dp-trial-paywall__gaps li {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-sm);
   color: rgba(255, 255, 255,0.55);
   padding-left: 1.2rem;
@@ -743,13 +743,13 @@
   top: 2px;
 }
 .dp-trial-paywall__heading {
-  font-family: 'Literata', Georgia, serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-xl);
   color: var(--color-text-primary);
   margin: 0 0 var(--space-sm);
 }
 .dp-trial-paywall__body {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-base);
   color: var(--color-text-secondary);
   margin: 0 0 var(--space-md);
@@ -762,7 +762,7 @@
   margin-bottom: var(--space-lg);
 }
 .dp-trial-paywall__features span {
-  font-family: 'Public Sans', sans-serif;
+  font-family: 'Onest', sans-serif;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
@@ -772,8 +772,8 @@
 /* In Express (.es-main) there were no dark overrides so it stayed white.      */
 [data-theme="dark"] .es-main .dp-card,
 .dark .es-main .dp-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255,0.03) 0%, rgba(178, 51, 43,0.04) 100%) !important;
-  border-color: rgba(178, 51, 43, 0.22) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255,0.03) 0%, rgba(208, 40, 58,0.04) 100%) !important;
+  border-color: rgba(208, 40, 58, 0.22) !important;
   box-shadow: 0 4px 24px rgba(0, 0, 0,0.3), 0 1px 4px rgba(0, 0, 0,0.2) !important;
 }
 
@@ -785,8 +785,8 @@
 
 [data-theme="dark"] .es-main .dp-flag-item,
 .dark .es-main .dp-flag-item {
-  background: rgba(178, 51, 43, 0.08) !important;
-  border-color: rgba(178, 51, 43, 0.18) !important;
+  background: rgba(208, 40, 58, 0.08) !important;
+  border-color: rgba(208, 40, 58, 0.18) !important;
 }
 
 [data-theme="dark"] .es-main .dp-flag-title,

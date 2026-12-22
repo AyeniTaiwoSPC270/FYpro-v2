@@ -22,12 +22,12 @@ export interface NotificationIconStyle {
 // (0.35 alpha, same hue) — kept distinct so the glyph reads clearly against
 // its chip instead of blending into it.
 export const NOTIFICATION_ICONS: Record<NotificationType, NotificationIconStyle> = {
-  welcome:               { glyph: 'seedling', bg: 'rgba(31, 63, 168,0.15)',  stroke: '#1F3FA8', fill: 'rgba(31, 63, 168,0.35)' },
-  step_completed:        { glyph: 'flag',      bg: 'rgba(31, 63, 168,0.15)',  stroke: '#1F3FA8', fill: 'rgba(31, 63, 168,0.35)' },
-  payment_confirmed:     { glyph: 'diamond',   bg: 'rgba(44, 106, 75,0.15)',  stroke: '#2C6A4B', fill: 'rgba(44, 106, 75,0.35)' },
-  certificate_unlocked:  { glyph: 'trophy',    bg: 'rgba(143, 95, 10,0.15)', stroke: '#8F5F0A', fill: 'rgba(143, 95, 10,0.35)' },
-  referral_join:         { glyph: 'network',   bg: 'rgba(31, 63, 168,0.15)', stroke: '#1F3FA8', fill: 'rgba(31, 63, 168,0.35)' },
-  referral_credit:       { glyph: 'star',      bg: 'rgba(31, 63, 168,0.15)', stroke: '#1F3FA8', fill: 'rgba(31, 63, 168,0.35)' },
+  welcome:               { glyph: 'seedling', bg: 'rgba(21, 86, 255,0.15)',  stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
+  step_completed:        { glyph: 'flag',      bg: 'rgba(21, 86, 255,0.15)',  stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
+  payment_confirmed:     { glyph: 'diamond',   bg: 'rgba(10, 122, 79,0.15)',  stroke: '#0A7A4F', fill: 'rgba(10, 122, 79,0.35)' },
+  certificate_unlocked:  { glyph: 'trophy',    bg: 'rgba(163, 82, 0,0.15)', stroke: '#A35200', fill: 'rgba(163, 82, 0,0.35)' },
+  referral_join:         { glyph: 'network',   bg: 'rgba(21, 86, 255,0.15)', stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
+  referral_credit:       { glyph: 'star',      bg: 'rgba(21, 86, 255,0.15)', stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
   announcement:          { glyph: 'megaphone', bg: 'rgba(236, 72, 153,0.15)', stroke: '#EC4899', fill: 'rgba(236, 72, 153,0.35)' },
 }
 

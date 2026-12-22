@@ -131,7 +131,7 @@ export default function Login() {
           action={<Link to="/forgot-password" className="fy-link fy-small">Forgot password?</Link>}
         />
         {authError && <p className="fy-note fy-note--bad" role="alert">{authError}</p>}
-        <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={loading}>{loading ? 'Logging in…' : 'Log in'}</button>
+        <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={loading}>{loading ? 'Logging in…' : 'Log in'}</button>
       </form>
     </AuthLayout>
   )

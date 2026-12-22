@@ -12,10 +12,10 @@ function formatDate(iso) {
 
 function ScorePill({ score }) {
   const s   = Number(score)
-  const col = s >= 8 ? '#2C6A4B' : s >= 7 ? '#1F3FA8' : '#8F5F0A'
+  const col = s >= 8 ? '#0A7A4F' : s >= 7 ? '#1556FF' : '#A35200'
   return (
     <span style={{
-      fontFamily:    "'Public Sans', 'Courier New', monospace",
+      fontFamily:    "'Onest', 'Courier New', monospace",
       fontSize:      '0.72rem',
       fontWeight:    700,
       background:    col,
@@ -37,9 +37,9 @@ function CertRow({ cert, onDownload, isDark }) {
       padding: '18px 22px',
       background: isDark
         ? 'linear-gradient(145deg, rgba(255, 255, 255,0.06) 0%, rgba(255, 255, 255,0.025) 100%)'
-        : 'linear-gradient(145deg, #ffffff 0%, #EEF1FA 100%)',
+        : 'linear-gradient(145deg, #ffffff 0%, #EAF0FF 100%)',
       borderRadius: 12,
-      border: isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(27, 30, 36,0.08)',
+      border: isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(10, 20, 51,0.08)',
       boxShadow: isDark ? '0 4px 20px rgba(0, 0, 0,0.35)' : '0 4px 16px rgba(0, 0, 0,0.06)',
       marginBottom: 12, animation: 'card-enter 0.4s ease forwards',
     }}>
@@ -48,25 +48,25 @@ function CertRow({ cert, onDownload, isDark }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
           <ScorePill score={cert.score} />
           <span style={{
-            fontFamily: "'Public Sans', 'Courier New', monospace",
+            fontFamily: "'Onest', 'Courier New', monospace",
             fontSize: '0.68rem', fontWeight: 500,
-            color: isDark ? 'rgba(255, 255, 255,0.3)' : 'rgba(27, 30, 36,0.35)',
+            color: isDark ? 'rgba(255, 255, 255,0.3)' : 'rgba(10, 20, 51,0.35)',
             letterSpacing: '0.3px',
           }}>
             {cert.certificate_number}
           </span>
         </div>
         <p style={{
-          fontFamily: "'Literata', Georgia, serif",
-          fontSize: '0.95rem', color: isDark ? '#FFFFFF' : '#1B1E24',
+          fontFamily: "'Onest', sans-serif",
+          fontSize: '0.95rem', color: isDark ? '#FFFFFF' : '#0A1433',
           lineHeight: 1.4, marginBottom: 4,
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
           {cert.topic_title}
         </p>
         <p style={{
-          fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem',
-          color: isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(27, 30, 36,0.5)', margin: 0,
+          fontFamily: "'Onest', sans-serif", fontSize: '0.75rem',
+          color: isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(10, 20, 51,0.5)', margin: 0,
         }}>
           Issued {formatDate(cert.issued_at)} · {cert.recipient_name}
         </p>
@@ -79,12 +79,12 @@ function CertRow({ cert, onDownload, isDark }) {
           aria-label={`Download certificate ${cert.certificate_number}`}
           style={{
             padding: '9px 16px', borderRadius: 10,
-            background: '#1F3FA8', color: '#FFFFFF', border: 'none',
-            fontFamily: "'Public Sans', sans-serif", fontWeight: 600, fontSize: '0.8rem',
+            background: '#1556FF', color: '#FFFFFF', border: 'none',
+            fontFamily: "'Onest', sans-serif", fontWeight: 600, fontSize: '0.8rem',
             cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.2s ease',
           }}
-          onMouseOver={e => { e.currentTarget.style.background = '#17307F' }}
-          onMouseOut={e => { e.currentTarget.style.background = '#1F3FA8' }}
+          onMouseOver={e => { e.currentTarget.style.background = '#0E41CC' }}
+          onMouseOut={e => { e.currentTarget.style.background = '#1556FF' }}
         >
           ⬇ Download
         </button>
@@ -108,17 +108,17 @@ export default function MyCertificates() {
       .finally(() => setLoading(false))
   }, [])
 
-  const pageBg        = isDark ? '#060E18' : '#F1F2EF'
-  const dotColor      = isDark ? 'rgba(31, 63, 168,0.08)' : 'rgba(31, 63, 168,0.10)'
-  const textPrimary   = isDark ? '#FFFFFF' : '#1B1E24'
-  const textSecondary = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(27, 30, 36,0.6)'
-  const textMuted     = isDark ? 'rgba(255, 255, 255,0.4)' : 'rgba(27, 30, 36,0.45)'
+  const pageBg        = isDark ? '#060E18' : '#F3F6FE'
+  const dotColor      = isDark ? 'rgba(21, 86, 255,0.08)' : 'rgba(21, 86, 255,0.10)'
+  const textPrimary   = isDark ? '#FFFFFF' : '#0A1433'
+  const textSecondary = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(10, 20, 51,0.6)'
+  const textMuted     = isDark ? 'rgba(255, 255, 255,0.4)' : 'rgba(10, 20, 51,0.45)'
   const emptyBg       = isDark
     ? 'linear-gradient(145deg, rgba(255, 255, 255,0.05) 0%, rgba(255, 255, 255,0.02) 100%)'
-    : 'linear-gradient(145deg, #ffffff 0%, #EEF1FA 100%)'
-  const emptyBorder   = isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(27, 30, 36,0.08)'
-  const emptyMuted    = isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(27, 30, 36,0.5)'
-  const countText     = isDark ? 'rgba(255, 255, 255,0.35)' : 'rgba(27, 30, 36,0.4)'
+    : 'linear-gradient(145deg, #ffffff 0%, #EAF0FF 100%)'
+  const emptyBorder   = isDark ? '1px solid rgba(255, 255, 255,0.08)' : '1px solid rgba(10, 20, 51,0.08)'
+  const emptyMuted    = isDark ? 'rgba(255, 255, 255,0.45)' : 'rgba(10, 20, 51,0.5)'
+  const countText     = isDark ? 'rgba(255, 255, 255,0.35)' : 'rgba(10, 20, 51,0.4)'
 
   return (
     <div style={{
@@ -137,7 +137,7 @@ export default function MyCertificates() {
             display:        'inline-flex',
             alignItems:     'center',
             gap:            6,
-            fontFamily:     "'Public Sans', sans-serif",
+            fontFamily:     "'Onest', sans-serif",
             fontSize:       '0.82rem',
             color:          textMuted,
             textDecoration: 'none',
@@ -150,7 +150,7 @@ export default function MyCertificates() {
         {/* Page header */}
         <div style={{ marginBottom: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
           <h1 style={{
-            fontFamily:   "'Literata', Georgia, serif",
+            fontFamily:   "'Onest', sans-serif",
             fontSize:     '2rem',
             fontWeight:   600,
             color:        textPrimary,
@@ -160,7 +160,7 @@ export default function MyCertificates() {
             My Certificates
           </h1>
           <p style={{
-            fontFamily: "'Public Sans', sans-serif",
+            fontFamily: "'Onest', sans-serif",
             fontSize:   '0.875rem',
             color:      textSecondary,
             lineHeight: 1.6,
@@ -179,14 +179,14 @@ export default function MyCertificates() {
             gap:           12,
             padding:       48,
             color:         textMuted,
-            fontFamily:    "'Public Sans', sans-serif",
+            fontFamily:    "'Onest', sans-serif",
             fontSize:      '0.875rem',
           }}>
             <div style={{
               width:       28,
               height:      28,
-              border:      '2px solid rgba(31, 63, 168,0.3)',
-              borderTop:   '2px solid #1F3FA8',
+              border:      '2px solid rgba(21, 86, 255,0.3)',
+              borderTop:   '2px solid #1556FF',
               borderRadius: '50%',
               animation:   'spin 1s linear infinite',
             }} />
@@ -197,14 +197,14 @@ export default function MyCertificates() {
         {/* Fetch error */}
         {!loading && fetchError && (
           <div style={{
-            background:   '#FAEFEE',
-            border:       '1px solid rgba(178, 51, 43,0.3)',
-            borderLeft:   '4px solid #B2332B',
+            background:   '#FFEDEF',
+            border:       '1px solid rgba(208, 40, 58,0.3)',
+            borderLeft:   '4px solid #D0283A',
             borderRadius: 12,
             padding:      '16px 20px',
-            fontFamily:   "'Public Sans', sans-serif",
+            fontFamily:   "'Onest', sans-serif",
             fontSize:     '0.875rem',
-            color:        '#8C241E',
+            color:        '#A01C2B',
           }}>
             {fetchError}
           </div>
@@ -222,7 +222,7 @@ export default function MyCertificates() {
           }}>
             <p style={{ fontSize: '2.5rem', marginBottom: 16 }}>🎓</p>
             <p style={{
-              fontFamily:   "'Literata', Georgia, serif",
+              fontFamily:   "'Onest', sans-serif",
               fontSize:     '1.25rem',
               color:        textPrimary,
               marginBottom: 8,
@@ -230,7 +230,7 @@ export default function MyCertificates() {
               No certificates yet
             </p>
             <p style={{
-              fontFamily: "'Public Sans', sans-serif",
+              fontFamily: "'Onest', sans-serif",
               fontSize:   '0.875rem',
               color:      emptyMuted,
               lineHeight: 1.6,
@@ -246,7 +246,7 @@ export default function MyCertificates() {
         {!loading && !fetchError && certs.length > 0 && (
           <>
             <p style={{
-              fontFamily:   "'Public Sans', 'Courier New', monospace",
+              fontFamily:   "'Onest', 'Courier New', monospace",
               fontSize:     '0.7rem',
               color:        countText,
               letterSpacing: '0.6px',

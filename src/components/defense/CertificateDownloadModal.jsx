@@ -12,15 +12,15 @@ const STYLES = [
     desc:  'Clean white, blue bars',
     preview: (
       <div style={{ background: '#fff', borderRadius: 4, overflow: 'hidden', height: 52, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ background: '#1F3FA8', height: 5 }} />
+        <div style={{ background: '#1556FF', height: 5 }} />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '4px 6px' }}>
-          <div style={{ background: '#EDF4EF', borderLeft: '2px solid #2C6A4B', width: '100%', padding: '2px 4px' }}>
-            <div style={{ fontSize: 5, color: '#2C6A4B', fontWeight: 700, letterSpacing: 1 }}>CERTIFIED</div>
+          <div style={{ background: '#E3F7EE', borderLeft: '2px solid #0A7A4F', width: '100%', padding: '2px 4px' }}>
+            <div style={{ fontSize: 5, color: '#0A7A4F', fontWeight: 700, letterSpacing: 1 }}>CERTIFIED</div>
           </div>
-          <div style={{ width: 28, height: 2, background: '#1F3FA8', borderRadius: 2 }} />
+          <div style={{ width: 28, height: 2, background: '#1556FF', borderRadius: 2 }} />
           <div style={{ width: 22, height: 1.5, background: '#E5E7EB', borderRadius: 1 }} />
         </div>
-        <div style={{ background: '#1F3FA8', height: 5 }} />
+        <div style={{ background: '#1556FF', height: 5 }} />
       </div>
     ),
   },
@@ -29,7 +29,7 @@ const STYLES = [
     label: 'Academic Prestige',
     desc:  'Ivory, gold border',
     preview: (
-      <div style={{ background: '#F8F2E3', border: '1.5px solid #C9A84C', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, position: 'relative', padding: 6 }}>
+      <div style={{ background: '#FFF2DD', border: '1.5px solid #C9A84C', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, position: 'relative', padding: 6 }}>
         <div style={{ position: 'absolute', top: 3, left: 3, width: 8, height: 8, borderTop: '1.5px solid #C9A84C', borderLeft: '1.5px solid #C9A84C' }} />
         <div style={{ position: 'absolute', top: 3, right: 3, width: 8, height: 8, borderTop: '1.5px solid #C9A84C', borderRight: '1.5px solid #C9A84C' }} />
         <div style={{ position: 'absolute', bottom: 3, left: 3, width: 8, height: 8, borderBottom: '1.5px solid #C9A84C', borderLeft: '1.5px solid #C9A84C' }} />
@@ -47,13 +47,13 @@ const STYLES = [
     label: 'Dark Premium',
     desc:  'Navy, blue glow',
     preview: (
-      <div style={{ background: 'linear-gradient(145deg,#1B1E24,#060E18)', border: '1px solid rgba(31, 63, 168,0.3)', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: 6, position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, background: '#1F3FA8' }} />
+      <div style={{ background: 'linear-gradient(145deg,#0A1433,#060E18)', border: '1px solid rgba(21, 86, 255,0.3)', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: 6, position: 'relative', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, background: '#1556FF' }} />
         <div style={{ fontSize: 7, color: '#fff', letterSpacing: 2, fontFamily: 'Georgia,serif' }}>FYPro</div>
-        <div style={{ width: 22, height: 1.5, background: 'rgba(31, 63, 168,0.8)' }} />
+        <div style={{ width: 22, height: 1.5, background: 'rgba(21, 86, 255,0.8)' }} />
         <div style={{ width: 28, height: 1, background: 'rgba(255, 255, 255,0.3)', borderRadius: 1 }} />
         <div style={{ width: 22, height: 1, background: 'rgba(255, 255, 255,0.15)', borderRadius: 1 }} />
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2.5, background: '#1F3FA8' }} />
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2.5, background: '#1556FF' }} />
       </div>
     ),
   },
@@ -114,10 +114,10 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
 
   const bg      = 'var(--bg-card)'
   const overlay = 'rgba(0, 0, 0,0.6)'
-  const border  = isDark ? 'rgba(255, 255, 255,0.1)' : 'rgba(27, 30, 36,0.12)'
-  const text1   = isDark ? '#FFFFFF'               : '#1B1E24'
-  const text2   = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(27, 30, 36,0.55)'
-  const label   = isDark ? 'rgba(255, 255, 255,0.35)' : 'rgba(27, 30, 36,0.4)'
+  const border  = isDark ? 'rgba(255, 255, 255,0.1)' : 'rgba(10, 20, 51,0.12)'
+  const text1   = isDark ? '#FFFFFF'               : '#0A1433'
+  const text2   = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(10, 20, 51,0.55)'
+  const label   = isDark ? 'rgba(255, 255, 255,0.35)' : 'rgba(10, 20, 51,0.4)'
 
   return createPortal(
     <div
@@ -137,10 +137,10 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 }}>
           <div>
-            <p style={{ fontFamily: "'Literata', Georgia, serif", fontSize: '1.1rem', color: text1, margin: 0, marginBottom: 4 }}>
+            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '1.1rem', color: text1, margin: 0, marginBottom: 4 }}>
               Download Certificate
             </p>
-            <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.72rem', color: text2, margin: 0 }}>
+            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.72rem', color: text2, margin: 0 }}>
               Choose your style and format
             </p>
           </div>
@@ -148,7 +148,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
             onClick={onClose}
             style={{
               width: 28, height: 28, borderRadius: '50%',
-              background: isDark ? 'rgba(255, 255, 255,0.06)' : 'rgba(27, 30, 36,0.06)',
+              background: isDark ? 'rgba(255, 255, 255,0.06)' : 'rgba(10, 20, 51,0.06)',
               border: 'none', color: text2, fontSize: 14, cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}
@@ -159,7 +159,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
         </div>
 
         {/* Style picker */}
-        <p style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.65rem', color: label, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+        <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.65rem', color: label, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 10 }}>
           Style
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 20 }}>
@@ -170,22 +170,22 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
                 key={s.id}
                 onClick={() => setStyle(s.id)}
                 style={{
-                  border:       active ? '2px solid #1F3FA8' : `1.5px solid ${border}`,
+                  border:       active ? '2px solid #1556FF' : `1.5px solid ${border}`,
                   borderRadius: 10, padding: '10px 6px', textAlign: 'center',
-                  background:   active ? (isDark ? 'rgba(31, 63, 168,0.1)' : '#EEF1FA') : 'transparent',
+                  background:   active ? (isDark ? 'rgba(21, 86, 255,0.1)' : '#EAF0FF') : 'transparent',
                   cursor: 'pointer', position: 'relative', transition: 'all 0.15s ease',
                 }}
               >
                 {active && (
                   <div style={{
                     position: 'absolute', top: -6, right: -6,
-                    width: 14, height: 14, background: '#1F3FA8', borderRadius: '50%',
+                    width: 14, height: 14, background: '#1556FF', borderRadius: '50%',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 8, color: '#fff',
                   }}>✓</div>
                 )}
                 <div style={{ marginBottom: 6 }}>{s.preview}</div>
-                <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.6rem', color: active ? '#1F3FA8' : text2, margin: 0, lineHeight: 1.3, fontWeight: active ? 600 : 400 }}>
+                <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.6rem', color: active ? '#1556FF' : text2, margin: 0, lineHeight: 1.3, fontWeight: active ? 600 : 400 }}>
                   {s.label}
                 </p>
               </button>
@@ -194,7 +194,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
         </div>
 
         {/* Orientation toggle */}
-        <p style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.65rem', color: label, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 10 }}>
+        <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.65rem', color: label, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 10 }}>
           Orientation
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 22 }}>
@@ -206,9 +206,9 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
                 key={o.id}
                 onClick={() => setOrientation(o.id)}
                 style={{
-                  border:       active ? '2px solid #1F3FA8' : `1.5px solid ${border}`,
+                  border:       active ? '2px solid #1556FF' : `1.5px solid ${border}`,
                   borderRadius: 10, padding: '12px', cursor: 'pointer',
-                  background:   active ? (isDark ? 'rgba(31, 63, 168,0.1)' : '#EEF1FA') : 'transparent',
+                  background:   active ? (isDark ? 'rgba(21, 86, 255,0.1)' : '#EAF0FF') : 'transparent',
                   display: 'flex', alignItems: 'center', gap: 10,
                   transition: 'all 0.15s ease',
                 }}
@@ -217,19 +217,19 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
                 <div style={{
                   width:        isPortrait ? 16 : 22,
                   height:       isPortrait ? 22 : 16,
-                  background:   active ? 'rgba(31, 63, 168,0.15)' : (isDark ? 'rgba(255, 255, 255,0.08)' : 'rgba(27, 30, 36,0.06)'),
-                  border:       active ? '1.5px solid rgba(31, 63, 168,0.5)' : `1.5px solid ${border}`,
+                  background:   active ? 'rgba(21, 86, 255,0.15)' : (isDark ? 'rgba(255, 255, 255,0.08)' : 'rgba(10, 20, 51,0.06)'),
+                  border:       active ? '1.5px solid rgba(21, 86, 255,0.5)' : `1.5px solid ${border}`,
                   borderRadius: 2, flexShrink: 0,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: 2,
                 }}>
-                  <div style={{ width: '80%', height: 1.5, background: active ? '#1F3FA8' : (isDark ? 'rgba(255, 255, 255,0.3)' : 'rgba(27, 30, 36,0.3)'), borderRadius: 1 }} />
-                  <div style={{ width: '70%', height: 1, background: active ? 'rgba(31, 63, 168,0.5)' : (isDark ? 'rgba(255, 255, 255,0.2)' : 'rgba(27, 30, 36,0.2)'), borderRadius: 1 }} />
+                  <div style={{ width: '80%', height: 1.5, background: active ? '#1556FF' : (isDark ? 'rgba(255, 255, 255,0.3)' : 'rgba(10, 20, 51,0.3)'), borderRadius: 1 }} />
+                  <div style={{ width: '70%', height: 1, background: active ? 'rgba(21, 86, 255,0.5)' : (isDark ? 'rgba(255, 255, 255,0.2)' : 'rgba(10, 20, 51,0.2)'), borderRadius: 1 }} />
                 </div>
                 <div style={{ textAlign: 'left' }}>
-                  <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem', color: active ? '#1F3FA8' : text1, margin: 0, fontWeight: active ? 600 : 400 }}>
+                  <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.75rem', color: active ? '#1556FF' : text1, margin: 0, fontWeight: active ? 600 : 400 }}>
                     {o.label}
                   </p>
-                  <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.62rem', color: text2, margin: 0 }}>
+                  <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.62rem', color: text2, margin: 0 }}>
                     {o.sub}
                   </p>
                 </div>
@@ -240,16 +240,16 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
 
         {/* Errors */}
         {error === 'NAME_REQUIRED' && (
-          <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem', color: '#B2332B', marginBottom: 10 }}>
+          <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.75rem', color: '#D0283A', marginBottom: 10 }}>
             Please set your full name in your{' '}
-            <a href="/profile" style={{ color: '#1F3FA8', textDecoration: 'underline' }}>profile</a>{' '}
+            <a href="/profile" style={{ color: '#1556FF', textDecoration: 'underline' }}>profile</a>{' '}
             before downloading.
           </p>
         )}
         {error && error !== 'NAME_REQUIRED' && (
-          <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem', color: '#B2332B', marginBottom: 10 }}>
+          <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.75rem', color: '#D0283A', marginBottom: 10 }}>
             Download failed. Please try again or{' '}
-            <a href="https://wa.me/2348029061967" target="_blank" rel="noopener noreferrer" style={{ color: '#2C6A4B', textDecoration: 'underline' }}>contact us on WhatsApp</a>.
+            <a href="https://wa.me/2348029061967" target="_blank" rel="noopener noreferrer" style={{ color: '#0A7A4F', textDecoration: 'underline' }}>contact us on WhatsApp</a>.
           </p>
         )}
 
@@ -259,13 +259,13 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
           disabled={loading}
           style={{
             width: '100%', padding: '13px', borderRadius: 10,
-            background: loading ? 'rgba(44, 106, 75,0.5)' : '#2C6A4B',
+            background: loading ? 'rgba(10, 122, 79,0.5)' : '#0A7A4F',
             color: '#FFFFFF', border: 'none',
-            fontFamily: "'Public Sans', sans-serif", fontWeight: 600, fontSize: '0.875rem',
+            fontFamily: "'Onest', sans-serif", fontWeight: 600, fontSize: '0.875rem',
             cursor: loading ? 'not-allowed' : 'pointer',
             transition: 'all 0.2s ease', marginBottom: 10,
           }}
-          onMouseEnter={e => { if (!loading) e.currentTarget.style.boxShadow = '0 0 20px rgba(44, 106, 75,0.35)' }}
+          onMouseEnter={e => { if (!loading) e.currentTarget.style.boxShadow = '0 0 20px rgba(10, 122, 79,0.35)' }}
           onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}
         >
           {loading ? 'Generating your certificate…' : '⬇ Download PDF'}
@@ -275,7 +275,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
         <div style={{ textAlign: 'center' }}>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem', color: text2 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Onest', sans-serif", fontSize: '0.75rem', color: text2 }}
           >
             Cancel
           </button>

@@ -188,7 +188,7 @@ export default function AuthConfirm() {
       title="That link did not work" intro={errorMsg}
       below={<>Need a new link? <Link to="/signup" className="fy-link">Sign up again</Link></>}
     >
-      <Link to="/login" className="fy-btn fy-btn--pen fy-btn--wide">Back to log in</Link>
+      <Link to="/login" className="fy-btn fy-btn--blue fy-btn--wide">Back to log in</Link>
     </AuthLayout>
   )
 }

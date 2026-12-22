@@ -237,7 +237,7 @@ export default function Dashboard() {
         {!projectsLoading && !projectStateLoading && projects.length > 0 && !state.stepsCompleted[0] && (
           <div
             className="flex-shrink-0 flex items-center flex-wrap justify-between gap-2 px-4 md:px-8"
-            style={{ background: 'rgba(143, 95, 10,0.06)', borderBottom: '1px solid rgba(143, 95, 10,0.18)', paddingTop: 10, paddingBottom: 10 }}
+            style={{ background: 'rgba(163, 82, 0,0.06)', borderBottom: '1px solid rgba(163, 82, 0,0.18)', paddingTop: 10, paddingBottom: 10 }}
           >
             <p className="font-sans" style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: 0 }}>
               You haven't validated your topic yet. That's the most important first step.
@@ -245,9 +245,9 @@ export default function Dashboard() {
             <button
               onClick={() => { sessionStorage.setItem('intentional_app_entry', 'true'); navigate('/app') }}
               className="font-sans font-semibold cursor-pointer"
-              style={{ background: 'none', border: 'none', color: '#8F5F0A', fontSize: '0.82rem', whiteSpace: 'nowrap', padding: '6px 0', transition: 'color 0.15s ease' }}
-              onMouseEnter={e => { e.currentTarget.style.color = '#8F5F0A' }}
-              onMouseLeave={e => { e.currentTarget.style.color = '#8F5F0A' }}
+              style={{ background: 'none', border: 'none', color: '#A35200', fontSize: '0.82rem', whiteSpace: 'nowrap', padding: '6px 0', transition: 'color 0.15s ease' }}
+              onMouseEnter={e => { e.currentTarget.style.color = '#A35200' }}
+              onMouseLeave={e => { e.currentTarget.style.color = '#A35200' }}
             >
               Validate my topic →
             </button>
@@ -266,9 +266,9 @@ export default function Dashboard() {
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                style={{ background: 'rgba(178, 51, 43,0.08)', border: '1px solid rgba(178, 51, 43,0.25)', borderRadius: 16, padding: '32px 40px', textAlign: 'center', maxWidth: 440 }}
+                style={{ background: 'rgba(208, 40, 58,0.08)', border: '1px solid rgba(208, 40, 58,0.25)', borderRadius: 16, padding: '32px 40px', textAlign: 'center', maxWidth: 440 }}
               >
-                <p className="font-sans font-semibold" style={{ color: 'var(--color-red, #B2332B)', fontSize: '1rem', margin: '0 0 8px' }}>Failed to load projects</p>
+                <p className="font-sans font-semibold" style={{ color: 'var(--color-red, #D0283A)', fontSize: '1rem', margin: '0 0 8px' }}>Failed to load projects</p>
                 <p className="font-sans" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', margin: '0 0 20px' }}>{projectsError}</p>
                 <button
                   onClick={() => {
@@ -280,7 +280,7 @@ export default function Dashboard() {
                   }}
                   disabled={projectsLoading}
                   className="font-sans font-semibold text-white rounded-xl px-5 py-2.5 cursor-pointer border-0 flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ background: '#B2332B', fontSize: '0.875rem' }}
+                  style={{ background: '#D0283A', fontSize: '0.875rem' }}
                 >
                   {projectsLoading ? <><Spinner size={13} /> Retrying…</> : 'Try Again'}
                 </button>
@@ -295,7 +295,7 @@ export default function Dashboard() {
                 style={{ background: 'linear-gradient(145deg, var(--bg-card) 0%, var(--bg-input) 100%)', border: '1px solid var(--border-color)', borderRadius: 20, padding: 'clamp(28px, 6vw, 56px) clamp(20px, 5vw, 48px) clamp(24px, 5vw, 48px)', width: '100%', maxWidth: 480, textAlign: 'center', boxShadow: '0 8px 48px rgba(0, 0, 0,0.18)' }}
               >
                 <motion.div animate={{ y: [0, -9, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} className="flex justify-center mb-7">
-                  <ShieldIcon size={64} color="#1F3FA8" />
+                  <ShieldIcon size={64} color="#1556FF" />
                 </motion.div>
                 <h1 className="font-serif text-white mb-3" style={{ fontSize: 'clamp(1.4rem, 5vw, 1.85rem)', lineHeight: 1.2 }}>
                   Let's start your FYP journey
@@ -304,7 +304,7 @@ export default function Dashboard() {
                   Most students spend weeks on a topic their supervisor rejects. FYPro helps you validate yours in 2 minutes.
                 </p>
                 <motion.button
-                  whileHover={{ y: -2, boxShadow: '0 0 28px rgba(44, 106, 75,0.45)' }}
+                  whileHover={{ y: -2, boxShadow: '0 0 28px rgba(10, 122, 79,0.45)' }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => { sessionStorage.setItem('intentional_app_entry', 'true'); navigate('/app') }}
                   className="inline-flex items-center gap-2 px-8 py-4 bg-green-600 hover:bg-green-500 text-white border-0 rounded-xl font-sans font-semibold cursor-pointer transition-all duration-200"
@@ -317,14 +317,14 @@ export default function Dashboard() {
           ) : projectParam ? (
             selectingProject ? (
               <div className="flex items-center justify-center min-h-dvh-offset">
-                <div style={{ width: 32, height: 32, border: '3px solid var(--border-color)', borderTopColor: '#1F3FA8', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
+                <div style={{ width: 32, height: 32, border: '3px solid var(--border-color)', borderTopColor: '#1556FF', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
                 <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
               </div>
             ) : (
               <>
                 <button
                   onClick={() => navigate('/dashboard')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontFamily: "'Public Sans', sans-serif", fontSize: '0.8rem', fontWeight: 500, padding: '0 0 20px', transition: 'color 0.15s ease' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontFamily: "'Onest', sans-serif", fontSize: '0.8rem', fontWeight: 500, padding: '0 0 20px', transition: 'color 0.15s ease' }}
                   onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
                 >

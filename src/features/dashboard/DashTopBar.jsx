@@ -116,9 +116,9 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
                 className="absolute font-bold text-white rounded-full"
                 style={{
                   width: '16px', height: '16px',
-                  background: '#B2332B',
+                  background: '#D0283A',
                   fontSize: '0.55rem',
-                  fontFamily: "'Public Sans', monospace",
+                  fontFamily: "'Onest', sans-serif",
                   top: '-4px', right: '-4px',
                   border: '2px solid var(--bg-sidebar)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -175,11 +175,11 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
             onClick={() => setAvatarOpen((v) => !v)}
             className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-bold cursor-pointer overflow-hidden"
             style={{
-              background: 'linear-gradient(135deg, #1F3FA8 0%, #1F3FA8 100%)',
-              border: '2px solid rgba(31, 63, 168,0.35)',
+              background: 'linear-gradient(135deg, #1556FF 0%, #1556FF 100%)',
+              border: '2px solid rgba(21, 86, 255,0.35)',
               color: '#fff',
               fontSize: '0.68rem',
-              fontFamily: "'Literata', Georgia, serif",
+              fontFamily: "'Onest', sans-serif",
             }}
           >
             {STUDENT.avatarUrl && !avatarImgError

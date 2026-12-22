@@ -5,7 +5,7 @@ export default function AuthLayout({ title, intro, wide = false, children, below
   return (
     <div className="fy-page fy-auth">
       <Link to="/" className="fy-auth__logo" aria-label="FYPro home"><FyproLogo /></Link>
-      <main className={`fy-sheet fy-auth__sheet${wide ? ' fy-auth__sheet--wide' : ''}`}>
+      <main className={`fy-card fy-auth__sheet${wide ? ' fy-auth__sheet--wide' : ''}`}>
         {title && <h1 className="fy-h2">{title}</h1>}
         {intro && <p style={{ marginTop: 8, color: 'var(--ink-2)' }}>{intro}</p>}
         <div style={{ marginTop: title ? 24 : 0 }}>{children}</div>

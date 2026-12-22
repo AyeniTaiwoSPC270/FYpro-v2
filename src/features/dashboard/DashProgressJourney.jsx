@@ -11,8 +11,8 @@ function StepRow({ step, isCompleted, isActive, isLocked, isLast, navTarget, onO
         <div
           className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 relative z-10 font-mono text-[0.75rem] font-bold"
           style={{
-            background: isCompleted ? '#2C6A4B' : isActive ? '#1F3FA8' : 'var(--border-color)',
-            border: isActive ? '2px solid rgba(31, 63, 168,0.35)' : isLocked ? '1px solid var(--border-color)' : 'none',
+            background: isCompleted ? '#0A7A4F' : isActive ? '#1556FF' : 'var(--border-color)',
+            border: isActive ? '2px solid rgba(21, 86, 255,0.35)' : isLocked ? '1px solid var(--border-color)' : 'none',
             color: isCompleted || isActive ? '#fff' : 'var(--badge-locked-text)',
           }}
         >
@@ -21,7 +21,7 @@ function StepRow({ step, isCompleted, isActive, isLocked, isLast, navTarget, onO
         {!isLast && (
           <div
             className="w-0.5 flex-1 min-h-6 mt-1 mb-1 rounded-[1px]"
-            style={{ background: isCompleted ? 'linear-gradient(to bottom, #2C6A4B, rgba(44, 106, 75,0.25))' : 'var(--border-subtle)' }}
+            style={{ background: isCompleted ? 'linear-gradient(to bottom, #0A7A4F, rgba(10, 122, 79,0.25))' : 'var(--border-subtle)' }}
           />
         )}
       </div>
@@ -33,11 +33,11 @@ function StepRow({ step, isCompleted, isActive, isLocked, isLast, navTarget, onO
           </span>
           {isLocked && <span className="text-slate-700"><LockIcon size={13} /></span>}
           {isActive ? (
-            <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-blue-400" style={{ background: 'rgba(31, 63, 168,0.12)' }}>
+            <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-blue-400" style={{ background: 'rgba(21, 86, 255,0.12)' }}>
               In Progress
             </span>
           ) : !isLocked ? (
-            <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-green-400" style={{ background: 'rgba(44, 106, 75,0.12)' }}>
+            <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-green-400" style={{ background: 'rgba(10, 122, 79,0.12)' }}>
               Completed
             </span>
           ) : null}
@@ -75,14 +75,14 @@ function CompanionRow({ title, badgeLabel, desc, isLast, onOpen }) {
   return (
     <div className="flex gap-5">
       <div className="flex flex-col items-center w-11 flex-shrink-0">
-        <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 font-mono text-[0.8rem] font-bold" style={{ background: 'rgba(31, 63, 168,0.1)', border: '1.5px solid rgba(31, 63, 168,0.3)', color: '#1F3FA8' }}>⬦</div>
-        {!isLast && <div className="w-0.5 flex-1 min-h-6 mt-1 mb-1 rounded-[1px]" style={{ background: 'rgba(31, 63, 168,0.15)' }} />}
+        <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 font-mono text-[0.8rem] font-bold" style={{ background: 'rgba(21, 86, 255,0.1)', border: '1.5px solid rgba(21, 86, 255,0.3)', color: '#1556FF' }}>⬦</div>
+        {!isLast && <div className="w-0.5 flex-1 min-h-6 mt-1 mb-1 rounded-[1px]" style={{ background: 'rgba(21, 86, 255,0.15)' }} />}
       </div>
       <div className="flex-1 pb-[26px]">
         <div className="flex items-center flex-wrap gap-2.5 mb-[7px] pt-2">
           <span className="font-sans text-[0.92rem] font-semibold text-white">{title}</span>
-          <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full" style={{ background: 'rgba(31, 63, 168,0.12)', color: '#1F3FA8' }}>{badgeLabel}</span>
-          <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-green-400" style={{ background: 'rgba(44, 106, 75,0.12)' }}>Completed</span>
+          <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full" style={{ background: 'rgba(21, 86, 255,0.12)', color: '#1556FF' }}>{badgeLabel}</span>
+          <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full text-green-400" style={{ background: 'rgba(10, 122, 79,0.12)' }}>Completed</span>
         </div>
         <p className="font-sans text-[0.77rem] leading-[1.62] text-slate-500 mb-[14px] max-w-[58ch]">{desc}</p>
         <motion.button
@@ -90,7 +90,7 @@ function CompanionRow({ title, badgeLabel, desc, isLast, onOpen }) {
           whileTap={{ scale: 0.96 }}
           onClick={onOpen}
           className="inline-flex items-center gap-[7px] px-[18px] py-2 rounded-lg font-sans text-[0.76rem] font-semibold cursor-pointer transition-all duration-200 bg-transparent border"
-          style={{ color: '#1F3FA8', borderColor: 'rgba(31, 63, 168,0.35)' }}
+          style={{ color: '#1556FF', borderColor: 'rgba(21, 86, 255,0.35)' }}
         >
           Review <ArrowRightIcon size={12} />
         </motion.button>
@@ -156,7 +156,7 @@ export default memo(function DashProgressJourney({ STEPS, STUDENT, navTarget = '
           {chips.length > 0 && (
             <div
               className="flex items-center gap-2.5 flex-wrap px-4 py-3 rounded-lg mb-5 text-[0.8rem]"
-              style={{ background: 'rgba(44, 106, 75,0.06)', border: '1px solid rgba(44, 106, 75,0.2)' }}
+              style={{ background: 'rgba(10, 122, 79,0.06)', border: '1px solid rgba(10, 122, 79,0.2)' }}
             >
               <span className="font-sans font-semibold text-green-400">{chips.length} step{chips.length === 1 ? '' : 's'} completed.</span>
               {chips.map((label) => (
@@ -216,7 +216,7 @@ export default memo(function DashProgressJourney({ STEPS, STUDENT, navTarget = '
                       <div className="flex items-center gap-2 mb-[14px]">
                         <span
                           className="font-mono text-[0.62rem] font-bold tracking-[0.08em] uppercase px-3 py-[4px] rounded-full"
-                          style={{ background: 'rgba(44, 106, 75,0.12)', color: '#2C6A4B', border: '1px solid rgba(44, 106, 75,0.25)' }}
+                          style={{ background: 'rgba(10, 122, 79,0.12)', color: '#0A7A4F', border: '1px solid rgba(10, 122, 79,0.25)' }}
                         >
                           Grade: {state.uploadedProject.reviewData.grade}
                         </span>

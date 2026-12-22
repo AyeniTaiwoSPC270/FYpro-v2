@@ -110,8 +110,8 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
       <div style={{
         width: 36,
         height: 36,
-        border: '3px solid rgba(31, 63, 168,0.15)',
-        borderTopColor: '#1F3FA8',
+        border: '3px solid rgba(21, 86, 255,0.15)',
+        borderTopColor: '#1556FF',
         borderRadius: '50%',
         animation: 'pr-spin 0.7s linear infinite',
       }} />
@@ -136,7 +136,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'var(--bg-base, #060E18)',
-        fontFamily: "'Public Sans', sans-serif",
+        fontFamily: "'Onest', sans-serif",
         textAlign: 'center',
         padding: '32px',
       }}>

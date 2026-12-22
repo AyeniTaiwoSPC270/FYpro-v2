@@ -31,7 +31,7 @@ const GoogleIcon = () => (
   </svg>
 )
 
-const ShieldIcon = ({ size = 22, color = '#1F3FA8' }) => (
+const ShieldIcon = ({ size = 22, color = '#1556FF' }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={size} height={size} fill={color} aria-hidden="true">
     <path d={SHIELD_D} />
   </svg>
@@ -136,10 +136,10 @@ function ProfileNavbar({ initials, name, avatarUrl }) {
                 className="absolute font-bold rounded-full"
                 style={{
                   width: '16px', height: '16px',
-                  background: '#B2332B',
+                  background: '#D0283A',
                   color: '#fff',
                   fontSize: '0.55rem',
-                  fontFamily: "'Public Sans', monospace",
+                  fontFamily: "'Onest', sans-serif",
                   top: '-4px', right: '-4px',
                   border: '2px solid var(--bg-sidebar)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -179,8 +179,8 @@ function ProfileNavbar({ initials, name, avatarUrl }) {
             <div
               className="w-[34px] h-[34px] rounded-full flex items-center justify-center font-mono text-[0.65rem] font-bold flex-shrink-0 overflow-hidden"
               style={{
-                background: 'linear-gradient(135deg, #1F3FA8 0%, #1F3FA8 100%)',
-                border: '2px solid rgba(31, 63, 168,0.35)',
+                background: 'linear-gradient(135deg, #1556FF 0%, #1556FF 100%)',
+                border: '2px solid rgba(21, 86, 255,0.35)',
                 color: '#fff',
               }}
             >
@@ -221,7 +221,7 @@ function ProfileNavbar({ initials, name, avatarUrl }) {
                     to="/profile"
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 px-4 py-2.5 no-underline transition-colors duration-150"
-                    style={{ background: 'rgba(31, 63, 168,0.1)' }}
+                    style={{ background: 'rgba(21, 86, 255,0.1)' }}
                   >
                     <span className="text-blue-400"><UserIcon /></span>
                     <span className="font-sans text-[0.82rem] text-blue-400 font-medium">Profile</span>
@@ -286,7 +286,7 @@ function ProfileNavbar({ initials, name, avatarUrl }) {
         className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
         style={{
           background:
-            'linear-gradient(to right, transparent 0%, rgba(31, 63, 168,0.18) 20%, rgba(31, 63, 168,0.45) 50%, rgba(31, 63, 168,0.18) 80%, transparent 100%)',
+            'linear-gradient(to right, transparent 0%, rgba(21, 86, 255,0.18) 20%, rgba(21, 86, 255,0.45) 50%, rgba(21, 86, 255,0.18) 80%, transparent 100%)',
         }}
       />
     </header>
@@ -299,7 +299,7 @@ function SectionLabel({ children, danger = false }) {
   return (
     <div
       className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.14em] mb-6"
-      style={{ color: danger ? '#B2332B' : 'var(--text-muted)' }}
+      style={{ color: danger ? '#D0283A' : 'var(--text-muted)' }}
     >
       {children}
     </div>
@@ -331,13 +331,13 @@ function AnimatedInput({ className, style, ...props }) {
   return (
     <input
       className={className}
-      style={{ borderLeftColor: 'rgba(31, 63, 168,0.2)', ...style }}
+      style={{ borderLeftColor: 'rgba(21, 86, 255,0.2)', ...style }}
       onFocus={(e) => {
-        e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.8)'
-        e.target.style.boxShadow = '0 0 0 3px rgba(31, 63, 168,0.12)'
+        e.target.style.borderLeftColor = 'rgba(21, 86, 255,0.8)'
+        e.target.style.boxShadow = '0 0 0 3px rgba(21, 86, 255,0.12)'
       }}
       onBlur={(e) => {
-        e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.2)'
+        e.target.style.borderLeftColor = 'rgba(21, 86, 255,0.2)'
         e.target.style.boxShadow = 'none'
       }}
       {...props}
@@ -349,13 +349,13 @@ function AnimatedSelect({ className, style, children, ...props }) {
   return (
     <select
       className={className}
-      style={{ appearance: 'none', cursor: 'pointer', borderLeftColor: 'rgba(31, 63, 168,0.2)', ...style }}
+      style={{ appearance: 'none', cursor: 'pointer', borderLeftColor: 'rgba(21, 86, 255,0.2)', ...style }}
       onFocus={(e) => {
-        e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.8)'
-        e.target.style.boxShadow = '0 0 0 3px rgba(31, 63, 168,0.12)'
+        e.target.style.borderLeftColor = 'rgba(21, 86, 255,0.8)'
+        e.target.style.boxShadow = '0 0 0 3px rgba(21, 86, 255,0.12)'
       }}
       onBlur={(e) => {
-        e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.2)'
+        e.target.style.borderLeftColor = 'rgba(21, 86, 255,0.2)'
         e.target.style.boxShadow = 'none'
       }}
       {...props}
@@ -700,9 +700,9 @@ export default function Profile() {
               <span
                 className="font-mono text-xs font-semibold px-3 py-1 rounded-full inline-block"
                 style={{
-                  background: 'rgba(31, 63, 168,0.2)',
-                  color: '#1F3FA8',
-                  border: '1px solid rgba(31, 63, 168,0.3)',
+                  background: 'rgba(21, 86, 255,0.2)',
+                  color: '#1556FF',
+                  border: '1px solid rgba(21, 86, 255,0.3)',
                 }}
               >
                 {planLabel}
@@ -712,7 +712,7 @@ export default function Profile() {
                   className="font-mono text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5"
                   style={{
                     background: 'rgba(66, 133, 244,0.08)',
-                    color: '#1F3FA8',
+                    color: '#1556FF',
                     border: '1px solid rgba(66, 133, 244,0.22)',
                   }}
                 >
@@ -823,8 +823,8 @@ export default function Profile() {
                 onClick={!saving ? handleSaveChanges : undefined}
                 disabled={saving}
                 className={`relative overflow-hidden btn-shimmer font-sans font-semibold rounded-xl px-6 py-3 cursor-pointer transition-all duration-200 self-start mt-2 flex items-center gap-2 ${saving ? 'opacity-60 cursor-not-allowed' : ''}`}
-                style={{ background: '#1F3FA8', border: 'none', color: '#fff' }}
-                onMouseEnter={!saving ? e => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(31, 63, 168,0.5)' } : undefined}
+                style={{ background: '#1556FF', border: 'none', color: '#fff' }}
+                onMouseEnter={!saving ? e => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(21, 86, 255,0.5)' } : undefined}
                 onMouseLeave={!saving ? e => { e.currentTarget.style.boxShadow = 'none' } : undefined}
               >
                 {saving ? (
@@ -895,7 +895,7 @@ export default function Profile() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.32, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           className="mt-6 p-5 sm:p-8"
-          style={{ ...cardStyle, borderColor: 'rgba(178, 51, 43,0.2)' }}
+          style={{ ...cardStyle, borderColor: 'rgba(208, 40, 58,0.2)' }}
         >
           <SectionLabel danger>Danger Zone</SectionLabel>
 
@@ -926,14 +926,14 @@ export default function Profile() {
                 <div className="font-sans text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{item.desc}</div>
               </div>
               <motion.button
-                whileHover={!item.loading ? { background: 'rgba(178, 51, 43,0.1)', boxShadow: '0 0 12px rgba(178, 51, 43,0.25)' } : {}}
+                whileHover={!item.loading ? { background: 'rgba(208, 40, 58,0.1)', boxShadow: '0 0 12px rgba(208, 40, 58,0.25)' } : {}}
                 whileTap={!item.loading ? { scale: 0.97 } : {}}
                 onClick={!item.loading ? item.handler : undefined}
                 disabled={item.loading}
                 className={`flex-shrink-0 font-sans text-sm text-red-400 rounded-xl px-4 py-2 cursor-pointer transition-all duration-200 flex items-center gap-2 ${item.loading ? 'opacity-60 cursor-not-allowed' : ''}`}
                 style={{
                   background: 'transparent',
-                  border: '1px solid rgba(178, 51, 43,0.4)',
+                  border: '1px solid rgba(208, 40, 58,0.4)',
                 }}
               >
                 {item.loading ? <><SpinnerIcon />Deleting…</> : item.label}

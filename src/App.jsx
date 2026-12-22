@@ -183,7 +183,7 @@ export default function App() {
         {import.meta.env.VITE_APP_ENV === 'staging' && (
           <div style={{
             position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-            background: '#8F5F0A', color: '#000', textAlign: 'center',
+            background: '#A35200', color: '#000', textAlign: 'center',
             padding: '4px 0', fontSize: '12px', fontWeight: 600,
             fontFamily: 'monospace', letterSpacing: '0.03em',
           }}>

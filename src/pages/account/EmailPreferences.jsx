@@ -20,7 +20,7 @@ function ToggleSwitch({ checked, onChange, disabled = false, ariaLabel }) {
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
       }`}
       style={{
-        background: checked && !disabled ? '#1F3FA8' : 'var(--toggle-track)',
+        background: checked && !disabled ? '#1556FF' : 'var(--toggle-track)',
       }}
     >
       <span
@@ -199,13 +199,13 @@ export default function EmailPreferences() {
             transition={{ delay: 0.08, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
             className="mt-8 p-6 sm:p-8 text-center"
             style={{
-              background:    'rgba(178, 51, 43,0.08)',
+              background:    'rgba(208, 40, 58,0.08)',
               borderRadius:  '1rem',
-              border:        '1px solid rgba(178, 51, 43,0.25)',
+              border:        '1px solid rgba(208, 40, 58,0.25)',
               boxShadow:     'var(--card-shadow)',
             }}
           >
-            <p className="font-sans text-sm font-semibold mb-2" style={{ color: '#B2332B' }}>
+            <p className="font-sans text-sm font-semibold mb-2" style={{ color: '#D0283A' }}>
               Failed to load preferences
             </p>
             <p className="font-sans text-xs mb-5" style={{ color: 'var(--text-muted)' }}>
@@ -214,7 +214,7 @@ export default function EmailPreferences() {
             <button
               onClick={() => { setLoadError(null); setLoading(true); setLoadAttempt(a => a + 1) }}
               className="font-sans font-semibold text-white text-sm rounded-xl px-5 py-2.5 cursor-pointer border-0"
-              style={{ background: '#B2332B' }}
+              style={{ background: '#D0283A' }}
             >
               Retry
             </button>
@@ -272,7 +272,7 @@ export default function EmailPreferences() {
               style={{
                 ...cardStyle,
                 border: isUnsubscribed
-                  ? '1px solid rgba(178, 51, 43,0.3)'
+                  ? '1px solid rgba(208, 40, 58,0.3)'
                   : `1px solid var(--border-color)`,
               }}
             >

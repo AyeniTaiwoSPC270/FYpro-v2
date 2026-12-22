@@ -41,7 +41,7 @@ export default function About() {
           </div>
         </div>
 
-        <a href="/signup" className="fy-btn fy-btn--pen" style={{ marginTop: 40 }}>Start free</a>
+        <a href="/signup" className="fy-btn fy-btn--blue" style={{ marginTop: 40 }}>Start free</a>
       </article>
     </PublicLayout>
   )

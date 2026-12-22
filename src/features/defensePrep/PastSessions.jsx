@@ -163,7 +163,7 @@ export default function PastSessions({ projectId }) {
                   </div>
                 ) : turns.length === 0 ? (
                   <p style={{
-                    fontFamily: "'Public Sans', sans-serif",
+                    fontFamily: "'Onest', sans-serif",
                     fontSize: '0.8rem',
                     color: theme === 'dark' ? 'rgba(255, 255, 255,0.35)' : 'var(--color-text-muted)',
                     margin: 0,

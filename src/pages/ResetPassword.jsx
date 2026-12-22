@@ -95,7 +95,7 @@ export default function ResetPassword() {
   if (phase === 'success') {
     return (
       <AuthLayout title="Password changed" intro="You have been signed out everywhere. Taking you to log in…">
-        <Link to="/login" className="fy-btn fy-btn--pen fy-btn--wide">Log in now</Link>
+        <Link to="/login" className="fy-btn fy-btn--blue fy-btn--wide">Log in now</Link>
       </AuthLayout>
     )
   }
@@ -106,7 +106,7 @@ export default function ResetPassword() {
         title="This link has expired" intro="Reset links work once and last for one hour."
         below={<Link to="/login" className="fy-link">Back to log in</Link>}
       >
-        <Link to="/forgot-password" className="fy-btn fy-btn--pen fy-btn--wide">Send a new link</Link>
+        <Link to="/forgot-password" className="fy-btn fy-btn--blue fy-btn--wide">Send a new link</Link>
       </AuthLayout>
     )
   }
@@ -124,7 +124,7 @@ export default function ResetPassword() {
           value={confirm} onChange={(e) => { setConfirm(e.target.value); setFieldError('') }}
         />
         {fieldError && <p className="fy-note fy-note--bad" role="alert">{fieldError}</p>}
-        <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={updating}>{updating ? 'Saving…' : 'Save new password'}</button>
+        <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={updating}>{updating ? 'Saving…' : 'Save new password'}</button>
       </form>
     </AuthLayout>
   )

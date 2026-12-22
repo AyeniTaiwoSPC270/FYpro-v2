@@ -38,7 +38,7 @@ export default function ForgotPassword() {
             <label htmlFor="reset-email">Email</label>
             <input id="reset-email" className="fy-input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={loading || !email.trim()}>{loading ? 'Sending…' : 'Send reset link'}</button>
+          <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={loading || !email.trim()}>{loading ? 'Sending…' : 'Send reset link'}</button>
         </form>
       )}
     </AuthLayout>

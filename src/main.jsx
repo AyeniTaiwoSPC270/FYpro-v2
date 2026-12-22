@@ -38,7 +38,7 @@ const SentryErrorFallback = () => (
       onClick={() => window.location.reload()}
       style={{
         marginTop: '16px', padding: '10px 24px',
-        backgroundColor: '#1F3FA8', color: 'white',
+        backgroundColor: '#1556FF', color: 'white',
         border: 'none', borderRadius: '8px', cursor: 'pointer'
       }}
     >

@@ -5,6 +5,7 @@ import { UNIVERSITIES, getFaculties, getDepartments } from '../data/universities
 import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
+import { readDraftTopic, clearDraftTopic } from '../lib/draftTopic'
 import AuthLayout from '../components/AuthLayout'
 
 const LEVELS = ['400', '500', 'HND 2']
@@ -48,7 +49,7 @@ export default function SplashOnboarding() {
   const [faculty, setFaculty]       = useState(state.faculty || '')
   const [department, setDepartment] = useState(state.department || '')
   const [level, setLevel]           = useState(state.level || '')
-  const [topic, setTopic]           = useState(state.roughTopic || '')
+  const [topic, setTopic]           = useState(() => state.roughTopic || readDraftTopic())
   const [source, setSource]         = useState('')
   const [submitError, setSubmitError]   = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -89,6 +90,7 @@ export default function SplashOnboarding() {
 
     sessionStorage.setItem('intentional_app_entry', 'true')
     set({ university: university.trim(), ...profile, roughTopic: topic.trim() })
+    clearDraftTopic()
     navigate('/app')
   }
 
@@ -138,7 +140,7 @@ export default function SplashOnboarding() {
           </select>
         </div>
         {submitError && <p className="fy-note fy-note--bad" role="alert">{submitError}</p>}
-        <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={!canSubmit}>{isSubmitting ? 'Saving…' : 'Continue'}</button>
+        <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={!canSubmit}>{isSubmitting ? 'Saving…' : 'Continue'}</button>
       </form>
     </AuthLayout>
   )

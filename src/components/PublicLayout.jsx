@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import FyproLogo from './FyproLogo'
 
 const LINKS = [
-  { label: "What's inside", href: '/#inside' },
+  { label: 'How it works', href: '/#how-it-works' },
   { label: 'Prices',        href: '/pricing' },
   { label: 'About',         href: '/about' },
   { label: 'Contact',       href: '/contact' },
@@ -35,7 +35,7 @@ function PublicHeader() {
             <a key={href} href={href} aria-current={pathname === href ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</a>
           ))}
           <a href="/login">Log in</a>
-          <a href="/signup" className="fy-btn fy-btn--pen fy-btn--small">Start free</a>
+          <a href="/signup" className="fy-btn fy-btn--blue fy-btn--small">Start free</a>
         </nav>
       </div>
     </header>

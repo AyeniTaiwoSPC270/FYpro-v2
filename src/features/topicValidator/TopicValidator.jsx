@@ -261,9 +261,9 @@ export default function TopicValidator() {
 
         {!nudgeLoading && showNudge && !restored && (
           <div style={{
-            background: 'rgba(31, 63, 168,0.06)',
-            border: '1px solid rgba(31, 63, 168,0.2)',
-            borderLeft: '3px solid #1F3FA8',
+            background: 'rgba(21, 86, 255,0.06)',
+            border: '1px solid rgba(21, 86, 255,0.2)',
+            borderLeft: '3px solid #1556FF',
             borderRadius: 10,
             padding: '14px 16px',
             marginBottom: 20,
@@ -273,10 +273,10 @@ export default function TopicValidator() {
             gap: 12,
           }}>
             <div>
-              <p style={{ fontFamily: "'Public Sans', sans-serif", fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', margin: '0 0 4px' }}>
+              <p style={{ fontFamily: "'Onest', sans-serif", fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', margin: '0 0 4px' }}>
                 Welcome to FYPro 👋
               </p>
-              <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
+              <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
                 Start by entering your project topic idea — even if it's rough or vague. We'll analyze it and help you refine it into something your supervisor will approve.
               </p>
             </div>
@@ -285,12 +285,12 @@ export default function TopicValidator() {
               aria-label="Dismiss welcome banner"
               style={{
                 background: 'none', border: 'none', cursor: 'pointer',
-                color: 'rgba(31, 63, 168,0.5)', fontSize: '1.15rem', lineHeight: 1,
+                color: 'rgba(21, 86, 255,0.5)', fontSize: '1.15rem', lineHeight: 1,
                 padding: '2px 4px', flexShrink: 0, fontFamily: 'monospace',
                 transition: 'color 0.15s ease',
               }}
-              onMouseEnter={e => { e.currentTarget.style.color = '#1F3FA8' }}
-              onMouseLeave={e => { e.currentTarget.style.color = 'rgba(31, 63, 168,0.5)' }}
+              onMouseEnter={e => { e.currentTarget.style.color = '#1556FF' }}
+              onMouseLeave={e => { e.currentTarget.style.color = 'rgba(21, 86, 255,0.5)' }}
             >
               ×
             </button>
@@ -315,7 +315,7 @@ export default function TopicValidator() {
           }}
           onAnimationEnd={() => setShaking(false)}
         />
-        <p style={{ color: wordCount >= 500 ? '#B2332B' : wordCount >= 400 ? '#8F5F0A' : 'rgba(27, 30, 36,0.4)', fontSize: '0.75rem', fontFamily: "'Public Sans', monospace", textAlign: 'right', marginTop: '4px', marginBottom: '4px' }}>
+        <p style={{ color: wordCount >= 500 ? '#D0283A' : wordCount >= 400 ? '#A35200' : 'rgba(10, 20, 51,0.4)', fontSize: '0.75rem', fontFamily: "'Onest', sans-serif", textAlign: 'right', marginTop: '4px', marginBottom: '4px' }}>
           {wordCount} / 500 words
         </p>
         <ApiErrorBox error={error} onRetry={handleValidate} />
@@ -337,7 +337,7 @@ export default function TopicValidator() {
         {/* Empty state — shown before first submission */}
         {!data && section === 'input' && (
           <div style={{ textAlign: 'center', padding: '24px 0 8px', color: 'var(--color-text-muted)' }}>
-            <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
+            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
               Enter your research topic above. FYPro will validate its scope, originality, and feasibility for a Nigerian university final year project.
             </p>
           </div>

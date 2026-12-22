@@ -67,9 +67,9 @@ export function DeleteProjectModal({ onCancel, onConfirm, deleting }) {
             onClick={onConfirm}
             disabled={deleting}
             className="flex-1 rounded-xl px-6 py-2 font-sans text-sm font-semibold text-white transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: deleting ? '#8C241E' : '#B2332B', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer' }}
-            onMouseEnter={e => { if (!deleting) e.currentTarget.style.background = '#8C241E' }}
-            onMouseLeave={e => { if (!deleting) e.currentTarget.style.background = '#B2332B' }}
+            style={{ background: deleting ? '#A01C2B' : '#D0283A', border: 'none', cursor: deleting ? 'not-allowed' : 'pointer' }}
+            onMouseEnter={e => { if (!deleting) e.currentTarget.style.background = '#A01C2B' }}
+            onMouseLeave={e => { if (!deleting) e.currentTarget.style.background = '#D0283A' }}
           >
             {deleting ? 'Deleting…' : 'Delete Forever'}
           </button>

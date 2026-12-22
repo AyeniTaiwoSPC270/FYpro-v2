@@ -1,51 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
 import PublicLayout from '../components/PublicLayout'
+import TopicStart from '../components/TopicStart'
 import Faq from '../components/Faq'
 import { PLANS } from '../data/plans'
 
-const CONTENTS = [
-  { title: 'Topic Validator',     plan: 'Free',         text: 'Paste a rough topic. Find out if it is too broad, already overdone, or fine to take to your supervisor.' },
-  { title: 'Chapter Architect',   plan: 'Free',         text: 'A chapter outline with sections and word counts for your topic, plus a map of real papers to read.' },
-  { title: 'Methodology Advisor', plan: 'Free',         text: 'The design that fits your question, and how to defend the choice in Chapter 3.' },
-  { title: 'Project Reviewer',    plan: 'Student Plan', text: 'Upload a chapter or the whole draft. Get the weak points, why they matter and what to change.' },
-  { title: 'Defence Simulator',   plan: '1 free try',   text: 'Three examiners question you about your own project and follow up on weak answers.' },
+const STAGES = [
+  { title: 'You upload the draft',         text: 'One chapter or the whole project, as a PDF, Word or text file.' },
+  { title: 'The weak lines get marked',    text: 'Each comment says what is wrong and why your supervisor will care.' },
+  { title: 'You fix them',                 text: 'You know what to change, so the next version is stronger and still yours.' },
+  { title: 'Then the panel asks about it', text: 'The Defence Simulator turns the same weak spots into questions.' },
 ]
 
 const EXAMINERS = [
-  { name: 'The Methodologist',     line: 'You call this exploratory, but your objectives test a hypothesis. Which is it?' },
-  { name: 'The Subject Expert',    line: 'You used one adoption model. Why does it fit market traders who share a phone?' },
-  { name: 'The External Examiner', line: 'What does a reader know after your project that they did not know before?' },
+  { name: 'The Methodologist',     line: 'How did you arrive at your sample size?' },
+  { name: 'The Subject Expert',    line: 'Which theory explains why traders save this way?' },
+  { name: 'The External Examiner', line: 'What do we know now that we did not know before?' },
 ]
 
 const QUESTIONS = [
   { q: 'How is this different from ChatGPT?',        a: 'You set up your project once: department, topic, chapters and method. Every review and every examiner question then uses it. You also get a fixed path from topic to defence instead of an empty chat box.' },
   { q: 'Will my supervisor have a problem with it?', a: 'Ask your department what it allows. FYPro is there to find weak points and explain them. You are responsible for what you submit, so check everything before you use it.' },
-  { q: 'Which universities does it work for?',       a: 'Any Nigerian university. The setup form lists faculties and departments for the most common ones.' },
+  { q: 'Which universities does it work for?',       a: 'Any Nigerian university. The setup form lists faculties and departments for the most common ones, and you can type yours if it is missing.' },
   { q: 'How do I pay?',                              a: 'By card, bank transfer or USSD through Paystack. You pay once. There is no subscription.' },
   { q: 'Can I use it on my phone?',                  a: 'Yes. Every step works on a phone. Long writing is easier on a laptop.' },
   { q: 'What if my topic changes?',                  a: 'Start a new project for free. The old one stays in your account.' },
 ]
 
-function MarkedUpDraft() {
+const WAVE = [8, 14, 22, 30, 18, 26, 34, 20, 12, 24, 32, 16, 10, 22, 28, 14, 8, 18, 26, 12, 20, 30, 16, 10]
+
+function HeroDraft() {
   return (
-    <figure className="fy-sheet lp-draft">
-      <div className="lp-draft__cap">
-        <span>Example: Chapter 3, first draft</span>
-        <span>3 comments</span>
-      </div>
-      <p className="lp-draft__title">3.2 Sample and sampling technique</p>
-      <div className="lp-draft__row">
-        <p className="lp-draft__text">The population of this study is <u>all traders in Lagos</u> who use mobile banking.</p>
-        <p className="lp-draft__note">How many is that? Cite a figure, or limit it to one market you can count.</p>
-      </div>
-      <div className="lp-draft__row">
-        <p className="lp-draft__text">A sample of <u>50 respondents</u> was selected by convenience sampling because of limited time.</p>
-        <p className="lp-draft__note">Show how you got 50. Your panel will ask for the formula.</p>
-      </div>
-      <div className="lp-draft__row">
-        <p className="lp-draft__text">The findings will be generalised to <u>all traders in Nigeria</u>.</p>
-        <p className="lp-draft__note">A convenience sample cannot support this. Narrow the claim or change the method.</p>
+    <figure className="lp-win" aria-label="Example of a reviewed chapter">
+      <div className="lp-win__top"><b>Chapter One</b><span>Example draft</span><span className="lp-win__count">3 comments</span></div>
+      <div className="lp-win__body">
+        <div className="lp-text">
+          <h2>1.2 Statement of the Problem</h2>
+          <p>Traders in Mushin market handle cash every day, yet <mark className="is-amber">many of them do not save regularly</mark>. Mobile money was expected to change this by making it easier to put small amounts aside.</p>
+          <p>Earlier studies in Lagos looked at how traders adopt mobile money. <mark className="is-green">Few have asked what happens to their savings afterwards.</mark> This study fills that gap by comparing the savings habits of traders who use mobile money with those who do not.</p>
+          <p><mark className="is-blue">The study will use a questionnaire.</mark> It will cover registered traders in the market between January and April.</p>
+        </div>
+        <ul className="lp-notes">
+          <li className="is-amber"><b>Needs a source</b>“Many of them” is a claim. How many? Find a figure and cite it here.</li>
+          <li className="is-green"><b>Strong point</b>This is your research gap. Say it again at the end of Chapter Two.</li>
+          <li className="is-blue"><b>Your panel will ask</b>Why a questionnaire and not interviews? Add one sentence now.</li>
+        </ul>
       </div>
     </figure>
+  )
+}
+
+// The page's one big scroll moment: a weak paragraph is marked, fixed and then
+// questioned. The section is taller than the screen and the stage sticks, so
+// scrolling moves through the four states. All the text is in the page either way.
+function DraftStory() {
+  const ref = useRef(null)
+  const [stage, setStage] = useState(0)
+
+  useEffect(() => {
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const box = ref.current?.getBoundingClientRect()
+      if (!box) return
+      const travel = box.height - window.innerHeight
+      const progress = travel > 0 ? Math.min(1, Math.max(0, -box.top / travel)) : 0
+      setStage(Math.min(STAGES.length - 1, Math.floor(progress * STAGES.length)))
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(measure) }
+    measure()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  return (
+    <section className="lp-story" id="how-it-works" ref={ref}>
+      <div className="lp-story__pin">
+        <div className="fy-wrap lp-story__grid">
+          <div>
+            <h2 className="fy-h2">What happens to one weak paragraph</h2>
+            <ol className="lp-story__steps">
+              {STAGES.map(({ title, text }, i) => (
+                <li key={title} className={i === stage ? 'is-on' : i < stage ? 'is-past' : ''}>
+                  <b>{title}</b><p>{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className={`lp-stage at-${stage}`}>
+            <div className="lp-stage__sheet lp-text">
+              <h3>3.2 Sample</h3>
+              <div className="lp-stage__texts">
+                <p className="lp-stage__before">The study will survey <mark className="is-amber">some traders</mark> in Mushin market. <mark className="is-red">50 questionnaires</mark> will be shared because of limited time.</p>
+                <p className="lp-stage__after">The study will survey <ins>registered traders</ins> in Mushin market. <ins>The sample size was worked out from the market association’s register</ins>, and respondents were chosen from every section of the market.</p>
+              </div>
+            </div>
+            <div className="lp-stage__chip lp-stage__chip--file">
+              <svg width="28" height="34" viewBox="0 0 28 34" aria-hidden="true"><path d="M4 0h14l10 10v20a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="var(--mark-blue)" /><path d="M18 0l10 10H20a2 2 0 0 1-2-2z" fill="var(--blue)" /></svg>
+              <span>chapter-three.docx<small>Uploaded, being read now</small></span>
+            </div>
+            <div className="lp-stage__chip lp-stage__chip--done">
+              <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--green)" /><path d="M9 16.5l5 5 9-10" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span>Both comments fixed<small>Upload it again to check</small></span>
+            </div>
+            <ul className="lp-notes lp-stage__notes">
+              <li className="is-amber"><b>Too vague</b>Which traders? Name the group you can count.</li>
+              <li className="is-red"><b>Your panel will stop here</b>Show how you got 50. Limited time is not a reason.</li>
+            </ul>
+            <div className="lp-stage__ask">
+              <small>The Methodologist</small>
+              “You used the association’s register. What about traders who are not on it?”
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -53,74 +126,70 @@ export default function LandingPage() {
   return (
     <PublicLayout>
       <section className="lp-hero">
-        <div className="fy-wrap lp-hero__grid">
-          <div>
-            <h1 className="fy-h1">Get your project marked before your supervisor sees it</h1>
-            <p className="fy-lead" style={{ marginTop: 20 }}>
-              FYPro helps Nigerian final year students choose a topic, plan the chapters, fix the draft and practise the defence.
-            </p>
-            <div className="lp-hero__actions">
-              <a href="/signup" className="fy-btn fy-btn--pen">Start free</a>
-              <a href="#inside" className="fy-btn fy-btn--line">See what's inside</a>
+        <div className="fy-wrap">
+          <div className="lp-hero__head">
+            <div>
+              <h1 className="fy-h1">Write your final year project properly.</h1>
+              <p className="fy-lead">Check your topic, plan each chapter, and get comments on your draft the way a good supervisor would give them.</p>
+            </div>
+            <div className="lp-hero__start">
+              <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Start free</a>
+              <span>No card needed</span>
             </div>
           </div>
-          <MarkedUpDraft />
+          <HeroDraft />
         </div>
       </section>
+
+      <DraftStory />
 
       <section className="lp-section" id="inside">
         <div className="fy-wrap">
-          <div className="lp-section__intro">
-            <h2 className="fy-h2">Contents</h2>
-            <p>Follow the steps in order, or go straight to the one you need. If your draft is ready, start at 4.</p>
+          <h2 className="fy-h2 lp-section__title">Everything between “I need a topic” and “any questions?”</h2>
+          <div className="lp-tiles">
+            <div className="lp-tile">
+              <h3>Know if your topic will work</h3>
+              <p>Find out if it is too broad, overdone or hard to collect data for, before you submit it.</p>
+              <div className="lp-topic">
+                <div><small>You typed</small>Social media and small businesses</div>
+                <div className="is-better"><small>Narrower, and you can measure it</small>Effect of Instagram marketing on the sales of fashion shops in Yaba</div>
+              </div>
+            </div>
+            <div className="lp-tile">
+              <h3>A plan for every chapter</h3>
+              <p>An outline made for your topic, the method that fits it, and a map of real papers to read.</p>
+              <ol className="lp-outline">
+                {['Introduction', 'Literature Review', 'Methodology', 'Results', 'Conclusion'].map((name, i) => <li key={name} style={{ '--w': `${[62, 100, 74, 82, 46][i]}%` }}><span>{name}</span></li>)}
+              </ol>
+            </div>
+            <div className="lp-tile lp-tile--navy">
+              <div>
+                <h3>Practise the defence until it feels normal</h3>
+                <p>Three examiners who know your topic and method take turns to question you, and follow up when an answer is weak. Score 7 out of 10 and you get a certificate.</p>
+                <a href="/signup" className="fy-btn fy-btn--white">Try one free</a>
+              </div>
+              <div>
+                <ul className="lp-panel">
+                  {EXAMINERS.map(({ name, line }) => <li key={name}><small>{name}</small>“{line}”</li>)}
+                </ul>
+                <div className="lp-wave" aria-hidden="true">{WAVE.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
+              </div>
+            </div>
           </div>
-          <ol className="fy-toc fy-sheet lp-contents">
-            {CONTENTS.map(({ title, plan, text }, i) => (
-              <li key={title}>
-                <div className="fy-toc__row">
-                  <span className="lp-contents__num">{i + 1}</span>
-                  <h3 className="fy-h3">{title}</h3>
-                  <span className="fy-toc__leader" aria-hidden="true" />
-                  <span className="lp-contents__plan">{plan}</span>
-                </div>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
         </div>
       </section>
 
-      <section className="lp-section">
-        <div className="fy-wrap lp-panel">
-          <div>
-            <h2 className="fy-h2">Hear the hard questions at home first</h2>
-            <p className="fy-lead" style={{ marginTop: 14 }}>
-              The Defence Simulator reads your topic and method, then three examiners take turns. You get a score, the gaps they found, and a certificate if you reach 7 out of 10.
-            </p>
-            <a href="/signup" className="fy-btn fy-btn--line" style={{ marginTop: 24 }}>Try one session free</a>
-          </div>
-          <dl>
-            {EXAMINERS.map(({ name, line }) => (
-              <div key={name}><dt>{name}</dt><dd>“{line}”</dd></div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <section className="lp-section" id="pricing">
+      <section className="lp-section lp-section--tint" id="pricing">
         <div className="fy-wrap">
-          <div className="lp-section__intro">
-            <h2 className="fy-h2">Pay once, when you need more</h2>
-            <p>Start free. Upgrade for reviews of your draft or full defence practice.</p>
-          </div>
+          <h2 className="fy-h2 lp-section__title">Pay once, only when you need more</h2>
           <div className="lp-plans">
             {PLANS.map(plan => (
-              <div key={plan.id} className="lp-plan">
+              <div key={plan.id} className={`lp-plan${plan.id === 'student_pack' ? ' lp-plan--main' : ''}`}>
                 <h3 className="fy-h3">{plan.name}</h3>
                 <p className="lp-plan__price">{plan.price}</p>
-                <p className="fy-small fy-muted">{plan.note}</p>
+                <p className="lp-plan__note">{plan.note}</p>
                 <ul>{plan.includes.map(line => <li key={line}>{line}</li>)}</ul>
-                <a href={plan.id === 'free' ? '/signup' : '/pricing'} className={`fy-btn ${plan.id === 'free' ? 'fy-btn--pen' : 'fy-btn--line'}`}>
+                <a href={plan.id === 'free' ? '/signup' : '/pricing'} className={`fy-btn ${plan.id === 'student_pack' ? 'fy-btn--white' : 'fy-btn--line'}`}>
                   {plan.id === 'free' ? 'Start free' : `See the ${plan.name}`}
                 </a>
               </div>
@@ -130,17 +199,16 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-section" id="faq">
-        <div className="fy-wrap fy-wrap--text" style={{ maxWidth: 820 }}>
-          <h2 className="fy-h2" style={{ marginBottom: 28 }}>Questions students ask</h2>
+        <div className="fy-wrap lp-faq">
+          <h2 className="fy-h2">Questions students ask</h2>
           <Faq items={QUESTIONS} />
         </div>
       </section>
 
       <section className="lp-close">
         <div className="fy-wrap">
-          <h2 className="fy-h2">Start with the topic you have now</h2>
-          <p className="fy-lead" style={{ margin: '12px 0 24px' }}>It can be rough. The first check takes about two minutes.</p>
-          <a href="/signup" className="fy-btn fy-btn--pen">Check my topic</a>
+          <h2 className="fy-h1">Start with the topic you have now.</h2>
+          <TopicStart />
         </div>
       </section>
     </PublicLayout>

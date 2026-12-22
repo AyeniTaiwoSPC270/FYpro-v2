@@ -176,7 +176,7 @@ export function AppShellSkeleton() {
           {[0, 1, 2, 3, 4, 5].map(i => (
             <div
               key={i}
-              style={{ width: 10, height: 10, borderRadius: '50%', background: i === 0 ? '#1F3FA8' : undefined }}
+              style={{ width: 10, height: 10, borderRadius: '50%', background: i === 0 ? '#1556FF' : undefined }}
               className={i === 0 ? undefined : 'skeleton-shimmer'}
             />
           ))}

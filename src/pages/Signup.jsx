@@ -129,15 +129,15 @@ export default function Signup() {
         <div>
           <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }} className="fy-small">
             <input
-              type="checkbox" checked={agreed} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--pen)', flexShrink: 0 }}
+              type="checkbox" checked={agreed} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--blue)', flexShrink: 0 }}
               onChange={(e) => { setAgreed(e.target.checked); setConsentError(false) }}
             />
             <span>I agree to the <Link to="/terms" className="fy-link">Terms</Link> and <Link to="/privacy" className="fy-link">Privacy Policy</Link></span>
           </label>
-          {consentError && <p role="alert" className="fy-small" style={{ color: 'var(--red-pen)', marginTop: 6 }}>Tick the box to create an account.</p>}
+          {consentError && <p role="alert" className="fy-small" style={{ color: 'var(--red)', marginTop: 6 }}>Tick the box to create an account.</p>}
         </div>
         {authError && <p className="fy-note fy-note--bad" role="alert">{authError}</p>}
-        <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
+        <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
       </form>
     </AuthLayout>
   )

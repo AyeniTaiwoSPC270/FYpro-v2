@@ -64,7 +64,7 @@ export const SHIELD_D =
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
-export const ShieldIcon = ({ size = 22, color = '#1F3FA8' }) => (
+export const ShieldIcon = ({ size = 22, color = '#1556FF' }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={size} height={size} fill={color} aria-hidden="true">
     <path d={SHIELD_D} />
   </svg>
@@ -200,8 +200,8 @@ export function ProgressRing({ completed, total }) {
         aria-valuemax={total}
         aria-label={`${completed} of ${total} steps completed`}
       >
-        <circle cx="68" cy="68" r={radius} fill="transparent" stroke="rgba(31, 63, 168,0.12)" strokeWidth="10" strokeLinecap="round" />
-        <motion.circle cx="68" cy="68" r={radius} fill="transparent" stroke="#1F3FA8" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} style={{ strokeDashoffset }} />
+        <circle cx="68" cy="68" r={radius} fill="transparent" stroke="rgba(21, 86, 255,0.12)" strokeWidth="10" strokeLinecap="round" />
+        <motion.circle cx="68" cy="68" r={radius} fill="transparent" stroke="#1556FF" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} style={{ strokeDashoffset }} />
       </svg>
       <div className="absolute flex flex-col items-center justify-center">
         <motion.span className="font-mono font-bold leading-none text-white" style={{ fontSize: '1.9rem' }}>

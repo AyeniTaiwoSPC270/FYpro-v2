@@ -127,7 +127,7 @@ const ExaminerBubble = memo(function ExaminerBubble({ examiner, text, onReady, v
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
         <p className={`dp-examiner-label ${examinerNameToClass(examiner)}`} style={{ margin: 0 }}>{labelText}</p>
         {voicePaused && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: "'Public Sans', monospace", fontSize: '0.6rem', color: 'rgba(255, 255, 255,0.3)', flexShrink: 0 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: "'Onest', sans-serif", fontSize: '0.6rem', color: 'rgba(255, 255, 255,0.3)', flexShrink: 0 }}>
             🔇 Voice paused
             <button
               onClick={onRetry}
@@ -1242,44 +1242,44 @@ export default function DefensePrep() {
 
     const rowsHTML = chatMessages.map(msg => {
       if (msg.type === 'panel-intro') {
-        return `<div style="background:#F1F2EF;border-radius:8px;padding:12px 16px;margin:8px 0;font-family:'Public Sans',sans-serif;font-size:13px;color:#40454E;font-style:italic;">${esc(msg.text)}</div>`
+        return `<div style="background:#F3F6FE;border-radius:8px;padding:12px 16px;margin:8px 0;font-family:'Onest',sans-serif;font-size:13px;color:#3A4568;font-style:italic;">${esc(msg.text)}</div>`
       }
       if (msg.type === 'examiner') {
         return `<div style="margin:16px 0;">
-          <div style="font-family:'Public Sans','Courier New',monospace;font-size:10px;font-weight:700;color:#1F3FA8;letter-spacing:0.8px;margin-bottom:6px;text-transform:uppercase;">${esc(msg.examiner || 'Examiner')}</div>
-          <div style="background:#EEF1FA;border-left:3px solid #1F3FA8;border-radius:0 8px 8px 0;padding:12px 16px;font-family:'Public Sans',sans-serif;font-size:13px;color:#17307F;line-height:1.6;">${esc(msg.text)}</div>
+          <div style="font-family:'Onest',sans-serif;font-size:10px;font-weight:700;color:#1556FF;letter-spacing:0.8px;margin-bottom:6px;text-transform:uppercase;">${esc(msg.examiner || 'Examiner')}</div>
+          <div style="background:#EAF0FF;border-left:3px solid #1556FF;border-radius:0 8px 8px 0;padding:12px 16px;font-family:'Onest',sans-serif;font-size:13px;color:#0E41CC;line-height:1.6;">${esc(msg.text)}</div>
         </div>`
       }
       if (msg.type === 'student') {
         const scoresHTML = (msg.scores || []).map(s => {
-          const c = (s.score ?? 0) >= 7 ? '#2C6A4B' : (s.score ?? 0) >= 5 ? '#1F3FA8' : '#B2332B'
-          return `<span style="display:inline-block;background:${c};color:#fff;font-family:'Public Sans',monospace;font-size:9px;font-weight:700;padding:3px 8px;border-radius:999px;margin:6px 4px 0 0;letter-spacing:0.5px;">${esc((s.examiner || '').replace(/^The\s+/i, '').toUpperCase())} · ${s.score ?? '?'}/10</span>`
+          const c = (s.score ?? 0) >= 7 ? '#0A7A4F' : (s.score ?? 0) >= 5 ? '#1556FF' : '#D0283A'
+          return `<span style="display:inline-block;background:${c};color:#fff;font-family:'Onest', sans-serif;font-size:9px;font-weight:700;padding:3px 8px;border-radius:999px;margin:6px 4px 0 0;letter-spacing:0.5px;">${esc((s.examiner || '').replace(/^The\s+/i, '').toUpperCase())} · ${s.score ?? '?'}/10</span>`
         }).join('')
         return `<div style="margin:16px 0;">
-          <div style="font-family:'Public Sans','Courier New',monospace;font-size:10px;font-weight:700;color:#40454E;letter-spacing:0.8px;margin-bottom:6px;text-transform:uppercase;">Your Answer</div>
-          <div style="background:#F1F2EF;border-left:3px solid #40454E;border-radius:0 8px 8px 0;padding:12px 16px;font-family:'Public Sans',sans-serif;font-size:13px;color:#1B1E24;line-height:1.6;">${esc(msg.text)}</div>
+          <div style="font-family:'Onest',sans-serif;font-size:10px;font-weight:700;color:#3A4568;letter-spacing:0.8px;margin-bottom:6px;text-transform:uppercase;">Your Answer</div>
+          <div style="background:#F3F6FE;border-left:3px solid #3A4568;border-radius:0 8px 8px 0;padding:12px 16px;font-family:'Onest',sans-serif;font-size:13px;color:#0A1433;line-height:1.6;">${esc(msg.text)}</div>
           ${scoresHTML}
         </div>`
       }
       return ''
     }).join('')
 
-    const htmlContent = `<div style="width:794px;max-width:794px;box-sizing:border-box;background:#FFFFFF;font-family:'Public Sans','Helvetica Neue',sans-serif;">
+    const htmlContent = `<div style="width:794px;max-width:794px;box-sizing:border-box;background:#FFFFFF;font-family:'Onest',sans-serif;">
       <div style="background:#060E18;padding:24px 32px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Literata', Georgia, serif;font-size:22px;font-weight:600;color:#FFFFFF;">FYPro</span>
+        <span style="font-family:'Onest', sans-serif;font-size:22px;font-weight:600;color:#FFFFFF;">FYPro</span>
         <div style="text-align:right;">
-          <div style="font-family:'Literata', Georgia, serif;font-size:15px;color:#FFFFFF;margin-bottom:4px;">Defence Session Transcript</div>
-          <div style="font-family:'Public Sans','Courier New',monospace;font-size:11px;color:rgba(31, 63, 168,0.7);">${dateStr}</div>
+          <div style="font-family:'Onest', sans-serif;font-size:15px;color:#FFFFFF;margin-bottom:4px;">Defence Session Transcript</div>
+          <div style="font-family:'Onest',sans-serif;font-size:11px;color:rgba(21, 86, 255,0.7);">${dateStr}</div>
         </div>
       </div>
-      <div style="height:3px;background:linear-gradient(90deg,#1F3FA8,#1F3FA8,transparent);"></div>
+      <div style="height:3px;background:linear-gradient(90deg,#1556FF,#1556FF,transparent);"></div>
       <div style="padding:40px 32px;background:#FFFFFF;">
-        <h2 style="font-family:'Literata', Georgia, serif;font-size:22px;font-weight:600;color:#1B1E24;border-left:4px solid #1F3FA8;padding-left:16px;margin:0 0 24px 0;">Session Transcript</h2>
-        ${rowsHTML || '<p style="font-family:Public Sans,sans-serif;font-size:13px;color:#646973;">No messages recorded.</p>'}
+        <h2 style="font-family:'Onest', sans-serif;font-size:22px;font-weight:600;color:#0A1433;border-left:4px solid #1556FF;padding-left:16px;margin:0 0 24px 0;">Session Transcript</h2>
+        ${rowsHTML || '<p style="font-family:Onest,sans-serif;font-size:13px;color:#5A6484;">No messages recorded.</p>'}
       </div>
       <div style="background:#060E18;padding:12px 32px;display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Public Sans',sans-serif;font-size:10px;color:rgba(255, 255, 255,0.5);">Generated by FYPro · fypro.com.ng</span>
-        <span style="font-family:'Public Sans','Courier New',monospace;font-size:10px;color:rgba(31, 63, 168,0.6);">${dateStr}</span>
+        <span style="font-family:'Onest',sans-serif;font-size:10px;color:rgba(255, 255, 255,0.5);">Generated by FYPro · fypro.com.ng</span>
+        <span style="font-family:'Onest',sans-serif;font-size:10px;color:rgba(21, 86, 255,0.6);">${dateStr}</span>
       </div>
     </div>`
 
@@ -1474,15 +1474,15 @@ export default function DefensePrep() {
               >
                 {/* Shield icon */}
                 <div style={{ marginBottom: '24px', opacity: 0.9 }}>
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={52} height={52} fill="#1F3FA8" aria-hidden="true" style={{ filter: 'drop-shadow(0 0 16px rgba(31, 63, 168,0.5))' }}>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={52} height={52} fill="#1556FF" aria-hidden="true" style={{ filter: 'drop-shadow(0 0 16px rgba(21, 86, 255,0.5))' }}>
                     <path d="M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z" />
                   </svg>
                 </div>
 
-                <h2 style={{ fontFamily: "'Literata', Georgia, serif", fontSize: '1.75rem', color: 'var(--color-text-white)', marginBottom: '12px', lineHeight: 1.2 }}>
+                <h2 style={{ fontFamily: "'Onest', sans-serif", fontSize: '1.75rem', color: 'var(--color-text-white)', marginBottom: '12px', lineHeight: 1.2 }}>
                   Defence Simulator
                 </h2>
-                <p style={{ fontFamily: 'Public Sans, sans-serif', fontSize: '0.9rem', color: 'var(--color-text-white-dim)', maxWidth: '420px', lineHeight: 1.7, marginBottom: '32px' }}>
+                <p style={{ fontFamily: 'Onest, sans-serif', fontSize: '0.9rem', color: 'var(--color-text-white-dim)', maxWidth: '420px', lineHeight: 1.7, marginBottom: '32px' }}>
                   Face a three-examiner panel before the real thing. Each session adapts to your answers — exposing gaps before they cost you marks.
                 </p>
 
@@ -1497,18 +1497,18 @@ export default function DefensePrep() {
                       key={examiner.name}
                       className="dp-examiner-card"
                       style={{
-                        background: 'rgba(31, 63, 168,0.08)',
-                        border: '1px solid rgba(31, 63, 168,0.2)',
+                        background: 'rgba(21, 86, 255,0.08)',
+                        border: '1px solid rgba(21, 86, 255,0.2)',
                         borderRadius: '10px',
                         padding: '12px 16px',
                         textAlign: 'left',
                         minWidth: '160px',
                       }}
                     >
-                      <div className="dp-examiner-card__name" style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.7rem', color: '#1F3FA8', fontWeight: 600, marginBottom: '4px' }}>
+                      <div className="dp-examiner-card__name" style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.7rem', color: '#1556FF', fontWeight: 600, marginBottom: '4px' }}>
                         {examiner.name}
                       </div>
-                      <div className="dp-examiner-card__desc" style={{ fontFamily: 'Public Sans, sans-serif', fontSize: '0.75rem', color: 'rgba(255, 255, 255,0.5)', lineHeight: 1.4 }}>
+                      <div className="dp-examiner-card__desc" style={{ fontFamily: 'Onest, sans-serif', fontSize: '0.75rem', color: 'rgba(255, 255, 255,0.5)', lineHeight: 1.4 }}>
                         {examiner.desc}
                       </div>
                     </div>
@@ -1517,7 +1517,7 @@ export default function DefensePrep() {
 
                 {/* Start button */}
                 {scanError && (
-                  <p style={{ fontFamily: 'Public Sans, sans-serif', fontSize: '0.8rem', color: '#B2332B', marginBottom: '16px', maxWidth: '380px', lineHeight: 1.5 }}>
+                  <p style={{ fontFamily: 'Onest, sans-serif', fontSize: '0.8rem', color: '#D0283A', marginBottom: '16px', maxWidth: '380px', lineHeight: 1.5 }}>
                     {scanError}
                   </p>
                 )}
@@ -1525,9 +1525,9 @@ export default function DefensePrep() {
                   onClick={startRedFlagScan}
                   disabled={isScanning || rfOverLimit}
                   style={{
-                    background: rfOverLimit ? 'rgba(31, 63, 168,0.35)' : 'var(--color-blue-primary)',
+                    background: rfOverLimit ? 'rgba(21, 86, 255,0.35)' : 'var(--color-blue-primary)',
                     color: 'var(--color-text-white)',
-                    fontFamily: 'Public Sans, sans-serif',
+                    fontFamily: 'Onest, sans-serif',
                     fontWeight: 600,
                     fontSize: '0.9rem',
                     border: 'none',
@@ -1535,24 +1535,24 @@ export default function DefensePrep() {
                     padding: '14px 32px',
                     cursor: (isScanning || rfOverLimit) ? 'not-allowed' : 'pointer',
                     opacity: (isScanning || rfOverLimit) ? 0.6 : 1,
-                    boxShadow: '0 0 24px rgba(31, 63, 168,0.35)',
+                    boxShadow: '0 0 24px rgba(21, 86, 255,0.35)',
                     transition: 'all 0.2s ease',
                   }}
                   onMouseEnter={e => {
                     if (!isScanning && !rfOverLimit) {
-                      e.currentTarget.style.boxShadow = '0 0 32px rgba(31, 63, 168,0.55)'
+                      e.currentTarget.style.boxShadow = '0 0 32px rgba(21, 86, 255,0.55)'
                       e.currentTarget.style.transform = 'translateY(-2px)'
                     }
                   }}
                   onMouseLeave={e => {
-                    e.currentTarget.style.boxShadow = '0 0 24px rgba(31, 63, 168,0.35)'
+                    e.currentTarget.style.boxShadow = '0 0 24px rgba(21, 86, 255,0.35)'
                     e.currentTarget.style.transform = 'translateY(0)'
                   }}
                 >
                   {isScanning ? 'Scanning for vulnerabilities…' : 'Start Simulation'}
                 </button>
                 {rfOverLimit && (
-                  <p style={{ fontFamily: 'Public Sans, sans-serif', color: '#B2332B', fontSize: '0.78rem', marginTop: '12px' }}>
+                  <p style={{ fontFamily: 'Onest, sans-serif', color: '#D0283A', fontSize: '0.78rem', marginTop: '12px' }}>
                     You've reached your limit for this feature. Start a new project or upgrade your plan.
                   </p>
                 )}
@@ -1601,7 +1601,7 @@ export default function DefensePrep() {
                 Enter Defence Mode
               </button>
               {dsOverLimit && (
-                <p style={{ color: '#B2332B', fontSize: '0.8rem', marginTop: 8 }}>
+                <p style={{ color: '#D0283A', fontSize: '0.8rem', marginTop: 8 }}>
                   You've reached your limit for this feature.
                 </p>
               )}
@@ -1645,7 +1645,7 @@ export default function DefensePrep() {
           {/* Header */}
           <div className="dp-defense-header">
             <svg width="28" height="28" viewBox="0 0 256 256" fill="none" aria-label="FYPro" style={{ flexShrink: 0 }}>
-              <path d="M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z" fill="#1F3FA8" />
+              <path d="M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z" fill="#1556FF" />
             </svg>
             <span className="dp-defense-panel-label">DEFENCE EXAMINATION PANEL</span>
             <button
@@ -1746,7 +1746,7 @@ export default function DefensePrep() {
                     {/* Layer 2 — 2 low scores: panel warning */}
                     {sessionWarned && (
                       <div className="dp-circuit-warning">
-                        <svg className="dp-circuit-warning__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8F5F0A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        <svg className="dp-circuit-warning__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A35200" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         <div>
                           <p className="dp-circuit-warning__heading">Panel Warning Issued</p>
                           <p className="dp-circuit-warning__body">
@@ -1774,7 +1774,7 @@ export default function DefensePrep() {
                       disabled={inputLocked}
                       onKeyDown={handleKeyDown}
                     />
-                    <p style={{ color: dpWordCount >= 300 ? '#B2332B' : dpWordCount >= 240 ? '#8F5F0A' : 'rgba(255, 255, 255,0.35)', fontSize: '0.7rem', fontFamily: "'Public Sans', monospace", textAlign: 'right', marginTop: '4px' }}>
+                    <p style={{ color: dpWordCount >= 300 ? '#D0283A' : dpWordCount >= 240 ? '#A35200' : 'rgba(255, 255, 255,0.35)', fontSize: '0.7rem', fontFamily: "'Onest', sans-serif", textAlign: 'right', marginTop: '4px' }}>
                       {dpWordCount} / 300 words
                     </p>
                     {/* Layer 1 — word count warning */}
@@ -1806,10 +1806,10 @@ export default function DefensePrep() {
                             height: '44px',
                             borderRadius: '12px',
                             border: micActive
-                              ? '1.5px solid rgba(178, 51, 43,0.6)'
+                              ? '1.5px solid rgba(208, 40, 58,0.6)'
                               : '1.5px solid var(--border-subtle)',
-                            background: micActive ? 'rgba(178, 51, 43,0.2)' : 'var(--header-btn-bg)',
-                            color: micActive ? '#B2332B' : 'var(--text-secondary)',
+                            background: micActive ? 'rgba(208, 40, 58,0.2)' : 'var(--header-btn-bg)',
+                            color: micActive ? '#D0283A' : 'var(--text-secondary)',
                             cursor: 'pointer',
                             flexShrink: 0,
                             transition: 'all 0.2s ease',

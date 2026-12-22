@@ -50,9 +50,9 @@ export default function WhatsAppButton() {
           right: '60px',
           top: '50%',
           transform: 'translateY(-50%)',
-          background: '#1B1E24',
+          background: '#0A1433',
           color: '#ffffff',
-          fontFamily: "'Public Sans', sans-serif",
+          fontFamily: "'Onest', sans-serif",
           fontSize: '0.75rem',
           fontWeight: 500,
           padding: '6px 12px',
@@ -75,7 +75,7 @@ export default function WhatsAppButton() {
             transform: 'translateY(-50%) rotate(45deg)',
             width: '8px',
             height: '8px',
-            background: '#1B1E24',
+            background: '#0A1433',
             borderRadius: '2px',
           }}
         />

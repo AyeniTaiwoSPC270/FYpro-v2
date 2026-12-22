@@ -8,107 +8,107 @@
 
 /* ── Nav pill glow enhancements ──────────────────────────────── */
 .nav-pill--current {
-  box-shadow: 0 0 0 5px rgba(31, 63, 168,0.22), 0 0 28px rgba(31, 63, 168,0.55) !important;
+  box-shadow: 0 0 0 5px rgba(21, 86, 255,0.22), 0 0 28px rgba(21, 86, 255,0.55) !important;
 }
 
 @keyframes nav-pulse-complete {
-  0%   { box-shadow: 0 0 0 0 rgba(31, 63, 168,0.8); }
-  60%  { box-shadow: 0 0 0 10px rgba(31, 63, 168,0); }
+  0%   { box-shadow: 0 0 0 0 rgba(21, 86, 255,0.8); }
+  60%  { box-shadow: 0 0 0 10px rgba(21, 86, 255,0); }
   100% { box-shadow: none; }
 }
 
 /* ── Premium button gradients ───────────────────────────────── */
 .app-content .tv-btn-validate {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
-  box-shadow: 0 2px 8px rgba(31, 63, 168,0.35) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
+  box-shadow: 0 2px 8px rgba(21, 86, 255,0.35) !important;
 }
 .app-content .tv-btn-validate:hover {
-  background: linear-gradient(135deg, #1F3FA8, #1F3FA8) !important;
-  box-shadow: 0 0 28px rgba(31, 63, 168,0.6) !important;
+  background: linear-gradient(135deg, #1556FF, #1556FF) !important;
+  box-shadow: 0 0 28px rgba(21, 86, 255,0.6) !important;
 }
 .app-content .tv-btn-use {
-  background: linear-gradient(135deg, #2C6A4B, #21523A) !important;
-  box-shadow: 0 2px 8px rgba(44, 106, 75,0.35) !important;
+  background: linear-gradient(135deg, #0A7A4F, #075C3B) !important;
+  box-shadow: 0 2px 8px rgba(10, 122, 79,0.35) !important;
 }
 .app-content .tv-btn-use:hover {
-  background: linear-gradient(135deg, #2C6A4B, #2C6A4B) !important;
-  box-shadow: 0 0 28px rgba(44, 106, 75,0.5) !important;
+  background: linear-gradient(135deg, #0A7A4F, #0A7A4F) !important;
+  box-shadow: 0 0 28px rgba(10, 122, 79,0.5) !important;
 }
 .app-content .tv-btn-save {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
 }
 .app-content .ca-btn-generate {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
-  box-shadow: 0 2px 8px rgba(31, 63, 168,0.35) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
+  box-shadow: 0 2px 8px rgba(21, 86, 255,0.35) !important;
 }
 .app-content .ca-btn-generate:hover {
-  background: linear-gradient(135deg, #1F3FA8, #1F3FA8) !important;
-  box-shadow: 0 0 28px rgba(31, 63, 168,0.6) !important;
+  background: linear-gradient(135deg, #1556FF, #1556FF) !important;
+  box-shadow: 0 0 28px rgba(21, 86, 255,0.6) !important;
   transform: translateY(-1px);
 }
 .app-content .ca-btn-generate:disabled {
-  background: rgba(31, 63, 168,0.3) !important;
+  background: rgba(21, 86, 255,0.3) !important;
   box-shadow: none !important;
 }
 .app-content .ca-toggle-btn--active {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
 }
 .app-content .ma-btn-analyse {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
-  box-shadow: 0 2px 8px rgba(31, 63, 168,0.35) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
+  box-shadow: 0 2px 8px rgba(21, 86, 255,0.35) !important;
 }
 .app-content .ma-btn-analyse:hover {
-  background: linear-gradient(135deg, #1F3FA8, #1F3FA8) !important;
-  box-shadow: 0 0 28px rgba(31, 63, 168,0.6) !important;
+  background: linear-gradient(135deg, #1556FF, #1556FF) !important;
+  box-shadow: 0 0 28px rgba(21, 86, 255,0.6) !important;
   transform: translateY(-1px);
 }
 .app-content .ma-btn-analyse:disabled {
-  background: rgba(31, 63, 168,0.3) !important;
+  background: rgba(21, 86, 255,0.3) !important;
   box-shadow: none !important;
 }
 .app-content .ma-btn-select--active {
-  background: linear-gradient(135deg, #2C6A4B, #21523A) !important;
-  border-color: #2C6A4B !important;
+  background: linear-gradient(135deg, #0A7A4F, #075C3B) !important;
+  border-color: #0A7A4F !important;
 }
 .app-content .wp-btn-generate {
-  background: linear-gradient(135deg, #1F3FA8, #17307F) !important;
-  box-shadow: 0 2px 8px rgba(31, 63, 168,0.35) !important;
+  background: linear-gradient(135deg, #1556FF, #0E41CC) !important;
+  box-shadow: 0 2px 8px rgba(21, 86, 255,0.35) !important;
 }
 .app-content .wp-btn-generate:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1F3FA8, #1F3FA8) !important;
-  box-shadow: 0 0 28px rgba(31, 63, 168,0.6) !important;
+  background: linear-gradient(135deg, #1556FF, #1556FF) !important;
+  box-shadow: 0 0 28px rgba(21, 86, 255,0.6) !important;
   transform: translateY(-1px);
 }
 .app-content .wp-btn-generate:disabled {
-  background: rgba(31, 63, 168,0.3) !important;
+  background: rgba(21, 86, 255,0.3) !important;
   box-shadow: none !important;
 }
 
 /* Begin button gradient */
 .begin-btn.is-ready {
-  background: linear-gradient(135deg, #1F3FA8, #17307F);
-  box-shadow: 0 2px 8px rgba(31, 63, 168,0.3);
+  background: linear-gradient(135deg, #1556FF, #0E41CC);
+  box-shadow: 0 2px 8px rgba(21, 86, 255,0.3);
 }
 .begin-btn.is-ready:hover {
-  background: linear-gradient(135deg, #1F3FA8, #1F3FA8);
-  box-shadow: 0 0 28px rgba(31, 63, 168,0.55);
+  background: linear-gradient(135deg, #1556FF, #1556FF);
+  box-shadow: 0 0 28px rgba(21, 86, 255,0.55);
 }
 
 /* ── Per-step loading shield glow ───────────────────────────── */
 
 /* ── Enhanced sidebar active step ───────────────────────────── */
 .step-list__item--current {
-  background: rgba(31, 63, 168,0.18) !important;
-  border-left: 3px solid #1F3FA8 !important;
-  box-shadow: inset 0 0 0 1px rgba(31, 63, 168,0.14) !important;
+  background: rgba(21, 86, 255,0.18) !important;
+  border-left: 3px solid #1556FF !important;
+  box-shadow: inset 0 0 0 1px rgba(21, 86, 255,0.14) !important;
 }
 
 /* ── CA rec-label + ma-rec-name on dark green card ───────────── */
-.app-content .ma-rec-label { color: rgba(44, 106, 75,0.7) !important; }
-.app-content .ma-rec-name  { color: #2C6A4B !important; }
+.app-content .ma-rec-label { color: rgba(10, 122, 79,0.7) !important; }
+.app-content .ma-rec-name  { color: #0A7A4F !important; }
 
 /* ── WP summary stat value on dark red card ─────────────────── */
-.app-content .wp-summary-stat__value { color: #B2332B !important; }
+.app-content .wp-summary-stat__value { color: #D0283A !important; }
 
 /* ═══════════════════════════════════════════════════════════════════
    db- — Dashboard page  (src/dashboard.html)

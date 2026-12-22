@@ -36,7 +36,7 @@ export default memo(function DashStatCards({ STUDENT, STEPS, navTarget = '/app' 
               aria-label={`${completed} of ${total} steps completed`}
             >
               <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="var(--border-color)" strokeWidth="7" />
-              <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="#1F3FA8" strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} strokeDashoffset={dashoffset} />
+              <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="#1556FF" strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} strokeDashoffset={dashoffset} />
             </svg>
             <div className="absolute font-mono font-bold text-white text-[0.7rem] sm:text-[0.88rem]">{completed}/{total}</div>
           </div>

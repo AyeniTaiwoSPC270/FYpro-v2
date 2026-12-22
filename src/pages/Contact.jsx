@@ -50,7 +50,7 @@ export default function Contact() {
         </p>
 
         <div className="lp-panel">
-          <form onSubmit={handleSubmit} className="fy-sheet" style={{ padding: 28, display: 'grid', gap: 18 }}>
+          <form onSubmit={handleSubmit} className="fy-card" style={{ padding: 28, display: 'grid', gap: 18 }}>
             <div className="fy-field">
               <label htmlFor="contact-name">Full name</label>
               <input id="contact-name" className="fy-input" type="text" autoComplete="name" required value={formData.name} onChange={set('name')} />
@@ -71,7 +71,7 @@ export default function Contact() {
             </div>
             {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
             {sent && <p className="fy-note fy-note--good" role="status">Message sent. We will reply to your email.</p>}
-            <button type="submit" className="fy-btn fy-btn--pen" disabled={loading}>{loading ? 'Sending…' : 'Send message'}</button>
+            <button type="submit" className="fy-btn fy-btn--blue" disabled={loading}>{loading ? 'Sending…' : 'Send message'}</button>
           </form>
 
           <dl>

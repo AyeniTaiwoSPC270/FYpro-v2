@@ -446,7 +446,7 @@ export default function ProjectReviewer() {
         {/* Empty state — shown before any file is selected */}
         {!selectedFile && (
           <p style={{
-            fontFamily: "'Public Sans', sans-serif",
+            fontFamily: "'Onest', sans-serif",
             fontSize: '0.8125rem',
             color: 'var(--color-text-muted)',
             marginBottom: '16px',
@@ -521,9 +521,9 @@ export default function ProjectReviewer() {
             borderRadius: 'var(--radius-sm)',
             padding: '10px 14px',
             marginBottom: 12,
-            fontFamily: "'Public Sans', sans-serif",
+            fontFamily: "'Onest', sans-serif",
             fontSize: '0.78rem',
-            color: '#6E4906',
+            color: '#7A3D00',
             lineHeight: 1.5,
           }}>
             <span style={{ fontSize: '1rem', flexShrink: 0 }}>⚠️</span>
@@ -535,7 +535,7 @@ export default function ProjectReviewer() {
 
         {selectedFile && (
           <p style={{
-            fontFamily: "'Public Sans', sans-serif",
+            fontFamily: "'Onest', sans-serif",
             fontSize: '0.75rem',
             color: 'var(--color-text-muted)',
             textAlign: 'center',
@@ -572,7 +572,7 @@ export default function ProjectReviewer() {
           {uploadPct !== null ? (
             <div className="pr-upload-progress">
               <p style={{
-                fontFamily: "'Public Sans', sans-serif", fontSize: '0.9rem',
+                fontFamily: "'Onest', sans-serif", fontSize: '0.9rem',
                 color: 'var(--color-text-primary)', marginBottom: 10, textAlign: 'center',
               }}>
                 Uploading your project… {uploadPct}%
@@ -586,7 +586,7 @@ export default function ProjectReviewer() {
                 }} />
               </div>
               <p style={{
-                fontFamily: "'Public Sans', sans-serif", fontSize: '0.75rem',
+                fontFamily: "'Onest', sans-serif", fontSize: '0.75rem',
                 color: 'var(--color-text-muted)', marginTop: 10, textAlign: 'center',
               }}>
                 Large files take longer on a slow connection — this won't time out.
@@ -603,9 +603,9 @@ export default function ProjectReviewer() {
                 borderRadius: 'var(--radius-sm)',
                 padding: '10px 14px',
                 marginBottom: 20,
-                fontFamily: "'Public Sans', sans-serif",
+                fontFamily: "'Onest', sans-serif",
                 fontSize: '0.8rem',
-                color: '#6E4906',
+                color: '#7A3D00',
               }}>
                 <span style={{ fontSize: '1rem' }}>⏱</span>
                 <span>{slowNetworkMessage
@@ -622,7 +622,7 @@ export default function ProjectReviewer() {
               <LoadingMessages messages={LOADING_MESSAGES} />
               {chunkCount > 0 && (
                 <p style={{
-                  fontFamily: "'Public Sans', monospace",
+                  fontFamily: "'Onest', sans-serif",
                   fontSize: '0.7rem',
                   color: 'var(--color-text-muted)',
                   textAlign: 'center',

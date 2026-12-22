@@ -17,6 +17,7 @@ const QUESTIONS = [
 export default function Pricing() {
   const { handlePay, paying, payError, blockInfo, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout()
   const [isUpgrader, setIsUpgrader] = useState(false)
+  const mainPlan = isUpgrader ? 'defense_pack' : 'student_pack'
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -41,10 +42,10 @@ export default function Pricing() {
 
   return (
     <PublicLayout>
-      <section style={{ padding: '64px 0 72px' }}>
+      <section className="lp-section lp-section--tint">
         <div className="fy-wrap">
-          <h1 className="fy-h1">Prices</h1>
-          <p className="fy-lead" style={{ margin: '14px 0 40px' }}>One payment, no subscription. Start free and upgrade when you need more.</p>
+          <h1 className="fy-h1">Pay once. Finish the project.</h1>
+          <p className="fy-lead" style={{ margin: '14px 0 40px' }}>No subscription. Start free and upgrade when you need more.</p>
 
           {failedPayment && (
             <div style={{ marginBottom: 28 }}>
@@ -62,17 +63,17 @@ export default function Pricing() {
             {PLANS.map(plan => {
               const upgrading = plan.id === 'defense_pack' && isUpgrader
               return (
-                <div key={plan.id} className="lp-plan">
+                <div key={plan.id} className={`lp-plan${plan.id === mainPlan ? ' lp-plan--main' : ''}`}>
                   <h2 className="fy-h3">{plan.name}</h2>
                   <p className="lp-plan__price">
                     {upgrading ? <>{plan.upgradePrice}<s>{plan.price}</s></> : plan.price}
                   </p>
-                  <p className="fy-small fy-muted">{upgrading ? 'Upgrade from your Student Plan' : plan.note}</p>
+                  <p className="lp-plan__note">{upgrading ? 'Upgrade from your Student Plan' : plan.note}</p>
                   <ul>{plan.includes.map(line => <li key={line}>{line}</li>)}</ul>
                   {plan.id === 'free' ? (
                     <a href="/signup" className="fy-btn fy-btn--line">Start free</a>
                   ) : (
-                    <button type="button" className="fy-btn fy-btn--pen" disabled={paying === plan.id} onClick={() => handlePay(plan.id)}>
+                    <button type="button" className={`fy-btn ${plan.id === mainPlan ? 'fy-btn--white' : 'fy-btn--line'}`} disabled={paying === plan.id} onClick={() => handlePay(plan.id)}>
                       {buyLabel(plan)}
                     </button>
                   )}
@@ -88,8 +89,8 @@ export default function Pricing() {
       </section>
 
       <section className="lp-section">
-        <div className="fy-wrap" style={{ maxWidth: 820 }}>
-          <h2 className="fy-h2" style={{ marginBottom: 28 }}>Paying and refunds</h2>
+        <div className="fy-wrap lp-faq">
+          <h2 className="fy-h2">Paying and refunds</h2>
           <Faq items={QUESTIONS} />
         </div>
       </section>

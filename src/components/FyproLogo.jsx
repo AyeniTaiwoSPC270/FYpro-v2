@@ -1,13 +1,14 @@
-const SHIELD_D = 'M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z'
-
+// Shield mark plus wordmark. A page on a coloured ground sets --logo-ink,
+// --logo-mark and --logo-star; otherwise it is blue and navy.
 export default function FyproLogo({ className, style, height, width }) {
   return (
     <svg
-      viewBox="0 0 104 32" role="img" aria-label="FYPro" preserveAspectRatio="xMinYMid meet"
+      viewBox="0 0 98 32" role="img" aria-label="FYPro" preserveAspectRatio="xMinYMid meet"
       className={className} style={style} height={height} width={width}
     >
-      <path d={SHIELD_D} fill="var(--pen)" transform="translate(-2 1) scale(0.118)" />
-      <text x="31" y="23.5" fontFamily="'Literata', Georgia, serif" fontWeight="700" fontSize="22" fill="var(--ink)">FYPro</text>
+      <path d="M12.5 3.6 23.2 7.1v8.9c0 6.5-4.4 11.1-10.7 13.2C6.2 27.1 1.8 22.5 1.8 16V7.1z" fill="var(--logo-mark, var(--blue))" />
+      <path d="m12.5 9.6 1.83 3.84 4.22.53-3.1 2.9.81 4.17-3.76-2.04-3.76 2.04.81-4.17-3.1-2.9 4.22-.53z" fill="var(--logo-star, #fff)" />
+      <text x="31" y="23.4" fontFamily="'Onest', system-ui, sans-serif" fontWeight="800" fontSize="21.5" letterSpacing="-0.6" fill="var(--logo-ink, var(--ink))">FYPro</text>
     </svg>
   )
 }

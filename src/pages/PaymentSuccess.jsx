@@ -81,7 +81,7 @@ export default function PaymentSuccess() {
         <dt className="fy-muted">Plan</dt><dd style={{ margin: 0, fontWeight: 600 }}>{bought.name}</dd>
         <dt className="fy-muted">Reference</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{reference}</dd>
       </dl>
-      <Link to="/dashboard" className="fy-btn fy-btn--pen fy-btn--wide">Go to my projects</Link>
+      <Link to="/dashboard" className="fy-btn fy-btn--blue fy-btn--wide">Go to my projects</Link>
     </AuthLayout>
   )
 }
