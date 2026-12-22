@@ -5,25 +5,28 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import LoadingMessages from '../../components/LoadingMessages'
-import Spinner from '../../components/Spinner'
+import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { paperLine } from '../../lib/paperLine'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
-import { useOnboardingState } from '../../hooks/useOnboardingState'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
 
 const LOADING_MESSAGES = [
-  'Analyzing your topic...',
-  'Checking scope and feasibility...',
-  'Reviewing for Nigerian research context...',
-  'Almost done...',
+  'Reading your topic',
+  'Looking for papers on it',
+  'Checking if you can get the data',
+  'Almost done',
 ]
 
-function countWords(text) {
-  return text.trim() === '' ? 0 : text.trim().split(/\s+/).length
+const MAX_WORDS = 500
+
+const VERDICTS = {
+  'Researchable':     { tone: 'good', title: 'This topic works' },
+  'Needs Refinement': { tone: 'mid',  title: 'Close, but it needs narrowing' },
+  'Not Suitable':     { tone: 'bad',  title: 'This one will be hard to defend' },
 }
 
 export default function TopicValidator() {
@@ -39,25 +42,14 @@ export default function TopicValidator() {
   const [topic, setTopic]               = useState(state.roughTopic || '')
   const [error, setError]               = useState(null)
   const [btnDisabled, setBtnDisabled]   = useState(false)
-  const [shaking, setShaking]           = useState(false)
   const [data, setData]                 = useState(restored ? state.topicValidation : null)
   const [hasSubmitted, setHasSubmitted]  = useState(false)
   const [isEditing, setIsEditing]       = useState(false)
   const [editedTopic, setEditedTopic]   = useState('')
-  const [displayText, setDisplayText]   = useState(
-    restored ? (state.topicValidation?.refined_topic || '') : ''
-  )
-  const [typewriterActive, setTypewriterActive] = useState(false)
-
-
-  const { showNudge, dismiss, loading: nudgeLoading } = useOnboardingState()
 
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const overLimit = isOverLimit('topic_validator')
-  const wordCount = countWords(topic)
 
-  const twIntervalRef   = useRef(null)
-  const animateRef      = useRef(false)  // true only after a fresh API response
   const loadingTimerRef = useRef(null)
   const inflightRef     = useRef(false)
   const timedOutRef     = useRef(false)
@@ -83,7 +75,7 @@ export default function TopicValidator() {
         timedOutRef.current = true
         setSection('input')
         setBtnDisabled(false)
-        setError('Request timed out. Please check your connection and try again.')
+        setError('That took too long. Check your connection and try again.')
         refundRun('topic_validator')
       }, 30000)
     } else {
@@ -92,45 +84,12 @@ export default function TopicValidator() {
     return () => clearTimeout(loadingTimerRef.current)
   }, [section])
 
-  // ── Typewriter effect ─────────────────────────────────────────────────────
-  // Skipped on restore — full text shown immediately.
-  useEffect(() => {
-    if (!data?.refined_topic) return
-    if (!animateRef.current) return
-    animateRef.current = false
-
-    if (twIntervalRef.current) clearInterval(twIntervalRef.current)
-
-    const fullText = data.refined_topic
-    let index = 0
-    setDisplayText('')
-    setTypewriterActive(true)
-
-    twIntervalRef.current = setInterval(() => {
-      index++
-      setDisplayText(fullText.slice(0, index))
-      if (index >= fullText.length) {
-        clearInterval(twIntervalRef.current)
-        twIntervalRef.current = null
-        setTypewriterActive(false)
-      }
-    }, 28)
-
-    return () => {
-      if (twIntervalRef.current) {
-        clearInterval(twIntervalRef.current)
-        twIntervalRef.current = null
-      }
-    }
-  }, [data])
-
   // ── Validate ──────────────────────────────────────────────────────────────
   async function handleValidate() {
     if (inflightRef.current) return
     const trimmed = topic.trim()
     if (!trimmed || trimmed.length < 5) {
-      setShaking(true)
-      setError('Please enter your research topic before validating.')
+      setError('Type your topic first, even if it is rough.')
       return
     }
 
@@ -156,7 +115,6 @@ export default function TopicValidator() {
     set({ roughTopic: trimmed })
     localStorage.setItem('fypro_autosave_topic_validator', JSON.stringify({ topic: trimmed }))
     setHasSubmitted(true)
-    if (showNudge) dismiss()
     setSection('loading')
 
     validateTopic(studentContext, trimmed)
@@ -164,15 +122,10 @@ export default function TopicValidator() {
         if (timedOutRef.current) return
         inflightRef.current = false
         set({ topicValidation: result })
-        animateRef.current = true
         setData(result)
         setSection('result')
         setBtnDisabled(false)
         saveStep('topic_validator', result, trimmed)
-        setTimeout(() => {
-          document.getElementById('tv-result-section')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }, 80)
       })
       .catch(err => {
         inflightRef.current = false
@@ -186,25 +139,9 @@ export default function TopicValidator() {
           if (!msg) setBtnDisabled(false)
         })) {
           setBtnDisabled(false)
-          setError('Something went wrong. Please check your connection and try again.')
+          setError('That did not work. Check your connection and try again.')
         }
       })
-  }
-
-  // ── Edit / Save ───────────────────────────────────────────────────────────
-  function handleEdit() {
-    if (twIntervalRef.current) {
-      clearInterval(twIntervalRef.current)
-      twIntervalRef.current = null
-      setTypewriterActive(false)
-      setDisplayText(data.refined_topic)
-    }
-    setEditedTopic(data.refined_topic || displayText)
-    setIsEditing(true)
-  }
-
-  function handleSave() {
-    setIsEditing(false)
   }
 
   // ── Use This Topic ────────────────────────────────────────────────────────
@@ -223,7 +160,7 @@ export default function TopicValidator() {
     await saveStep('topic_validator', { ...data, refined_topic: finalTopic }, topic.trim())
     markStepComplete('topic_validator')
     if (isFirstCompletion) notifyStepCompleted(user?.id, 'topic_validator', 0).catch(() => {})
-    showToast('Topic validated ✓')
+    showToast('Topic saved')
   }
 
   // ── Select alternative ────────────────────────────────────────────────────
@@ -234,231 +171,103 @@ export default function TopicValidator() {
     setSection('input')
   }
 
-  // ── Derived classes ───────────────────────────────────────────────────────
-  const verdictCardClass = data ? ({
-    'Researchable':     'tv-card--green',
-    'Needs Refinement': 'tv-card--yellow',
-    'Not Suitable':     'tv-card--red',
-  }[data.verdict] || '') : ''
-
-  const verdictLabelClass = data ? ({
-    'Researchable':     'tv-verdict-label--green',
-    'Needs Refinement': 'tv-verdict-label--yellow',
-    'Not Suitable':     'tv-verdict-label--red',
-  }[data.verdict] || '') : ''
-
-  const diffKeyFor = d => {
-    const key = (d || 'moderate').toLowerCase()
-    return ['easy', 'moderate', 'challenging'].includes(key) ? key : 'moderate'
+  function startAgain() {
+    setIsEditing(false)
+    setSection('input')
   }
 
-  // ── Render ────────────────────────────────────────────────────────────────
-  return (
-    <div className={`tv-card ${verdictCardClass}`} id="tv-card">
+  if (section === 'loading' && hasSubmitted) {
+    return <div className="st"><StepHead title="Checking your topic" /><Working messages={LOADING_MESSAGES} /></div>
+  }
 
-      {/* ── Input section ──────────────────────────────────────────────────── */}
-      <div id="tv-input-section" className={`tv-input-section ${section === 'input' ? 'tv-section--visible' : 'tv-section--hidden'}`}>
-
-        {!nudgeLoading && showNudge && !restored && (
-          <div style={{
-            background: 'rgba(21, 86, 255,0.06)',
-            border: '1px solid rgba(21, 86, 255,0.2)',
-            borderLeft: '3px solid #1556FF',
-            borderRadius: 10,
-            padding: '14px 16px',
-            marginBottom: 20,
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}>
-            <div>
-              <p style={{ fontFamily: "'Onest', sans-serif", fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', margin: '0 0 4px' }}>
-                Welcome to FYPro 👋
-              </p>
-              <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
-                Start by entering your project topic idea — even if it's rough or vague. We'll analyze it and help you refine it into something your supervisor will approve.
-              </p>
-            </div>
-            <button
-              onClick={dismiss}
-              aria-label="Dismiss welcome banner"
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                color: 'rgba(21, 86, 255,0.5)', fontSize: '1.15rem', lineHeight: 1,
-                padding: '2px 4px', flexShrink: 0, fontFamily: 'monospace',
-                transition: 'color 0.15s ease',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.color = '#1556FF' }}
-              onMouseLeave={e => { e.currentTarget.style.color = 'rgba(21, 86, 255,0.5)' }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        <p className="tv-step-label">Step 1: Topic Validator</p>
-        <p className="tv-description">
-          Edit your topic if needed, then validate it. FYPro will check scope, originality,
-          faculty fit, and data-collection feasibility.
-        </p>
-        <textarea
-          id="tv-textarea"
-          className={`tv-textarea${shaking ? ' tv-textarea--shake' : ''}`}
-          rows={4}
-          placeholder="e.g. Impact of social media on academic performance among undergraduates"
-          value={topic}
-          onChange={e => {
-            const val = e.target.value
-            const words = val.trim() === '' ? [] : val.trim().split(/\s+/)
-            setTopic(words.length > 500 ? words.slice(0, 500).join(' ') : val)
-          }}
-          onAnimationEnd={() => setShaking(false)}
-        />
-        <p style={{ color: wordCount >= 500 ? '#D0283A' : wordCount >= 400 ? '#A35200' : 'rgba(10, 20, 51,0.4)', fontSize: '0.75rem', fontFamily: "'Onest', sans-serif", textAlign: 'right', marginTop: '4px', marginBottom: '4px' }}>
-          {wordCount} / 500 words
-        </p>
-        <ApiErrorBox error={error} onRetry={handleValidate} />
-        <button
-          id="btn-validate"
-          className="tv-btn-validate"
-          onClick={handleValidate}
-          disabled={btnDisabled || overLimit || wordCount > 500}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...((overLimit || wordCount > 500) ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }}
-        >
-          {btnDisabled ? <><Spinner /> Working…</> : 'Validate Topic'}
-        </button>
-        {overLimit && (
-          <p className="tv-error-text" style={{ marginTop: 8 }}>
-            You've reached your limit for this feature. Start a new project or upgrade your plan.
-          </p>
-        )}
-
-        {/* Empty state — shown before first submission */}
-        {!data && section === 'input' && (
-          <div style={{ textAlign: 'center', padding: '24px 0 8px', color: 'var(--color-text-muted)' }}>
-            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
-              Enter your research topic above. FYPro will validate its scope, originality, and feasibility for a Nigerian university final year project.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* ── Loading section ─────────────────────────────────────────────────── */}
-      {section === 'loading' && hasSubmitted && (
-        <div id="tv-loading-section" className="tv-loading-section tv-section--visible">
-          <div className="skeleton-loader">
-            <div className="skeleton-bar" style={{ width: '100%' }} />
-            <div className="skeleton-bar" style={{ width: '75%' }} />
-            <div className="skeleton-bar" style={{ width: '90%' }} />
-            <div className="skeleton-bar" style={{ width: '60%' }} />
-          </div>
-          <LoadingMessages messages={LOADING_MESSAGES} />
+  if (section === 'result' && data) {
+    const verdict = VERDICTS[data.verdict] ?? { tone: 'mid', title: data.verdict }
+    const problems = Array.isArray(data.problems) ? data.problems.filter(p => typeof p === 'string') : []
+    return (
+      <div className="st">
+        <div className={`st-lead st-lead--${verdict.tone}`}>
+          <h1>{verdict.title}</h1>
+          <p>{data.verdict_reason}</p>
         </div>
-      )}
 
-      {/* ── Result section ──────────────────────────────────────────────────── */}
-      <div id="tv-result-section" className={`tv-result-section ${section === 'result' ? 'tv-section--visible' : 'tv-section--hidden'}`}>
-        {data && (
-          <>
-            <div className="tv-verdict-block">
-              <p className={`tv-verdict-label ${verdictLabelClass}`}>{data.verdict}</p>
-              <p className="tv-verdict-reason">{data.verdict_reason}</p>
-            </div>
-
-            <hr className="tv-divider" />
-
-            {data.papers && data.papers.length > 0 && (
-              <div className="tv-papers-section">
-                <p className="tv-papers-heading">Related Research Found</p>
-                <div className="tv-papers-list">
-                  {data.papers.map((paper, i) => (
-                    <div key={i} className="tv-paper-item">
-                      <p className="tv-paper-title">{paper.title}</p>
-                      <p className="tv-paper-meta">
-                        {paper.authors?.[0] && <span className="tv-paper-author">{paper.authors[0]}</span>}
-                        {paper.year && <span className="tv-paper-year"> · {paper.year}</span>}
-                        {paper.citationCount > 0 && (
-                          <span className="tv-paper-citations"> · {paper.citationCount} citations</span>
-                        )}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                {data.sparse_literature && (
-                  <p className="tv-papers-sparse-note">
-                    Limited published research found — this may indicate a research gap or niche area.
-                  </p>
-                )}
-              </div>
+        <section className="st-card">
+          <h2>{data.verdict === 'Not Suitable' ? 'A version that could work' : 'Your topic, sharpened'}</h2>
+          {isEditing ? (
+            <textarea
+              className="fy-input" style={{ marginTop: 14 }} rows={3} aria-label="Edit your topic" autoFocus
+              value={editedTopic} onChange={e => setEditedTopic(e.target.value)}
+            />
+          ) : (
+            <p className="st-topic">{data.refined_topic}</p>
+          )}
+          <p>{data.refined_explanation}</p>
+          <div className="st-actions">
+            <button type="button" id="btn-use" className="fy-btn fy-btn--blue" onClick={handleUseThisTopic}>Use this topic</button>
+            {!isEditing && (
+              <button type="button" className="fy-btn fy-btn--line" onClick={() => { setEditedTopic(data.refined_topic || ''); setIsEditing(true) }}>Edit it</button>
             )}
+            <button type="button" className="fy-btn fy-btn--quiet" onClick={startAgain}>Check another topic</button>
+          </div>
+        </section>
 
-            <div className="tv-refined-block">
-              <p className="tv-refined-label">Refined Topic</p>
-
-              {isEditing ? (
-                <textarea
-                  id="tv-refined-edit-area"
-                  className="tv-refined-edit-area"
-                  rows={3}
-                  value={editedTopic}
-                  onChange={e => setEditedTopic(e.target.value)}
-                  autoFocus
-                />
-              ) : (
-                <p
-                  id="tv-refined-text"
-                  className={`tv-refined-text${typewriterActive ? ' tv-typewriter--active' : ''}`}
-                >
-                  {displayText}
-                </p>
-              )}
-
-              <p className="tv-refined-explanation">{data.refined_explanation}</p>
-
-              <div className="tv-refined-actions">
-                {isEditing
-                  ? <button id="btn-save" className="tv-btn-save" onClick={handleSave}>Save</button>
-                  : <button id="btn-edit" className="tv-btn-edit" onClick={handleEdit}>Edit</button>
-                }
-              </div>
-            </div>
-
-            <button id="btn-use" className="tv-btn-use" onClick={handleUseThisTopic}>
-              Use This Topic
-            </button>
-
-            <FeedbackThumbs feature="topic_validator" contextId={projectId || undefined} />
-
-            {data.verdict === 'Not Suitable' && data.alternatives?.length > 0 && (
-              <div id="tv-alternatives" className="tv-alternatives tv-section--visible">
-                <p className="tv-alternatives-heading">Alternative topics for your department</p>
-                <div id="tv-alternatives-list">
-                  {data.alternatives.map((alt, i) => (
-                    <div key={i} className="tv-alt-card">
-                      <p className="tv-alt-topic">{alt.topic}</p>
-                      <p className="tv-alt-explanation">{alt.explanation}</p>
-                      <div className="tv-alt-footer">
-                        <span className={`tv-difficulty-badge tv-difficulty--${diffKeyFor(alt.difficulty)}`}>
-                          {alt.difficulty}
-                        </span>
-                        <button
-                          className="tv-btn-use-alt"
-                          onClick={() => handleSelectAlternative(alt.topic)}
-                        >
-                          Use This Instead
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+        {problems.length > 0 && (
+          <section className="st-card">
+            <h2>What was wrong with the first version</h2>
+            <ul className="st-list">{problems.map((problem, i) => <li key={i}>{problem}</li>)}</ul>
+          </section>
         )}
+
+        {data.alternatives?.length > 0 && data.verdict === 'Not Suitable' && (
+          <section className="st-card">
+            <h2>Other topics for your department</h2>
+            <ul className="st-rows">
+              {data.alternatives.map((alt, i) => (
+                <li key={i}>
+                  <b>{alt.topic}</b>
+                  <p>{alt.explanation}</p>
+                  <div className="st-actions" style={{ marginTop: 12 }}>
+                    <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => handleSelectAlternative(alt.topic)}>Check this one</button>
+                    {alt.difficulty && <span className="st-tag">{alt.difficulty}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {data.papers?.length > 0 && (
+          <section className="st-card">
+            <h2>Papers close to your topic</h2>
+            {data.sparse_literature && <p>There are not many. That can mean you have found a gap, so say so in Chapter One.</p>}
+            <ul className="st-rows">
+              {data.papers.map((paper, i) => <li key={i}><b>{paper.title}</b><small>{paperLine(paper)}</small></li>)}
+            </ul>
+          </section>
+        )}
+
+        <FeedbackThumbs feature="topic_validator" contextId={projectId || undefined} />
       </div>
+    )
+  }
 
-
+  return (
+    <div className="st">
+      <StepHead title="Will your topic be accepted?">
+        Type it the way you would say it to your supervisor. You will find out if it is too broad, if people have done it, and if you can get the data.
+      </StepHead>
+      <div className="st-card st-form">
+        <div className="fy-field">
+          <label htmlFor="tv-textarea">Your topic</label>
+          <textarea
+            id="tv-textarea" className="fy-input" rows={4} placeholder="Mobile money and savings among market traders in Mushin"
+            value={topic} onChange={e => setTopic(e.target.value.split(/(\s+)/).slice(0, MAX_WORDS * 2 - 1).join(''))}
+          />
+        </div>
+        <ApiErrorBox error={error} onRetry={handleValidate} />
+        {overLimit
+          ? <LimitNote stepKey="topic_validator" features={features} />
+          : <button type="button" id="btn-validate" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleValidate} disabled={btnDisabled}>Check my topic</button>}
+      </div>
     </div>
   )
 }

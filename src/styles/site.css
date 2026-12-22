@@ -56,6 +56,8 @@
 textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-note { border-radius: 12px; background: var(--blue-wash); padding: 13px 16px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
 .fy-note--bad { background: var(--red-wash); }
+.fy-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.fy-error p { flex: 1 1 240px; color: var(--ink) !important; }
 .fy-note--good { background: var(--green-wash); }
 
 /* Public header */
@@ -115,3 +117,13 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-choice:hover span { border-color: var(--ink-3); }
 .fy-choice input:checked + span { border-color: var(--blue); background: var(--blue-wash); color: var(--blue-dark); }
 .fy-choice input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Dialogs */
+.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(10, 20, 51, 0.55); }
+.fy-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
+.fy-dialog p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
+.fy-dialog__row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+@media (max-width: 480px) { .fy-dialog__row .fy-btn { flex: 1 1 100%; } }
+
+/* The floating WhatsApp button covers the content on a phone. Help is in the account menu there. */
+@media (max-width: 899px) { .fy-help { display: none !important; } }

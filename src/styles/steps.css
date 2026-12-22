@@ -1,0 +1,147 @@
+/* ============================================================
+   STEP SCREENS — st- prefix. Topic, chapters, literature map,
+   method and reviewer share these pieces.
+   ============================================================ */
+
+.st { max-width: 840px; margin: 0 auto; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.st-head h1 { font-family: var(--font-display); font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; color: var(--ink); text-wrap: balance; }
+.st-head p { margin-top: 10px; color: var(--ink-2); font-size: 1.0625rem; line-height: 1.55; max-width: 38em; }
+
+.st-card { background: var(--surface); border-radius: 24px; padding: 32px; }
+.st-card h2 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; color: var(--ink); }
+.st-card h2 + p { margin-top: 6px; }
+.st-card h3 { font-size: 0.9375rem; font-weight: 700; color: var(--ink); margin-top: 20px; }
+.st-card p, .st-card li { color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.st-form { display: grid; gap: 22px; }
+.st-form > .fy-btn { justify-self: start; }
+.st-hint { font-size: 0.875rem; color: var(--ink-3) !important; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.st-list { margin-top: 8px; padding-left: 20px; list-style: disc; }
+.st-list li + li { margin-top: 5px; }
+.st-list li::marker { color: var(--blue); }
+
+/* The one thing the step decided, in colour */
+.st-lead { border-radius: 24px; padding: 32px; background: var(--blue); color: #fff; }
+.st-lead h1, .st-lead h2 { font-family: var(--font-display); font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
+.st-lead p { margin-top: 10px; line-height: 1.6; max-width: 40em; }
+.st-lead--good { background: var(--green); }
+.st-lead--mid { background: var(--mark-amber); color: var(--ink); }
+.st-lead--bad { background: var(--red); }
+
+.st-topic { font-size: 1.375rem !important; font-weight: 600; line-height: 1.35 !important; letter-spacing: -0.015em; color: var(--ink) !important; margin-top: 10px; }
+.st-topic + p { margin-top: 12px; }
+.st-card .st-actions { margin-top: 24px; }
+
+.st-rows { margin-top: 8px; }
+.st-rows > li { padding: 14px 0; }
+.st-rows > li + li { border-top: 1px solid var(--rule); }
+.st-rows b { display: block; color: var(--ink); font-weight: 600; line-height: 1.4; }
+.st-rows a { color: var(--blue); }
+.st-rows small { font-size: 0.875rem; color: var(--ink-3); }
+
+.st-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 12px; border-radius: 14px; font-size: 0.8125rem; font-weight: 600; background: var(--ground-deep); color: var(--ink-2); white-space: nowrap; }
+.st-tag--good { background: var(--green-wash); color: var(--green); }
+.st-tag--mid { background: var(--amber-wash); color: var(--amber); }
+.st-tag--bad { background: var(--red-wash); color: var(--red); }
+.st-tag--blue { background: var(--blue-wash); color: var(--blue-dark); }
+
+/* Folding rows: chapters */
+.st-folds { display: grid; gap: 10px; }
+.st-fold { background: var(--surface); border-radius: 18px; }
+.st-fold__top { width: 100%; display: grid; grid-template-columns: 36px 1fr auto 20px; align-items: center; gap: 16px; padding: 18px 22px; border: 0; border-radius: 18px; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+.st-fold__num { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--blue-wash); color: var(--blue-dark); font-weight: 700; }
+.st-fold__top b { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.st-fold__top small { font-size: 0.875rem; color: var(--ink-3); white-space: nowrap; }
+.st-fold__top svg { transition: transform .2s ease; color: var(--ink-3); }
+.st-fold__top[aria-expanded="true"] svg { transform: rotate(180deg); }
+.st-fold__body { padding: 0 22px 24px 74px; }
+.st-fold__body h3 { font-size: 0.9375rem; font-weight: 700; margin-top: 16px; }
+.st-fold__body h3:first-child { margin-top: 0; }
+.st-fold__body p, .st-fold__body li { color: var(--ink-2); line-height: 1.6; }
+.st-fold__body .fy-field + .fy-field { margin-top: 14px; }
+.st-fold__body textarea.fy-input { min-height: 88px; }
+.st-fold__body .st-stack { display: grid; gap: 8px; }
+.st-fold__body .st-actions { margin-top: 20px; }
+
+/* Chips you can copy */
+.st-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.st-chips button { min-height: 38px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--blue-wash); color: var(--blue-dark); font-size: 0.875rem; font-weight: 500; text-align: left; cursor: pointer; }
+.st-chips button:hover { background: var(--mark-blue); }
+.st-chips .is-copied { background: var(--green-wash); color: var(--green); }
+
+/* Method options */
+.st-options { display: grid; gap: 12px; }
+.st-option { background: var(--surface); border: 2px solid transparent; border-radius: 24px; padding: 28px 30px; }
+.st-option.is-picked { border-color: var(--blue); }
+.st-option__top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.st-option h2 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; margin-right: auto; }
+.st-option h3 { font-size: 0.9375rem; font-weight: 700; margin-top: 18px; }
+.st-option p, .st-option li { color: var(--ink-2); line-height: 1.6; }
+.st-option__top + p { margin-top: 10px; }
+.st-option .fy-btn { margin-top: 22px; }
+
+/* Upload */
+.st-drop { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 44px 20px; border: 2px dashed var(--rule-strong); border-radius: 18px; background: var(--ground); color: var(--ink); cursor: pointer; text-align: center; }
+.st-drop:hover, .st-drop.is-over { border-color: var(--blue); background: var(--blue-wash); }
+.st-drop svg { color: var(--blue); margin-bottom: 8px; }
+.st-drop b { font-size: 1.125rem; font-weight: 600; }
+.st-drop span { font-size: 0.9375rem; color: var(--ink-3); }
+.st-file { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--blue-wash); font-weight: 600; }
+.st-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-file svg { color: var(--blue); flex: none; }
+.st-meter { height: 10px; border-radius: 5px; background: var(--ground-deep); overflow: hidden; }
+.st-meter i { display: block; height: 100%; background: var(--blue); transform-origin: left; transition: transform .2s ease; }
+
+/* Review comments: same cards as the landing page */
+.st-notes { display: grid; gap: 12px; margin-top: 18px; }
+.st-note { border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; }
+.st-note b { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; }
+.st-note b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #0E9F6E; }
+.st-note--bad b::before { background: #F08A00; }
+.st-note p { margin-top: 6px; }
+.st-note .st-fix { margin-top: 12px; border-radius: 10px; background: var(--ground); padding: 11px 14px; color: var(--ink); }
+.st-asks { counter-reset: ask; margin-top: 12px; }
+.st-asks li { counter-increment: ask; display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; padding: 16px 0; }
+.st-asks li + li { border-top: 1px solid var(--rule); }
+.st-asks li::before { content: counter(ask); grid-row: span 2; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--navy); color: #fff; font-size: 0.875rem; font-weight: 700; }
+.st-asks b { color: var(--ink); font-weight: 600; line-height: 1.5; }
+.st-asks small { grid-column: 2; font-size: 0.875rem; }
+
+.st-working { display: grid; justify-items: center; gap: 18px; text-align: center; padding-block: 64px; }
+.st-working__spin { color: var(--blue); }
+.st-working .st-meter { width: min(360px, 100%); }
+.fy-loading-status { font-size: 1.125rem; font-weight: 600; color: var(--ink) !important; font-style: normal; }
+.fy-loading-long-wait { margin-top: 6px; color: var(--ink-3) !important; }
+
+.st-limit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; border-radius: 16px; background: var(--amber-wash); padding: 18px 20px; }
+.st-limit p { flex: 1 1 260px; }
+.st-limit b { color: var(--ink); }
+
+.st-thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--ink-2); }
+.st-thumbs button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.st-thumbs button:hover { background: var(--blue-wash); color: var(--blue-dark); }
+
+@media (max-width: 640px) {
+  .st { gap: 14px; }
+  .st-card, .st-lead, .st-option { padding: 22px 20px; border-radius: 20px; }
+  .st-actions .fy-btn, .st-form > .fy-btn, .st-option .fy-btn { width: 100%; white-space: normal; }
+  .st-fold__top { grid-template-columns: 32px 1fr 18px; gap: 12px; padding: 16px; }
+  .st-fold__num { width: 32px; height: 32px; }
+  .st-fold__top small { grid-column: 2; grid-row: 2; margin-top: -8px; }
+  .st-fold__body { padding: 0 16px 20px; }
+}
+
+/* Payment gate, shown inside the step it unlocks */
+.st-gate { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px 44px; align-items: center; background: var(--surface); border-radius: 28px; padding: 44px; }
+.st-gate h1 { font-family: var(--font-display); font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; align-self: end; }
+.st-gate ul { grid-column: 1; align-self: start; display: grid; gap: 12px; }
+.st-gate li { position: relative; padding-left: 30px; color: var(--ink-2); line-height: 1.5; }
+.st-gate li::before { content: ''; position: absolute; left: 3px; top: 5px; width: 14px; height: 7px; border: solid var(--blue); border-width: 0 0 3px 3px; transform: rotate(-45deg); }
+.st-gate__pay { grid-column: 2; grid-row: 1 / span 2; display: grid; gap: 18px; background: var(--ground); border-radius: 20px; padding: 28px; }
+.st-gate__price b { display: block; font-family: var(--font-display); font-size: 3rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+.st-gate__price span { display: block; margin-top: 10px; color: var(--ink-2); }
+.st-gate__pay .fy-small { color: var(--ink-3); }
+@media (max-width: 760px) {
+  .st-gate { grid-template-columns: minmax(0, 1fr); padding: 26px 20px; border-radius: 22px; }
+  .st-gate__pay { grid-column: 1; grid-row: auto; padding: 22px 18px; }
+}

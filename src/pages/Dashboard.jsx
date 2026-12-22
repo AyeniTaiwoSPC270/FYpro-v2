@@ -1,414 +1,230 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
-import { useNavigate, useSearchParams, Navigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useState, useRef } from 'react'
+import { Link, useNavigate, useSearchParams, Navigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useUser } from '../hooks/useUser'
 import { useProjectState } from '../hooks/useProjectState'
 import { usePaidFeatures } from '../hooks/usePaidFeatures'
 import { useRunLimit } from '../hooks/useRunLimit'
 import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
-import { supabase } from '../lib/supabase'
-import { getAllUserProjects, createProject, archiveAllActiveProjects, updateProject, deleteProject } from '../lib/db'
+import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { downloadProgressReport } from '../lib/generateReport'
+import { STEPS, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
+import { planName, planUsage } from '../data/planUsage'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
-import Spinner from '../components/Spinner'
 import FullPageLoadError from '../components/FullPageLoadError'
-import Footer from '../components/Footer'
 import { DashboardPageSkeleton } from '../components/skeletons/PageSkeletons'
-
-import { STEP_DEFS, buildSteps, ShieldIcon, ArrowRightIcon } from '../features/dashboard/_shared'
-import DashSidebar from '../features/dashboard/DashSidebar'
 import DashTopBar from '../features/dashboard/DashTopBar'
-import DashStatCards from '../features/dashboard/DashStatCards'
-import DashProgressJourney from '../features/dashboard/DashProgressJourney'
-import DashQuickActions from '../features/dashboard/DashQuickActions'
-import DashUsageSection from '../features/dashboard/DashUsageSection'
-import ProjectsGrid from '../features/dashboard/ProjectsGrid'
-import { NewSessionModal, DeleteProjectModal } from '../features/dashboard/DashModals'
+import { NewProjectModal, DeleteProjectModal } from '../features/dashboard/DashModals'
 
-function DashboardSkeleton() {
+const UNTITLED = 'Untitled project'
+
+function Tick() {
   return (
-    <div style={{ padding: '4px 0 48px' }}>
-      {/* Stat cards row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 28 }}>
-        {[0, 1, 2].map(i => (
-          <div key={i} className="skeleton-shimmer" style={{ height: 96, borderRadius: 12 }} />
-        ))}
-      </div>
-      {/* Section heading placeholder */}
-      <div className="skeleton-shimmer" style={{ height: 22, width: 160, marginBottom: 16, borderRadius: 6 }} />
-      {/* Project cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
-        {[0, 1].map(i => (
-          <div key={i} className="skeleton-shimmer" style={{ height: 140, borderRadius: 16 }} />
-        ))}
-      </div>
-    </div>
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 7.5l3 3 6-7" />
+    </svg>
+  )
+}
+
+function PlanCard({ features, runCounts, loading, onPaymentIssue }) {
+  const paid = features.length > 0
+  return (
+    <section className="hm-card" aria-labelledby="plan-heading">
+      <h2 id="plan-heading" className="fy-h3">{loading ? 'Your plan' : planName(features)}</h2>
+      {!loading && (
+        <dl className="hm-usage">
+          {planUsage(features, runCounts).map(row => (
+            <div key={row.key} className={row.locked ? 'is-locked' : row.empty ? 'is-empty' : undefined}>
+              <dt>{row.label}</dt><dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {!loading && !paid && <Link to="/pricing" className="fy-btn fy-btn--blue fy-btn--wide">Get the Student Plan</Link>}
+      <button type="button" className="fy-link fy-small" onClick={onPaymentIssue}>I paid but nothing unlocked</button>
+    </section>
   )
 }
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { state, clearProjectData, isOnboarded, onboardingResolved } = useApp()
-  const { selectProject, projectId: activeProjectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
-
-  // Kept as a safety net in case the render-path guard below is bypassed.
-  useEffect(() => {
-    if (projectStateLoading || !onboardingResolved || loadError) return
-    if (!isOnboarded) navigate('/start', { replace: true })
-  }, [isOnboarded, onboardingResolved, navigate, projectStateLoading, loadError])
-
+  const { state, navigateStep, isOnboarded, onboardingResolved } = useApp()
+  const { selectProject, startProject, projectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
   const { user } = useUser()
+  const { features, loading: featuresLoading } = usePaidFeatures()
+  const { runCounts } = useRunLimit(features)
+  const { payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
+
   const [projects, setProjects] = useState([])
   const [projectsLoading, setProjectsLoading] = useState(true)
-  const [projectsError, setProjectsError] = useState(null)
+  const [askNew, setAskNew] = useState(false)
+  const [toDelete, setToDelete] = useState(null)
+  const [busy, setBusy] = useState(null) // 'new' | 'delete' | 'report' | id of the project being opened
+  const [issueOpen, setIssueOpen] = useState(false)
+  const busyRef = useRef(false)
 
   useEffect(() => {
-    if (!user?.id) { setProjectsLoading(false); return }
+    if (!user?.id) return
     let cancelled = false
-    setProjectsLoading(true)
-    setProjectsError(null)
-    getAllUserProjects(user.id)
-      .then(p => { if (!cancelled) { setProjects(p); setProjectsLoading(false) } })
-      .catch(err => { if (!cancelled) { setProjectsError(err?.message || 'Failed to load projects'); setProjectsLoading(false) } })
+    getAllUserProjects(user.id).then(list => { if (!cancelled) { setProjects(list); setProjectsLoading(false) } })
     return () => { cancelled = true }
   }, [user?.id])
 
+  // Links in old emails and notifications carry ?project=ID. Open that one, then tidy the address.
   const [searchParams, setSearchParams] = useSearchParams()
-  const projectParam = searchParams.get('project')
-  const [selectingProject, setSelectingProject] = useState(false)
-
+  const linkedProject = searchParams.get('project')
   useEffect(() => {
-    if (!projectParam) return
+    if (!linkedProject || projectStateLoading) return
     let cancelled = false
-    setSelectingProject(true)
-    selectProject(projectParam).finally(() => { if (!cancelled) setSelectingProject(false) })
+    const open = linkedProject === projectId ? Promise.resolve(true) : selectProject(linkedProject)
+    open.finally(() => { if (!cancelled) setSearchParams({}, { replace: true }) })
     return () => { cancelled = true }
-  }, [projectParam]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linkedProject, projectStateLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  useEffect(() => { if (payError) showToast(payError) }, [payError])
 
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)')
-    const close = (e) => { if (e.matches) setSidebarOpen(false) }
-    mq.addEventListener('change', close)
-    return () => mq.removeEventListener('change', close)
-  }, [])
-
-  const [showNewSessionModal, setShowNewSessionModal] = useState(false)
-  const [showPaymentIssueModal, setShowPaymentIssueModal] = useState(false)
-
-  const [toastMsg, setToastMsg] = useState('')
-  const [toastVisible, setToastVisible] = useState(false)
-  const toastTimer = useRef(null)
-  const mountedRef = useRef(true)
-  useEffect(() => () => { mountedRef.current = false }, [])
-
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
-
-  function showToastMessage(msg) {
-    setToastMsg(msg)
-    setToastVisible(true)
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToastVisible(false), 3000)
-  }
-
-  const { features, loading: featuresLoading } = usePaidFeatures()
-  const { runCounts } = useRunLimit(features)
-
-  const { payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
-
-  useEffect(() => { if (payError) showToastMessage(payError) }, [payError])
-
-  const completedCount = state.stepsCompleted.filter(Boolean).length
-  const activeStepId = Math.min(STEP_DEFS.length, (state.currentStep ?? 0) + 1)
-  const STEPS = buildSteps(state.stepsCompleted, activeStepId)
-  const allComplete = state.stepsCompleted.every(Boolean)
-
-  const fullName = state.name || ''
-  const initials = fullName
-    ? fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
-    : 'ST'
-
-  const STUDENT = {
-    name:          fullName,
-    initials,
-    avatarUrl:     user?.user_metadata?.avatar_url || state.avatarUrl || null,
-    university:    state.university  || '',
-    department:    state.department  || '',
-    level:         state.level       || '',
-    stepsCompleted: completedCount,
-    totalSteps:    STEP_DEFS.length,
-    currentStepId: activeStepId,
-  }
-
-  const handleNewSession = useCallback(() => setShowNewSessionModal(true), [])
-  const handleToggleSidebar = useCallback(() => setSidebarOpen(o => !o), [])
-  function handleModalClose() { setShowNewSessionModal(false) }
-  function handleModalConfirm() { setShowNewSessionModal(false); handleStartNewProject() }
-
-  const [continuingProjectId, setContinuingProjectId] = useState(null)
-
-  async function handleContinueProject(projectId) {
-    setContinuingProjectId(projectId)
+  // Runs one action at a time, so a double tap cannot create two projects.
+  async function run(name, action) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(name)
     try {
-      await updateProject(projectId, { status: 'active' })
-      setSearchParams({ project: projectId })
-    } finally {
-      setContinuingProjectId(null)
-    }
-  }
-
-  const [isStartingProject, setIsStartingProject] = useState(false)
-
-  async function handleStartNewProject() {
-    if (isStartingProjectRef.current) return
-    isStartingProjectRef.current = true
-    setIsStartingProject(true)
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) return
-
-      await archiveAllActiveProjects()
-      const newProject = await createProject({ faculty: state.faculty || null, department: state.department || null, level: state.level || null })
-      if (!newProject) { showToastMessage('Failed to create project. Please try again.'); return }
-      clearProjectData()
-      sessionStorage.setItem('intentional_app_entry', 'true')
-      navigate('/app')
-    } finally {
-      isStartingProjectRef.current = false
-      setIsStartingProject(false)
-    }
-  }
-
-  const isStartingProjectRef = useRef(false)
-  const [deleteConfirmId, setDeleteConfirmId] = useState(null)
-  const [deleting, setDeleting] = useState(false)
-
-  function handleDeleteProject(projectId) {
-    if (projectId === activeProjectId) { showToastMessage('Switch projects before deleting this one.'); return }
-    setDeleteConfirmId(projectId)
-  }
-
-  async function handleConfirmDelete() {
-    if (!deleteConfirmId) return
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    if (!authUser) return
-    setDeleting(true)
-    try {
-      await deleteProject(deleteConfirmId, authUser.id)
-      setProjects(prev => prev.filter(p => p.id !== deleteConfirmId))
-      setDeleteConfirmId(null)
+      await action()
     } catch {
-      showToastMessage('Failed to delete project. Please try again.')
+      showToast('That did not work. Please try again.')
     } finally {
-      setDeleting(false)
+      busyRef.current = false
+      setBusy(null)
     }
   }
 
-  // Project state failed to load AND there was no cached snapshot to fall back on —
-  // onboardingResolved will never resolve on its own here (see useProjectState.ts).
-  // Show a retry state, never a guessed redirect or a blank dashboard.
+  function openStep(index) {
+    sessionStorage.setItem('intentional_app_entry', 'true')
+    navigateStep(index)
+    navigate('/app')
+  }
+
+  const createNew = () => run('new', async () => {
+    if (!await startProject()) throw new Error('create failed')
+    openStep(0)
+  })
+
+  const switchTo = (id) => run(id, async () => {
+    if (!await selectProject(id)) throw new Error('open failed')
+    await updateProject(id, { status: 'active' })
+    window.scrollTo({ top: 0 })
+  })
+
+  const confirmDelete = () => run('delete', async () => {
+    await deleteProject(toDelete.id, user.id)
+    setProjects(list => list.filter(p => p.id !== toDelete.id))
+    setToDelete(null)
+  })
+
+  const downloadReport = () => run('report', () => downloadProgressReport(state))
+
+  // The load failed and nothing was cached: offer a retry, never a guessed redirect.
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="dashboard" />
-
-  // Hold the skeleton until Supabase has confirmed onboarding status —
-  // prevents the dashboard from rendering and flashing before the /start redirect.
-  if (projectStateLoading || projectsLoading || !onboardingResolved) return <DashboardPageSkeleton />
-
-  // Render-path guard: redirect immediately without painting any dashboard content.
+  // Wait until Supabase has confirmed setup is done, so the page never flashes before /start.
+  if (projectStateLoading || projectsLoading || !onboardingResolved || linkedProject) return <DashboardPageSkeleton />
   if (!isOnboarded) return <Navigate to="/start" replace />
 
+  const { stepsCompleted } = state
+  const doneCount = stepsCompleted.filter(Boolean).length
+  const next = nextStepIndex(stepsCompleted)
+  const title = state.validatedTopic || state.roughTopic
+  const others = projects.filter(p => p.id !== projectId)
+  const course = [state.department, state.level && `${state.level} level`].filter(Boolean).join(', ')
+
   return (
-    <div className="flex h-dvh-screen overflow-hidden" style={{ background: 'var(--bg-base)' }}>
-      {/* Mobile sidebar backdrop */}
-      <div
-        className={`db-sidebar-backdrop${sidebarOpen ? ' db-sidebar-backdrop--visible' : ''}`}
-        onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
-      />
+    <div className="hm-page">
+      <a href="#main" className="skip-to-content">Skip to main content</a>
+      <DashTopBar plan={planName(features)} />
 
-      <DashSidebar STUDENT={STUDENT} STEPS={STEPS} onNewSession={handleNewSession} isOpen={sidebarOpen} />
-
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <DashTopBar STUDENT={STUDENT} onNewSession={handleNewSession} onToggleSidebar={handleToggleSidebar} />
-
-        {!projectsLoading && !projectStateLoading && projects.length > 0 && !state.stepsCompleted[0] && (
-          <div
-            className="flex-shrink-0 flex items-center flex-wrap justify-between gap-2 px-4 md:px-8"
-            style={{ background: 'rgba(163, 82, 0,0.06)', borderBottom: '1px solid rgba(163, 82, 0,0.18)', paddingTop: 10, paddingBottom: 10 }}
-          >
-            <p className="font-sans" style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: 0 }}>
-              You haven't validated your topic yet. That's the most important first step.
-            </p>
-            <button
-              onClick={() => { sessionStorage.setItem('intentional_app_entry', 'true'); navigate('/app') }}
-              className="font-sans font-semibold cursor-pointer"
-              style={{ background: 'none', border: 'none', color: '#A35200', fontSize: '0.82rem', whiteSpace: 'nowrap', padding: '6px 0', transition: 'color 0.15s ease' }}
-              onMouseEnter={e => { e.currentTarget.style.color = '#A35200' }}
-              onMouseLeave={e => { e.currentTarget.style.color = '#A35200' }}
-            >
-              Validate my topic →
-            </button>
+      <main id="main" className="fy-wrap hm-main">
+        <section className="hm-now">
+          <div className="hm-now__text">
+            <p>{course || 'Your project'}</p>
+            <h1>{title || 'Start with the topic you have in mind'}</h1>
           </div>
-        )}
+          <div className="hm-now__next">
+            <div className="hm-meter" role="img" aria-label={`${doneCount} of ${STEPS.length} steps done`}>
+              {STEPS.map((s, i) => <i key={s.key} className={stepsCompleted[i] ? 'is-done' : undefined} />)}
+            </div>
+            <p>{doneCount === STEPS.length ? 'All five steps done. Keep practising.' : `Next: ${STEPS[next].todo.toLowerCase()}`}</p>
+            <button type="button" className="fy-btn fy-btn--white fy-btn--large" onClick={() => openStep(next)}>{STEPS[next].action}</button>
+          </div>
+        </section>
 
-        <main
-          className="flex-1 overflow-y-auto p-4 pb-12 sm:px-6 sm:py-7 lg:px-10 lg:pt-9 lg:pb-14"
-          style={{ backgroundColor: 'var(--bg-base)', backgroundImage: 'var(--dot-bg-image)', backgroundSize: '28px 28px' }}
-        >
-          {projectsLoading ? (
-            <DashboardSkeleton />
-          ) : projectsError ? (
-            <div className="flex flex-col items-center justify-center min-h-dvh-offset" style={{ padding: '48px 24px' }}>
-              <motion.div
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                style={{ background: 'rgba(208, 40, 58,0.08)', border: '1px solid rgba(208, 40, 58,0.25)', borderRadius: 16, padding: '32px 40px', textAlign: 'center', maxWidth: 440 }}
-              >
-                <p className="font-sans font-semibold" style={{ color: 'var(--color-red, #D0283A)', fontSize: '1rem', margin: '0 0 8px' }}>Failed to load projects</p>
-                <p className="font-sans" style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', margin: '0 0 20px' }}>{projectsError}</p>
-                <button
-                  onClick={() => {
-                    setProjectsError(null)
-                    setProjectsLoading(true)
-                    getAllUserProjects(user.id)
-                      .then(p => { if (mountedRef.current) { setProjects(p); setProjectsLoading(false) } })
-                      .catch(err => { if (mountedRef.current) { setProjectsError(err?.message || 'Failed to load projects'); setProjectsLoading(false) } })
-                  }}
-                  disabled={projectsLoading}
-                  className="font-sans font-semibold text-white rounded-xl px-5 py-2.5 cursor-pointer border-0 flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ background: '#D0283A', fontSize: '0.875rem' }}
-                >
-                  {projectsLoading ? <><Spinner size={13} /> Retrying…</> : 'Try Again'}
-                </button>
-              </motion.div>
+        <div className="hm-grid">
+          <section className="hm-card hm-grid__steps" aria-labelledby="steps-heading">
+            <h2 id="steps-heading" className="fy-h3">Steps</h2>
+            <ol className="hm-steps">
+              {STEPS.map((step, i) => {
+                const done = stepsCompleted[i]
+                const open = canOpenStep(stepsCompleted, i)
+                return (
+                  <li key={step.key}>
+                    <button type="button" disabled={!open} onClick={() => openStep(i)} className={`hm-step${done ? ' is-done' : i === next ? ' is-next' : ''}`}>
+                      <span className="hm-step__mark">{done ? <Tick /> : i + 1}</span>
+                      <span className="hm-step__text"><b>{step.name}</b>{step.todo}</span>
+                      <span className="hm-step__state">{done ? 'Done' : open ? 'Open' : `After step ${i}`}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+
+          <div className="hm-side">
+            <PlanCard features={features} runCounts={runCounts} loading={featuresLoading} onPaymentIssue={() => setIssueOpen(true)} />
+            <section className="hm-card" aria-labelledby="report-heading">
+              <h2 id="report-heading" className="fy-h3">Progress report</h2>
+              <p className="fy-small hm-card__text">A PDF of your topic, outline and method to show your supervisor.</p>
+              <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={downloadReport} disabled={!stepsCompleted[0] || busy === 'report'}>
+                {busy === 'report' ? 'Making the PDF…' : stepsCompleted[0] ? 'Download PDF' : 'Check your topic first'}
+              </button>
+            </section>
+          </div>
+
+          <section className="hm-others" aria-labelledby="others-heading">
+            <div className="hm-others__head">
+              <h2 id="others-heading" className="fy-h3">{others.length ? 'Other projects' : 'Changing your topic?'}</h2>
+              <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setAskNew(true)}>New project</button>
             </div>
-          ) : projects.length === 0 ? (
-            <div className="flex flex-col items-center justify-center min-h-dvh-offset" style={{ padding: '48px 24px' }}>
-              <motion.div
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                style={{ background: 'linear-gradient(145deg, var(--bg-card) 0%, var(--bg-input) 100%)', border: '1px solid var(--border-color)', borderRadius: 20, padding: 'clamp(28px, 6vw, 56px) clamp(20px, 5vw, 48px) clamp(24px, 5vw, 48px)', width: '100%', maxWidth: 480, textAlign: 'center', boxShadow: '0 8px 48px rgba(0, 0, 0,0.18)' }}
-              >
-                <motion.div animate={{ y: [0, -9, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} className="flex justify-center mb-7">
-                  <ShieldIcon size={64} color="#1556FF" />
-                </motion.div>
-                <h1 className="font-serif text-white mb-3" style={{ fontSize: 'clamp(1.4rem, 5vw, 1.85rem)', lineHeight: 1.2 }}>
-                  Let's start your FYP journey
-                </h1>
-                <p className="font-sans text-slate-400 leading-relaxed" style={{ fontSize: '0.9rem', maxWidth: '38ch', margin: '0 auto 32px' }}>
-                  Most students spend weeks on a topic their supervisor rejects. FYPro helps you validate yours in 2 minutes.
-                </p>
-                <motion.button
-                  whileHover={{ y: -2, boxShadow: '0 0 28px rgba(10, 122, 79,0.45)' }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => { sessionStorage.setItem('intentional_app_entry', 'true'); navigate('/app') }}
-                  className="inline-flex items-center gap-2 px-8 py-4 bg-green-600 hover:bg-green-500 text-white border-0 rounded-xl font-sans font-semibold cursor-pointer transition-all duration-200"
-                  style={{ fontSize: '0.95rem' }}
-                >
-                  Validate My Topic <ArrowRightIcon size={14} />
-                </motion.button>
-              </motion.div>
-            </div>
-          ) : projectParam ? (
-            selectingProject ? (
-              <div className="flex items-center justify-center min-h-dvh-offset">
-                <div style={{ width: 32, height: 32, border: '3px solid var(--border-color)', borderTopColor: '#1556FF', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
-                <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-              </div>
+            {others.length === 0 ? (
+              <p className="hm-others__none">Start a new project and this one stays saved here.</p>
             ) : (
-              <>
-                <button
-                  onClick={() => navigate('/dashboard')}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontFamily: "'Onest', sans-serif", fontSize: '0.8rem', fontWeight: 500, padding: '0 0 20px', transition: 'color 0.15s ease' }}
-                  onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
-                  onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" />
-                  </svg>
-                  My Projects
-                </button>
-                <DashStatCards STUDENT={STUDENT} STEPS={STEPS} />
-                <DashProgressJourney STEPS={STEPS} STUDENT={STUDENT} />
-                <DashUsageSection features={features} runCounts={runCounts} loading={featuresLoading} onPaymentIssue={() => setShowPaymentIssueModal(true)} />
-                <DashQuickActions STEPS={STEPS} allComplete={allComplete} showToastMessage={showToastMessage} onDownloadReport={() => downloadProgressReport(state)} />
-              </>
-            )
-          ) : (
-            <ProjectsGrid
-              projects={projects}
-              onContinue={handleContinueProject}
-              onStartNew={handleStartNewProject}
-              onDelete={handleDeleteProject}
-              isStartingProject={isStartingProject}
-              continuingProjectId={continuingProjectId}
-            />
-          )}
-        </main>
-        <Footer />
-      </div>
+              <ul>
+                {others.map(p => (
+                  <li key={p.id} className="hm-row">
+                    <div>
+                      <b>{p.title || UNTITLED}</b>
+                      <span>Step {stepNumber(p.current_step)} of {STEPS.length}, last opened {new Date(p.updated_at || p.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    </div>
+                    <button type="button" className="fy-btn fy-btn--quiet fy-btn--small" aria-label={`Delete ${p.title || UNTITLED}`} onClick={() => setToDelete(p)}>Delete</button>
+                    <button type="button" className="fy-btn fy-btn--line fy-btn--small" aria-label={`Open ${p.title || UNTITLED}`} disabled={busy === p.id} onClick={() => switchTo(p.id)}>{busy === p.id ? 'Opening…' : 'Open'}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </main>
 
-      <AnimatePresence>
-        {showNewSessionModal && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <NewSessionModal onClose={handleModalClose} onConfirm={handleModalConfirm} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {deleteConfirmId && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <DeleteProjectModal onCancel={() => { if (!deleting) setDeleteConfirmId(null) }} onConfirm={handleConfirmDelete} deleting={deleting} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {failedPayment && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-            style={{
-              position: 'fixed', inset: 0, zIndex: 1000,
-              background: 'rgba(6, 14, 24,0.7)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              padding: 16,
-            }}
-          >
-            <PaymentFailedBanner
-              tier={failedPayment.tier}
-              reference={failedPayment.reference}
-              reason={failedPayment.reason}
-              onRetry={retryFailedPayment}
-              onDismiss={() => setFailedPayment(null)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {toastVisible && (
-          <div className="fixed bottom-6 left-0 right-0 flex justify-center z-50 pointer-events-none">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.22 }}
-              className="pointer-events-auto font-sans text-sm text-white px-5 py-3 rounded-xl border border-slate-700"
-              style={{ background: 'var(--bg-card)', boxShadow: '0 8px 32px rgba(0, 0, 0,0.5)' }}
-            >
-              {toastMsg}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      <PaymentIssueModal isOpen={showPaymentIssueModal} onClose={() => setShowPaymentIssueModal(false)} />
+      {askNew && <NewProjectModal busy={busy === 'new'} onClose={() => setAskNew(false)} onConfirm={createNew} />}
+      {toDelete && <DeleteProjectModal title={toDelete.title || UNTITLED} busy={busy === 'delete'} onClose={() => setToDelete(null)} onConfirm={confirmDelete} />}
+      {failedPayment && (
+        <div className="fy-veil">
+          <PaymentFailedBanner
+            tier={failedPayment.tier} reference={failedPayment.reference} reason={failedPayment.reason}
+            onRetry={retryFailedPayment} onDismiss={() => setFailedPayment(null)}
+          />
+        </div>
+      )}
+      <PaymentIssueModal isOpen={issueOpen} onClose={() => setIssueOpen(false)} />
     </div>
   )
 }

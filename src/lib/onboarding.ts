@@ -66,29 +66,6 @@ export async function fetchOrCreateOnboardingRow(userId: string): Promise<Onboar
   }
 }
 
-/**
- * Marks topic_validator_nudge_dismissed_at = now() for the user.
- * Returns true on success, false on failure.
- * Callers are responsible for retry logic if needed.
- */
-export async function dismissTopicValidatorNudge(userId: string): Promise<boolean> {
-  try {
-    const { error } = await supabase
-      .from('user_onboarding')
-      .update({ topic_validator_nudge_dismissed_at: new Date().toISOString() })
-      .eq('user_id', userId)
-
-    if (error) {
-      console.error('[onboarding] dismiss failed:', error.message)
-      return false
-    }
-    return true
-  } catch (err) {
-    console.error('[onboarding] dismiss unexpected error:', err)
-    return false
-  }
-}
-
 export interface OnboardingAnswers {
   referral_source?: string | null
   expected_defence_band?: string | null

@@ -1,23 +1,11 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-
-const ghostBtn = {
-  background: 'none',
-  border: '1px solid var(--border-color)',
-  borderRadius: 'var(--radius-md)',
-  padding: '10px 20px',
-  fontFamily: "'Onest', sans-serif",
-  fontSize: 'var(--text-base)',
-  fontWeight: 600,
-  color: 'var(--color-text-primary)',
-  cursor: 'pointer',
-  transition: 'var(--transition-base)',
-}
+import Dialog from './Dialog'
 
 export default function ReportButton({
   type = 'general',
   context = {},
-  label = 'Report this issue',
+  label = 'Report a problem',
   initialOpen = false,
   onClose,
 }) {
@@ -55,7 +43,7 @@ export default function ReportButton({
 
       setStatus('success')
     } catch (err) {
-      setErrorMsg(err.message || 'Something went wrong. Please try again.')
+      setErrorMsg(err.message || 'That did not send. Please try again.')
       setStatus('error')
     }
   }
@@ -72,165 +60,25 @@ export default function ReportButton({
 
   return (
     <>
-      {label && (
-        <button
-          onClick={() => setOpen(true)}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            color: 'var(--color-text-secondary)',
-            fontSize: 'var(--text-sm)',
-            fontFamily: "'Onest', sans-serif",
-            cursor: 'pointer',
-            textDecoration: 'underline',
-            textUnderlineOffset: '2px',
-          }}
-        >
-          {label}
-        </button>
-      )}
-
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="report-modal-title"
-          style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0, 0, 0,0.5)',
-            padding: '16px',
-          }}
-          onClick={e => { if (e.target === e.currentTarget) handleClose() }}
-        >
-          <div style={{
-            background: 'var(--bg-card)',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid var(--border-color)',
-            boxShadow: 'var(--shadow-card)',
-            padding: '32px',
-            width: '100%',
-            maxWidth: '480px',
-          }}>
-            {status === 'success' ? (
-              <div style={{ textAlign: 'center', padding: '16px 0' }}>
-                <div style={{ fontSize: '32px', marginBottom: '12px' }}>✅</div>
-                <h2 style={{
-                  fontFamily: "'Onest', sans-serif",
-                  fontSize: 'var(--text-xl)',
-                  color: 'var(--color-text-primary)',
-                  margin: '0 0 8px',
-                }}>
-                  Report received
-                </h2>
-                <p style={{
-                  fontFamily: "'Onest', sans-serif",
-                  fontSize: 'var(--text-base)',
-                  color: 'var(--color-text-secondary)',
-                  margin: '0 0 24px',
-                }}>
-                  We'll look into it and fix it.
-                </p>
-                <button onClick={handleClose} style={ghostBtn}>Close</button>
-              </div>
-            ) : (
-              <>
-                <h2
-                  id="report-modal-title"
-                  style={{
-                    fontFamily: "'Onest', sans-serif",
-                    fontSize: 'var(--text-xl)',
-                    color: 'var(--color-text-primary)',
-                    margin: '0 0 6px',
-                  }}
-                >
-                  Report an issue
-                </h2>
-                <p style={{
-                  fontFamily: "'Onest', sans-serif",
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-text-secondary)',
-                  margin: '0 0 20px',
-                }}>
-                  Tell us what happened and we'll investigate.
-                </p>
-
-                <textarea
-                  value={description}
-                  onChange={e => setDescription(e.target.value.slice(0, 1000))}
-                  placeholder="Tell us what happened…"
-                  rows={5}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: '12px 14px',
-                    fontFamily: "'Onest', sans-serif",
-                    fontSize: 'var(--text-base)',
-                    color: 'var(--color-text-primary)',
-                    resize: 'vertical',
-                    outline: 'none',
-                    marginBottom: '4px',
-                  }}
-                />
-                <div style={{
-                  fontFamily: "'Onest', sans-serif",
-                  fontSize: 'var(--text-xs)',
-                  color: 'var(--color-text-muted)',
-                  textAlign: 'right',
-                  marginBottom: '16px',
-                }}>
-                  {description.length}/1000
-                </div>
-
-                {status === 'error' && (
-                  <p style={{
-                    fontFamily: "'Onest', sans-serif",
-                    fontSize: 'var(--text-sm)',
-                    color: 'var(--color-red)',
-                    margin: '0 0 14px',
-                  }}>
-                    {errorMsg}
-                  </p>
-                )}
-
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                  <button
-                    onClick={handleClose}
-                    disabled={status === 'submitting'}
-                    style={ghostBtn}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleSubmit}
-                    disabled={!description.trim() || status === 'submitting'}
-                    style={{
-                      background: description.trim() && status !== 'submitting'
-                        ? 'var(--color-blue-primary)'
-                        : 'var(--color-text-muted)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '10px 20px',
-                      fontFamily: "'Onest', sans-serif",
-                      fontSize: 'var(--text-base)',
-                      fontWeight: 600,
-                      cursor: description.trim() && status !== 'submitting' ? 'pointer' : 'not-allowed',
-                      transition: 'var(--transition-base)',
-                    }}
-                  >
-                    {status === 'submitting' ? 'Sending…' : 'Submit Report'}
-                  </button>
-                </div>
-              </>
-            )}
+      {label && <button type="button" className="fy-link" onClick={() => setOpen(true)}>{label}</button>}
+      {open && (status === 'success' ? (
+        <Dialog title="Thank you, we have it" onClose={handleClose}>
+          <p>We read every report and will look into this one.</p>
+          <div className="fy-dialog__row"><button type="button" className="fy-btn fy-btn--blue" onClick={handleClose}>Done</button></div>
+        </Dialog>
+      ) : (
+        <Dialog title="Report a problem" onClose={handleClose}>
+          <div className="fy-field" style={{ marginTop: 16 }}>
+            <label htmlFor="report-text">What happened?</label>
+            <textarea id="report-text" className="fy-input" rows={5} value={description} onChange={e => setDescription(e.target.value.slice(0, 1000))} />
           </div>
-        </div>
-      )}
+          {status === 'error' && <p className="fy-note fy-note--bad" role="alert">{errorMsg}</p>}
+          <div className="fy-dialog__row">
+            <button type="button" className="fy-btn fy-btn--line" onClick={handleClose} disabled={status === 'submitting'}>Cancel</button>
+            <button type="button" className="fy-btn fy-btn--blue" onClick={handleSubmit} disabled={!description.trim() || status === 'submitting'}>{status === 'submitting' ? 'Sending…' : 'Send'}</button>
+          </div>
+        </Dialog>
+      ))}
     </>
   )
 }

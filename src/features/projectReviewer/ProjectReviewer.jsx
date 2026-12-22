@@ -5,8 +5,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import LoadingMessages from '../../components/LoadingMessages'
-import Spinner from '../../components/Spinner'
+import { StepHead, Working, LimitNote } from '../shell/StepParts'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
@@ -15,16 +14,10 @@ import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
 
 const LOADING_MESSAGES = [
-  'Generating your analysis...',
-  'Reviewing the details...',
-  'Almost done...',
+  'Reading your draft',
+  'Looking for weak spots',
+  'Writing your comments',
 ]
-
-const UPLOAD_D =
-  'M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-42.34-77.66a8,8,0,0,1-11.32,11.32L136,139.31V184a8,8,0,0,1-16,0V139.31l-10.34,10.35a8,8,0,0,1-11.32-11.32l24-24a8,8,0,0,1,11.32,0Z'
-
-const CHIP_D =
-  'M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Z'
 
 const MAX_BYTES = 4 * 1024 * 1024
 
@@ -82,7 +75,7 @@ function stripScoreRange(raw) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProjectReviewer() {
-  const { state, set, studentContext, navigateStep, completeStep } = useApp()
+  const { state, set, studentContext, completeStep } = useApp()
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
@@ -102,13 +95,7 @@ export default function ProjectReviewer() {
   const [truncationWarning, setTruncationWarning] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [isDragging, setIsDragging]   = useState(false)
-  const [chunkCount, setChunkCount]   = useState(0)
   const [uploadPct, setUploadPct]     = useState(null) // null = not uploading; 0-100 = uploading
-
-  // Staggered visibility for result items
-  const [visibleStrengths, setVisibleStrengths]   = useState([])
-  const [visibleWeaknesses, setVisibleWeaknesses] = useState([])
-  const [visibleQuestions, setVisibleQuestions]   = useState([])
 
   const fileInputRef          = useRef(null)
   const loadingTimerRef       = useRef(null)
@@ -133,7 +120,7 @@ export default function ProjectReviewer() {
         setSlowNetworkMessage(false)
         setIsProcessing(false)
         setUploadPct(null)
-        setError('This is taking too long on your connection. Try uploading a smaller file or a .txt version of your project.')
+        setError('That took too long on your connection. Try one chapter, or a Word copy.')
         logFailure('Project Reviewer', { message: 'Client timeout (120s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
         refundRun('project_reviewer')
       }, 120000)
@@ -147,26 +134,6 @@ export default function ProjectReviewer() {
       clearTimeout(slowTimerRef.current)
     }
   }, [section])
-
-  // Trigger stagger-in whenever the result section becomes visible
-  useEffect(() => {
-    if (section !== 'result' || !reviewData) return
-    setVisibleStrengths([])
-    setVisibleWeaknesses([])
-    setVisibleQuestions([])
-
-    const timers = []
-    reviewData.strengths?.forEach((_, idx) => {
-      timers.push(setTimeout(() => setVisibleStrengths(prev => [...prev, idx]), idx * 80))
-    })
-    reviewData.weaknesses?.forEach((_, idx) => {
-      timers.push(setTimeout(() => setVisibleWeaknesses(prev => [...prev, idx]), idx * 80))
-    })
-    reviewData.examiner_questions?.forEach((_, idx) => {
-      timers.push(setTimeout(() => setVisibleQuestions(prev => [...prev, idx]), idx * 100))
-    })
-    return () => timers.forEach(clearTimeout)
-  }, [section, reviewData])
 
   // Hydration race guard: if this component mounted before project state finished loading,
   // savedData was null at init time so section='input'/reviewData=null got frozen in.
@@ -188,24 +155,23 @@ export default function ProjectReviewer() {
     setTruncationWarning(null)
     const ext = (file.name || '').split('.').pop().toLowerCase()
     if (!['pdf', 'docx', 'txt'].includes(ext)) {
-      setError('Unsupported file type. Please upload a PDF, Word (.docx), or plain text (.txt) file.')
+      setError('That file type does not work. Use a PDF, Word (.docx) or text (.txt) file.')
       return
     }
     if (file.size > MAX_BYTES) {
-      setError(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Please upload a file under 4 MB, or paste your content as a .txt file.`)
+      setError(`That file is ${(file.size / 1024 / 1024).toFixed(1)} MB and the limit is 4 MB. Try one chapter at a time, or save it as Word.`)
       return
     }
     const isPdf = ext === 'pdf'
     const sizeMB = (file.size / 1024 / 1024).toFixed(1)
     setLargeFileWarning(isPdf && file.size > 2 * 1024 * 1024
-      ? `Large PDF (${sizeMB} MB). For best results, upload key chapters only (10–20 pages). Full documents may take up to 2 minutes or fail on slow connections — a .txt copy of your main chapters works faster.`
+      ? `This PDF is ${sizeMB} MB, so it can take up to 2 minutes and may fail on a slow connection. One chapter, or a Word copy, is faster.`
       : null
     )
     setSelectedFile(file)
   }
 
-  function clearFileSelection(e) {
-    if (e) e.stopPropagation()
+  function clearFileSelection() {
     setSelectedFile(null)
     setError(null)
     setLargeFileWarning(null)
@@ -213,17 +179,6 @@ export default function ProjectReviewer() {
   }
 
   // ── Upload zone events ─────────────────────────────────────────────────────
-
-  function handleZoneClick() {
-    fileInputRef.current?.click()
-  }
-
-  function handleZoneKeyDown(e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      fileInputRef.current?.click()
-    }
-  }
 
   function handleDragOver(e) {
     e.preventDefault()
@@ -271,7 +226,6 @@ export default function ProjectReviewer() {
     trackEvent('workflow_step_started', { step: 'project_reviewer' })
     processingFileNameRef.current = selectedFile?.name || ''
     setHasSubmitted(true)
-    setChunkCount(0)
     setSection('loading')
 
     let result
@@ -319,7 +273,7 @@ export default function ProjectReviewer() {
         chosenMethodology: state.chosenMethodology,
         methodology:       state.methodology,
       }
-      const onChunk = (n) => setChunkCount(n)
+      const onChunk = () => {}
 
       let data
       if (result.pdf !== undefined || (selectedFile?.name || '').toLowerCase().endsWith('.pdf')) {
@@ -356,7 +310,7 @@ export default function ProjectReviewer() {
       if (!data || !data.grade || !data.strengths || !data.weaknesses || !data.examiner_questions) {
         inflightRef.current = false
         setSection('input')
-        setError('The review returned an unexpected format. Please try again.')
+        setError('The review did not come back properly. Please try again.')
         setIsProcessing(false)
         refundRun('project_reviewer')
         return
@@ -373,10 +327,6 @@ export default function ProjectReviewer() {
         reviewData: data,
       } })
       saveStep('project_reviewer', { reviewData: data })
-      setTimeout(() => {
-        document.getElementById('pr-result-section')
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 80)
     } catch (err) {
       inflightRef.current = false
       setUploadPct(null)
@@ -390,7 +340,7 @@ export default function ProjectReviewer() {
       if (timedOutRef.current) return
       setIsProcessing(false)
       setSection('input')
-      handleApiError(err, msg => setError(msg || 'Something went wrong during the review. Please try again.'))
+      handleApiError(err, msg => setError(msg || 'The review did not finish. Please try again.'))
     }
   }
 
@@ -417,345 +367,122 @@ export default function ProjectReviewer() {
     })
     markStepComplete('project_reviewer')
     if (isFirstReviewerCompletion) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
-    showToast('Project reviewed ✓')
+    showToast('Review saved')
   }
 
-  // ── Render ─────────────────────────────────────────────────────────────────
+  function reviewAnother() {
+    clearFileSelection()
+    setSection('input')
+  }
 
-  const gradeSlug = (reviewData?.grade || '').toLowerCase()
-  const score     = stripScoreRange(reviewData?.score_estimate)
+  if (section === 'loading' && hasSubmitted) {
+    return (
+      <div className="st">
+        <StepHead title="Reading your draft">Keep this page open. It takes about a minute, longer for a big file.</StepHead>
+        {uploadPct !== null ? (
+          <div className="st-card st-working" role="status">
+            <p className="fy-loading-status">Uploading, {uploadPct}%</p>
+            <div className="st-meter"><i style={{ transform: `scaleX(${uploadPct / 100})` }} /></div>
+          </div>
+        ) : (
+          <Working messages={LOADING_MESSAGES}>
+            {slowNetworkMessage && <p>Still going. This can take 2 minutes on a slow network.</p>}
+          </Working>
+        )}
+      </div>
+    )
+  }
+
+  if (section === 'result' && reviewData) {
+    const score = stripScoreRange(reviewData.score_estimate)
+    const { strengths = [], weaknesses = [], examiner_questions: questions = [] } = reviewData
+    return (
+      <div className="st">
+        <div className="st-lead">
+          <h1>{reviewData.grade}{score ? `, about ${score}` : ''}</h1>
+          <p>{reviewData.grade_justification}</p>
+          <p className="fy-small">This is FYPro’s estimate. Your department gives the real grade.</p>
+        </div>
+        {truncationWarning && <p className="st-limit"><span>{truncationWarning}</span></p>}
+
+        <section className="st-card">
+          <h2>Fix these first</h2>
+          {weaknesses.length === 0 ? (
+            <p>No big problems found. Read the examiner questions below and prepare your answers.</p>
+          ) : (
+            <div className="st-notes">
+              {weaknesses.map((item, i) => (
+                <div key={i} className="st-note st-note--bad">
+                  <b>{item.title}</b>
+                  <p>{item.detail}</p>
+                  {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="st-card">
+          <h2>What is already strong</h2>
+          <div className="st-notes">
+            {strengths.map((item, i) => <div key={i} className="st-note"><b>{item.title}</b><p>{item.detail}</p></div>)}
+          </div>
+        </section>
+
+        <section className="st-card">
+          <h2>What your panel could ask</h2>
+          <p>These come from what you wrote. Prepare an answer for each.</p>
+          <ol className="st-asks">
+            {questions.map((q, i) => <li key={i}><b>{q.question}</b>{q.target && <small>Because of: {q.target}</small>}</li>)}
+          </ol>
+        </section>
+
+        <div className="st-actions">
+          <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>Practise these questions</button>
+          {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review another draft</button>}
+        </div>
+        <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
+      </div>
+    )
+  }
 
   return (
-    <div className="pr-card" id="pr-card">
-
-      {/* ── Input Section ──────────────────────────────────────── */}
-      <div
-        id="pr-input-section"
-        className={`pr-input-section ${section === 'input' ? 'tv-section--visible' : 'tv-section--hidden'}`}
-      >
-        <button className="fy-back-btn" onClick={() => navigateStep(2)}>
-          ← Back to Methodology Advisor
-        </button>
-        <p className="pr-step-label">Step 4: Project Reviewer</p>
-        <p className="pr-description">
-          Upload your full project or a single chapter. FYPro will grade it, identify 3 strengths
-          and any genuine weaknesses (up to 3) specific to your content, and generate the 5 most
-          dangerous examiner questions from your actual work.
-        </p>
-
-        {/* Empty state — shown before any file is selected */}
-        {!selectedFile && (
-          <p style={{
-            fontFamily: "'Onest', sans-serif",
-            fontSize: '0.8125rem',
-            color: 'var(--color-text-muted)',
-            marginBottom: '16px',
-            lineHeight: 1.6,
-            textAlign: 'center',
-          }}>
-            Upload your draft chapter or full project document. FYPro will review it for structural
-            gaps, argument clarity, and common examiner red flags — giving you targeted feedback
-            before your defense.
-          </p>
-        )}
-
-        <div
-          id="pr-upload-zone"
-          className={`pr-upload-zone${isDragging ? ' pr-upload-zone--drag' : ''}`}
-          tabIndex={0}
-          role="button"
-          aria-label="Click to upload your project file"
-          onClick={handleZoneClick}
-          onKeyDown={handleZoneKeyDown}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-        >
-          <div className="pr-upload-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="44" height="44" fill="currentColor" aria-hidden="true">
-              <path d={UPLOAD_D} />
-            </svg>
+    <div className="st">
+      <StepHead title="Find the weak spots before your supervisor does">
+        Upload one chapter or the whole project. You get a likely grade, what to fix first, and five questions your panel could ask.
+      </StepHead>
+      <div className="st-card st-form">
+        {selectedFile ? (
+          <div className="st-file" id="pr-file-chip">
+            <svg width="20" height="24" viewBox="0 0 28 34" fill="currentColor" aria-hidden="true"><path d="M4 0h13v9a2 2 0 0 0 2 2h9v19a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4zm15 0l9 9h-9z" /></svg>
+            <span>{selectedFile.name}</span>
+            <button type="button" className="fy-btn fy-btn--quiet fy-btn--small" onClick={clearFileSelection}>Remove</button>
           </div>
-          <p className="pr-upload-primary">
-            Drop your file here or <span className="pr-upload-link">click to browse</span>
-          </p>
-          <p className="pr-upload-formats">PDF &middot; Word (.docx) &middot; Plain text (.txt) &middot; Max 4 MB</p>
-          <p className="pr-upload-formats" style={{ marginTop: 4, color: 'var(--color-blue-primary)', opacity: 0.85 }}>
-            Tip: For projects 80+ pages, upload as Word (.docx) for best results.
-          </p>
-          <input
-            id="pr-file-input"
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            className="pr-file-hidden"
-            aria-hidden="true"
-            onChange={handleInputChange}
-          />
-        </div>
-
-        {selectedFile && (
-          <div id="pr-file-chip" className="pr-file-chip tv-section--visible">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" className="pr-chip-icon" aria-hidden="true">
-              <path d={CHIP_D} />
-            </svg>
-            <span id="pr-file-name" className="pr-file-name-text">{selectedFile.name}</span>
-            <button
-              id="pr-btn-remove"
-              className="pr-btn-remove"
-              aria-label="Remove file"
-              onClick={clearFileSelection}
-            >
-              &times;
-            </button>
+        ) : (
+          <button
+            type="button" id="pr-upload-zone" className={`st-drop${isDragging ? ' is-over' : ''}`}
+            onClick={() => fileInputRef.current?.click()} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
+          >
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 26V8m-8 8l8-8 8 8M6 26v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" /></svg>
+            <b>Choose your file</b>
+            <span>Word, PDF or text, up to 4 MB. Word works best for long projects.</span>
+          </button>
+        )}
+        <input
+          id="pr-file-input" ref={fileInputRef} type="file" hidden onChange={handleInputChange}
+          accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+        />
+        {largeFileWarning && <p className="st-limit"><span>{largeFileWarning}</span></p>}
+        <ApiErrorBox error={error} onRetry={selectedFile ? handleReview : undefined} />
+        {overLimit ? (
+          <LimitNote stepKey="project_reviewer" features={features} />
+        ) : (
+          <div className="st-actions" style={{ marginTop: 0 }}>
+            <button type="button" id="pr-btn-review" className="fy-btn fy-btn--blue fy-btn--large" disabled={!selectedFile || isProcessing} onClick={handleReview}>Review my draft</button>
+            {remainingReviews !== null && <span className="st-hint">{remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left</span>}
           </div>
-        )}
-
-        {largeFileWarning && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 8,
-            background: 'var(--color-amber-light)',
-            border: '1px solid var(--color-amber)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '10px 14px',
-            marginBottom: 12,
-            fontFamily: "'Onest', sans-serif",
-            fontSize: '0.78rem',
-            color: '#7A3D00',
-            lineHeight: 1.5,
-          }}>
-            <span style={{ fontSize: '1rem', flexShrink: 0 }}>⚠️</span>
-            <span>{largeFileWarning}</span>
-          </div>
-        )}
-
-        <ApiErrorBox error={error} onRetry={handleReview} />
-
-        {selectedFile && (
-          <p style={{
-            fontFamily: "'Onest', sans-serif",
-            fontSize: '0.75rem',
-            color: 'var(--color-text-muted)',
-            textAlign: 'center',
-            marginBottom: 8,
-          }}>
-            Review takes 30–60 s — keep this tab open while it runs.
-          </p>
-        )}
-
-        <button
-          id="pr-btn-review"
-          className="pr-btn-review"
-          disabled={!selectedFile || isProcessing || overLimit}
-          onClick={handleReview}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...(overLimit ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }}
-        >
-          {isProcessing ? <><Spinner /> Working…</> : 'Review My Project'}
-        </button>
-        {remainingReviews !== null && !overLimit && (
-          <p className="font-mono" style={{ marginTop: 8, fontSize: '0.7rem', color: 'var(--color-text-secondary)', textAlign: 'center' }}>
-            {remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left
-          </p>
-        )}
-        {overLimit && (
-          <p className="pr-error-text tv-section--visible" style={{ marginTop: 8 }}>
-            You've reached your limit for this feature.
-          </p>
         )}
       </div>
-
-      {/* ── Loading Section ─────────────────────────────────────── */}
-      {section === 'loading' && hasSubmitted && (
-        <div id="pr-loading-section" className="pr-loading-section tv-section--visible">
-          {uploadPct !== null ? (
-            <div className="pr-upload-progress">
-              <p style={{
-                fontFamily: "'Onest', sans-serif", fontSize: '0.9rem',
-                color: 'var(--color-text-primary)', marginBottom: 10, textAlign: 'center',
-              }}>
-                Uploading your project… {uploadPct}%
-              </p>
-              <div style={{
-                height: 8, borderRadius: 999, background: 'var(--color-border)', overflow: 'hidden',
-              }}>
-                <div style={{
-                  width: `${uploadPct}%`, height: '100%',
-                  background: 'var(--color-blue-primary)', transition: 'width 0.2s ease',
-                }} />
-              </div>
-              <p style={{
-                fontFamily: "'Onest', sans-serif", fontSize: '0.75rem',
-                color: 'var(--color-text-muted)', marginTop: 10, textAlign: 'center',
-              }}>
-                Large files take longer on a slow connection — this won't time out.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background: 'var(--color-amber-light)',
-                border: '1px solid var(--color-amber)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '10px 14px',
-                marginBottom: 20,
-                fontFamily: "'Onest', sans-serif",
-                fontSize: '0.8rem',
-                color: '#7A3D00',
-              }}>
-                <span style={{ fontSize: '1rem' }}>⏱</span>
-                <span>{slowNetworkMessage
-                  ? 'Still uploading on your connection — please keep this tab open. This may take up to 2 minutes on a slow network.'
-                  : 'This takes 30–60 seconds for large files. Keep this tab open — your review is on the way.'
-                }</span>
-              </div>
-              <div className="skeleton-loader">
-                <div className="skeleton-bar" style={{ width: '100%' }} />
-                <div className="skeleton-bar" style={{ width: '75%' }} />
-                <div className="skeleton-bar" style={{ width: '90%' }} />
-                <div className="skeleton-bar" style={{ width: '60%' }} />
-              </div>
-              <LoadingMessages messages={LOADING_MESSAGES} />
-              {chunkCount > 0 && (
-                <p style={{
-                  fontFamily: "'Onest', sans-serif",
-                  fontSize: '0.7rem',
-                  color: 'var(--color-text-muted)',
-                  textAlign: 'center',
-                  marginTop: 8,
-                }}>
-                  receiving analysis… {chunkCount} chunks
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* ── Result Section ──────────────────────────────────────── */}
-      <div
-        id="pr-result-section"
-        className={`pr-result-section ${section === 'result' ? 'tv-section--visible' : 'tv-section--hidden'}`}
-      >
-        {reviewData && (
-          <>
-            {/* Truncation warning — shown when the uploaded document was trimmed server-side */}
-            {truncationWarning && (
-              <div className="pr-truncation-warning" role="note">
-                <span className="pr-truncation-icon" aria-hidden="true">⚠</span>
-                {truncationWarning}
-              </div>
-            )}
-
-            {/* Grade block */}
-            <div id="pr-grade-block" className="pr-grade-block">
-              <div className="pr-grade-badge" data-grade={gradeSlug}>
-                <span className="pr-grade-label">
-                  {reviewData.grade}{score ? ` — ${score}` : ''}
-                </span>
-              </div>
-              {reviewData.grade_justification && (
-                <p className="pr-grade-justification">{reviewData.grade_justification}</p>
-              )}
-            </div>
-
-            {/* Strengths */}
-            <div className="pr-feedback-block">
-              <p className="pr-feedback-heading pr-feedback-heading--strength">Strengths</p>
-              <div id="pr-strengths-list" className="pr-feedback-list">
-                {(reviewData.strengths || []).map((item, idx) => (
-                  <div
-                    key={idx}
-                    className={[
-                      'pr-feedback-item',
-                      'pr-feedback-item--strength',
-                      visibleStrengths.includes(idx) ? 'pr-feedback-item--visible' : '',
-                    ].filter(Boolean).join(' ')}
-                  >
-                    <p className="pr-feedback-title">{item.title || ''}</p>
-                    <p className="pr-feedback-detail">{item.detail || ''}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Weaknesses */}
-            <div className="pr-feedback-block">
-              <p className="pr-feedback-heading pr-feedback-heading--weakness">Weaknesses &amp; Gaps</p>
-              <div id="pr-weaknesses-list" className="pr-feedback-list">
-                {(reviewData.weaknesses || []).length === 0 ? (
-                  <p className="pr-feedback-empty">
-                    No significant weaknesses identified in this review — strong work. You can
-                    still review the examiner questions below to prepare for defense.
-                  </p>
-                ) : (
-                  (reviewData.weaknesses || []).map((item, idx) => (
-                    <div
-                      key={idx}
-                      className={[
-                        'pr-feedback-item',
-                        'pr-feedback-item--weakness',
-                        visibleWeaknesses.includes(idx) ? 'pr-feedback-item--visible' : '',
-                      ].filter(Boolean).join(' ')}
-                    >
-                      <p className="pr-feedback-title">{item.title || ''}</p>
-                      <p className="pr-feedback-detail">{item.detail || ''}</p>
-                      {item.fix && (
-                        <p className="pr-feedback-fix">
-                          <span className="pr-fix-label">Fix:</span> {item.fix}
-                        </p>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Examiner questions */}
-            <div className="pr-feedback-block">
-              <p className="pr-feedback-heading pr-feedback-heading--questions">
-                5 Examiner Questions From Your Content
-              </p>
-              <p className="pr-questions-context">
-                These questions were generated from what you actually wrote. Prepare answers before entering Defence Prep.
-              </p>
-              <div id="pr-questions-list" className="pr-questions-list">
-                {(reviewData.examiner_questions || []).map((q, idx) => (
-                  <div
-                    key={idx}
-                    className={[
-                      'pr-question-item',
-                      visibleQuestions.includes(idx) ? 'pr-question-item--visible' : '',
-                    ].filter(Boolean).join(' ')}
-                  >
-                    <div className="pr-question-number">{q.number || idx + 1}</div>
-                    <div className="pr-question-body">
-                      <p className="pr-question-text">{q.question || ''}</p>
-                      {q.target && (
-                        <p className="pr-question-target">
-                          <span className="pr-target-label">Target:</span> {q.target}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <button id="pr-btn-confirm" className="pr-btn-confirm" onClick={handleConfirm}>
-              Continue to Defence Prep
-            </button>
-
-            <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
-          </>
-        )}
-      </div>
-
-
     </div>
   )
 }

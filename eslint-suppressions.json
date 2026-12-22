@@ -42,18 +42,8 @@
       "count": 1
     }
   },
-  "src/components/NotificationPanel.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/components/PWAInstallPrompt.jsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/PaymentFailedBanner.jsx": {
-    "no-unused-vars": {
       "count": 1
     }
   },
@@ -109,49 +99,6 @@
       "count": 1
     }
   },
-  "src/features/dashboard/DashProgressJourney.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/DashQuickActions.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/DashSidebar.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/features/dashboard/DashStatCards.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/DashTopBar.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/features/dashboard/DashUsageSection.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/features/dashboard/ProjectsGrid.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/_shared.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-refresh/only-export-components": {
-      "count": 6
-    }
-  },
   "src/features/defensePrep/DefensePrep.jsx": {
     "no-unused-vars": {
       "count": 3
@@ -173,12 +120,12 @@
   },
   "src/features/projectReviewer/ProjectReviewer.jsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/shell/AppShell.jsx": {
     "no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/refs": {
       "count": 6
@@ -210,14 +157,6 @@
   "src/main.jsx": {
     "react-refresh/only-export-components": {
       "count": 1
-    }
-  },
-  "src/pages/Dashboard.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 3
     }
   },
   "src/pages/Login.jsx": {

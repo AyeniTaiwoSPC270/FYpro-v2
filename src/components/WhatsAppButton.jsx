@@ -1,23 +1,22 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { SUPPORT_URL } from '../data/support'
 
-const WA_URL =
-  'https://wa.me/2348029061967?text=Hi%2C%20I%20need%20help%20with%20FYPro.%20My%20account%3A%20'
 
 export default function WhatsAppButton() {
   const { state } = useApp()
   const [hovered, setHovered] = useState(false)
 
-  // Defence Simulator step is index 5. Hide the button once a session has started
-  // so it does not distract from the examiner panel.
-  if (state.currentStep === 5 && state.defenseStarted) return null
+  // Out of the way once a defence session has started (step index 4).
+  if (state.currentStep === 4 && state.defenseStarted) return null
 
   return (
     <a
-      href={WA_URL}
+      href={SUPPORT_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="WhatsApp support — Need help?"
+      aria-label="Get help on WhatsApp"
+      className="fy-help"
       style={{
         position: 'fixed',
         bottom: '24px',

@@ -23,5 +23,8 @@
 @import './styles/touch-targets.css';
 @import './styles/responsive.css';
 @import './styles/landing.css';
+@import './styles/home.css';
+@import './styles/workspace.css';
+@import './styles/steps.css';
 @import './styles/avatar-editor.css';
 @import './styles/site.css';

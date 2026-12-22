@@ -1,4 +1,4 @@
-import { useEffect, useState, Fragment, useRef, lazy, Suspense } from 'react'
+import { useEffect, useState, useRef, lazy, Suspense } from 'react'
 
 function safeLazy(factory) {
   return lazy(() =>
@@ -21,30 +21,21 @@ function safeLazy(factory) {
   )
 }
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useProjectState } from '../../hooks/useProjectState'
 import OfflineBanner from '../../components/OfflineBanner'
 import AnonymousMigrationModal from '../../components/AnonymousMigrationModal'
 import PaidFeatureGate from '../../components/PaidFeatureGate'
-import { usePaidFeatures } from '../../hooks/usePaidFeatures'
-import { useRunLimit } from '../../hooks/useRunLimit'
 const TopicValidator     = safeLazy(() => import('../topicValidator/TopicValidator'))
 const ChapterArchitect   = safeLazy(() => import('../chapterArchitect/ChapterArchitect'))
 const MethodologyAdvisor = safeLazy(() => import('../methodology/MethodologyAdvisor'))
 const ProjectReviewer    = safeLazy(() => import('../projectReviewer/ProjectReviewer'))
 const DefensePrep        = safeLazy(() => import('../defensePrep/DefensePrep'))
+import { STEPS, canOpenStep } from '../../data/steps'
 import FyproLogo from '../../components/FyproLogo'
 import { AppShellSkeleton } from '../../components/skeletons/PageSkeletons'
 import FullPageLoadError from '../../components/FullPageLoadError'
-
-const STEPS = [
-  'Topic Validator',
-  'Chapter Architect',
-  'Methodology Advisor',
-  'Project Reviewer',
-  'Defence Prep',
-]
 
 const STEP_COMPONENTS = [
   TopicValidator,
@@ -54,68 +45,11 @@ const STEP_COMPONENTS = [
   DefensePrep,
 ]
 
-const STEP_COLORS = ['#1556FF', '#1556FF', '#A35200', '#1556FF', '#D0283A']
-
-const CHECK_PATH = 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z'
-const LOCK_PATH  = 'M208,80H168V56a40,40,0,0,0-80,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM104,56a24,24,0,0,1,48,0V80H104Zm104,152H48V96H208V208Zm-80-48a8,8,0,1,1-8-8A8,8,0,0,1,136,160Z'
-
-const FREE_STEP_KEYS = ['topic_validator', 'chapter_architect', 'methodology_advisor']
-
-const STEP_LIMIT_MESSAGES = {
-  topic_validator:     "You've used your 3 free topic validations.",
-  chapter_architect:   "You've used your 1 free chapter outline.",
-  methodology_advisor: "You've used your 1 free methodology analysis.",
-  project_reviewer:    "You've used your 10 Project Reviewer submissions.",
-  defense_simulator:   "You've used your 5 Defence Simulator sessions.",
-}
-
-function RunLimitBanner({ stepKey, onUpgrade }) {
-  const msg = STEP_LIMIT_MESSAGES[stepKey] || "You've used your free runs for this step."
+function DoneIcon() {
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: '16px',
-      background: 'rgba(163, 82, 0,0.06)',
-      border: '1px solid rgba(163, 82, 0,0.2)',
-      borderLeft: '4px solid #A35200',
-      borderRadius: '12px',
-      padding: '14px 20px',
-      marginBottom: '16px',
-    }}>
-      <p style={{
-        fontFamily: "'Onest', sans-serif",
-        fontSize: '0.875rem',
-        color: 'var(--text-primary)',
-        margin: 0,
-        lineHeight: 1.5,
-      }}>
-        {msg} Upgrade to Student Pack for unlimited access.
-      </p>
-      <button
-        onClick={onUpgrade}
-        style={{
-          flexShrink: 0,
-          padding: '8px 16px',
-          background: '#0A7A4F',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: '8px',
-          fontFamily: "'Onest', sans-serif",
-          fontWeight: 600,
-          fontSize: '0.8125rem',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-          transition: 'background 0.2s ease',
-        }}
-        onMouseOver={e => { e.currentTarget.style.background = '#075C3B' }}
-        onMouseOut={e => { e.currentTarget.style.background = '#0A7A4F' }}
-      >
-        Upgrade for ₦2,000
-      </button>
-    </div>
+    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 7.5l3 3 6-7" />
+    </svg>
   )
 }
 
@@ -158,11 +92,6 @@ export default function AppShell() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- navigate and isOnboarded are stable refs; onboardingResolved only flips once
   }, [isLoading, onboardingResolved, loadError])
 
-  const { features, loading: featuresLoading } = usePaidFeatures()
-  const { isOverLimit } = useRunLimit(features, featuresLoading)
-
-  const currentStepKey = FREE_STEP_KEYS[state.currentStep]
-
   const [sidebarOpen, setSidebarOpen]           = useState(false)
 
   // Step slide direction: 1 = forward (slide left), -1 = backward (slide right)
@@ -199,29 +128,19 @@ export default function AppShell() {
     return () => mq.removeEventListener('change', close)
   }, [])
 
-  const completedCount     = state.stepsCompleted.filter(Boolean).length
-  const lastCompletedIdx   = state.stepsCompleted.lastIndexOf(true)
-  const furthestAccessible = Math.min(lastCompletedIdx + 1, STEPS.length - 1)
-  // The planning steps unlock in order. The reviewer and the simulator are always open:
-  // students arrive with a finished draft, and each one runs its own trial or paywall check.
-  const FIRST_OPEN_STEP = 3
-  const canOpenStep = (i) => i <= furthestAccessible || i >= FIRST_OPEN_STEP
-
   const CurrentStep = STEP_COMPONENTS[state.currentStep] ?? STEP_COMPONENTS[0]
 
   if (isLoading) return <AppShellSkeleton />
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="app-shell" />
 
+  const { stepsCompleted, currentStep } = state
+  const goTo = (i) => { setSidebarOpen(false); navigateStep(i) }
+
   return (
-    <div id="app-shell" style={{ display: 'flex', overflow: 'hidden', flexDirection: 'column' }}>
-
-      {/* ── Skip link for keyboard users ──────────────────────────────────────── */}
+    <div className="ws">
       <a href="#main-content" className="skip-to-content">Skip to main content</a>
-
-      {/* ── Offline / sync indicator ────────────────────────────────────────── */}
       <OfflineBanner isOfflineMode={isOfflineMode} />
 
-      {/* ── Anonymous session migration modal ───────────────────────────────── */}
       <AnimatePresence>
         {showMigrationModal && (
           <AnonymousMigrationModal
@@ -231,169 +150,51 @@ export default function AppShell() {
         )}
       </AnimatePresence>
 
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="ws-body">
+        {sidebarOpen && <div className="ws-shade" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
-      {/* ── Mobile sidebar overlay ──────────────────────────────────────────── */}
-      <div
-        className={`sidebar-overlay${sidebarOpen ? ' is-visible' : ''}`}
-        onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
-      />
+        <aside id="app-sidebar" className={`ws-side${sidebarOpen ? ' is-open' : ''}`}>
+          <Link to="/dashboard" className="ws-side__logo" aria-label="FYPro, my projects"><FyproLogo /></Link>
+          <p className="ws-side__project"><span>Your project</span>{state.validatedTopic || state.roughTopic || 'No topic yet'}</p>
+          <nav aria-label="Project steps">
+            <ol className="ws-steps">
+              {STEPS.map((step, i) => {
+                const done = stepsCompleted[i]
+                const open = canOpenStep(stepsCompleted, i)
+                return (
+                  <li key={step.key}>
+                    <button
+                      type="button" disabled={!open} aria-current={i === currentStep ? 'step' : undefined}
+                      className={done ? 'is-done' : undefined} onClick={() => goTo(i)}
+                    >
+                      <span className="ws-steps__mark">{done ? <DoneIcon /> : i + 1}</span>
+                      <span><b>{step.name}</b>{done ? 'Done' : open ? 'Not started' : `Opens after step ${i}`}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+          <div className="ws-side__foot">
+            {stepsCompleted[4] && <Link to="/account/certificates">My certificates</Link>}
+            <Link to="/dashboard">All projects</Link>
+          </div>
+        </aside>
 
-      {/* ── Sidebar ──────────────────────────────────────────────────────────── */}
-      <aside className={`sidebar${sidebarOpen ? ' is-open' : ''}`} id="app-sidebar">
-
-        <div className="sidebar__brand">
-          <FyproLogo style={{ height: '38px', width: '100%', objectFit: 'contain', objectPosition: 'left center' }} />
-        </div>
-
-        {/* Student context card */}
-        <div className="sidebar__context-card">
-          <p className="context-card__item context-card__item--university">{state.university}</p>
-          <p className="context-card__item context-card__item--faculty">{state.faculty}</p>
-          <p className="context-card__item context-card__item--department">{state.department}</p>
-          <p className="context-card__item context-card__item--level">Level {state.level}</p>
-          <p className="context-card__item context-card__item--topic">
-            {state.validatedTopic || state.roughTopic}
-          </p>
-        </div>
-
-        {/* Step list */}
-        <nav className="sidebar__steps" aria-label="Project steps">
-          <ul className="step-list" id="sidebar-step-list">
-            {STEPS.map((name, i) => {
-              const isCompleted  = state.stepsCompleted[i]
-              const isCurrent    = i === state.currentStep
-              const isAccessible = canOpenStep(i)
-              const isLocked     = !isAccessible
-
-              return (
-                <li
-                  key={i}
-                  className={[
-                    'step-list__item',
-                    isCurrent   ? 'step-list__item--current'   : '',
-                    isCompleted ? 'step-list__item--completed'  : '',
-                    isLocked    ? 'step-list__item--locked'     : '',
-                  ].filter(Boolean).join(' ')}
-                  style={isAccessible ? { cursor: 'pointer' } : undefined}
-                  role={isAccessible ? 'button' : undefined}
-                  tabIndex={isAccessible ? 0 : undefined}
-                  aria-disabled={isLocked || undefined}
-                  aria-current={isCurrent ? 'step' : undefined}
-                  onClick={isAccessible ? () => navigateStep(i) : undefined}
-                  onKeyDown={isAccessible ? (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      navigateStep(i)
-                    }
-                  } : undefined}
-                  title={isAccessible ? `Go to ${name}` : undefined}
-                >
-                  <div
-                    className="step-list__badge"
-                    style={(isCompleted || isCurrent) ? { background: STEP_COLORS[i], borderColor: STEP_COLORS[i] } : undefined}
-                  >
-                    {isCompleted ? (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                        <path d={CHECK_PATH} />
-                      </svg>
-                    ) : String(i + 1)}
-                  </div>
-                  <span className="step-list__name">
-                    {name}{i === 3 ? ' (optional)' : ''}
-                  </span>
-                  {(isLocked || isCompleted) && (
-                    <span className="step-list__icon">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill={isCompleted ? '#1556FF' : 'currentColor'} aria-hidden="true">
-                        <path d={isLocked ? LOCK_PATH : CHECK_PATH} />
-                      </svg>
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
-
-        {/* My Certificates — visible once the user has completed a defense session */}
-        {state.stepsCompleted[4] && (
-          <div className="sidebar__bonus" style={{ marginTop: 8 }}>
+        <main className="ws-main" id="main-content" ref={scrollRef}>
+          <div className="ws-top">
             <button
-              className="sidebar__bonus-btn"
-              onClick={() => navigate('/account/certificates')}
+              type="button" className="fy-btn fy-btn--line fy-btn--small" aria-controls="app-sidebar" aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(o => !o)}
             >
-              🏆 My Certificates
+              Steps
             </button>
+            <p><b>{STEPS[currentStep]?.name}</b>Step {currentStep + 1} of {STEPS.length}</p>
           </div>
-        )}
-
-        {/* Back to Dashboard */}
-        <button
-          className="sidebar__back-dashboard"
-          onClick={() => navigate('/dashboard')}
-        >
-          ← Dashboard
-        </button>
-
-      </aside>
-
-      {/* ── Main content ─────────────────────────────────────────────────────── */}
-      <main className="app-content" id="main-content">
-
-        {/* Top step navigator */}
-        <div className="step-navigator" id="step-navigator" role="navigation" aria-label="Step progress">
-          {/* Mobile hamburger — inline within nav bar on mobile, hidden on desktop */}
-          <button
-            className={`sidebar-toggle-btn${sidebarOpen ? ' is-open' : ''}`}
-            onClick={() => setSidebarOpen(o => !o)}
-            aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={sidebarOpen}
-          >
-            <span />
-            <span />
-            <span />
-          </button>
-          <div className="nav-track">
-            {STEPS.map((name, i) => {
-              const isCompleted  = state.stepsCompleted[i]
-              const isCurrent    = i === state.currentStep
-              const isAccessible = canOpenStep(i)
-
-              return (
-                <Fragment key={i}>
-                  <div
-                    className={[
-                      'nav-pill',
-                      isCompleted ? 'nav-pill--completed' : '',
-                      isCurrent   ? 'nav-pill--current'   : '',
-                    ].filter(Boolean).join(' ')}
-                    data-step={String(i + 1)}
-                    style={isAccessible ? { cursor: 'pointer' } : undefined}
-                    onClick={isAccessible ? () => navigateStep(i) : undefined}
-                    title={name}
-                  >
-                    {isCompleted ? (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                        <path d={CHECK_PATH} />
-                      </svg>
-                    ) : String(i + 1)}
-                    <span className="nav-pill__label">{name.split(' ')[0]}</span>
-                  </div>
-                  {i < STEPS.length - 1 && (
-                    <div className={`nav-connector${isCompleted ? ' nav-connector--completed' : ''}`} />
-                  )}
-                </Fragment>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Current step */}
-        <div className="app-content__scroll" ref={scrollRef}>
           <AnimatePresence mode="wait" custom={directionRef.current}>
             <motion.div
-              key={String(state.currentStep)}
+              key={String(currentStep)}
+              className="ws-step"
               custom={directionRef.current}
               variants={stepVariants}
               initial="enter"
@@ -407,29 +208,19 @@ export default function AppShell() {
                   re-applies the `enter` variant on restore and never animates to
                   `center` — the step renders at opacity 0 (blank screen). */}
               <Suspense fallback={<StepLoadingSkeleton />}>
-                {state.currentStep === 3 ? (
+                {currentStep === 3 ? (
                   <PaidFeatureGate requiredPack="student_pack">
                     <CurrentStep />
                   </PaidFeatureGate>
-                ) : state.currentStep === 4 ? (
-                  /* No gate here: DefensePrep runs one free trial, then shows its own paywall. */
-                  <CurrentStep />
                 ) : (
-                  <>
-                    {currentStepKey && isOverLimit(currentStepKey) && (
-                      <RunLimitBanner stepKey={currentStepKey} onUpgrade={() => navigate('/pricing')} />
-                    )}
-                    <CurrentStep />
-                  </>
+                  /* No gate on the simulator: DefensePrep runs one free trial, then shows its own paywall. */
+                  <CurrentStep />
                 )}
               </Suspense>
             </motion.div>
           </AnimatePresence>
-        </div>
-
-      </main>
-      </div>{/* end flex row wrapper */}
-
+        </main>
+      </div>
     </div>
   )
 }

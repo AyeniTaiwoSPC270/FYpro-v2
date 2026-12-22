@@ -4,7 +4,7 @@ import ReportButton from './ReportButton'
 export default function ApiErrorBox({ error, onRetry, stepName }) {
   const [retryCount, setRetryCount] = useState(0)
 
-  // Reset counter when error clears (successful retry)
+  // Start counting again once the error clears.
   useEffect(() => {
     if (!error) setRetryCount(0)
   }, [error])
@@ -17,35 +17,15 @@ export default function ApiErrorBox({ error, onRetry, stepName }) {
   }
 
   return (
-    <div className="api-error-box">
-      <p className="api-error-box__message">{error}</p>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
-        {onRetry && (
-          <button className="api-error-box__retry" onClick={handleRetry}>
-            Try Again
-          </button>
-        )}
-        {retryCount >= 2 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-            <span style={{
-              fontSize: 'var(--text-sm)',
-              color: 'var(--color-text-muted)',
-              fontFamily: "'Onest', sans-serif",
-            }}>
-              Still not working?
-            </span>
-            <ReportButton
-              type="error"
-              context={{
-                url: window.location.pathname,
-                ...(stepName && { step_name: stepName }),
-                error_message: error,
-              }}
-              label="Let us know and we'll fix it."
-            />
-          </div>
-        )}
-      </div>
+    <div className="fy-note fy-note--bad fy-error" role="alert">
+      <p>{error}</p>
+      {onRetry && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={handleRetry}>Try again</button>}
+      {retryCount >= 2 && (
+        <ReportButton
+          type="error" label="Still not working? Tell us"
+          context={{ url: window.location.pathname, ...(stepName && { step_name: stepName }), error_message: error }}
+        />
+      )}
     </div>
   )
 }

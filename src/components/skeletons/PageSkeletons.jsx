@@ -94,28 +94,13 @@ export function PublicPageSkeleton() {
 
 export function DashboardPageSkeleton() {
   return (
-    <div aria-hidden="true" style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-base)' }}>
-      <div className="page-skel__sidebar">
-        <div className="skeleton-shimmer" style={{ width: '70%', height: 20, borderRadius: 8, marginBottom: 16 }} />
-        {[0, 1, 2, 3, 4].map(i => (
-          <div key={i} className="skeleton-shimmer" style={{ width: '100%', height: 36, borderRadius: 8 }} />
-        ))}
-      </div>
-      <div className="page-skel__content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="skeleton-shimmer" style={{ width: 160, height: 22, borderRadius: 6 }} />
-          <div className="skeleton-shimmer" style={{ width: 100, height: 36, borderRadius: 8 }} />
-        </div>
-        <div className="page-skel__grid-3">
-          {[0, 1, 2].map(i => (
-            <div key={i} className="skeleton-shimmer" style={{ height: 96, borderRadius: 12 }} />
-          ))}
-        </div>
-        <div className="skeleton-shimmer" style={{ width: 140, height: 16, borderRadius: 6 }} />
-        <div className="page-skel__grid-2">
-          {[0, 1].map(i => (
-            <div key={i} className="skeleton-shimmer" style={{ height: 140, borderRadius: 16 }} />
-          ))}
+    <div className="hm-page" aria-hidden="true">
+      <div className="hm-bar"><div className="fy-wrap hm-bar__row"><div className="skeleton-shimmer" style={{ width: 110, height: 28, borderRadius: 8 }} /></div></div>
+      <div className="fy-wrap hm-main">
+        <div className="skeleton-shimmer" style={{ height: 230, borderRadius: 24 }} />
+        <div className="hm-grid">
+          <div className="skeleton-shimmer" style={{ height: 440, borderRadius: 24 }} />
+          <div className="skeleton-shimmer" style={{ height: 320, borderRadius: 24 }} />
         </div>
       </div>
     </div>
