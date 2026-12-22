@@ -1,0 +1,25 @@
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('../lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: () => ({ data: { subscription: {} } }) } } }))
+
+const { hydrateSteps } = await import('./useProjectState')
+
+describe('hydrateSteps', () => {
+  it('gives an empty project a clean start', () => {
+    expect(hydrateSteps([])).toEqual({ stepsCompleted: [false, false, false, false, false], currentStep: 0 })
+  })
+
+  it('restores the method the student chose, not only the advice', () => {
+    const advice = { recommended: 'Quantitative', chosen_methodology: 'Mixed Methods' }
+    const fields = hydrateSteps([{ step_type: 'methodology_advisor', result_json: advice }])
+    expect(fields.chosenMethodology).toBe('Mixed Methods')
+    expect(fields.methodology).toEqual(advice)
+    expect(fields.currentStep).toBe(3)
+  })
+
+  it('stays on the last step once it is done, and ignores removed step types', () => {
+    const fields = hydrateSteps([{ step_type: 'defense_prep', result_json: {} }, { step_type: 'writing_planner', result_json: {} }])
+    expect(fields.stepsCompleted).toEqual([false, false, false, false, true])
+    expect(fields.currentStep).toBe(4)
+  })
+})

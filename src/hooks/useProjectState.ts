@@ -15,10 +15,12 @@ import { supabase } from '../lib/supabase'
 import {
   loadUserState,
   createProject,
+  archiveAllActiveProjects,
   saveStep as supabaseSaveStep,
   updateProject,
   deleteAllUserData,
   Project,
+  ProjectStep,
 } from '../lib/db'
 import { enqueue, getStatus } from '../lib/sync-queue'
 import {
@@ -40,6 +42,7 @@ interface AppContextValue {
     [key: string]: unknown
   }
   set: (partial: Record<string, unknown>) => void
+  clearProjectData: () => void
   markOnboardingResolved: (opts?: { faculty?: string; department?: string; metaOnboarded?: boolean }) => void
 }
 import { useApp as _useApp } from '../context/AppContext'
@@ -95,6 +98,24 @@ const NEXT_STEP: Record<string, string> = {
   defense_prep:        'defense_prep',
 }
 
+// Turns saved steps into the AppContext fields they fill.
+export function hydrateSteps(steps: Pick<ProjectStep, 'step_type' | 'result_json'>[]): Record<string, unknown> {
+  const fields: Record<string, unknown> = {}
+  const completed = [false, false, false, false, false]
+  for (const step of steps) {
+    const key = STEP_TO_STATE[step.step_type]
+    if (key) fields[key] = resolveStepResult(step.step_type, step.result_json)
+    const idx = STEP_TO_IDX[step.step_type]
+    if (idx !== undefined) completed[idx] = true
+    if (step.step_type === 'methodology_advisor' && step.result_json?.chosen_methodology) {
+      fields.chosenMethodology = step.result_json.chosen_methodology
+    }
+  }
+  fields.stepsCompleted = completed
+  fields.currentStep = Math.min(completed.lastIndexOf(true) + 1, 4)
+  return fields
+}
+
 // ─── Retry helper ─────────────────────────────────────────────────────────────
 
 async function withRetry<T>(fn: () => Promise<T>, delays = [1000, 3000]): Promise<T> {
@@ -134,7 +155,8 @@ interface ProjectStateValue {
   saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string) => Promise<void>
   ensureProject: () => Promise<string | null>
   resetProject: () => Promise<void>
-  selectProject: (projectId: string) => Promise<void>
+  selectProject: (projectId: string) => Promise<boolean>
+  startProject: () => Promise<boolean>
 }
 
 export const ProjectStateContext = createContext<ProjectStateValue | null>(null)
@@ -142,7 +164,7 @@ export const ProjectStateContext = createContext<ProjectStateValue | null>(null)
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 export function ProjectStateProvider({ children }: { children: ReactNode }) {
-  const { set, state, markOnboardingResolved } = useApp()
+  const { set, state, clearProjectData, markOnboardingResolved } = useApp()
   const { user, loading: authLoading } = useUser()
   const [projectId, setProjectId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -234,16 +256,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
 
         // Always derive stepsCompleted from Supabase for authenticated users —
         // prevents stale localStorage values bleeding through on refresh.
-        const completed = [false, false, false, false, false]
-        for (const step of userState.steps) {
-          const key = STEP_TO_STATE[step.step_type]
-          if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
-          const idx = STEP_TO_IDX[step.step_type]
-          if (idx !== undefined) completed[idx] = true
-        }
-        hydration.stepsCompleted = completed
-        const last = completed.lastIndexOf(true)
-        hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
+        Object.assign(hydration, hydrateSteps(userState.steps))
 
         if (Object.keys(hydration).length > 0) set(hydration)
 
@@ -290,16 +303,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
             // Do NOT call subscribeToProject — we are offline
           }
 
-          const completed = [false, false, false, false, false]
-          for (const step of snapshot.steps) {
-            const key = STEP_TO_STATE[step.step_type]
-            if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
-            const idx = STEP_TO_IDX[step.step_type]
-            if (idx !== undefined) completed[idx] = true
-          }
-          hydration.stepsCompleted = completed
-          const last = completed.lastIndexOf(true)
-          hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
+          Object.assign(hydration, hydrateSteps(snapshot.steps))
 
           if (Object.keys(hydration).length > 0) set(hydration)
 
@@ -418,9 +422,9 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
 
   // Load a specific project by ID and hydrate AppContext.
   // Called when the user picks a project from the dashboard grid.
-  const selectProject = useCallback(async (pid: string): Promise<void> => {
+  const selectProject = useCallback(async (pid: string): Promise<boolean> => {
     const currentUser = userRef.current
-    if (!currentUser) return
+    if (!currentUser) return false
 
     const [projectRes, stepsRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', pid).eq('user_id', currentUser.id).single(),
@@ -428,34 +432,50 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     ])
     if (projectRes.error || !projectRes.data) {
       console.error('[useProjectState] selectProject: project not found or unauthorized', pid)
-      return
+      return false
     }
 
     const project = projectRes.data as import('../lib/db').Project
     if (project.user_id !== currentUser.id) {
       console.error('[useProjectState] selectProject: ownership mismatch', pid)
-      return
+      return false
     }
     const steps = (stepsRes.data as import('../lib/db').ProjectStep[]) ?? []
 
     const hydration: Record<string, unknown> = {}
     if (project.title) hydration.validatedTopic = project.title
 
-    const completed = [false, false, false, false, false]
-    for (const step of steps) {
-      const key = STEP_TO_STATE[step.step_type]
-      if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
-      const idx = STEP_TO_IDX[step.step_type]
-      if (idx !== undefined) completed[idx] = true
-    }
-    hydration.stepsCompleted = completed
-    const last = completed.lastIndexOf(true)
-    hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
+    Object.assign(hydration, hydrateSteps(steps))
 
+    // Clear the previous project first: set() merges, so a step this project has
+    // not done yet would otherwise keep showing the last project's result.
+    clearProjectData()
     set(hydration)
     setProjectId(pid)
     subscribeToProject(pid)
+    return true
   // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribeToProject and set are stable refs
+  }, [])
+
+  // Archive the current project, create an empty one and switch to it. The switch
+  // matters: without it the next saveStep writes over the old project's results.
+  const startProject = useCallback(async (): Promise<boolean> => {
+    if (!userRef.current) return false
+    const current = stateRef.current
+    await archiveAllActiveProjects()
+    const project = await createProject({
+      faculty:    current.faculty    || null,
+      department: current.department || null,
+      level:      current.level      || null,
+    })
+    if (!project) return false
+    clearProjectData()
+    // Unsent text from the last project must not turn up in this one.
+    Object.keys(localStorage).filter(k => k.startsWith('fypro_autosave_')).forEach(k => localStorage.removeItem(k))
+    setProjectId(project.id)
+    subscribeToProject(project.id)
+    return true
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribeToProject and clearProjectData are stable refs
   }, [])
 
   function dismissMigrationModal() {
@@ -517,6 +537,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     ensureProject,
     resetProject,
     selectProject,
+    startProject,
   }
 
   return React.createElement(ProjectStateContext.Provider, { value }, children)

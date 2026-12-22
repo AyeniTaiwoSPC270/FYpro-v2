@@ -153,6 +153,7 @@ export function AppProvider({ children, storageKey = 'fypro_session' }) {
     setState(prev => ({
       ...DEFAULT_STATE,
       name:       prev.name,
+      avatarUrl:  prev.avatarUrl,
       university: prev.university,
       faculty:    prev.faculty,
       department: prev.department,
