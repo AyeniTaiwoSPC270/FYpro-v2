@@ -1,6 +1,6 @@
 /* ============================================================
    SITE — shared pieces (fy- prefix)
-   Header, footer, buttons, sheets, fields. Tokens: theme-responsive.css
+   Header, footer, buttons, sheets, fields. Tokens: theme.css
    ============================================================ */
 
 .fy-page { min-height: 100vh; min-height: 100dvh; background: var(--surface); color: var(--ink); font-family: var(--font-body); font-size: 1rem; line-height: 1.6; }
@@ -139,6 +139,7 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-cookies > div, .fy-bar > div { display: flex; gap: 8px; flex: none; }
 .fy-bar b { display: block; color: var(--ink); }
 
+.fy-offline .fy-link { white-space: nowrap; }
 .fy-offline { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 20px; background: var(--amber-wash); color: var(--amber); font-weight: 600; font-size: 0.9375rem; text-align: center; }
 
 .fy-help { position: fixed; z-index: 800; right: 20px; bottom: 20px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: #25D366; box-shadow: var(--card-shadow); }

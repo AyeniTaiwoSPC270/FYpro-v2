@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Guards the Vercel Hobby 12-serverless-function ceiling.
 // api/ is at exactly 12; a 13th entrypoint fails the deploy, so catch it in CI.
-// Underscore-prefixed directories (api/_lib, api/_emails) are shared modules,
+// Underscore-prefixed directories (api/_lib) are shared modules,
 // not routes, and are never counted — but Vercel's zero-config detection turns
 // ANY other file under api/ into a function, at any depth (api/v2/thing.js
 // becomes /api/v2/thing), so the walk must recurse, not just read the top level.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import Sentry from '../../lib/sentry'
+import { captureException, withScope } from '../../lib/sentry'
 import { examinerIndex } from '../../data/defence'
 
 // Browser voices, used when ElevenLabs does not answer.
@@ -19,11 +19,11 @@ function speakInBrowser(text, examiner) {
 }
 
 function reportVoiceFailure(err, examiner) {
-  Sentry.withScope(scope => {
+  withScope(scope => {
     scope.setTag('feature', 'tts_elevenlabs')
     scope.setTag('error_type', err?.name === 'AbortError' ? 'timeout' : err?.message?.startsWith('speak-api-') ? 'api_error' : 'network_error')
     scope.setTag('examiner_persona', examiner || 'unknown')
-    Sentry.captureException(err instanceof Error ? err : new Error(String(err)))
+    captureException(err instanceof Error ? err : new Error(String(err)))
   })
 }
 

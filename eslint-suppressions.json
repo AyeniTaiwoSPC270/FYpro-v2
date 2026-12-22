@@ -76,11 +76,6 @@
       "count": 2
     }
   },
-  "src/context/ThemeContext.jsx": {
-    "react-refresh/only-export-components": {
-      "count": 1
-    }
-  },
   "src/features/chapterArchitect/ChapterArchitect.jsx": {
     "no-empty": {
       "count": 1

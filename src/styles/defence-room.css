@@ -28,7 +28,7 @@
 .dr-count__bar i { width: 38px; height: 5px; border-radius: 3px; background: var(--navy-2); }
 .dr-count__bar i.is-done { background: var(--blue-on-navy); }
 .dr-btn { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--navy-2); color: #fff; font-weight: 600; cursor: pointer; }
-.dr-btn:hover { background: #26386F; }
+.dr-btn:hover { background: color-mix(in srgb, var(--navy-2) 82%, #fff); }
 .dr-btn:disabled { opacity: 0.5; cursor: default; }
 
 .dr-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 24px 40px; }

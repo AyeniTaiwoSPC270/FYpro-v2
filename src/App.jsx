@@ -24,7 +24,6 @@ function safeLazy(factory) {
 }
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
-import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './components/Toast'
 import { ProjectStateProvider } from './hooks/useProjectState'
@@ -175,7 +174,6 @@ export default function App() {
 
   return (
     <AuthProvider>
-    <ThemeProvider>
     <AppProvider>
       <BrowserRouter>
         <ProjectStateProvider>
@@ -197,7 +195,6 @@ export default function App() {
         </ProjectStateProvider>
       </BrowserRouter>
     </AppProvider>
-    </ThemeProvider>
     </AuthProvider>
   )
 }

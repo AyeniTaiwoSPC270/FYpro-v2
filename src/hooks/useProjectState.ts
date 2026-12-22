@@ -240,7 +240,10 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
             ?? null
           if (name) hydration.name = name
           hydration.avatarUrl = userState.profile.avatar_url ?? null
-          if (userState.profile.university) hydration.university = userState.profile.university
+          // Setup used to save the school on the login record only, so look there too.
+          const university = userState.profile.university
+            ?? (userRef.current?.user_metadata?.university as string | undefined)
+          if (university) hydration.university = university
           if (userState.profile.faculty)    hydration.faculty    = userState.profile.faculty
           if (userState.profile.department) hydration.department = userState.profile.department
           if (userState.profile.level)      hydration.level      = userState.profile.level

@@ -90,7 +90,7 @@ export default function Login() {
         return
       }
       if (sessionData?.user) {
-        identifyUser(sessionData.user.id, { email: form.email })
+        identifyUser(sessionData.user.id)
       }
       trackEvent('logged_in')
       const returnUrl = searchParams.get('returnUrl')

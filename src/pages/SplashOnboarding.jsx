@@ -31,7 +31,7 @@ export default function SplashOnboarding() {
     setSubmitError(null)
     setIsSubmitting(true)
 
-    const profile = { faculty: faculty.trim(), department: department.trim(), level }
+    const profile = { university: university.trim(), faculty: faculty.trim(), department: department.trim(), level }
     try {
       await updateUserProfile(profile)
     } catch (err) {
@@ -42,7 +42,7 @@ export default function SplashOnboarding() {
     }
 
     // Kept in user_metadata so another device or a private window skips setup.
-    const { data, error } = await supabase.auth.updateUser({ data: { onboarding_completed: true, university: university.trim() } })
+    const { data, error } = await supabase.auth.updateUser({ data: { onboarding_completed: true, university: profile.university } })
     if (error) {
       console.error('[onboarding] user_metadata update failed:', error)
       setSubmitError('Your details were not saved. Check your connection and try again.')
@@ -58,7 +58,7 @@ export default function SplashOnboarding() {
     }
 
     sessionStorage.setItem('intentional_app_entry', 'true')
-    set({ university: university.trim(), ...profile, roughTopic: topic.trim() })
+    set({ ...profile, roughTopic: topic.trim() })
     clearDraftTopic()
     navigate('/app')
   }

@@ -1,6 +1,10 @@
-import * as Sentry from "@sentry/react";
+// Named imports only. Importing the whole package pulls in screen replay and the
+// feedback form, about 200 KB we don't use.
+import { init, setTag } from '@sentry/react'
 
-Sentry.init({
+export { captureException, withScope } from '@sentry/react'
+
+init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
   environment: import.meta.env.VITE_APP_ENV ?? import.meta.env.MODE,
   enabled: import.meta.env.PROD,
@@ -15,8 +19,6 @@ Sentry.init({
   },
 });
 
-export default Sentry;
-
 export function setTraceId(id: string): void {
-  Sentry.setTag('trace_id', id);
+  setTag('trace_id', id);
 }

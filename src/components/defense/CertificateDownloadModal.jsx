@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { downloadCertificate } from '../../lib/certificate'
 import { supabase } from '../../lib/supabase'
-import Sentry from '../../lib/sentry'
+import { captureException, withScope } from '../../lib/sentry'
 import { SUPPORT_URL } from '../../data/support'
 import Dialog from '../Dialog'
 
@@ -88,16 +88,16 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
         const sentryErr = err instanceof Error ? err : new Error(String(err))
         supabase.auth.getUser()
           .then(({ data }) => {
-            Sentry.withScope(scope => {
+            withScope(scope => {
               scope.setTag('feature', 'certificate_generation')
               scope.setExtra('defense_session_id', defenseSessionId)
               scope.setExtra('style', style)
               scope.setExtra('orientation', orientation)
               if (data?.user?.id) scope.setUser({ id: data.user.id })
-              Sentry.captureException(sentryErr)
+              captureException(sentryErr)
             })
           })
-          .catch(() => Sentry.captureException(sentryErr))
+          .catch(() => captureException(sentryErr))
         setError(err.message || 'certificate_failed')
       }
     } finally {

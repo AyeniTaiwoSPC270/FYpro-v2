@@ -4,6 +4,7 @@ import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
+import FyproLogo from '../../components/FyproLogo'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
 import { supabase } from '../../lib/supabase'
 
@@ -1322,7 +1323,7 @@ function AdminHealth() {
     setSentrySending(true)
     setSentryResult(null)
     try {
-      const Sentry = await import('@sentry/react')
+      const Sentry = await import('../../lib/sentry')
       Sentry.captureException(new Error('Manual Sentry test from admin'))
       setSentryResult('ok')
     } catch {
@@ -1918,7 +1919,7 @@ function AdminHealth() {
       <div className="mc-topbar">
         <div className="mc-topbar-inner" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 24px', height:56, maxWidth:1400, margin:'0 auto' }}>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            <img src="/fypro-logo.png" alt="FYPro" style={{ height:28, width:'auto', flexShrink:0 }} />
+            <FyproLogo height={28} style={{ '--logo-ink': WHITE, flexShrink: 0 }} />
           </div>
           <div className="mc-topbar-center" style={{ display:'flex', alignItems:'center', gap:16 }}>
             <div style={{ display:'flex', alignItems:'center', gap:6, background:'rgba(22,163,74,0.12)', border:'1px solid rgba(22,163,74,0.25)', borderRadius:999, padding:'4px 10px' }}>

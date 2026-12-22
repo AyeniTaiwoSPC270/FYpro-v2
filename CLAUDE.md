@@ -49,7 +49,7 @@ Related products (same founder, different problems):
 ## 2. TECH STACK
 
 Frontend:    React (Vite) — NOT vanilla HTML/CSS/JS (v1 artifacts were removed from the repo May 2026)
-Styling:     Tailwind + custom CSS variables from MASTER.md design system
+Styling:     Plain CSS files in src/styles with variables from theme.css (Tailwind stays for the admin page)
 Routing:     React Router v7 (upgraded from v6 June 2026 to patch a DoS vulnerability)
 Hosting:     Vercel (Hobby plan — 12 serverless function limit, 1 cron job limit)
 Auth:        Supabase (email/password with email confirmation required + Google OAuth)
@@ -60,7 +60,7 @@ Voice:       ElevenLabs TTS (examiner voices in Defense Simulator)
 Cache:       Upstash Redis (rate limiting + response caching)
 Error:       Sentry (PII scrubbed via beforeSend hook — no email/username in logs)
 Analytics:   PostHog (behavioural analytics — custom events incl. paywall_shown funnel)
-Email:       Resend via hello@fypro.com.ng (Day 0/3/7 nurture, payment receipt, broadcast — all "Dark Prestige" design, color-coded per type)
+Email:       Resend via hello@fypro.com.ng (Day 0/3/7 nurture, payment receipt, broadcast — all built in api/_lib/emails.js)
 PWA:         vite-plugin-pwa + Workbox (injectManifest) — installable app, app-shell caching, offline snapshot, SW update toast
 Validation:  Zod schemas on api/ai, api/auth, api/payments + request trace IDs (X-Trace-Id → Sentry tag)
 Testing:     vitest (npm run test) + tsc typecheck (npm run typecheck) — coverage is partial, mainly lib/generateReport
@@ -75,130 +75,32 @@ DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng �
 ```
 fypro-v2/
 ├── src/
-│   ├── App.jsx                    # Root component — React Router routes defined here
-│   ├── main.jsx                   # Vite entry point
-│   ├── index.css                  # Global styles + Tailwind base
-│   ├── assets/                    # fypro-logo.png, hero.png
-│   ├── pages/
-│   │   ├── LandingPage.jsx        # Public landing page (hero uses product showcase image)
-│   │   ├── Pricing.jsx
-│   │   ├── About.jsx
-│   │   ├── Contact.jsx
-│   │   ├── Privacy.jsx
-│   │   ├── Terms.jsx
-│   │   ├── CookiePolicy.jsx
-│   │   ├── Dashboard.jsx          # Multi-project dashboard — project cards grid
-│   │   ├── SplashOnboarding.jsx   # First-time onboarding flow (split-canvas shell, chip questions, TourCarousel)
-│   │   ├── Login.jsx
-│   │   ├── Signup.jsx
-│   │   ├── ForgotPassword.jsx
-│   │   ├── ResetPassword.jsx
-│   │   ├── VerifyEmail.jsx
-│   │   ├── VerifyCertificate.jsx  # Public cert verification at /verify/:certNumber
-│   │   ├── MaintenancePage.jsx    # Shown when admin maintenance kill switch is on
-│   │   ├── Profile.jsx
-│   │   ├── Settings.jsx         
-│   │   ├── PaymentSuccess.jsx
-│   │   ├── NotFound.jsx
-│   │   ├── admin/
-│   │   │   ├── Health.jsx         # /admin/health — Mission Control tabbed dashboard (Overview, Users, Payments, Vitals, Logs, Reports, ⭐ Ratings, 📊 Data)
-│   │   │   └── widgets/           # FeatureFeedbackWidget
-│   │   ├── auth/
-│   │   │   └── AuthConfirm.jsx    # /auth/confirm — email confirmation redirect target
-│   │   ├── account/
-│   │   │   ├── MyCertificates.jsx
-│   │   │   └── EmailPreferences.jsx
+│   ├── App.jsx                    # Routes. /, /pricing, /about, /contact are imported statically (prerendered)
+│   ├── main.jsx / index.css       # Entry. index.css only has @imports
+│   ├── pages/                     # One file per route
+│   │   ├── LandingPage, Pricing, About, Contact, Privacy, Terms, CookiePolicy
+│   │   ├── Login, Signup, ForgotPassword, ResetPassword, VerifyEmail, auth/AuthConfirm
+│   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, rough topic
+│   │   ├── Dashboard.jsx          # Current project first, older projects below
+│   │   ├── Profile, Settings, account/MyCertificates
+│   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
+│   │   ├── PaymentSuccess, MaintenancePage, NotFound
+│   │   └── admin/Health.jsx       # Mission Control. Keeps its own dark look, only the owner sees it
 │   ├── features/
-│   │   ├── shell/
-│   │   │   └── AppShell.jsx       # Sidebar + layout wrapper for /app routes
-│   │   ├── dashboard/             # Dashboard sub-components (DashTopBar with notification bell, etc.)
-│   │   │   └── _shared.jsx        # STEP_DEFS, buildSteps
-│   │   ├── topicValidator/
-│   │   │   └── TopicValidator.jsx
-│   │   ├── chapterArchitect/
-│   │   │   └── ChapterArchitect.jsx
-│   │   ├── literatureMap/
-│   │   │   └── LiteratureMap.jsx
-│   │   ├── methodology/           # Folder is "methodology", NOT "methodologyAdvisor"
-│   │   │   └── MethodologyAdvisor.jsx
-│   │   ├── projectReviewer/
-│   │   │   └── ProjectReviewer.jsx
-│   │   ├── defensePrep/
-│   │   │   ├── DefensePrep.jsx    # Defense Simulator (academic tribunal UI)
-│   │   │   └── PastSessions.jsx   # Past Sessions tab — session history + transcripts
-│   ├── components/
-│   │   ├── ProtectedRoute.jsx     # Auth + ban + adminOnly route guard
-│   │   ├── CookieBanner.jsx       # NDPA 2023 consent banner (NOT CookieConsent.jsx)
-│   │   ├── PaidFeatureGate.jsx    # Paid-gated UI — opens Paystack inline directly (no /pricing redirect)
-│   │   ├── PaymentIssueModal.jsx
-│   │   ├── NotificationPanel.jsx  # Bell dropdown — reads notifications table
-│   │   ├── PWAInstallPrompt.jsx   # Bottom-sheet install prompt
-│   │   ├── FyproLogo.jsx          # Theme-aware logo (light/dark variants)
-│   │   ├── Spinner.jsx            # Consistent async-button spinner
-│   │   ├── Toast.jsx
-│   │   ├── Footer.jsx
-│   │   ├── ApiErrorBox.jsx
-│   │   ├── LoadingMessages.jsx
-│   │   ├── RouteProgressBar.jsx
-│   │   ├── WhatsAppButton.jsx
-│   │   ├── AnonymousMigrationModal.tsx
-│   │   ├── OfflineBanner.tsx      # Offline + amber "cached data" variant
-│   │   ├── defense/               # CertificateUnlock, CertificateDownloadModal (style/orientation picker)
-│   │   ├── feedback/              # FeedbackThumbs
-│   │   └── skeletons/             # Per-route page skeleton components
-│   │   ├── ReportButton.jsx       # User-facing issue report button (used in ApiErrorBox + DashTopBar)
-│   ├── hooks/
-│   │   ├── useProjectState.ts     # Loads project, manages workflow state + offline snapshot fallback
-│   │   ├── usePaidFeatures.js     # Reads user_entitlements from Supabase
-│   │   ├── usePaystackCheckout.js # Paystack inline popup hook
-│   │   ├── useNotifications.js    # Notification bell state
-│   │   ├── useUser.ts
-│   │   ├── useOnboardingState.ts
-│   │   └── useRunLimit.js
-│   ├── lib/
-│   │   ├── supabase.ts            # Primary Supabase client (supabase-client.ts is gone — this is the only one)
-│   │   ├── analytics.js           # PostHog: trackEvent, identifyUser, resetUser
-│   │   ├── sentry.ts
-│   │   ├── certificate.ts         # jsPDF certs — 3 styles × 2 orientations + QR code
-│   │   ├── generateReport.js      # PDF progress report (Bold Nigerian Tech design) + generateReport.test.js
-│   │   ├── notifications.js       # Client helpers to insert notifications
-│   │   ├── offline-snapshot.ts    # Persist/patch/read/clear offline project snapshot
-│   │   ├── db.ts
-│   │   ├── storage.ts             # USER_STORAGE_KEYS registry
-│   │   ├── routingCache.ts
-│   │   ├── entitlements-cache.ts
-│   │   ├── feedback.ts
-│   │   ├── onboarding.ts          # saveOnboardingAnswers(), markWalkthroughSeen() helpers
-│   │   ├── progress.ts
-│   │   └── sync-queue.ts
-│   ├── services/
-│   │   └── prompts.js             # AI prompt builders (defense + reviewer prompts now resolved SERVER-side; client sends action identifier only)
-│   ├── context/
-│   │   ├── AppContext.jsx         # Global state (project data, step results)
-│   │   └── ThemeContext.jsx       # Light/dark mode state
-│   ├── data/
-│   │   └── universities.js        # Nigerian universities list
-│   └── emails/                    # React Email templates (frontend copy — also in api/_emails/)
-│       ├── render.tsx
-│       └── templates/
-│           ├── welcome.tsx
-│           ├── defense-nudge.tsx
-│           └── urgency-reminder.tsx
-│   ├── styles/                    # CSS split from single index.css into per-concern files (June 2026)
-│   │   ├── base.css               # Base resets + root variables
-│   │   ├── design-system.css      # Design tokens (colors, spacing, typography)
-│   │   ├── steps-core.css         # Shared step card patterns
-│   │   ├── step-accents.css       # Per-step left-border accent colors
-│   │   ├── defense.css            # Defense Simulator styles (dp- prefix)
-│   │   ├── defense-premium.css    # Premium defense UI elements
-│   │   ├── onboarding-questions.css  # Onboarding chip questions + TourCarousel (oq- prefix)
-│   │   ├── light-mode.css         # Light mode overrides
-│   │   ├── theme-responsive.css   # Theme-responsive helpers
-│   │   ├── responsive.css         # Breakpoint-driven layout
-│   │   ├── touch-targets.css      # Mobile touch target sizing
-│   │   ├── utilities-shared.css   # Shared utility classes
-│   # NOTE: src/old files/ (v1 vanilla JS) was deleted from the repo May 2026
-│   # NOTE: index.css now @imports from src/styles/ — MUST stay as CSS @imports (Tailwind v3 appends variants at stylesheet end)
+│   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
+│   │   ├── topicValidator/ chapterArchitect/ literatureMap/ methodology/ projectReviewer/
+│   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
+│   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
+│   │   ├── dashboard/             # DashTopBar, DashModals
+│   │   └── account/               # AccountLayout, EmailSettings, DeleteCards
+│   ├── components/                # Shared: Dialog, AuthLayout, PublicLayout, SchoolFields, PaidFeatureGate,
+│   │                              #   NotificationPanel, ReportButton, Toast, FyproLogo, skeletons/, icons/ ...
+│   ├── data/                      # steps.js, plans.js, planUsage.js, defence.js, universities.js, support.js
+│   ├── hooks/                     # useProjectState (project loading), usePaidFeatures, usePaystackCheckout, useRunLimit ...
+│   ├── context/                   # AppContext (project state), AuthContext
+│   ├── lib/                       # supabase, analytics, sentry, certificate, generateReport, db, offline-snapshot ...
+│   ├── services/                  # api.js, prompts.js (defense + reviewer prompts live SERVER-side)
+│   └── styles/                    # base, theme (tokens), site, landing, home, workspace, steps, defence-room, account
 ├── api/                           # Vercel serverless functions (12 max on Hobby plan)
 │   ├── admin.js                   # Admin data + Sentry + Telegram commands + ping + error-check + maintenance toggle
 │   │                              #   + data-tab (KPIs, 8 chart datasets, 29 table counts)
@@ -227,6 +129,7 @@ fypro-v2/
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
 │   │   ├── usage-tracker.js       # Daily token/cost tracking
+│   │   ├── emails.js              # Every email we send: layout, words, escaping
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
@@ -236,12 +139,6 @@ fypro-v2/
 │   │   ├── trace.js               # Request trace ID generator + prefixed logger
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
-│   └── _emails/                   # Email templates used by send-nurture-email.ts
-│       ├── render.tsx
-│       └── templates/
-│           ├── welcome.tsx
-│           ├── defense-nudge.tsx
-│           └── urgency-reminder.tsx
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
 │   └── 0002 through 0041_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
 │                                  #  0026 user_achievements,
@@ -267,14 +164,12 @@ fypro-v2/
 │   ├── functions/                 # Supabase Edge Functions
 │   └── migrations/                # Supabase-managed migrations
 ├── public/
-│   ├── fypro-logo.png / fypro-logo-bg.png / fypro-logo-light.png / fypro-logo-gold.png
-│   ├── fypro-og-image.png
-│   ├── favicon.svg / favicon-16x16.png / favicon-32x32.png / shield-star.svg
-│   ├── manifest.json              # PWA manifest (icons + screenshots)
-│   ├── brain.html / brain.js      # Live architecture viewer (Supabase Realtime)
-│   ├── robots.txt
-│   ├── sitemap.xml
-│   └── flyers/
+│   ├── favicon.svg, favicon-*.png, icons/   # Current shield logo
+│   ├── email-logo.png             # Logo in emails
+│   ├── fypro-logo-light.png       # Logo in the PDF report
+│   ├── fypro-logo-gold.png        # Logo on certificates
+│   ├── fypro-og-image.png         # Picture shown when a link is shared
+│   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
 │   └── fypro/
 │       └── MASTER.md              # Design system — ALWAYS read before any UI work
@@ -709,19 +604,19 @@ Route: /dashboard — shows project grid (standard users)
 Route: /dashboard?project=PROJECT_ID — shows individual project dashboard
 Old /express*, /supervisor-prep, /changelog and /roadmap URLs redirect.
 
-Standard dashboard flow:
-- New users: blank welcome state
-- Returning users: project cards grid
-- Each card: project title, status badge, created date, Continue button
-- "New Project" card: free, starts immediately
-- Continue → /dashboard?project=ID → loads that project's dashboard
-- ← My Projects button returns to grid
-- Delete button: confirms then hard-deletes project + project_steps
+Dashboard flow:
+- The current project is at the top with its next step. Older projects are listed below.
+- "New project" is free. It archives the current project and starts another.
+- /account/email-preferences redirects to /settings#emails (old emails link to it).
+
+Defence flow: paid students can run the weak-spot scan first. Free students go straight in,
+because the server refuses the scan without a plan. The free try counts as used once a
+completed defense_sessions row exists. Three answers give a score, 7/10 gives a certificate.
 
 selectProject(pid) in useProjectState.ts hydrates AppContext with the selected project's data.
 
 DashTopBar behaviour:
-- planLabel maps express_defense → 'Defence Access' (not 'Free Plan')
+- Plan names come from src/data/planUsage.js and plans.js
 
 ---
 
@@ -768,26 +663,12 @@ If adding a new third-party service, update vercel.json CSP before deploying.
 
 ## 14. DESIGN SYSTEM
 
-Always read design-system/fypro/MASTER.md before any UI work.
-Never hardcode hex values — use CSS variables.
-Both light and dark modes must work on every page.
-
-Key colors:
-- Background (dark): #060E18
-- Sidebar: #0D1B2A
-- Accent blue: #0066FF
-- Surface (light workspace): #F0F4F8
-
-Key fonts (updated 2026-09-05 — heading font changed from DM Serif Display to Inter):
-- Inter (weight 600) — headings, step labels
-- Poppins — body text, buttons
-- JetBrains Mono — scores, badges, technical labels
-
-Anti-patterns (NEVER do these):
-- Purple gradients
-- White cards on plain grey (always add dot texture to workspace)
-- Hardcoded hex in component CSS
-- Generic Roboto/Arial as primary font
+Read design-system/fypro/MASTER.md before any UI work. In short:
+- One light theme: white, bright blue (--blue), navy text (--ink). No dark mode.
+- Font: Onest everywhere.
+- Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and the admin page.
+- Reuse the fy- classes, Dialog.jsx and the layouts before writing new CSS.
+- Plain words, British spelling, no long dashes, no made-up numbers or reviews.
 
 ---
 
@@ -869,16 +750,18 @@ Session discipline:
   confusing "suppressions left that do not occur anymore" error instead of a
   normal lint error.
 
-CSS naming prefixes — NEVER mix prefixes between features:
-- oq-  Onboarding questions + TourCarousel — src/styles/onboarding-questions.css
-All other prefixes (tv-, ca-, ma-, di-, wp-, dp-, se-) remain as before.
+CSS naming prefixes (one per file, never mix):
+fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
+dr- defence-room.css · ac- and av- account.css
 
-CSS architecture: index.css @imports from src/styles/ — MUST stay as CSS @imports,
-not JS imports (Tailwind v3 appends variants at stylesheet end; switching to JS imports breaks this).
+index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
+of the stylesheet).
 
-Critical pitfall — hardcoded colors:
-The color #0D1B2A appears in both dark backgrounds AND as text color in some components.
-Always use CSS variables. Never hardcode hex in component CSS.
+Page weight matters, students are on mobile data:
+- The offline list in vite.config.js is downloaded by every visitor. Don't widen it.
+- Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
+  about 380 KB back in the main file for everyone.
+- Analytics loads only after a visitor accepts cookies. Never send PostHog an email or name.
 
 ---
 
@@ -899,7 +782,7 @@ v3 target:        December 2026
 
 ### ESLint suppression baseline (added 2026-08-01)
 
-`eslint-suppressions.json` freezes **215 pre-existing lint errors across 79 files** as a
+`eslint-suppressions.json` freezes **95 pre-existing lint errors across 28 files** (December 2026) as a
 baseline via ESLint 9's bulk-suppressions feature, so `npm run lint` is a real CI/deploy
 gate against *new* violations without blocking on an unbounded cleanup. Top categories:
 `no-unused-vars` (96), `react-hooks/set-state-in-effect` (44, concentrated in
