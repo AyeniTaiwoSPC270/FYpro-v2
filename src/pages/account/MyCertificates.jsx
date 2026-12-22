@@ -270,7 +270,6 @@ export default function MyCertificates() {
           isOpen={activeCert !== null}
           onClose={() => setActiveCert(null)}
           defenseSessionId={activeCert?.defenseSessionId ?? ''}
-          topic={activeCert?.topic ?? ''}
         />
 
         <style>{`

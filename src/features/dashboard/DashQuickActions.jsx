@@ -106,11 +106,11 @@ export default function DashQuickActions({ STEPS, allComplete, showToastMessage,
                 aria-disabled={isLockedAction}
                 onClick={
                   isLockedAction
-                    ? () => showToastMessage('Complete all 6 steps to unlock this feature')
+                    ? () => showToastMessage('Complete all 5 steps to unlock this feature')
                     : action.onClickKey === 'download'
                     ? handleDownload
                     : action.onClickKey === 'defense'
-                    ? () => { sessionStorage.setItem('intentional_app_entry', 'true'); navigateStep(5); navigate(navTarget) }
+                    ? () => { sessionStorage.setItem('intentional_app_entry', 'true'); navigateStep(4); navigate(navTarget) }
                     : action.path
                     ? () => { if (action.path === '/app' || action.path === navTarget) sessionStorage.setItem('intentional_app_entry', 'true'); navigate(action.path) }
                     : undefined

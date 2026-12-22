@@ -11,18 +11,14 @@ import { supabase } from '../lib/supabase'
 import { getAllUserProjects, createProject, archiveAllActiveProjects, updateProject, deleteProject } from '../lib/db'
 import { downloadProgressReport } from '../lib/generateReport'
 import { showToast } from '../components/Toast'
-import AnnouncementBanner from '../components/changelog/AnnouncementBanner'
 import PaymentIssueModal from '../components/PaymentIssueModal'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
 import Spinner from '../components/Spinner'
 import FullPageLoadError from '../components/FullPageLoadError'
-import BadgeRow from '../components/badges/BadgeRow'
-import MomentumRing from '../components/momentum/MomentumRing'
-import AchievementsRow from '../components/badges/AchievementsRow'
 import Footer from '../components/Footer'
 import { DashboardPageSkeleton } from '../components/skeletons/PageSkeletons'
 
-import { buildSteps, ShieldIcon, ArrowRightIcon } from '../features/dashboard/_shared'
+import { STEP_DEFS, buildSteps, ShieldIcon, ArrowRightIcon } from '../features/dashboard/_shared'
 import DashSidebar from '../features/dashboard/DashSidebar'
 import DashTopBar from '../features/dashboard/DashTopBar'
 import DashStatCards from '../features/dashboard/DashStatCards'
@@ -122,20 +118,12 @@ export default function Dashboard() {
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { runCounts } = useRunLimit(features)
 
-  const [hasExpressProject, setHasExpressProject] = useState(false)
-  useEffect(() => {
-    if (!user?.id) return
-    if (!features.includes('express_defense')) { setHasExpressProject(false); return }
-    import('../lib/db').then(({ getExpressProject }) =>
-      getExpressProject(user.id).then(p => setHasExpressProject(!!p))
-    )
-  }, [user?.id, features])
-  const { handlePay, payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
+  const { payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
 
   useEffect(() => { if (payError) showToastMessage(payError) }, [payError])
 
   const completedCount = state.stepsCompleted.filter(Boolean).length
-  const activeStepId = Math.min(6, (state.currentStep ?? 0) + 1)
+  const activeStepId = Math.min(STEP_DEFS.length, (state.currentStep ?? 0) + 1)
   const STEPS = buildSteps(state.stepsCompleted, activeStepId)
   const allComplete = state.stepsCompleted.every(Boolean)
 
@@ -152,14 +140,14 @@ export default function Dashboard() {
     department:    state.department  || '',
     level:         state.level       || '',
     stepsCompleted: completedCount,
-    totalSteps:    6,
+    totalSteps:    STEP_DEFS.length,
     currentStepId: activeStepId,
   }
 
   const handleNewSession = useCallback(() => setShowNewSessionModal(true), [])
   const handleToggleSidebar = useCallback(() => setSidebarOpen(o => !o), [])
   function handleModalClose() { setShowNewSessionModal(false) }
-  function handleModalConfirm() { setShowNewSessionModal(false); handlePay('project_reset') }
+  function handleModalConfirm() { setShowNewSessionModal(false); handleStartNewProject() }
 
   const [continuingProjectId, setContinuingProjectId] = useState(null)
 
@@ -182,21 +170,6 @@ export default function Dashboard() {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return
-
-      const isDefenseFreeSlot = Array.isArray(features) && features.includes('defense_pack') && Array.isArray(projects) && projects.length === 0
-
-      if (!isDefenseFreeSlot) {
-        const consumeRes = await fetch('/api/payments?action=consume-reset', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        })
-        if (!consumeRes.ok) {
-          const err = await consumeRes.json().catch(() => ({}))
-          showToastMessage(err.error || 'Could not start new project. Please try again.')
-          return
-        }
-        window.dispatchEvent(new Event('fypro_entitlements_updated'))
-      }
 
       await archiveAllActiveProjects()
       const newProject = await createProject({ faculty: state.faculty || null, department: state.department || null, level: state.level || null })
@@ -260,7 +233,6 @@ export default function Dashboard() {
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <DashTopBar STUDENT={STUDENT} onNewSession={handleNewSession} onToggleSidebar={handleToggleSidebar} />
-        <AnnouncementBanner />
 
         {!projectsLoading && !projectStateLoading && projects.length > 0 && !state.stepsCompleted[0] && (
           <div
@@ -361,9 +333,6 @@ export default function Dashboard() {
                   </svg>
                   My Projects
                 </button>
-                <BadgeRow />
-                <AchievementsRow />
-                <MomentumRing />
                 <DashStatCards STUDENT={STUDENT} STEPS={STEPS} />
                 <DashProgressJourney STEPS={STEPS} STUDENT={STUDENT} />
                 <DashUsageSection features={features} runCounts={runCounts} loading={featuresLoading} onPaymentIssue={() => setShowPaymentIssueModal(true)} />
@@ -373,16 +342,11 @@ export default function Dashboard() {
           ) : (
             <ProjectsGrid
               projects={projects}
-              features={features}
-              featuresLoading={featuresLoading}
               onContinue={handleContinueProject}
               onStartNew={handleStartNewProject}
-              onPay={() => handlePay('project_reset')}
               onDelete={handleDeleteProject}
               isStartingProject={isStartingProject}
               continuingProjectId={continuingProjectId}
-              hasExpress={hasExpressProject}
-              onOpenExpress={() => navigate('/express')}
             />
           )}
         </main>

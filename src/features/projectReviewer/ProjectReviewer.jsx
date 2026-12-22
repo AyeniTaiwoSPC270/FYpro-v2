@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { reviewProjectStream, reviewProjectDOCXStream, reviewProjectPDFStream, uploadReviewerPdf, checkDocumentRelevance, handleApiError, logFailure } from '../../services/api'
-import { checkAndRecord, recordStepRun, refundRun, useRunLimit } from '../../hooks/useRunLimit'
+import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
@@ -13,10 +13,6 @@ import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
-import { checkAchievements } from '../../lib/checkAchievements'
-import { shouldShowCelebration } from '../../lib/celebrations'
-import CelebrationModal from '../../components/celebration/CelebrationModal'
-import { useAchievements } from '../../hooks/useAchievements'
 
 const LOADING_MESSAGES = [
   'Generating your analysis...',
@@ -86,24 +82,14 @@ function stripScoreRange(raw) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ProjectReviewer() {
-  const { state, set, studentContext, navigateStep, completeStep, isExpress } = useApp()
+  const { state, set, studentContext, navigateStep, completeStep } = useApp()
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
-  const CELEBRATION_KEY = 'step_5_complete'
-  const STEP_EMOJI = '📄'
-  const STEP_BODY = "Project reviewed. You're ready to enter the Defense Simulator."
 
-  const [celebration, setCelebration] = useState(null)
-  const { refetch: refetchAchievements } = useAchievements()
-
-  // Express-only users have a lifetime cap (server-enforced); standard users use
-  // the project_reviewer key (unlimited for Defense Pack). The counter + soft gate
-  // below read the matching key; the server is the authoritative gate either way.
-  const reviewerKey = isExpress ? 'express_reviewer' : 'project_reviewer'
   const { isOverLimit, getRemainingRuns } = useRunLimit(features, featuresLoading)
-  const overLimit = isOverLimit(reviewerKey)
-  const remainingReviews = getRemainingRuns(reviewerKey)
+  const overLimit = isOverLimit('project_reviewer')
+  const remainingReviews = getRemainingRuns('project_reviewer')
 
   const savedData = state.uploadedProject?.reviewData ??
     (state.uploadedProject?.grade ? state.uploadedProject : null)
@@ -182,8 +168,7 @@ export default function ProjectReviewer() {
     return () => timers.forEach(clearTimeout)
   }, [section, reviewData])
 
-  // Hydration race guard: mirrors the same pattern in DefenceBrief.
-  // If this component mounted before ExpressProjectStateProvider finished loading,
+  // Hydration race guard: if this component mounted before project state finished loading,
   // savedData was null at init time so section='input'/reviewData=null got frozen in.
   // This effect fires when hydration arrives and restores the result view.
   useEffect(() => {
@@ -333,7 +318,6 @@ export default function ProjectReviewer() {
         chapterStructure:  state.chapterStructure,
         chosenMethodology: state.chosenMethodology,
         methodology:       state.methodology,
-        writingPlan:       state.writingPlan,
       }
       const onChunk = (n) => setChunkCount(n)
 
@@ -354,7 +338,7 @@ export default function ProjectReviewer() {
       if (timedOutRef.current) return
       // Merged relevance gate: the single PDF call can return a rejection instead
       // of a review. Same UX as the old pre-check rejection; the server has already
-      // refunded the Express run slot.
+      // refunded the run slot.
       if (data && data.relevant === false) {
         inflightRef.current = false
         setIsProcessing(false)
@@ -363,7 +347,7 @@ export default function ProjectReviewer() {
           `This document does not appear to be a ${studentContext.department} project. ` +
           `${data.reason || ''} Please upload the correct file.`
         )
-        // Client-tracked project_reviewer counter mirrors the server-side Express
+        // Client-tracked project_reviewer counter mirrors the server-side
         // slot refund noted above — a rejected (non-relevant) document is not a
         // usable review, so it shouldn't burn a paid run either.
         refundRun('project_reviewer')
@@ -383,11 +367,6 @@ export default function ProjectReviewer() {
       setReviewData(data)
       setSection('result')
       setIsProcessing(false)
-      // Decrement the express lifetime counter for display only — the server already
-      // reserved the slot authoritatively. Fired AFTER success so a failed call never
-      // burns a count, and never before the request (which would double-count the
-      // server-side reservation seed).
-      if (isExpress) recordStepRun('express_reviewer')
       set({ uploadedProject: {
         fileName: selectedFile?.name || 'Uploaded document',
         fileType: (selectedFile?.name || '').split('.').pop().toLowerCase() || 'unknown',
@@ -419,23 +398,14 @@ export default function ProjectReviewer() {
 
   async function handleConfirm() {
     if (!reviewData) return
-    const isFirstReviewerCompletion = isExpress
-      ? !(state.expressSteps && state.expressSteps.project_reviewer)
-      : !state.stepsCompleted[4]
+    const isFirstReviewerCompletion = !state.stepsCompleted[3]
     const fileName = selectedFile
       ? selectedFile.name
       : (state.uploadedProject?.fileName || 'uploaded-project')
     const fileType = selectedFile
       ? (selectedFile.name || '').split('.').pop().toLowerCase()
       : (state.uploadedProject?.fileType || 'unknown')
-    if (isExpress) {
-      set({
-        uploadedProject: { fileName, fileType, reviewData },
-        expressSteps: { ...(state.expressSteps || {}), project_reviewer: true },
-      })
-    } else {
-      completeStep(4, { uploadedProject: { fileName, fileType, reviewData } })
-    }
+    completeStep(3, { uploadedProject: { fileName, fileType, reviewData } })
     await saveStep('project_reviewer', {
       fileName,
       grade:               reviewData.grade,
@@ -445,44 +415,9 @@ export default function ProjectReviewer() {
       weaknesses:          reviewData.weaknesses,
       examiner_questions:  reviewData.examiner_questions,
     })
-    // Express is isolated — never write the user-keyed user_progress table.
-    if (!isExpress) {
-      markStepComplete('project_reviewer')
-      if (isFirstReviewerCompletion) notifyStepCompleted(user?.id, 'project_reviewer', 4).catch(() => {})
-    }
+    markStepComplete('project_reviewer')
+    if (isFirstReviewerCompletion) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
     showToast('Project reviewed ✓')
-    if (isExpress) {
-      document.dispatchEvent(new CustomEvent('express:navigate', { detail: { step: 'brief' } }))
-    }
-
-    // Check achievements after step completion
-    if (isFirstReviewerCompletion) {
-      checkAchievements(isExpress ? { projectId } : {}).then(newKeys => {
-        if (newKeys.length > 0) {
-          showToast(`Achievement unlocked 🏅`, 'success')
-          refetchAchievements()
-        }
-        if (shouldShowCelebration(CELEBRATION_KEY)) {
-          setCelebration({
-            emoji: STEP_EMOJI,
-            headline: 'Step Complete!',
-            body: STEP_BODY,
-          })
-        }
-      })
-    }
-  }
-
-  // ── Skip handler ───────────────────────────────────────────────────────────
-
-  function handleSkip() {
-    if (isExpress) {
-      set({ expressSteps: { ...(state.expressSteps || {}), project_reviewer: true } })
-    } else {
-      completeStep(4)
-    }
-    saveStep('project_reviewer', { skipped: true })
-    if (!isExpress) markStepComplete('project_reviewer')
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -498,10 +433,10 @@ export default function ProjectReviewer() {
         id="pr-input-section"
         className={`pr-input-section ${section === 'input' ? 'tv-section--visible' : 'tv-section--hidden'}`}
       >
-        <button className="fy-back-btn" onClick={() => { if (isExpress) { window.location.assign('/express') } else { navigateStep(3) } }}>
-          {isExpress ? '← Express Dashboard' : '← Back to Writing Planner'}
+        <button className="fy-back-btn" onClick={() => navigateStep(2)}>
+          ← Back to Methodology Advisor
         </button>
-        <p className="pr-step-label">{isExpress ? 'Step 1: Project Reviewer' : 'Step 5: Project Reviewer'}</p>
+        <p className="pr-step-label">Step 4: Project Reviewer</p>
         <p className="pr-description">
           Upload your full project or a single chapter. FYPro will grade it, identify 3 strengths
           and any genuine weaknesses (up to 3) specific to your content, and generate the 5 most
@@ -619,16 +554,14 @@ export default function ProjectReviewer() {
         >
           {isProcessing ? <><Spinner /> Working…</> : 'Review My Project'}
         </button>
-        {isExpress && remainingReviews !== null && !overLimit && (
+        {remainingReviews !== null && !overLimit && (
           <p className="font-mono" style={{ marginTop: 8, fontSize: '0.7rem', color: 'var(--color-text-secondary)', textAlign: 'center' }}>
             {remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left
           </p>
         )}
         {overLimit && (
           <p className="pr-error-text tv-section--visible" style={{ marginTop: 8 }}>
-            {isExpress
-              ? "You've used all your Express project reviews."
-              : "You've reached your limit for this feature. Start a new project or upgrade your plan."}
+            You've reached your limit for this feature.
           </p>
         )}
       </div>
@@ -814,7 +747,7 @@ export default function ProjectReviewer() {
             </div>
 
             <button id="pr-btn-confirm" className="pr-btn-confirm" onClick={handleConfirm}>
-              {isExpress ? 'Save Review & Continue to Defence Brief →' : 'Continue to Defence Prep'}
+              Continue to Defence Prep
             </button>
 
             <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
@@ -822,16 +755,6 @@ export default function ProjectReviewer() {
         )}
       </div>
 
-      <CelebrationModal
-        open={celebration !== null}
-        onClose={() => setCelebration(null)}
-        emoji={celebration?.emoji ?? '🎉'}
-        headline={celebration?.headline ?? ''}
-        body={celebration?.body ?? ''}
-        rankLabel={null}
-        ctaLabel="Continue"
-        onCta={() => setCelebration(null)}
-      />
 
     </div>
   )

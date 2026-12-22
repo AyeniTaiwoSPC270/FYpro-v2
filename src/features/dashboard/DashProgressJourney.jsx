@@ -125,11 +125,8 @@ export default memo(function DashProgressJourney({ STEPS, STUDENT, navTarget = '
     chips.push(step.name)
     if (i === 1) {
       if (state.literatureMap) chips.push('Literature Map')
-      if (state.abstractData) chips.push('Abstract Generator')
     }
-    if (i === 2 && state.instrumentBuilder) chips.push('Instrument Builder')
-    if (i === 3) chips.push('Supervisor Meeting Prep')
-    if (i === 4 && state.uploadedProject?.reviewData?.grade) chips.push(`Project Reviewer (Grade: ${state.uploadedProject.reviewData.grade})`)
+    if (i === 3 && state.uploadedProject?.reviewData?.grade) chips.push(`Grade: ${state.uploadedProject.reviewData.grade}`)
   })
 
   return (
@@ -215,7 +212,7 @@ export default memo(function DashProgressJourney({ STEPS, STUDENT, navTarget = '
                   <StepRow
                     step={step} isCompleted={isCompleted} isActive={isActive} isLocked={isLocked} isLast={isLast}
                     navTarget={navTarget} onOpen={openStep}
-                    extra={i === 4 && isCompleted && state.uploadedProject?.reviewData?.grade ? (
+                    extra={i === 3 && isCompleted && state.uploadedProject?.reviewData?.grade ? (
                       <div className="flex items-center gap-2 mb-[14px]">
                         <span
                           className="font-mono text-[0.62rem] font-bold tracking-[0.08em] uppercase px-3 py-[4px] rounded-full"
@@ -229,38 +226,6 @@ export default memo(function DashProgressJourney({ STEPS, STUDENT, navTarget = '
 
                   {i === 1 && state.stepsCompleted[1] && state.literatureMap && (
                     <CompanionRow title="Literature Map" badgeLabel="Companion Card" desc="Clustered your relevant literature into research themes with real academic papers." onOpen={openCompanion} />
-                  )}
-                  {i === 1 && state.stepsCompleted[1] && state.abstractData && (
-                    <CompanionRow title="Abstract Generator" badgeLabel="Companion Card" desc="Generated a five-section abstract scaffold calibrated to your topic and chapter structure." onOpen={openCompanion} />
-                  )}
-                  {i === 2 && state.stepsCompleted[2] && state.instrumentBuilder && (
-                    <CompanionRow title="Instrument Builder" badgeLabel="Companion Card" desc="Built a tailored data collection instrument aligned to your methodology and research questions." onOpen={openCompanion} />
-                  )}
-                  {i === 3 && state.stepsCompleted[3] && (
-                    <div className="flex gap-5">
-                      <div className="flex flex-col items-center w-11 flex-shrink-0">
-                        <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 font-mono text-[0.8rem] font-bold" style={{ background: 'rgba(245,158,11,0.1)', border: '1.5px solid rgba(245,158,11,0.3)', color: '#F59E0B' }}>+</div>
-                        <div className="w-0.5 flex-1 min-h-6 mt-1 mb-1 rounded-[1px]" style={{ background: 'rgba(245,158,11,0.15)' }} />
-                      </div>
-                      <div className="flex-1 pb-[26px]">
-                        <div className="flex items-center flex-wrap gap-2.5 mb-[7px] pt-2">
-                          <span className="font-sans text-[0.92rem] font-semibold text-white">Supervisor Meeting Prep</span>
-                          <span className="font-mono text-[0.58rem] font-medium tracking-[0.08em] uppercase px-2.5 py-[3px] rounded-full" style={{ background: 'rgba(245,158,11,0.12)', color: '#F59E0B' }}>Bonus Tool</span>
-                        </div>
-                        <p className="font-sans text-[0.77rem] leading-[1.62] text-slate-500 mb-[14px] max-w-[58ch]">
-                          Generate 8 specific questions to ask your supervisor at your next meeting — tailored to your project stage and blockers.
-                        </p>
-                        <motion.button
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.96 }}
-                          onClick={() => navigate('/supervisor-prep')}
-                          className="inline-flex items-center gap-[7px] px-[18px] py-2 rounded-lg font-sans text-[0.76rem] font-semibold cursor-pointer transition-all duration-200 bg-transparent border"
-                          style={{ color: '#F59E0B', borderColor: 'rgba(245,158,11,0.35)' }}
-                        >
-                          Prep for Meeting <ArrowRightIcon size={12} />
-                        </motion.button>
-                      </div>
-                    </div>
                   )}
 
                 </Fragment>

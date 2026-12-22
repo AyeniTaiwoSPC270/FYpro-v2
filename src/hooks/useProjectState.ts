@@ -52,10 +52,7 @@ const STEP_TO_STATE: Record<string, string> = {
   topic_validator:     'topicValidation',
   chapter_architect:   'chapterStructure',
   methodology_advisor: 'methodology',
-  instrument_builder:  'instrumentBuilder',
-  writing_planner:     'writingPlan',
   literature_map:      'literatureMap',
-  abstract_generator:  'abstractData',
   project_reviewer:    'uploadedProject',
   red_flag_detector:   'redFlags',
   defense_prep:        'defenseSummary',
@@ -85,17 +82,15 @@ const STEP_TO_IDX: Record<string, number> = {
   topic_validator:     0,
   chapter_architect:   1,
   methodology_advisor: 2,
-  writing_planner:     3,
-  project_reviewer:    4,
-  defense_prep:        5,
+  project_reviewer:    3,
+  defense_prep:        4,
 }
 
 // Maps step_type → next current_step value for projects table
 const NEXT_STEP: Record<string, string> = {
   topic_validator:     'chapter_architect',
   chapter_architect:   'methodology_advisor',
-  methodology_advisor: 'writing_planner',
-  writing_planner:     'project_reviewer',
+  methodology_advisor: 'project_reviewer',
   project_reviewer:    'defense_prep',
   defense_prep:        'defense_prep',
 }
@@ -239,7 +234,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
 
         // Always derive stepsCompleted from Supabase for authenticated users —
         // prevents stale localStorage values bleeding through on refresh.
-        const completed = [false, false, false, false, false, false]
+        const completed = [false, false, false, false, false]
         for (const step of userState.steps) {
           const key = STEP_TO_STATE[step.step_type]
           if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
@@ -248,7 +243,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
         }
         hydration.stepsCompleted = completed
         const last = completed.lastIndexOf(true)
-        hydration.currentStep = last !== -1 ? Math.min(last + 1, 5) : 0
+        hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
 
         if (Object.keys(hydration).length > 0) set(hydration)
 
@@ -295,7 +290,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
             // Do NOT call subscribeToProject — we are offline
           }
 
-          const completed = [false, false, false, false, false, false]
+          const completed = [false, false, false, false, false]
           for (const step of snapshot.steps) {
             const key = STEP_TO_STATE[step.step_type]
             if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
@@ -304,7 +299,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
           }
           hydration.stepsCompleted = completed
           const last = completed.lastIndexOf(true)
-          hydration.currentStep = last !== -1 ? Math.min(last + 1, 5) : 0
+          hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
 
           if (Object.keys(hydration).length > 0) set(hydration)
 
@@ -446,7 +441,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     const hydration: Record<string, unknown> = {}
     if (project.title) hydration.validatedTopic = project.title
 
-    const completed = [false, false, false, false, false, false]
+    const completed = [false, false, false, false, false]
     for (const step of steps) {
       const key = STEP_TO_STATE[step.step_type]
       if (key) hydration[key] = resolveStepResult(step.step_type, step.result_json)
@@ -455,7 +450,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     }
     hydration.stepsCompleted = completed
     const last = completed.lastIndexOf(true)
-    hydration.currentStep = last !== -1 ? Math.min(last + 1, 5) : 0
+    hydration.currentStep = last !== -1 ? Math.min(last + 1, 4) : 0
 
     set(hydration)
     setProjectId(pid)
@@ -490,10 +485,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
       topicValidation:  'topic_validator',
       chapterStructure: 'chapter_architect',
       methodology:      'methodology_advisor',
-      writingPlan:      'writing_planner',
       literatureMap:    'literature_map',
-      abstractData:     'abstract_generator',
-      instrumentBuilder:'instrument_builder',
     }
 
     for (const [key, stepType] of Object.entries(stepMap)) {

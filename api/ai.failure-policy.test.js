@@ -9,17 +9,12 @@
 //
 // Deviations from the plan's literal test code (verified against the real
 // api/ai.js — see task-6-report.md for the full trace):
-//   - The general-action test cases use step 'writing-planner', not
+//   - The general-action test cases use step 'chapter-architect', not
 //     'topic-validator'. api/_lib/ai-prompts.js's ALLOWED_GENERAL_STEPS set
 //     does not include 'topic-validator' (Topic Validator is served by
 //     api/research.js, not this handler's general proxy) — using it would
 //     have 400'd on the step allowlist check before ever reaching the
 //     checkDailyCap gate this test exists to exercise.
-//   - The supervisor-prep case adds a `stage` field to the request body and
-//     stubs ANTHROPIC_API_KEY. handleSupervisorPrep validates `stage` and
-//     checks process.env.ANTHROPIC_API_KEY (unset in this test environment)
-//     BEFORE reaching the checkDailyCap gate — both would 400/500 before the
-//     gate under test without these.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -50,8 +45,6 @@ vi.mock('./_lib/anthropic-proxy.js', () => ({ callAnthropic: vi.fn() }));
 vi.mock('./_lib/ai-cost-log.js', () => ({ logAiCall: vi.fn() }));
 vi.mock('./_lib/telegram.js', () => ({ sendTelegramAlert: vi.fn(), sendTelegramAlertOnce: vi.fn() }));
 vi.mock('./_lib/sentry-server.js', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
-vi.mock('./_lib/run-reservation.js', () => ({ reserveRun: vi.fn(), syncRunCount: vi.fn() }));
-vi.mock('./_lib/express-beta.js', () => ({ getExpressBetaFree: vi.fn().mockResolvedValue(false) }));
 vi.mock('./_lib/generation-failure.js', () => ({ logServerGenerationFailure: vi.fn() }));
 
 const { default: handler } = await import('./ai.js');
@@ -95,8 +88,6 @@ beforeEach(() => {
   h.config = {};
   callAnthropic.mockReset();
   callAnthropic.mockResolvedValue({ response: { ok: true, status: 200 }, data: { content: [{ text: '{}' }] } });
-  // handleSupervisorPrep checks process.env.ANTHROPIC_API_KEY before its own
-  // gates — unset in this test env, so stub it to reach the code under test.
   vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
 });
 
@@ -106,11 +97,8 @@ afterEach(() => {
 
 describe('W2 drill — fail-closed checkDailyCap blocks every gated action', () => {
   const cases = [
-    { action: undefined, body: { step: 'writing-planner', messages: [{ role: 'user', content: 'hi' }] } }, // handleGeneral
+    { action: undefined, body: { step: 'chapter-architect', messages: [{ role: 'user', content: 'hi' }] } }, // handleGeneral
     { action: 'defense',            body: { promptType: 'x', messages: [] } },
-    { action: 'supervisor-prep',    body: { stage: 'Literature review', messages: [] } },
-    { action: 'defence-brief',      body: {} },
-    { action: 'defence-brief-coach',body: {} },
   ];
 
   for (const { action, body } of cases) {
@@ -133,7 +121,7 @@ describe('W2 drill — fail-open rateLimitCheck does not block requests', () => 
     h.rateLimit = vi.fn().mockResolvedValue({ allowed: true, reason: '' });
     h.config = { user_entitlements: { maybeSingle: { data: { paid_features: [], run_counts: {} }, error: null } } };
     const res = makeRes();
-    await handler(makeReq({ action: undefined, body: { step: 'writing-planner', messages: [{ role: 'user', content: 'hi' }] } }), res);
+    await handler(makeReq({ action: undefined, body: { step: 'chapter-architect', messages: [{ role: 'user', content: 'hi' }] } }), res);
     expect(res.statusCode).not.toBe(429);
   });
 });

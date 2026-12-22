@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { adviseMethodology, buildInstrument, handleApiError, logFailure } from '../../services/api'
+import { adviseMethodology, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
@@ -13,20 +13,10 @@ import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
-import { checkAchievements } from '../../lib/checkAchievements'
-import { shouldShowCelebration } from '../../lib/celebrations'
-import CelebrationModal from '../../components/celebration/CelebrationModal'
-import { useAchievements } from '../../hooks/useAchievements'
 
 const MA_LOADING_MESSAGES = [
   'Evaluating research approaches...',
   'Matching methods to your topic...',
-  'Almost done...',
-]
-
-const GENERIC_LOADING_MESSAGES = [
-  'Generating your analysis...',
-  'Reviewing the details...',
   'Almost done...',
 ]
 
@@ -35,21 +25,12 @@ export default function MethodologyAdvisor() {
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
-  const CELEBRATION_KEY = 'step_3_complete'
-  const STEP_EMOJI = '⚗️'
-  const STEP_BODY = 'Research methodology locked in. On to planning your writing.'
 
-  const [celebration, setCelebration] = useState(null)
-  const { refetch: refetchAchievements } = useAchievements()
-
-  const hasPaid = features.includes('student_pack') || features.includes('defense_pack')
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const maOverLimit = isOverLimit('methodology_advisor')
-  const diOverLimit = isOverLimit('instrument_builder')
 
   // ── MA state — seed from persisted context on remount ─────────────────────
   const [maHasSubmitted, setMaHasSubmitted]           = useState(false)
-  const [diHasSubmitted, setDiHasSubmitted]           = useState(false)
   const [maSection, setMaSection]                     = useState(state.methodology ? 'result' : 'input')
   const [maData, setMaData]                           = useState(state.methodology || null)
   const [maError, setMaError]                         = useState(null)
@@ -57,31 +38,10 @@ export default function MethodologyAdvisor() {
   const [selectedMethodology, setSelectedMethodology] = useState(state.chosenMethodology || '')
   const [defenseRevealed, setDefenseRevealed]         = useState(false)
 
-  // ── DI state ───────────────────────────────────────────────────────────────
   const [confirmDone, setConfirmDone]           = useState(state.stepsCompleted[2] || false)
-  const [diVisible, setDiVisible]               = useState(state.stepsCompleted[2] || false)
-  const [diSection, setDiSection]               = useState(() => state.instrumentBuilder ? 'result' : 'input')
-  const [diData, setDiData]                     = useState(() => state.instrumentBuilder ?? null)
-
-  // Late hydration: Supabase instrument data arrives after mount
-  useEffect(() => {
-    if (state.instrumentBuilder && !diData) {
-      setDiData(state.instrumentBuilder)
-      setDiSection('result')
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.instrumentBuilder])
-  const [diError, setDiError]                   = useState(null)
-  const [diGenBtnDisabled, setDiGenBtnDisabled] = useState(false)
-  const [instrumentCopied, setInstrumentCopied] = useState(false)
-  const instrumentTextRef = useRef('')
-  const diCardRef         = useRef(null)
   const maLoadingTimerRef = useRef(null)
-  const diLoadingTimerRef = useRef(null)
   const maInflightRef     = useRef(false)
-  const diInflightRef     = useRef(false)
   const maTimedOutRef     = useRef(false)
-  const diTimedOutRef     = useRef(false)
 
   // Safety timeout: force-stop MA loading after 55s
   useEffect(() => {
@@ -99,23 +59,6 @@ export default function MethodologyAdvisor() {
     }
     return () => clearTimeout(maLoadingTimerRef.current)
   }, [maSection])
-
-  // Safety timeout: force-stop DI loading after 55s
-  useEffect(() => {
-    if (diSection === 'loading') {
-      diTimedOutRef.current = false
-      diLoadingTimerRef.current = setTimeout(() => {
-        diTimedOutRef.current = true
-        setDiSection('input')
-        setDiGenBtnDisabled(false)
-        setDiError('Request timed out. Please check your connection and try again.')
-        refundRun('instrument_builder')
-      }, 55000)
-    } else {
-      clearTimeout(diLoadingTimerRef.current)
-    }
-    return () => clearTimeout(diLoadingTimerRef.current)
-  }, [diSection])
 
   // ── MA handlers ────────────────────────────────────────────────────────────
 
@@ -192,133 +135,7 @@ export default function MethodologyAdvisor() {
     if (isFirstMethodologyCompletion) notifyStepCompleted(user?.id, 'methodology_advisor', 2).catch(() => {})
     showToast('Methodology confirmed ✓')
 
-    // Check achievements after step completion
-    if (isFirstMethodologyCompletion) {
-      checkAchievements().then(newKeys => {
-        if (newKeys.length > 0) {
-          showToast(`Achievement unlocked 🏅`, 'success')
-          refetchAchievements()
-        }
-        if (shouldShowCelebration(CELEBRATION_KEY)) {
-          setCelebration({
-            emoji: STEP_EMOJI,
-            headline: 'Step Complete!',
-            body: STEP_BODY,
-          })
-        }
-      })
-    }
-
     setConfirmDone(true)
-    setDiVisible(true)
-    // Scroll DI card into view once it mounts
-    setTimeout(() => {
-      if (diCardRef.current) {
-        diCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-    }, 50)
-  }
-
-  // ── DI handlers ────────────────────────────────────────────────────────────
-
-  async function handleGenerateInstrument() {
-    if (diInflightRef.current) return
-    setDiError(null)
-    diInflightRef.current = true
-    setDiGenBtnDisabled(true)
-
-    let allowed
-    try {
-      allowed = await checkAndRecord('instrument_builder', features)
-    } catch {
-      diInflightRef.current = false
-      setDiGenBtnDisabled(false)
-      return
-    }
-    if (!allowed) {
-      diInflightRef.current = false
-      setDiGenBtnDisabled(false)
-      return
-    }
-    setDiHasSubmitted(true)
-    setDiSection('loading')
-
-    buildInstrument(studentContext, state.validatedTopic, selectedMethodology, state.chapterStructure)
-      .then(data => {
-        if (diTimedOutRef.current) return
-        diInflightRef.current = false
-        buildPlainText(data)
-        setDiData(data)
-        setDiSection('result')
-        set({ instrumentBuilder: data })
-        saveStep('instrument_builder', data)
-      })
-      .catch(err => {
-        diInflightRef.current = false
-        // If the 55s timer already fired it refunded the run — don't double it here.
-        if (!diTimedOutRef.current) refundRun('instrument_builder')
-        logFailure('Instrument Builder', err, selectedMethodology)
-        if (diTimedOutRef.current) return
-        setDiSection('input')
-        if (!handleApiError(err, msg => {
-          setDiError(msg)
-          if (!msg) setDiGenBtnDisabled(false)
-        })) {
-          setDiGenBtnDisabled(false)
-          setDiError('Something went wrong. Please check your connection and try again.')
-        }
-      })
-  }
-
-  function buildPlainText(data) {
-    const lines = [
-      data.instrument_title || 'Research Instrument',
-      'Methodology: ' + (data.methodology || ''),
-      'Topic: ' + (state.validatedTopic || ''),
-      '',
-    ]
-    ;(data.sections || []).forEach(section => {
-      lines.push((section.section_title || '').toUpperCase(), '')
-      ;(section.questions || []).forEach(q => {
-        let line = q.number + '. ' + (q.text || '')
-        line += q.type === 'likert' && q.scale
-          ? '  [SA] [A] [N] [D] [SD]'
-          : '\n   _______________________________________________'
-        lines.push(line, '')
-      })
-      lines.push('')
-    })
-    instrumentTextRef.current = lines.join('\n')
-  }
-
-  function handleCopyInstrument() {
-    const text = instrumentTextRef.current
-
-    function onSuccess() {
-      setInstrumentCopied(true)
-      setTimeout(() => setInstrumentCopied(false), 2000)
-    }
-
-    function onFail() {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      ta.style.cssText = 'position:fixed;opacity:0'
-      document.body.appendChild(ta)
-      ta.select()
-      try { document.execCommand('copy'); onSuccess() } catch (_) {}
-      document.body.removeChild(ta)
-    }
-
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).then(onSuccess).catch(onFail)
-    } else {
-      onFail()
-    }
-  }
-
-  function handleInstrumentContinue() {
-    document.dispatchEvent(new CustomEvent('step4:init'))
-    navigateStep(3)
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -520,11 +337,11 @@ export default function MethodologyAdvisor() {
 
               {confirmDone && (
                 <button
-                  className="di-btn-continue"
+                  className="ma-btn-continue"
                   style={{ marginTop: '12px' }}
                   onClick={() => navigateStep(3)}
                 >
-                  Continue to Writing Planner →
+                  Continue to Project Reviewer →
                 </button>
               )}
 
@@ -534,121 +351,6 @@ export default function MethodologyAdvisor() {
         </div>
 
       </div>
-
-      {/* ── Data Collection Instrument Builder card — student_pack only ──────── */}
-      {diVisible && hasPaid && (
-        <div className="di-card" id="di-card" ref={diCardRef}>
-
-          {/* DI Input section */}
-          <div
-            id="di-input-section"
-            className={`di-input-section ${diSection === 'input' ? 'tv-section--visible' : 'tv-section--hidden'}`}
-          >
-            <p className="di-step-label">Optional: Data Collection Instrument</p>
-            <span className="di-methodology-badge">{selectedMethodology}</span>
-            <p className="di-description">
-              FYPro will draft a complete, topic-specific data collection instrument based on your
-              confirmed methodology — structured questionnaire, interview guide, or both.
-            </p>
-            <ApiErrorBox error={diError} onRetry={handleGenerateInstrument} />
-            <button
-              id="btn-generate-instrument"
-              className="di-btn-generate"
-              onClick={handleGenerateInstrument}
-              disabled={diGenBtnDisabled || diOverLimit}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...(diOverLimit ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }}
-            >
-              {diGenBtnDisabled ? <><Spinner /> Working…</> : 'Generate Instrument'}
-            </button>
-            {diOverLimit && (
-              <p className="di-error-text" style={{ marginTop: 8 }}>
-                You've reached your limit for this feature. Start a new project or upgrade your plan.
-              </p>
-            )}
-          </div>
-
-          {/* DI Loading section */}
-          {diSection === 'loading' && diHasSubmitted && (
-            <div id="di-loading-section" className="di-loading-section tv-section--visible">
-              <div className="skeleton-loader">
-                <div className="skeleton-bar" style={{ width: '100%' }} />
-                <div className="skeleton-bar" style={{ width: '75%' }} />
-                <div className="skeleton-bar" style={{ width: '90%' }} />
-                <div className="skeleton-bar" style={{ width: '60%' }} />
-              </div>
-              <LoadingMessages messages={GENERIC_LOADING_MESSAGES} />
-            </div>
-          )}
-
-          {/* DI Result section */}
-          <div
-            id="di-result-section"
-            className={`di-result-section ${diSection === 'result' ? 'tv-section--visible' : 'tv-section--hidden'}`}
-          >
-            {diData && (
-              <>
-                <p id="di-instrument-title" className="di-instrument-title">
-                  {diData.instrument_title || 'Research Instrument'}
-                </p>
-                <div id="di-instrument-body" className="di-instrument-body">
-                  {(diData.sections || []).map((section, si) => (
-                    <div key={si} className="di-section">
-                      <p className="di-section-title">{section.section_title}</p>
-                      {(section.questions || []).map((q, qi) => (
-                        <div key={qi} className="di-question">
-                          <span className="di-question-number">{q.number}.</span>
-                          <div className="di-question-content">
-                            <p className="di-question-text">{q.text}</p>
-                            {q.type === 'likert' && q.scale ? (
-                              <div className="di-likert-scale">
-                                {q.scale.split('/').map((label, li) => (
-                                  <span key={li} className="di-likert-option">{label.trim()}</span>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="di-open-line" />
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-                <div className="di-actions">
-                  <button
-                    id="btn-copy-instrument"
-                    className="di-btn-copy"
-                    onClick={handleCopyInstrument}
-                  >
-                    {instrumentCopied ? 'Copied ✓' : 'Copy Instrument'}
-                  </button>
-                  <button
-                    id="btn-instrument-continue"
-                    className="di-btn-continue"
-                    onClick={handleInstrumentContinue}
-                  >
-                    Continue — Writing Planner
-                  </button>
-                </div>
-
-                <FeedbackThumbs feature="instrument_builder" contextId={projectId || undefined} />
-              </>
-            )}
-          </div>
-
-        </div>
-      )}
-
-      <CelebrationModal
-        open={celebration !== null}
-        onClose={() => setCelebration(null)}
-        emoji={celebration?.emoji ?? '🎉'}
-        headline={celebration?.headline ?? ''}
-        body={celebration?.body ?? ''}
-        rankLabel={null}
-        ctaLabel="Continue"
-        onCta={() => setCelebration(null)}
-      />
     </>
   )
 }

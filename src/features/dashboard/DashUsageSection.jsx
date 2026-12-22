@@ -7,18 +7,15 @@ const USAGE_FEATURE_LABELS = {
   topic_validator:     'Topic Validator',
   chapter_architect:   'Chapter Architect',
   methodology_advisor: 'Methodology Advisor',
-  writing_planner:     'Writing Planner',
   literature_map:      'Literature Map',
-  abstract_generator:  'Abstract Generator',
-  instrument_builder:  'Instrument Builder',
   project_reviewer:    'Project Reviewer',
   defense_simulator:   'Defense Simulator',
 }
 
 const PLAN_FEATURES = {
   free:    ['topic_validator', 'chapter_architect', 'methodology_advisor'],
-  student: ['topic_validator', 'chapter_architect', 'methodology_advisor', 'writing_planner', 'literature_map', 'abstract_generator', 'instrument_builder', 'project_reviewer'],
-  defense: ['topic_validator', 'chapter_architect', 'methodology_advisor', 'writing_planner', 'literature_map', 'abstract_generator', 'instrument_builder', 'project_reviewer', 'defense_simulator'],
+  student: ['topic_validator', 'chapter_architect', 'methodology_advisor', 'literature_map', 'project_reviewer'],
+  defense: ['topic_validator', 'chapter_architect', 'methodology_advisor', 'literature_map', 'project_reviewer', 'defense_simulator'],
 }
 
 function usageBarColor(pct) {
@@ -98,7 +95,7 @@ export default function DashUsageSection({ features, runCounts, loading, onPayme
           <h2 id="usage-heading" className="font-serif text-[1.45rem] text-white leading-[1.2] mb-1">
             Your Usage
           </h2>
-          <div className="font-sans text-[0.73rem] text-slate-500">Limits reset when you start a new project.</div>
+          <div className="font-sans text-[0.73rem] text-slate-500">Limits apply to your whole account.</div>
         </div>
         <span
           className="font-mono text-[0.62rem] font-semibold tracking-[0.1em] uppercase px-3 py-[5px] rounded-full flex-shrink-0"
@@ -131,7 +128,7 @@ export default function DashUsageSection({ features, runCounts, loading, onPayme
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
           </svg>
           <p className="font-sans text-[0.76rem] text-blue-400 flex-1">
-            Upgrade to Student Plan to unlock Writing Planner and Project Reviewer.
+            Upgrade to Student Plan to unlock the Literature Map and Project Reviewer.
           </p>
           <a href="/pricing" className="font-sans text-[0.74rem] font-semibold text-blue-400 hover:text-blue-300 no-underline flex-shrink-0 transition-colors duration-150">
             Upgrade →

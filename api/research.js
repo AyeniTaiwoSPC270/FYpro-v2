@@ -142,13 +142,11 @@ async function handleValidate(req, res) {
     traceLog(traceId, 'error', '[research/validate] entitlements fetch failed (assuming free):', e.message);
   }
   const paidFeatures = Array.isArray(entData?.paid_features) ? entData.paid_features : [];
-  // Spend cap counts express_defense as paid; the run limit does not (it must
-  // match the client gate in useRunLimit.js, which only exempts these two packs).
-  const capIsPaid     = paidFeatures.includes('student_pack') || paidFeatures.includes('defense_pack') || paidFeatures.includes('express_defense');
-  const runLimitExempt = paidFeatures.includes('student_pack') || paidFeatures.includes('defense_pack');
+  // express_defense is no longer sold, but the students who bought it keep paid access.
+  const isPaidUser = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
 
   // Per-user spend gate on cache miss (cache hits above cost nothing).
-  if (await userCapBlocked(user.id, res, capIsPaid)) return;
+  if (await userCapBlocked(user.id, res, isPaidUser)) return;
 
   // Server-side free-tier run limit for Topic Validator. The client enforces the
   // same limit, but the client check is bypassable — this is the authoritative
@@ -157,7 +155,7 @@ async function handleValidate(req, res) {
   const dbRunCounts = (entData?.run_counts && typeof entData.run_counts === 'object') ? entData.run_counts : {};
   const serverCount = typeof dbRunCounts.topic_validator === 'number' ? dbRunCounts.topic_validator : 0;
 
-  if (!runLimitExempt && serverCount >= freeLimit) {
+  if (!isPaidUser && serverCount >= freeLimit) {
     return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
   }
 
@@ -167,7 +165,7 @@ async function handleValidate(req, res) {
   // fails. Fails open to the read-check above if Redis is unavailable.
   let runKey = null;
   let reservedCount = null;
-  if (!runLimitExempt) {
+  if (!isPaidUser) {
     try {
       const key = freeRunKey('topic_validator', user.id);
       await redis.set(key, serverCount, { nx: true });
@@ -269,7 +267,7 @@ async function handleValidate(req, res) {
 
     // Sync the DB run count for free users — fire-and-forget, mirrors the Redis
     // reservation (or read+1 when Redis was unavailable). Display/fallback only.
-    if (!runLimitExempt) {
+    if (!isPaidUser) {
       const newCount = reservedCount ?? (serverCount + 1);
       const { error: runSyncErr } = await supabaseAdmin
         .from('user_entitlements')

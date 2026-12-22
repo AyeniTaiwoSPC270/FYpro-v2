@@ -9,7 +9,6 @@ export const STEP_COLORS = [
   { border: '#0066FF', bg: '#EFF6FF', label: '#0066FF', name: 'Topic Validator'     },
   { border: '#0891B2', bg: '#F0FDFA', label: '#0891B2', name: 'Chapter Architect'   },
   { border: '#7C3AED', bg: '#F5F3FF', label: '#7C3AED', name: 'Methodology Advisor' },
-  { border: '#F59E0B', bg: '#FFFBEB', label: '#B45309', name: 'Writing Planner'     },
   { border: '#16A34A', bg: '#F0FFF4', label: '#16A34A', name: 'Project Reviewer'    },
   { border: '#DC2626', bg: '#FFF5F5', label: '#DC2626', name: 'Defense Prep'        },
 ]
@@ -108,7 +107,7 @@ export function buildHeader(state, logoDataUrl) {
       <div style="position:absolute;bottom:-30px;right:-30px;width:120px;height:120px;background:rgba(255,255,255,0.05);border-radius:50%;"></div>
 
       <div style="position:absolute;top:22px;right:24px;text-align:right;">
-        <div style="background:#16A34A;color:#FFFFFF;font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:1.5px;display:inline-block;white-space:nowrap;">${completed} / 6 COMPLETE</div>
+        <div style="background:#16A34A;color:#FFFFFF;font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:1.5px;display:inline-block;white-space:nowrap;">${completed} / ${STEP_COLORS.length} COMPLETE</div>
         <div style="color:rgba(255,255,255,0.4);font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;margin-top:5px;white-space:nowrap;">${esc(dateStr)}</div>
       </div>
 
@@ -127,7 +126,7 @@ export function buildHeader(state, logoDataUrl) {
 // ── Progress bar ──────────────────────────────────────────────────────────────
 
 export function buildProgressBar(stepsCompleted) {
-  const segments = Array.from({ length: 6 }, (_, i) => {
+  const segments = Array.from({ length: STEP_COLORS.length }, (_, i) => {
     const color = stepsCompleted?.[i] ? '#16A34A' : 'rgba(255,255,255,0.15)'
     return `<div style="flex:1;background:${color};"></div>`
   }).join('')
@@ -218,58 +217,21 @@ export function buildStep3(state) {
   return buildStepCard(2, inner)
 }
 
-// ── Step 4 — Writing Planner ──────────────────────────────────────────────────
+// ── Step 4 — Project Reviewer ─────────────────────────────────────────────────
 
 export function buildStep4(state) {
-  const wp       = state.writingPlan
-  const c = STEP_COLORS[3]
-  if (!state.writingPlan) return ''
-  const deadline = state.submissionDeadline
-    ? new Date(state.submissionDeadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'Not set'
-
-  const weekRows = wp.weeks?.length ? wp.weeks.slice(0, 10).map(wk => {
-    const isSpecial = wk.is_buffer_week || wk.is_holiday_week
-    const bg        = isSpecial ? '#FFF5F5'              : 'rgba(245,158,11,0.07)'
-    const numCol    = isSpecial ? '#DC2626'              : '#B45309'
-    const txtCol    = isSpecial ? '#DC2626'              : '#374151'
-    const focus     = (wk.focus || '').replace(/^This week you are (writing|reviewing|preparing|formatting|finalising)\s*/i, '')
-    return `<div style="display:flex;align-items:center;gap:8px;padding:4px 8px;background:${bg};border-radius:4px;margin:2px 0;">
-      <span style="font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;font-weight:700;color:${numCol};min-width:30px;">Wk ${esc(String(wk.week_number))}</span>
-      ${wk.dates ? `<span style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:10px;color:#6B7280;min-width:80px;flex-shrink:0;">${esc(wk.dates)}</span>` : ''}
-      <span style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;color:${txtCol};flex:1;">${esc(focus)}</span>
-    </div>`
-  }).join('') : ''
-
-  const inner = `
-    <div style="position:absolute;top:14px;right:16px;">
-      <span style="font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;color:#6B7280;white-space:nowrap;">${wp.total_weeks || ''} wks · Deadline ${esc(deadline)}</span>
-    </div>
-    <div style="margin-bottom:7px;padding-right:200px;">
-      <div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:800;color:${c.label};letter-spacing:2px;text-transform:uppercase;">Step 4 · ${c.name}</div>
-    </div>
-    ${wp.weekly_average ? kvRow('Weekly avg', `${wp.weekly_average.toLocaleString()} words / week`) : ''}
-    ${weekRows ? `<div style="margin-top:4px;">${weekRows}</div>` : ''}
-    ${wp.weeks && wp.weeks.length > 10 ? `<p style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;color:#9CA3AF;margin:4px 0 0 8px;">+ ${wp.weeks.length - 10} more weeks</p>` : ''}`
-
-  return buildStepCard(3, inner)
-}
-
-// ── Step 5 — Project Reviewer ─────────────────────────────────────────────────
-
-export function buildStep5(state) {
   const up = state.uploadedProject || {}
   const rd = up.reviewData || state.projectReview || null
   if (!rd && !up.fileName) return ''
 
   const gColorMap = { Distinction: '#16A34A', Merit: '#0066FF', Pass: '#F59E0B' }
   const gColor    = gColorMap[rd?.grade] || '#DC2626'
-  const c         = STEP_COLORS[4]
+  const c         = STEP_COLORS[3]
 
   const inner = `
     ${rd?.grade ? `<div style="position:absolute;top:14px;right:16px;">${badge(`${rd.grade.toUpperCase()}${rd.score_estimate ? ' — ' + rd.score_estimate : ''}`, gColor)}</div>` : ''}
     <div style="margin-bottom:6px;${rd?.grade ? 'padding-right:140px;' : ''}">
-      <div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:800;color:${c.label};letter-spacing:2px;text-transform:uppercase;">Step 5 · ${c.name}</div>
+      <div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:800;color:${c.label};letter-spacing:2px;text-transform:uppercase;">Step 4 · ${c.name}</div>
     </div>
     ${up.fileName ? kvRow('Document', up.fileName) : ''}
     ${rd?.grade_justification ? bodyText(rd.grade_justification) : ''}
@@ -285,14 +247,14 @@ export function buildStep5(state) {
         </div>` : ''}
       </div>` : ''}`
 
-  return buildStepCard(4, inner)
+  return buildStepCard(3, inner)
 }
 
-// ── Step 6 — Defense Prep ─────────────────────────────────────────────────────
+// ── Step 5 — Defense Prep ─────────────────────────────────────────────────────
 
-export function buildStep6(state) {
+export function buildStep5(state) {
   const ds = state.defenseSummary
-  const c  = STEP_COLORS[5]
+  const c  = STEP_COLORS[4]
   if (!ds && !state.redFlags) return ''
 
   const sColor = !ds?.panel_score      ? '#6B7280'
@@ -317,7 +279,7 @@ export function buildStep6(state) {
   const inner = `
     ${ds?.panel_score !== undefined ? `<div style="position:absolute;top:14px;right:16px;">${badge(`${ds.panel_score} / 10${ds.panel_score_label ? ' — ' + ds.panel_score_label : ''}`, sColor)}</div>` : ''}
     <div style="margin-bottom:6px;${ds?.panel_score !== undefined ? 'padding-right:160px;' : ''}">
-      <div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:800;color:${c.label};letter-spacing:2px;text-transform:uppercase;">Step 6 · ${c.name}</div>
+      <div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:800;color:${c.label};letter-spacing:2px;text-transform:uppercase;">Step 5 · ${c.name}</div>
     </div>
     ${ds?.panel_verdict ? `<p style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:12px;color:#374151;font-style:italic;margin:0 0 8px 0;line-height:1.6;">"${esc(ds.panel_verdict)}"</p>` : ''}
     ${flagsHTML ? `${subsectionLabel('Red Flags')}${flagsHTML}` : ''}
@@ -325,7 +287,7 @@ export function buildStep6(state) {
     ${ds?.gaps?.length      ? `${subsectionLabel('Gaps to Address', '#F59E0B')}${bulletList(ds.gaps)}` : ''}
     ${ds?.final_advice      ? infoBox(ds.final_advice) : ''}`
 
-  return buildStepCard(5, inner)
+  return buildStepCard(4, inner)
 }
 
 // ── Companion helpers (shared style) ─────────────────────────────────────────
@@ -377,55 +339,6 @@ export function buildLiteratureMap(state) {
     ${papersHTML ? `${subsectionLabel(`Real Papers (${Math.min(lm.papers.length, 8)} of ${lm.papers.length} shown)`, '#0891B2')}<div style="margin-top:4px;">${papersHTML}</div>` : ''}`
 
   return companionCard('Literature Map', body)
-}
-
-// ── Companion: Abstract Generator ────────────────────────────────────────────
-
-export function buildAbstractGenerator(state) {
-  const ag = state.abstractData
-  if (!ag) return ''
-
-  const LABELS = [
-    ['background',            'Background'],
-    ['problem_statement',     'Problem Statement'],
-    ['objectives',            'Objectives'],
-    ['methodology',           'Methodology'],
-    ['expected_contribution', 'Expected Contribution'],
-  ]
-
-  const body = LABELS.map(([key, label]) => {
-    if (!ag[key]) return ''
-    return `${subsectionLabel(label, '#0891B2')}${bodyText(ag[key])}`
-  }).join('')
-
-  return companionCard('Abstract Generator', body)
-}
-
-// ── Companion: Instrument Builder ─────────────────────────────────────────────
-
-export function buildInstrumentBuilder(state) {
-  const ib = state.instrumentBuilder
-  if (!ib) return ''
-
-  const sectionsHTML = ib.sections?.length ? ib.sections.map(sec => `
-    <div style="margin:12px 0;">
-      <p style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;font-weight:700;color:#0D1B2A;text-transform:uppercase;letter-spacing:0.5px;margin:0 0 6px 0;border-bottom:1px solid rgba(13,27,42,0.08);padding-bottom:4px;">${esc(sec.section_title || '')}</p>
-      ${sec.questions?.length ? sec.questions.map(q => `
-        <div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(13,27,42,0.04);">
-          <span style="font-family:'JetBrains Mono','Courier New',monospace;font-size:10px;font-weight:700;color:#0891B2;min-width:24px;flex-shrink:0;padding-top:2px;">Q${esc(String(q.number || ''))}</span>
-          <div style="flex:1;">
-            <p style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:12px;color:#0D1B2A;margin:0 0 2px 0;line-height:1.5;">${esc(q.text || '')}</p>
-            <p style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:11px;color:#6B7280;margin:0;font-style:italic;">${esc(q.type || '')}${q.scale ? ' · ' + esc(q.scale) : ''}</p>
-          </div>
-        </div>`).join('') : ''}
-    </div>`).join('') : ''
-
-  const body = `
-    ${ib.instrument_title ? `<div style="font-family:'Poppins','Helvetica Neue',sans-serif;font-size:14px;font-weight:700;color:#0D1B2A;margin-bottom:6px;">${esc(ib.instrument_title)}</div>` : ''}
-    ${ib.methodology ? badge(ib.methodology.toUpperCase(), '#0891B2') : ''}
-    ${sectionsHTML}`
-
-  return companionCard('Instrument Builder', body)
 }
 
 // ── Examiner Questions ────────────────────────────────────────────────────────
@@ -488,18 +401,12 @@ export function buildReportHTML(state, logoDataUrl) {
     stepsHTML += buildStep2(state)
   if (state.literatureMap)
     stepsHTML += buildLiteratureMap(state)
-  if (state.abstractData)
-    stepsHTML += buildAbstractGenerator(state)
   if (state.stepsCompleted?.[2] && (state.chosenMethodology || state.methodology))
     stepsHTML += buildStep3(state)
-  if (state.instrumentBuilder)
-    stepsHTML += buildInstrumentBuilder(state)
-  if (state.stepsCompleted?.[3] && state.writingPlan)
+  if (state.stepsCompleted?.[3])
     stepsHTML += buildStep4(state)
   if (state.stepsCompleted?.[4])
     stepsHTML += buildStep5(state)
-  if (state.stepsCompleted?.[5])
-    stepsHTML += buildStep6(state)
 
   const examinerQs = state.uploadedProject?.reviewData?.examiner_questions
   if (examinerQs?.length)

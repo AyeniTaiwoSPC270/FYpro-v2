@@ -2,19 +2,13 @@ import {
   buildTopicValidatorPrompt,
   buildChapterArchitectPrompt,
   buildMethodologyAdvisorPrompt,
-  buildInstrumentBuilderPrompt,
-  buildWritingPlannerPrompt,
-  buildSupervisorEmailPrompt,
   buildRedFlagPrompt,
   THREE_EXAMINER_FIRST_QUESTION_PROMPT,
   buildThreeExaminerFollowUpPrompt, THREE_EXAMINER_SUMMARY_PROMPT,
-  buildAbstractGeneratorPrompt,
   buildLiteratureMapPrompt,
   buildProjectReviewerPrompt,
   buildProjectReviewerPDFPrompt,
   buildDocumentRelevanceCheckPrompt,
-  buildDefenceBriefPrompt,
-  buildDefenceBriefCoachPrompt,
 } from './prompts.js';
 import { supabase } from '../lib/supabase';
 import { setTraceId } from '../lib/sentry';
@@ -433,14 +427,6 @@ export async function buildChapters(studentCtx, validatedTopic, structureType, t
   );
 }
 
-// ── Step 2 companion: Abstract Generator ────────────────────────────────────
-export async function generateAbstract(studentCtx, validatedTopic, chapterStructure) {
-  return callClaude(
-    'abstract-generator',
-    [{ role: 'user', content: buildAbstractGeneratorPrompt(studentCtx, chapterStructure) }]
-  );
-}
-
 // ── Step 2 companion: Literature Map ─────────────────────────────────────────
 export async function generateLiteratureMap(studentCtx, validatedTopic, chapterStructure) {
   return callLiteratureMap(
@@ -457,42 +443,6 @@ export async function adviseMethodology(studentCtx, validatedTopic, chapterStruc
     [{ role: 'user', content: buildMethodologyAdvisorPrompt(studentCtx) }],
     4000
   );
-}
-
-// ── Step 3 inline: Instrument Builder ───────────────────────────────────────
-export async function buildInstrument(studentCtx, validatedTopic, chosenMethodology, chapterStructure) {
-  return callClaude(
-    'instrument-builder',
-    [{ role: 'user', content: buildInstrumentBuilderPrompt(studentCtx, chosenMethodology) }],
-    4000
-  );
-}
-
-// ── Step 4: Writing Planner ──────────────────────────────────────────────────
-export async function buildWritingPlan(studentCtx, submissionDeadline, currentDate, previousSteps = {}, features = []) {
-  const isFree = !features.includes('student_pack') && !features.includes('defense_pack');
-  // previousSteps sent as structured data — server builds the context prefix server-side
-  const result = await callClaude(
-    'writing-planner',
-    [{ role: 'user', content: buildWritingPlannerPrompt(studentCtx, submissionDeadline, currentDate) }],
-    2000,
-    { previousSteps }
-  );
-
-  // Safety net: enforce actual word count from Chapter Architect regardless of what Claude returned.
-  const actualWords = previousSteps.chapterStructure?.total_word_count ?? studentCtx.totalWordCount ?? null;
-  if (actualWords && actualWords > 0) {
-    result.total_words = actualWords;
-    const writingWeeks = Array.isArray(result.weeks)
-      ? result.weeks.filter(w => !w.is_buffer_week && !w.is_holiday_week).length
-      : result.total_weeks || 1;
-    result.weekly_average = Math.round(actualWords / Math.max(writingWeeks, 1));
-  }
-
-  if (isFree && Array.isArray(result.weeks)) {
-    result.weeks = result.weeks.slice(0, 4);
-  }
-  return result;
 }
 
 // ── Document Relevance Pre-Check ─────────────────────────────────────────────
@@ -687,55 +637,6 @@ export async function finalizeDefense(defenseSessionId) {
   return res.json();
 }
 
-// ── Bonus: Supervisor Meeting Prep ───────────────────────────────────────────
-export async function prepareSupervisorMeeting(stage, lastFeedback, stuckOn) {
-  if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
-  const token = await getAccessToken();
-  if (!token) {
-    const err = new Error('Session expired');
-    err.code = 'UNAUTHORIZED';
-    throw err;
-  }
-  const res = await fetch('/api/ai?action=supervisor-prep', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ stage, lastFeedback: lastFeedback || '', stuckOn: stuckOn || '' }),
-  });
-
-  if (res.status === 401) {
-    const err = new Error('Session expired');
-    err.code = 'UNAUTHORIZED';
-    throw err;
-  }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
-  if (res.status === 504) {
-    const err = new Error('Gateway timeout');
-    err.code = 'GATEWAY_TIMEOUT';
-    throw err;
-  }
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const err  = new Error(body.error || `HTTP ${res.status}`);
-    err.code   = 'HTTP_ERROR';
-    err.status = res.status;
-    throw err;
-  }
-
-  return res.json(); // { questions: string[] }
-}
-
-// ── Bonus: Supervisor Email ──────────────────────────────────────────────────
-export async function generateEmail(studentCtx, validatedTopic, chapterStructure, methodology) {
-  return callClaude(
-    'supervisor-email',
-    [{ role: 'user', content: buildSupervisorEmailPrompt(studentCtx, chapterStructure) }]
-  );
-}
-
 // ── Error handler (call from components) ─────────────────────────────────────
 // Returns true if error was handled, false if caller should do fallback
 const AI_ERRORS = {
@@ -862,44 +763,4 @@ export async function logFailure(feature, err, inputPreview = '') {
 
 // ── Defence Brief ─────────────────────────────────────────────────────────────
 
-const DEFENCE_BRIEF_ENDPOINT       = '/api/ai?action=defence-brief';
-const DEFENCE_BRIEF_COACH_ENDPOINT = '/api/ai?action=defence-brief-coach';
 
-export async function generateDefenceBrief(studentCtx, weaknesses, examinerQuestions) {
-  return callClaudeAuth(
-    DEFENCE_BRIEF_ENDPOINT,
-    [{ role: 'user', content: buildDefenceBriefPrompt(studentCtx, weaknesses, examinerQuestions) }],
-    3500,
-    { promptType: 'defence-brief' }
-  );
-}
-
-export async function coachDefenceBriefAnswer(weakSpot, conversationHistory) {
-  return callClaudeAuth(
-    DEFENCE_BRIEF_COACH_ENDPOINT,
-    [{ role: 'user', content: buildDefenceBriefCoachPrompt(weakSpot, conversationHistory) }],
-    500,
-    { promptType: 'defence-brief-coach' }
-  );
-}
-
-// ── Push Notifications ────────────────────────────────────────────────────────
-export async function subscribePush(subscriptionJson) {
-  const token = await getAccessToken();
-  if (!token) return;
-  await fetch('/api/notify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ action: 'subscribe', subscription: subscriptionJson }),
-  });
-}
-
-export async function unsubscribePush() {
-  const token = await getAccessToken();
-  if (!token) return;
-  await fetch('/api/notify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ action: 'unsubscribe' }),
-  });
-}

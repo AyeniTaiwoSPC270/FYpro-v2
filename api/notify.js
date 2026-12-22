@@ -12,22 +12,8 @@ import { reliably } from './_lib/reliable-async.js'
 import { setCorsHeaders } from './_lib/cors.js'
 import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
-import { setExpressBetaFree, getExpressBetaFree } from './_lib/express-beta.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
-import webpush from 'web-push'
-
-function getWebPush() {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
-    throw new Error('[push] VAPID keys not configured')
-  }
-  webpush.setVapidDetails(
-    'mailto:hello@fypro.com.ng',
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  )
-  return webpush
-}
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -521,25 +507,6 @@ Today: <b>${todayRes.count || 0}</b>
 Last: ${lastLine}`
 }
 
-async function cmdReferrals() {
-  const today    = new Date().toISOString().slice(0, 10)
-  const todayISO = `${today}T00:00:00.000Z`
-
-  const [totalRes, qualifiedRes, rewardedRes, todayRes] = await Promise.all([
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).eq('status', 'qualified'),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).eq('status', 'rewarded'),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).gte('created_at', todayISO),
-  ])
-
-  return `🔗 <b>Referral Stats</b>
-
-Total tracked: <b>${totalRes.count || 0}</b>
-Qualified: <b>${qualifiedRes.count || 0}</b>
-Rewarded (milestone credits): <b>${rewardedRes.count || 0}</b>
-Today: <b>${todayRes.count || 0} new</b>`
-}
-
 async function cmdLogs() {
   const { data: rows } = await supabaseAdmin
     .from('system_logs')
@@ -583,26 +550,6 @@ async function cmdResolve(id) {
   if (error) return `❌ Failed to resolve: ${error.message}`
 
   return `✅ Resolved: ${(rows[0].plain_message || '—').slice(0, 80)}`
-}
-
-async function cmdBeta(args) {
-  const onOff = args[0]?.toLowerCase()
-  if (onOff !== 'on' && onOff !== 'off') {
-    return '❌ Usage: /beta on | /beta off'
-  }
-
-  const enabled = onOff === 'on'
-
-  try {
-    await setExpressBetaFree(enabled)
-    if (enabled) {
-      return '🎓 Express beta mode ON — Express Defence is now free for all users.'
-    } else {
-      return '🔒 Express beta mode OFF — ₦2,000 paywall restored.'
-    }
-  } catch (err) {
-    return `❌ Failed to toggle express beta: ${err.message}`
-  }
 }
 
 async function cmdMaintenance(args) {
@@ -756,68 +703,6 @@ async function cmdReports() {
   }).join('\n\n')
 
   return `📋 <b>Open Reports (${rows.length})</b>\n\n${lines}`
-}
-
-async function cmdRatings() {
-  const { data: rows } = await supabaseAdmin
-    .from('user_ratings')
-    .select('user_id, stars, trigger_type, suggestion_feature, suggestion_ui, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100)
-
-  if (!rows || rows.length === 0) return '⭐ <b>No ratings yet</b>'
-
-  const weekAgo    = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-  const twoWksAgo  = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
-  const total      = rows.length
-  const avg        = rows.reduce((s, r) => s + r.stars, 0) / total
-  const withText   = rows.filter(r => r.suggestion_feature || r.suggestion_ui).length
-  const thisWeek   = rows.filter(r => r.created_at >= weekAgo).length
-  const lastWeek   = rows.filter(r => r.created_at < weekAgo && r.created_at >= twoWksAgo).length
-  const delta      = thisWeek - lastWeek
-  const deltaStr   = delta >= 0 ? `↑${delta}` : `↓${Math.abs(delta)}`
-  const starStr    = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg))
-
-  const dsRows = rows.filter(r => r.trigger_type === 'defense_simulator')
-  const smRows = rows.filter(r => r.trigger_type === 'steps_milestone')
-  const dsAvg  = dsRows.length ? (dsRows.reduce((s,r) => s+r.stars, 0) / dsRows.length).toFixed(1) : '—'
-  const smAvg  = smRows.length ? (smRows.reduce((s,r) => s+r.stars, 0) / smRows.length).toFixed(1) : '—'
-
-  const recent5  = rows.slice(0, 5)
-  const emailMap = {}
-  await Promise.all(
-    [...new Set(recent5.map(r => r.user_id))].map(async uid => {
-      try {
-        const { data: { user } } = await supabaseAdmin.auth.admin.getUserById(uid)
-        if (user) emailMap[uid] = (user.email || '').split('@')[0]
-      } catch {}
-    })
-  )
-
-  const lines = recent5.map((r, i) => {
-    const name    = escapeTgHtml(emailMap[r.user_id] || '—')
-    const stars   = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars)
-    const feat    = r.suggestion_feature
-      ? `\n   💡 "${escapeTgHtml(r.suggestion_feature.slice(0, 80))}"`
-      : '\n   💡 —'
-    const ui      = r.suggestion_ui
-      ? `\n   🎨 "${escapeTgHtml(r.suggestion_ui.slice(0, 80))}"`
-      : '\n   🎨 —'
-    return `${i + 1}. ${name} · ${stars} · ${r.trigger_type}${feat}${ui}`
-  }).join('\n\n')
-
-  return (
-    `⭐ <b>Ratings Summary</b>\n\n` +
-    `Avg score:   ${starStr}  ${avg.toFixed(1)} / 5\n` +
-    `Total:       ${total} ratings\n` +
-    `With text:   ${withText} (${Math.round((withText/total)*100)}%)\n` +
-    `This week:   ${thisWeek}  ${deltaStr} vs last\n\n` +
-    `By trigger:\n` +
-    `🎓 Defense Simulator  — ★${dsAvg}  (${dsRows.length})\n` +
-    `📋 Steps Milestone    — ★${smAvg}  (${smRows.length})\n\n` +
-    `── Recent submissions ──\n\n` +
-    lines
-  )
 }
 
 // ─── /data command — query any of the 29 allowed tables ─────────────────────
@@ -1041,8 +926,6 @@ function cmdHelp() {
 /payments — recent payment records
 /projects — active project count
 /certs — certificates issued
-/referrals — referral stats
-/ratings — star rating breakdown
 /reports — open user issue reports
 /logs — recent system log entries
 
@@ -1052,7 +935,6 @@ function cmdHelp() {
 
 <b>🔧 Controls</b>
 /maintenance on|off — toggle maintenance mode (blocks all AI generation)
-/beta on|off — toggle Express Defence beta (makes Express free for all users)
 /alerts on|off — toggle the daily 9PM WAT report
 
 <b>⚙️ Admin</b>
@@ -1088,16 +970,13 @@ const KEYBOARD = {
       { text: '💳 Payments',  callback_data: 'payments'  },
     ],
     [
-      { text: '🔗 Referrals', callback_data: 'referrals' },
       { text: '📜 Logs',      callback_data: 'logs'      },
     ],
     [
       { text: '📋 Reports',   callback_data: 'reports'   },
-      { text: '⭐ Ratings',   callback_data: 'ratings'   },
     ],
     [
       { text: '🔧 Maintenance', callback_data: 'maintenance' },
-      { text: '🎓 Express Beta', callback_data: 'beta'       },
     ],
     [
       { text: '📊 Alerts', callback_data: 'alerts' },
@@ -1118,14 +997,11 @@ async function runCommand(key, args = []) {
   else if (key === 'health'      ) return cmdHealth()
   else if (key === 'projects'    ) return cmdProjects()
   else if (key === 'certs'       ) return cmdCerts()
-  else if (key === 'referrals'   ) return cmdReferrals()
   else if (key === 'logs'        ) return cmdLogs()
   else if (key === 'resolve'         ) return cmdResolve(args[0])
   else if (key === 'resolve-report'  ) return cmdResolveReport(args[0])
   else if (key === 'reports'         ) return cmdReports()
-  else if (key === 'ratings'         ) return cmdRatings()
   else if (key === 'maintenance'     ) return cmdMaintenance(args)
-  else if (key === 'beta'            ) return cmdBeta(args)
   else if (key === 'alerts'          ) return cmdAlerts(args)
   else if (key === 'data'            ) return cmdData(args)
   else if (key === 'help'            ) return cmdHelp()
@@ -1357,19 +1233,6 @@ async function handleNotify(req, res) {
 
   if (action === 'project_created') {
     const title = String(payload?.title || 'untitled').slice(0, 80)
-    if (payload?.mode === 'express') {
-      // Express onboarding creates this row on step 1, before the paywall —
-      // an abandoned intake form is not a real project. Only alert once the
-      // user actually holds the entitlement (the payment webhook's own alert
-      // covers the moment they pay).
-      const { data: ent } = await supabaseAdmin
-        .from('user_entitlements')
-        .select('paid_features')
-        .eq('user_id', user.id)
-        .maybeSingle()
-      const paid = Array.isArray(ent?.paid_features) && ent.paid_features.includes('express_defense')
-      if (!paid) return res.status(200).json({ ok: true, skipped: 'unpaid_express_intake' })
-    }
     await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
   }
 
@@ -1640,195 +1503,12 @@ async function handleGetReports(req, res) {
   return res.status(200).json({ reports: enriched })
 }
 
-// ─── Push nudge delivery (cron) ───────────────────────────────────────────────
-
-const NUDGE_PAYLOADS = {
-  inactive_3: {
-    title: 'FYPro',
-    body: "Your project is waiting — you haven't worked on it in 3 days. Keep going.",
-    url: '/app',
-  },
-  inactive_7: {
-    title: 'FYPro',
-    body: "It's been a week. Your final year project needs you — don't let it drift.",
-    url: '/app',
-  },
-  defense_reminder: {
-    title: 'FYPro',
-    body: "You've done the research. Have you tried the AI defense panel yet?",
-    url: '/app',
-  },
-}
-
-const REQUIRED_STEPS_FOR_DEFENSE = [
-  'topic_validator',
-  'chapter_architect',
-  'methodology_advisor',
-  'writing_planner',
-]
-
-async function handleSendNudges(req, res) {
-  // Timing-safe + fail-closed cron auth via header (x-cron-secret or Bearer).
-  // NOTE: the cron-job.org "send-nudges" job must send the secret as the
-  // `x-cron-secret` header (matching the other crons) — not the old ?secret= query param.
-  if (!verifyCronSecret(req, res)) return
-
-  // Fetch all current subscriptions
-  const { data: subs, error: subErr } = await supabaseAdmin
-    .from('push_subscriptions')
-    .select('*')
-
-  if (subErr) {
-    console.error('[nudges] failed to fetch subscriptions:', subErr.message)
-    return res.status(500).json({ error: 'DB error' })
-  }
-
-  const now = Date.now()
-  const DAY_MS = 86_400_000
-  const results = { sent: 0, skipped: 0, cleaned: 0, errors: 0 }
-  for (const sub of subs) {
-    try {
-      let nudgeKey = null
-
-      // Last activity = most recent project_steps.updated_at for this user
-      const { data: lastStepRows } = await supabaseAdmin
-        .from('project_steps')
-        .select('updated_at')
-        .eq('user_id', sub.user_id)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-
-      const lastStepAt = lastStepRows?.[0]?.updated_at
-      if (!lastStepAt) { results.skipped++; continue } // no activity yet
-
-      const daysInactive    = (now - new Date(lastStepAt).getTime()) / DAY_MS
-      const daysSinceNudged = sub.last_nudged_at
-        ? (now - new Date(sub.last_nudged_at).getTime()) / DAY_MS
-        : Infinity
-
-      // Inactivity nudges — 7-day check takes priority
-      if (daysInactive >= 7 && daysSinceNudged > 7) {
-        nudgeKey = 'inactive_7'
-      } else if (daysInactive >= 3 && daysSinceNudged > 3) {
-        nudgeKey = 'inactive_3'
-      }
-
-      // Defense reminder — only if no inactivity nudge fired
-      if (!nudgeKey && daysSinceNudged > 7 && daysInactive >= 2) {
-        const { data: steps } = await supabaseAdmin
-          .from('project_steps')
-          .select('step_type')
-          .eq('user_id', sub.user_id)
-
-        const completedNames = steps?.map((s) => s.step_type) ?? []
-        const hasAllSteps = REQUIRED_STEPS_FOR_DEFENSE.every((s) => completedNames.includes(s))
-
-        if (hasAllSteps) {
-          const { count: defenseCount } = await supabaseAdmin
-            .from('defense_sessions')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', sub.user_id)
-
-          if ((defenseCount ?? 0) === 0) nudgeKey = 'defense_reminder'
-        }
-      }
-      if (!nudgeKey) { results.skipped++; continue }
-
-      // Send the push notification
-      await getWebPush().sendNotification(
-        sub.subscription,
-        JSON.stringify(NUDGE_PAYLOADS[nudgeKey])
-      )
-
-      // Update last_nudged_at
-      await supabaseAdmin
-        .from('push_subscriptions')
-        .update({ last_nudged_at: new Date().toISOString() })
-        .eq('user_id', sub.user_id)
-
-      results.sent++
-      console.log(`[nudges] sent ${nudgeKey} to ${sub.user_id}`)
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) {
-        // Subscription expired or revoked — clean up
-        await supabaseAdmin
-          .from('push_subscriptions')
-          .delete()
-          .eq('user_id', sub.user_id)
-        results.cleaned++
-        console.log(`[nudges] cleaned expired subscription for ${sub.user_id}`)
-      } else {
-        results.errors++
-        console.error(`[nudges] error for ${sub.user_id}:`, err.message)
-      }
-    }
-  }
-
-  console.log('[nudges] run complete:', results)
-  return res.status(200).json({ ok: true, ...results })
-}
-
-// ─── Push subscription management ────────────────────────────────────────────
-
-async function handleSubscribe(req, res) {
-  const authHeader = req.headers.authorization || ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
-  if (!token) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token)
-  if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { subscription } = req.body || {}
-  if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
-    return res.status(400).json({ error: 'Invalid subscription object' })
-  }
-
-  const { error } = await supabaseAdmin
-    .from('push_subscriptions')
-    .upsert({ user_id: user.id, subscription }, { onConflict: 'user_id' })
-
-  if (error) {
-    console.error('[notify/subscribe] upsert error:', error.message)
-    return res.status(500).json({ error: 'Failed to save subscription' })
-  }
-
-  return res.status(200).json({ ok: true })
-}
-
-async function handleUnsubscribe(req, res) {
-  const authHeader = req.headers.authorization || ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
-  if (!token) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token)
-  if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { error: delErr } = await supabaseAdmin
-    .from('push_subscriptions')
-    .delete()
-    .eq('user_id', user.id)
-
-  if (delErr) {
-    console.error('[notify/unsubscribe] delete error:', delErr.message)
-    return res.status(500).json({ error: 'Failed to remove subscription' })
-  }
-
-  return res.status(200).json({ ok: true })
-}
-
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
   try {
     setCorsHeaders(req, res)
     if (req.method === 'OPTIONS') return res.status(200).end()
-
-    // GET: cron-triggered actions
-    if (req.method === 'GET') {
-      const action = req.query?.action
-      if (action === 'send-nudges') return handleSendNudges(req, res)
-      return res.status(405).end()
-    }
 
     if (req.method !== 'POST') return res.status(405).end()
 
@@ -1838,9 +1518,6 @@ export default async function handler(req, res) {
     // Contact form — public, no JWT required
     if (req.body?.action === 'contact') return handleContact(req, res)
 
-    // Push subscription management — JWT required
-    if (req.body?.action === 'subscribe')   return handleSubscribe(req, res)
-    if (req.body?.action === 'unsubscribe') return handleUnsubscribe(req, res)
 
     // User report actions — JWT required
     if (req.body?.action === 'submit-report')        return handleSubmitReport(req, res)

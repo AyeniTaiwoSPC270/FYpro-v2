@@ -31,7 +31,6 @@ import {
   buildThreeExaminerFollowUpPrompt,
 } from '../../services/prompts.js'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
-import { EXPRESS_TOTAL_LIMITS } from '../../../api/_lib/express-limits.js'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -39,18 +38,13 @@ import { showToast } from '../../components/Toast'
 import { useProjectState } from '../../hooks/useProjectState'
 import { useUser } from '../../hooks/useUser'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
-import { markStepComplete, markDefenseSimulatorRun, tryAwardDefenseReady } from '../../lib/progress'
+import { markStepComplete, markDefenseSimulatorRun } from '../../lib/progress'
 import { notifyStepCompleted } from '../../lib/notifications'
-import DefenseShareCard from '../../components/share/DefenseShareCard'
-import ShareCardStyleModal from '../../components/share/ShareCardStyleModal'
 import CertificateUnlock from '../../components/defense/CertificateUnlock'
 import { supabase } from '../../lib/supabase'
 import { trackEvent } from '../../lib/analytics'
 import Sentry from '../../lib/sentry'
 import PastSessions from './PastSessions'
-import { checkAchievements } from '../../lib/checkAchievements'
-import { shouldShowCelebration } from '../../lib/celebrations'
-import DefenseCelebration from '../../components/celebration/DefenseCelebration'
 import PaidFeatureGate from '../../components/PaidFeatureGate'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -287,16 +281,12 @@ function ExitModal({ questionCount, onContinue, onLeave }) {
   )
 }
 
-const SummaryCard = memo(function SummaryCard({ data, onClose, projectId, topic, defenseSessionId, isExpress = false }) {
+const SummaryCard = memo(function SummaryCard({ data, onClose, projectId, topic, defenseSessionId }) {
   const panelLabel = (data.panel_score_label || '').toLowerCase()
-  const [shareStyle, setShareStyle] = useState(() => localStorage.getItem('share_card_style') || 'dark')
-  const [showShareModal, setShowShareModal] = useState(false)
-  const { theme } = useTheme()
-  const isLight = theme === 'light'
 
   return (
     <>
-      <div className={`dp-results-bar dp-results-bar--${panelLabel}`}>
+      <div className={`dp-results-bar--${panelLabel}`}>
         <span className="dp-results-bar__text">Defence Complete</span>
         <span className="dp-results-bar__divider">·</span>
         <span className="dp-results-bar__score">{data.panel_score ?? '?'}/10</span>
@@ -354,111 +344,7 @@ const SummaryCard = memo(function SummaryCard({ data, onClose, projectId, topic,
             defenseSessionId={defenseSessionId}
             projectId={projectId}
             topic={topic}
-            isExpress={isExpress}
           />
-
-          {/* ── Celebratory share prompt ────────────────────────────────────── */}
-          <div className="dp-share-section">
-            <div style={{ marginBottom: 16 }}>
-              <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: '0.95rem', fontWeight: 600, color: isLight ? '#0D1B2A' : 'rgba(255,255,255,0.92)', margin: '0 0 6px' }}>
-                You just survived a practice defense 💪
-              </p>
-              <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: '0.78rem', color: isLight ? 'rgba(13,27,42,0.55)' : 'rgba(255,255,255,0.5)', margin: 0, lineHeight: 1.6 }}>
-                Share this with your coursemates who still need to prepare:
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 24 }}>
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent("I just practiced my FYP defense with FYPro and it was intense. If you're a final year student, try it before your real defense: fypro.com.ng")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  background: '#25D366', color: '#fff',
-                  textDecoration: 'none', borderRadius: 10,
-                  padding: '10px 18px',
-                  fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '0.82rem',
-                  transition: 'opacity 0.2s ease', flex: 1, justifyContent: 'center',
-                }}
-                onMouseEnter={e => e.currentTarget.style.opacity = '0.88'}
-                onMouseLeave={e => e.currentTarget.style.opacity = '1'}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-                </svg>
-                Share on WhatsApp
-              </a>
-              <a
-                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent("Just finished a practice defense session with FYPro. Nigerian final year students — this is the prep tool you've been missing. fypro.com.ng")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  background: isLight ? 'rgba(13,27,42,0.05)' : 'rgba(255,255,255,0.07)',
-                  color: isLight ? '#0D1B2A' : 'rgba(255,255,255,0.85)',
-                  border: isLight ? '1px solid rgba(13,27,42,0.15)' : '1px solid rgba(255,255,255,0.14)',
-                  textDecoration: 'none', borderRadius: 10,
-                  padding: '10px 18px',
-                  fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '0.82rem',
-                  transition: 'background 0.2s ease, border-color 0.2s ease', flex: 1, justifyContent: 'center',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = isLight ? 'rgba(13,27,42,0.09)' : 'rgba(255,255,255,0.11)'
-                  e.currentTarget.style.borderColor = isLight ? 'rgba(13,27,42,0.25)' : 'rgba(255,255,255,0.26)'
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = isLight ? 'rgba(13,27,42,0.05)' : 'rgba(255,255,255,0.07)'
-                  e.currentTarget.style.borderColor = isLight ? 'rgba(13,27,42,0.15)' : 'rgba(255,255,255,0.14)'
-                }}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.261 5.631 5.903-5.631zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-                Share on X
-              </a>
-            </div>
-
-            <p className="dp-summary-section-label" style={{ marginBottom: 16 }}>Download Result Card</p>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <DefenseShareCard
-                score={data.panel_score ?? null}
-                scoreLabel={data.panel_score_label || null}
-                topic={topic || ''}
-                style={shareStyle}
-              />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minWidth: 0 }}>
-                <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: '0.78rem', color: isLight ? 'rgba(13,27,42,0.55)' : 'rgba(255,255,255,0.55)', lineHeight: 1.6, margin: 0 }}>
-                  Choose a style and share your result card on WhatsApp.
-                </p>
-                <button
-                  className="dp-share-whatsapp-btn"
-                  onClick={() => setShowShareModal(true)}
-                  aria-label="Choose a style and share result to WhatsApp"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 8,
-                    background: '#25D366',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: 10,
-                    padding: '12px 20px',
-                    fontFamily: "'Poppins', sans-serif",
-                    fontWeight: 600,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    width: '100%',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-                  </svg>
-                  Share to WhatsApp
-                </button>
-              </div>
-            </div>
-          </div>
 
           <button className="dp-summary-done-btn" onClick={onClose}>
             Close Defence Session
@@ -466,16 +352,6 @@ const SummaryCard = memo(function SummaryCard({ data, onClose, projectId, topic,
         </div>
       </div>
 
-      <ShareCardStyleModal
-        isOpen={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        projectId={projectId}
-        score={data.panel_score ?? null}
-        scoreLabel={data.panel_score_label || null}
-        topic={topic || ''}
-        initialStyle={shareStyle}
-        onStyleChange={setShareStyle}
-      />
     </>
   )
 })
@@ -494,7 +370,7 @@ function countWords(text) {
 }
 
 export default function DefensePrep() {
-  const { state, studentContext, navigateStep, completeStep, set, isExpress } = useApp()
+  const { state, studentContext, navigateStep, set } = useApp()
   const { saveStep, projectId, ensureProject } = useProjectState()
   const { user: authUser, session: authSession } = useUser()
   const { features, loading: featuresLoading } = usePaidFeatures()
@@ -502,20 +378,8 @@ export default function DefensePrep() {
   const rfOverLimit = isOverLimit('red_flag_detector')
   const dsOverLimit = isOverLimit('defense_simulator')
 
-  // Express-only lifetime simulator cap. Unlike the other express caps this is
-  // derived from the COMPLETED defense_sessions count (the same signal the server
-  // gates on), not run_counts — so getRemainingRuns can't be used here. Defense
-  // Pack holders are exempt. completedSims is re-counted whenever the section
-  // changes (so it refreshes after a session finishes → 'summary').
-  const simsExpressOnly = isExpress && features.includes('express_defense') && !features.includes('defense_pack')
-  const [completedSims, setCompletedSims] = useState(null)
-  const remainingSims = (simsExpressOnly && completedSims !== null)
-    ? Math.max(0, EXPRESS_TOTAL_LIMITS.express_simulator - completedSims)
-    : null
-  const simsOverLimit = remainingSims !== null && remainingSims <= 0
-
-  const hasPaidDefenseAccess = isExpress || features.includes('defense_pack') || features.includes('express_defense')
-  const isFreeTrial = !isExpress && !hasPaidDefenseAccess
+  const hasPaidDefenseAccess = features.includes('defense_pack') || features.includes('express_defense')
+  const isFreeTrial = !hasPaidDefenseAccess
 
   const [trialUsed, setTrialUsed] = useState(
     () => localStorage.getItem('fypro_free_trial_used') === 'true'
@@ -582,7 +446,6 @@ export default function DefensePrep() {
   const sessionWarnedRef      = useRef(false)
   const turnCountRef          = useRef(0)
 
-  const [defenseCelebration, setDefenseCelebration] = useState(null)
   const [defenseSessionId, setDefenseSessionId] = useState(null)
   const defenseSessionIdRef = useRef(null)
   const currentQuestionRef  = useRef('')
@@ -633,21 +496,6 @@ export default function DefensePrep() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId])
 
-  // Count completed simulations for the express lifetime cap display + soft gate.
-  // Project-scoped count matches the server's user-scoped count for express-only
-  // users (a single express project). Re-runs on section change to refresh after
-  // a session completes.
-  useEffect(() => {
-    if (!simsExpressOnly || !projectId) { setCompletedSims(null); return }
-    supabase
-      .from('defense_sessions')
-      .select('id', { count: 'exact', head: true })
-      .eq('project_id', projectId)
-      .eq('status', 'completed')
-      .then(({ count }) => setCompletedSims(count ?? 0))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [simsExpressOnly, projectId, section])
-
   // Safety timeout: force-stop red-flag scan loading after 30s
   useEffect(() => {
     if (section === 'loading') {
@@ -668,7 +516,7 @@ export default function DefensePrep() {
 
   // Hydration race guard: context may arrive after this component mounts.
   // useState captures values once at mount; these effects correct local state
-  // when defenseSummary or redFlags arrive late from ExpressProjectStateProvider.
+  // when defenseSummary or redFlags arrive after mount.
   useEffect(() => {
     const restored = state.defenseSummary
     if (restored && !summaryData && !overlayOpen) {
@@ -937,9 +785,7 @@ export default function DefensePrep() {
         uploadedReview
       )
       if (dpTimedOutRef.current) return
-      set(isExpress
-        ? { redFlags: data.flags, expressSteps: { ...(state.expressSteps || {}), red_flag: true } }
-        : { redFlags: data.flags })
+      set({ redFlags: data.flags })
       setRedFlags(data.flags)
       saveStep('red_flag_detector', { flags: data.flags })
       setVisibleFlags([])
@@ -1248,7 +1094,7 @@ export default function DefensePrep() {
       // The certificate score is server-authoritative: finalize-defense computes it
       // from server-written turn scores and marks the session completed. The AI
       // summary's panel_score is narrative only. Use the server score for display,
-      // celebration, and the certificate so all three agree. Fall back to the summary
+      // and the certificate so both agree. Fall back to the summary
       // score for display only if finalize fails (no certificate in that case).
       let panelScore = Number.isFinite(Number(data.panel_score)) ? Math.round(Number(data.panel_score)) : 0
       if (defenseSessionIdRef.current) {
@@ -1281,16 +1127,10 @@ export default function DefensePrep() {
       }
 
       // Mark complete without advancing currentStep past the last step
-      const isFirstDefenseCompletion = isExpress
-        ? !(state.expressSteps && state.expressSteps.defense)
-        : !state.stepsCompleted[5]
-      if (isExpress) {
-        set({ defenseSummary: data, expressSteps: { ...(state.expressSteps || {}), defense: true } })
-      } else {
-        const newCompleted = [...state.stepsCompleted]
-        newCompleted[5] = true
-        set({ stepsCompleted: newCompleted, defenseSummary: data, currentStep: 5 })
-      }
+      const isFirstDefenseCompletion = !state.stepsCompleted[4]
+      const newCompleted = [...state.stepsCompleted]
+      newCompleted[4] = true
+      set({ stepsCompleted: newCompleted, defenseSummary: data, currentStep: 4 })
       saveStep('defense_prep', data)
 
       // Fire-and-forget admin notification
@@ -1303,16 +1143,9 @@ export default function DefensePrep() {
         }).catch(err => console.error('[notify] defense_completed failed:', err))
       }
 
-      // Fire-and-forget progress tracking; await in sequence so tryAwardDefenseReady
-      // sees the updated defense_prep + defense_simulator rows before checking.
-      // Express is isolated: user_progress is user-keyed (not project-scoped), so
-      // writing it here would leak express activity into the normal app's badges.
-      if (!isExpress) {
-        markStepComplete('defense_prep')
-          .then(() => markDefenseSimulatorRun())
-          .then(() => tryAwardDefenseReady())
-        if (isFirstDefenseCompletion) notifyStepCompleted(authUser?.id, 'defense_prep', 5).catch(() => {})
-      }
+      // Fire-and-forget progress tracking
+      markStepComplete('defense_prep').then(() => markDefenseSimulatorRun())
+      if (isFirstDefenseCompletion) notifyStepCompleted(authUser?.id, 'defense_prep', 4).catch(() => {})
 
       // The defense_sessions row was marked completed with its server-computed
       // total_score by finalizeDefense() above (the browser can no longer write
@@ -1321,18 +1154,6 @@ export default function DefensePrep() {
       showToast('Defence session complete ✓')
       document.dispatchEvent(new CustomEvent('fypro:defense-session-saved'))
       setHasHistory(true)
-
-      // Fire achievement check after defense session completes
-      checkAchievements(isExpress ? { projectId } : {}).then(newKeys => {
-        if (newKeys.length > 0) {
-          showToast(`Achievement unlocked 🏅`, 'success')
-        }
-      })
-
-      // Show DefenseCelebration for certificate-unlocking scores (>= 7)
-      if (panelScore >= 7 && shouldShowCelebration('defense_certificate')) {
-        setDefenseCelebration({ score: panelScore })
-      }
 
       setVerdictLoading(false)
       setSummaryData(data)
@@ -1561,8 +1382,8 @@ export default function DefensePrep() {
               id="dp-input-section"
               className={`dp-input-section ${section === 'input' ? 'dp-section--visible' : 'dp-section--hidden'}`}
             >
-              <button className="fy-back-btn" onClick={() => { if (isExpress) { sessionStorage.setItem('express_active_step', 'brief'); window.location.assign('/express/run') } else { navigateStep(4) } }}>
-                {isExpress ? '← Back to Defence Brief' : '← Back to Project Reviewer'}
+              <button className="fy-back-btn" onClick={() => navigateStep(3)}>
+                ← Back to Project Reviewer
               </button>
 
               {/* ── Free trial gate ─────────────────────────── */}
@@ -1774,21 +1595,14 @@ export default function DefensePrep() {
                 id="dp-btn-enter-defense"
                 className="dp-btn-enter-defense"
                 onClick={enterDefenseMode}
-                disabled={dsOverLimit || simsOverLimit}
-                style={(dsOverLimit || simsOverLimit) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                disabled={dsOverLimit}
+                style={dsOverLimit ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
               >
                 Enter Defence Mode
               </button>
-              {simsExpressOnly && remainingSims !== null && !simsOverLimit && (
-                <p className="font-mono" style={{ fontSize: '0.7rem', color: 'var(--color-text-white-dim)', marginTop: 8 }}>
-                  {remainingSims} {remainingSims === 1 ? 'simulation' : 'simulations'} left
-                </p>
-              )}
-              {(dsOverLimit || simsOverLimit) && (
+              {dsOverLimit && (
                 <p style={{ color: '#DC2626', fontSize: '0.8rem', marginTop: 8 }}>
-                  {simsOverLimit
-                    ? "You've completed all your Express defense simulations."
-                    : "You've reached your limit for this feature. Start a new project or upgrade your plan."}
+                  You've reached your limit for this feature.
                 </p>
               )}
               <button
@@ -1798,8 +1612,8 @@ export default function DefensePrep() {
               >
                 Go Back and Revise
               </button>
-              <button className="fy-back-btn" onClick={() => { if (isExpress) { sessionStorage.setItem('express_active_step', 'brief'); window.location.assign('/express/run') } else { navigateStep(4) } }}>
-                {isExpress ? '← Back to Defence Brief' : '← Back to Project Reviewer'}
+              <button className="fy-back-btn" onClick={() => navigateStep(3)}>
+                ← Back to Project Reviewer
               </button>
             </div>
 
@@ -1815,7 +1629,6 @@ export default function DefensePrep() {
                   projectId={projectId}
                   topic={state.validatedTopic || ''}
                   defenseSessionId={defenseSessionId}
-                  isExpress={isExpress}
                 />
               )}
             </div>
@@ -2027,7 +1840,6 @@ export default function DefensePrep() {
                 projectId={projectId}
                 topic={state.validatedTopic || ''}
                 defenseSessionId={defenseSessionId}
-                isExpress={isExpress}
               />
             )
           )}
@@ -2043,13 +1855,6 @@ export default function DefensePrep() {
         document.body
       )}
 
-      <DefenseCelebration
-        open={defenseCelebration !== null}
-        score={defenseCelebration?.score ?? 0}
-        onDownload={() => setDefenseCelebration(null)}
-        onShare={() => setDefenseCelebration(null)}
-        onClose={() => setDefenseCelebration(null)}
-      />
     </>
   )
 }

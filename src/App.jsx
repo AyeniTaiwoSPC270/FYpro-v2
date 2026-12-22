@@ -29,16 +29,9 @@ import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './components/Toast'
 import { ProjectStateProvider } from './hooks/useProjectState'
 import ProtectedRoute from './components/ProtectedRoute'
-import { usePaidFeatures } from './hooks/usePaidFeatures'
-import { useExpressBeta } from './hooks/useExpressBeta'
-import { useProjectModes } from './hooks/useProjectModes'
-import { isExpressOnlyUser } from './lib/expressRouting'
-import { useUser } from './hooks/useUser'
-import ExpressProviders from './features/expressDefense/ExpressProviders'
 import RouteProgressBar from './components/RouteProgressBar'
 import CookieBanner from './components/CookieBanner'
 import PWAInstallPrompt from './components/PWAInstallPrompt'
-import FullPageLoadError from './components/FullPageLoadError'
 import {
   AuthPageSkeleton,
   PublicPageSkeleton,
@@ -73,8 +66,6 @@ const VerifyEmail       = safeLazy(() => import('./pages/VerifyEmail'))
 const PaymentSuccess    = safeLazy(() => import('./pages/PaymentSuccess'))
 const MaintenancePage   = safeLazy(() => import('./pages/MaintenancePage'))
 const AuthConfirm       = safeLazy(() => import('./pages/auth/AuthConfirm'))
-const ChangelogPage     = safeLazy(() => import('./pages/changelog/ChangelogPage'))
-const RoadmapPage       = safeLazy(() => import('./pages/roadmap/RoadmapPage'))
 const NotFound          = safeLazy(() => import('./pages/NotFound'))
 const VerifyCertificate = safeLazy(() => import('./pages/VerifyCertificate'))
 const SplashOnboarding  = safeLazy(() => import('./pages/SplashOnboarding'))
@@ -83,84 +74,11 @@ const Profile           = safeLazy(() => import('./pages/Profile'))
 const Settings          = safeLazy(() => import('./pages/Settings'))
 const EmailPreferences  = safeLazy(() => import('./pages/account/EmailPreferences'))
 const MyCertificates    = safeLazy(() => import('./pages/account/MyCertificates'))
-const MyReferrals       = safeLazy(() => import('./pages/account/MyReferrals'))
-const Achievements      = safeLazy(() => import('./pages/account/Achievements'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
-const SupervisorPrep    = safeLazy(() => import('./features/supervisorPrep/SupervisorPrep'))
-const ExpressOnboarding = safeLazy(() => import('./pages/ExpressOnboarding'))
-const ExpressShell      = safeLazy(() => import('./features/expressDefense/ExpressShell'))
-const ExpressAchievements = safeLazy(() => import('./pages/ExpressAchievements'))
-const ExpressDashboard  = safeLazy(() => import('./pages/ExpressDashboard'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
 
 function S({ fallback, children }) {
   return <Suspense fallback={fallback}>{children}</Suspense>
-}
-
-// fallback should match the Suspense fallback of the route being guarded, so the
-// entitlement check and the lazy-chunk load look like one continuous loading state.
-function RequireExpress({ children, fallback = <DashboardPageSkeleton /> }) {
-  const { features, loading: featuresLoading, error: featuresError, refetch } = usePaidFeatures()
-  const { betaFree, loading: betaLoading }     = useExpressBeta()
-
-  if (featuresLoading || betaLoading) return fallback
-  // Entitlement fetch failed — features is [] here but that's NOT proof the user
-  // lacks express_defense. Never bounce to the paywall on a network blip.
-  if (featuresError) return <FullPageLoadError onRetry={refetch} stepName="express-gate" />
-  if (!features.includes('express_defense') && !betaFree) {
-    return <Navigate to="/express-onboarding" replace />
-  }
-  return children
-}
-
-function ExpressDashboardRedirect() {
-  const { user } = useUser()
-  const { features, loading: featuresLoading, error: featuresError, refetch: refetchFeatures } = usePaidFeatures()
-  const { betaFree, loading: betaLoading } = useExpressBeta()
-  const { hasExpress, hasStandard, loading: projectsLoading, error: modesError, refetch: refetchModes } = useProjectModes()
-
-  const loading = featuresLoading || betaLoading || projectsLoading
-
-  if (loading) {
-    // While entitlements load, use cached value to skip the skeleton flash on return visits.
-    // Only used as a fast-path during loading — fresh data always wins once resolved.
-    // Key is v2: the v1 key was written by the buggy beta check and would keep bouncing
-    // standard users to /express from cache alone.
-    const cached = user?.id ? localStorage.getItem(`fypro_express_only_v2_${user.id}`) : null
-    if (cached === '1') return <Navigate to="/express" replace />
-    return <DashboardPageSkeleton />
-  }
-
-  // Either signal failed to load — features/hasExpress are unreliable defaults here,
-  // not proof this is a standard user. Show a retry state instead of guessing, and
-  // skip the cache write below so a blip can't overwrite a correct cached '1'.
-  if (featuresError || modesError) {
-    return (
-      <FullPageLoadError
-        onRetry={() => { refetchFeatures(); refetchModes() }}
-        stepName="dashboard-redirect"
-      />
-    )
-  }
-
-  const isExpressOnly = isExpressOnlyUser({
-    features,
-    betaFree,
-    hasExpressProject: hasExpress,
-    hasStandardProject: hasStandard,
-  })
-
-  // Update cache so next session can skip the skeleton
-  if (user?.id) {
-    localStorage.setItem(`fypro_express_only_v2_${user.id}`, isExpressOnly ? '1' : '0')
-  }
-
-  if (isExpressOnly) return <Navigate to="/express" replace />
-  return (
-    <S fallback={<DashboardPageSkeleton />}>
-      <Dashboard />
-    </S>
-  )
 }
 
 function CanonicalTag() {
@@ -221,54 +139,29 @@ function AppRoutes() {
       <Route path="/terms"       element={<S fallback={<PublicPageSkeleton />}><Terms /></S>} />
       <Route path="/cookie-policy" element={<S fallback={<PublicPageSkeleton />}><CookiePolicy /></S>} />
       <Route path="/maintenance" element={<S fallback={<PublicPageSkeleton />}><MaintenancePage /></S>} />
-      <Route path="/changelog"   element={<S fallback={<PublicPageSkeleton />}><ChangelogPage /></S>} />
-      <Route path="/roadmap"     element={<S fallback={<PublicPageSkeleton />}><RoadmapPage /></S>} />
       <Route path="/verify"              element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
       <Route path="/verify/:certNumber" element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
 
       {/* Dashboard + account pages */}
-      <Route path="/dashboard" element={<ProtectedRoute><ExpressDashboardRedirect /></ProtectedRoute>} />
+      <Route path="/dashboard" element={<ProtectedRoute><S fallback={<DashboardPageSkeleton />}><Dashboard /></S></ProtectedRoute>} />
       <Route path="/start"     element={<ProtectedRoute><S fallback={<AuthPageSkeleton />}><SplashOnboarding /></S></ProtectedRoute>} />
       <Route path="/profile"   element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><Profile /></S></ProtectedRoute>} />
       <Route path="/settings"  element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><Settings /></S></ProtectedRoute>} />
       <Route path="/account/email-preferences" element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><EmailPreferences /></S></ProtectedRoute>} />
       <Route path="/account/certificates"      element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><MyCertificates /></S></ProtectedRoute>} />
-      <Route path="/account/referrals"         element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><MyReferrals /></S></ProtectedRoute>} />
-      <Route path="/account/achievements"      element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><Achievements /></S></ProtectedRoute>} />
       <Route path="/payment-success"           element={<ProtectedRoute><S fallback={<PublicPageSkeleton />}><PaymentSuccess /></S></ProtectedRoute>} />
       <Route path="/admin/health"              element={<ProtectedRoute adminOnly><S fallback={<DashboardPageSkeleton />}><AdminHealth /></S></ProtectedRoute>} />
 
-      {/* App shell + supervisor */}
+      {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
-      <Route path="/supervisor-prep" element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><SupervisorPrep /></S></ProtectedRoute>} />
-      <Route path="/express-onboarding" element={<ProtectedRoute><S fallback={<AuthPageSkeleton />}><ExpressOnboarding /></S></ProtectedRoute>} />
-      <Route path="/express" element={
-        <ProtectedRoute>
-          <RequireExpress>
-            <ExpressProviders>
-              <S fallback={<DashboardPageSkeleton />}><ExpressDashboard /></S>
-            </ExpressProviders>
-          </RequireExpress>
-        </ProtectedRoute>
-      } />
-      <Route path="/express/run" element={
-        <ProtectedRoute>
-          <RequireExpress fallback={<AppShellSkeleton />}>
-            <ExpressProviders>
-              <S fallback={<AppShellSkeleton />}><ExpressShell /></S>
-            </ExpressProviders>
-          </RequireExpress>
-        </ProtectedRoute>
-      } />
-      <Route path="/express/achievements" element={
-        <ProtectedRoute>
-          <RequireExpress>
-            <ExpressProviders>
-              <S fallback={<DashboardPageSkeleton />}><ExpressAchievements /></S>
-            </ExpressProviders>
-          </RequireExpress>
-        </ProtectedRoute>
-      } />
+
+      {/* Retired pages — old links and bookmarks still land somewhere useful */}
+      {['/express', '/express/*', '/express-onboarding', '/supervisor-prep', '/account/achievements', '/account/referrals'].map(path => (
+        <Route key={path} path={path} element={<Navigate to="/dashboard" replace />} />
+      ))}
+      {['/changelog', '/roadmap'].map(path => (
+        <Route key={path} path={path} element={<Navigate to="/" replace />} />
+      ))}
 
       {/* 404 */}
       <Route path="*" element={<S fallback={<PublicPageSkeleton />}><NotFound /></S>} />

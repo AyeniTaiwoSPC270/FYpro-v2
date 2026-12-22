@@ -43,7 +43,7 @@ const ROUTES = [
     path: '/pricing',
     outFile: join(distDir, 'pricing', 'index.html'),
     title: 'Pricing — FYPro Final Year Project Companion',
-    description: 'Simple one-time pricing for Nigerian final year students — free tools, Student Plan ₦2,000, Express Defence ₦2,000, Defense Plan ₦3,500. No subscriptions.',
+    description: 'Simple one-time pricing for Nigerian final year students — free tools, Student Plan ₦2,000, Defense Plan ₦3,500. No subscriptions.',
     ogUrl: 'https://www.fypro.com.ng/pricing',
   },
   {
@@ -87,7 +87,7 @@ async function closeHttpServer(server) {
 
 async function main() {
   // Preserve the original CSR shell — every route this script doesn't
-  // prerender (login, dashboard, app/*, express/*, ...) falls back to this
+  // prerender (login, dashboard, app/*, ...) falls back to this
   // file via the vercel.json rewrite.
   copyFileSync(join(distDir, 'index.html'), join(distDir, 'shell.html'))
 

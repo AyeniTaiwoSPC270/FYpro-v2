@@ -351,71 +351,6 @@ async function handleVerify(req, res) {
   }
 }
 
-// ─── Consume project_reset entitlement ───────────────────────────────────────
-
-async function handleConsumeReset(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  if (!token) return res.status(401).json({ error: 'Unauthorized' });
-
-  let authResult, rl;
-  try {
-    [authResult, rl] = await Promise.all([
-      supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 5, ipDay: 20, prefix: 'pay_consume' }).catch(() => ({ allowed: true, reason: '' })),
-    ]);
-  } catch {
-    return res.status(503).json({ error: 'Service unavailable. Please try again.' });
-  }
-  const { data: { user } = {}, error: authError } = authResult;
-  if (authError || !user) return res.status(401).json({ error: 'Unauthorized' });
-  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
-
-  const { data: current, error: fetchErr } = await supabaseAdmin
-    .from('user_entitlements')
-    .select('paid_features')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (fetchErr) return res.status(500).json({ error: 'Failed to fetch entitlements' });
-
-  const features = Array.isArray(current?.paid_features) ? current.paid_features : [];
-  if (!features.includes('project_reset')) {
-    // Defense Pack users with zero existing projects don't need a paid reset slot
-    if (features.includes('defense_pack')) {
-      const { count } = await supabaseAdmin
-        .from('projects')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id);
-      if (count === 0) return res.status(200).json({ success: true });
-    }
-    return res.status(403).json({ error: 'No project_reset entitlement to consume' });
-  }
-
-  const updated = features.filter(f => f !== 'project_reset');
-
-  // Compare-and-swap: the .contains guard makes this a conditional update so two
-  // concurrent requests can't both consume the same reset — Postgres serialises
-  // the row updates and the second one matches zero rows.
-  const { data: updatedRows, error: updateErr } = await supabaseAdmin
-    .from('user_entitlements')
-    .update({ paid_features: updated, updated_at: new Date().toISOString() })
-    .eq('user_id', user.id)
-    .contains('paid_features', JSON.stringify(['project_reset']))
-    .select('user_id');
-
-  if (updateErr) {
-    console.error('[payments/consume-reset] update failed', updateErr.message);
-    return res.status(500).json({ error: 'Failed to consume entitlement' });
-  }
-
-  if (!updatedRows || updatedRows.length === 0) {
-    return res.status(403).json({ error: 'No project_reset entitlement to consume' });
-  }
-
-  return res.status(200).json({ success: true });
-}
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
@@ -462,7 +397,6 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleVerify(req, res);
   }
-  if (action === 'consume-reset') return handleConsumeReset(req, res);
 
   return res.status(400).json({ error: `Unknown action: ${action}` });
   } catch (err) {

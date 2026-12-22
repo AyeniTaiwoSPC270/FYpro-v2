@@ -14,9 +14,6 @@ import { sendTelegramAlert } from './_lib/telegram.js';
 import mammoth from 'mammoth';
 import { getReviewerSystemPrompt, buildDocxReviewerUserMessage, buildPdfReviewerUserTextBlock } from './_lib/ai-prompts.js';
 import { loadPdfFromStorage, deleteReviewerUpload, sweepStaleUploads } from './_lib/reviewer-storage.js';
-import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
-import { EXPRESS_TOTAL_LIMITS } from './_lib/express-limits.js';
-import { getExpressBetaFree } from './_lib/express-beta.js';
 
 export const config = { maxDuration: 60 };
 
@@ -73,7 +70,7 @@ const handler = async (req, res) => {
 
   // Phase 2: entitlements + daily cap in parallel (both need user.id or are independent)
   const [entResult, cap] = await Promise.all([
-    supabaseAdmin.from('user_entitlements').select('paid_features, run_counts').eq('user_id', user.id).maybeSingle(),
+    supabaseAdmin.from('user_entitlements').select('paid_features').eq('user_id', user.id).maybeSingle(),
     checkDailyCap().catch(() => ({ allowed: true })),
   ]);
 
@@ -86,9 +83,9 @@ const handler = async (req, res) => {
     ? entResult.data.paid_features
     : [];
 
-  const betaFree = await getExpressBetaFree();
-  if (!paidFeatures.includes('defense_pack') && !paidFeatures.includes('express_defense') && !betaFree) {
-    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+  // Student Pack includes the reviewer; express_defense is a past purchase that keeps its access.
+  if (!['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f))) {
+    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Student Pack.' });
   }
 
   if (!cap.allowed) {
@@ -102,16 +99,6 @@ const handler = async (req, res) => {
     return res.status(429).json({ error: "You've reached today's usage limit. It resets at midnight UTC." });
   }
 
-  // Lifetime cap for express-only users. Express Defence is a one-time unlock, so
-  // the daily ceiling alone leaves total cost unbounded. Defense Pack holders are
-  // exempt (richer purchase, bounded by daily caps only). Reserved below, after
-  // PDF validation passes, so a malformed upload never consumes a slot.
-  const expressOnly = paidFeatures.includes('express_defense') && !paidFeatures.includes('defense_pack');
-  const dbRunCounts = (entResult.data?.run_counts && typeof entResult.data.run_counts === 'object')
-    ? entResult.data.run_counts
-    : {};
-  let refundRun = () => {};
-  let reservedCount = null;
   let uploadedPath = null;   // set if this request used the PDF-via-storage path
 
   try {
@@ -229,27 +216,6 @@ const handler = async (req, res) => {
       }];
     }
 
-    // Reserve a lifetime slot for express-only users now that the file is valid.
-    // The relevance pre-check (promptType === 'relevance-check') is a cheap ~200-token
-    // gate call, not an actual review — it must never consume a lifetime slot, otherwise
-    // a text upload burns two of the user's 5 reviews (pre-check + review) for one document.
-    if (expressOnly && promptType !== 'relevance-check') {
-      const r = await reserveRun({
-        dbKey: 'express_reviewer',
-        userId: user.id,
-        limit: EXPRESS_TOTAL_LIMITS.express_reviewer,
-        dbRunCounts,
-      });
-      if (!r.allowed) {
-        await deleteReviewerUpload(supabaseAdmin, uploadedPath); // no-op for non-storage paths
-        return res.status(429).json({
-          error: `You've used all ${EXPRESS_TOTAL_LIMITS.express_reviewer} of your Express project reviews.`,
-        });
-      }
-      refundRun     = r.refund;
-      reservedCount = r.reservedCount;
-    }
-
     const start = Date.now();
 
     // ── Streaming path (?stream=1) ────────────────────────────────────────────
@@ -276,7 +242,6 @@ const handler = async (req, res) => {
           signal: AbortSignal.timeout(55000),
         });
       } catch (err) {
-        await refundRun();
         send({ type: 'error', message: err.name === 'TimeoutError' || err.name === 'AbortError'
           ? 'Request timed out. Please try again.'
           : 'An unexpected error occurred. Please try again.' });
@@ -286,7 +251,6 @@ const handler = async (req, res) => {
       }
 
       if (!anthropicRes.ok) {
-        await refundRun();
         const errData = await anthropicRes.json().catch(() => ({}));
         const rawMsg = errData.error?.message || '';
         let userMsg;
@@ -336,7 +300,6 @@ const handler = async (req, res) => {
           }
         }
       } catch (err) {
-        await refundRun();
         if (res.headersSent) {
           const isTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
           send({ type: 'error', message: isTimeout
@@ -355,7 +318,6 @@ const handler = async (req, res) => {
       }
 
       if (stopReason === 'refusal') {
-        await refundRun();
         send({ type: 'error', message: REFUSAL_MESSAGE });
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
         res.end();
@@ -363,7 +325,6 @@ const handler = async (req, res) => {
       }
 
       if (stopReason === 'max_tokens') {
-        await refundRun();
         send({ type: 'error', message: 'The review was too long to complete. Please try again or upload a shorter document.' });
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
         res.end();
@@ -376,22 +337,13 @@ const handler = async (req, res) => {
         const jsonMatch = stripped.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
         parsed = JSON.parse(jsonMatch ? jsonMatch[0] : stripped);
       } catch {
-        await refundRun();
         send({ type: 'error', message: 'Received an unexpected response. Please try again.' });
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
         res.end();
         return;
       }
 
-      // Merged relevance gate: a wrong-document rejection completed the call but
-      // must not consume an Express lifetime review slot — refund instead of sync.
-      // Awaited so the decrement lands before we respond and Vercel freezes the function.
       const wrongDocument = parsed && parsed.relevant === false;
-      if (wrongDocument) {
-        await refundRun();
-      } else if (expressOnly && reservedCount !== null) {
-        await syncRunCount({ userId: user.id, dbKey: 'express_reviewer', newCount: reservedCount, dbRunCounts }).catch(() => {});
-      }
 
       // Safety-net log only — the system prompt now instructs 1-3 genuine
       // weaknesses (never fabricated to hit exactly 3), never 0. This never
@@ -438,7 +390,6 @@ const handler = async (req, res) => {
     }
 
     if (response.ok && isRefusal(data)) {
-      await refundRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
       return res.status(422).json({ error: REFUSAL_MESSAGE });
     }
@@ -447,14 +398,13 @@ const handler = async (req, res) => {
       // Guard against truncated responses — if Claude hit the token limit the JSON
       // will be incomplete and the client will show "unexpected response" despite 200.
       if (data?.stop_reason === 'max_tokens') {
-        await refundRun();
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
         traceLog(traceId, 'warn', '[project-reviewer] Claude hit max_tokens — response truncated');
         return res.status(500).json({ error: 'The review was too long to complete. Please try again or upload a shorter document.' });
       }
 
       // Merged relevance gate (non-streaming mirror): parse the output to detect a
-      // wrong-document rejection and refund the Express slot instead of persisting it.
+      // wrong-document rejection.
       let nsParsed = null;
       try {
         const nsText     = data?.content?.[0]?.text || '';
@@ -462,16 +412,6 @@ const handler = async (req, res) => {
         const nsMatch    = nsStripped.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
         nsParsed = JSON.parse(nsMatch ? nsMatch[0] : nsStripped);
       } catch { /* unparseable output is surfaced by the client's shape validation */ }
-
-      if (nsParsed && nsParsed.relevant === false) {
-        // Awaited for the same reason as syncRunCount below: fire before responding,
-        // Vercel freezes the function right after.
-        await refundRun();
-      } else if (expressOnly && reservedCount !== null) {
-        // Persist the reserved lifetime count (display/fallback only — Redis is the
-        // enforcement source). Fire before responding; Vercel freezes after.
-        await syncRunCount({ userId: user.id, dbKey: 'express_reviewer', newCount: reservedCount, dbRunCounts });
-      }
 
       // Same safety-net log as the streaming path above.
       const nsWrongDocument = nsParsed && nsParsed.relevant === false;
@@ -498,7 +438,6 @@ const handler = async (req, res) => {
 
     // Non-ok Anthropic response — refund the run and return a sanitised error.
     // Never forward the raw Anthropic error body (it can carry org IDs / URLs).
-    await refundRun();
     await deleteReviewerUpload(supabaseAdmin, uploadedPath);
     const rawMsg = String(data?.error?.message || '');
     traceLog(traceId, 'error', '[project-reviewer] Anthropic error', response.status, rawMsg.slice(0, 200));
@@ -511,7 +450,6 @@ const handler = async (req, res) => {
     const status = response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status;
     return res.status(status).json({ error: userMsg });
   } catch (err) {
-    await refundRun(); // request never produced a result — don't charge the run
     await deleteReviewerUpload(supabaseAdmin, uploadedPath); // no-op for non-storage paths
     // If SSE has already started (streaming path), we cannot write another HTTP response.
     // Alert on Telegram for visibility and close the stream cleanly.

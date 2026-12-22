@@ -4,7 +4,6 @@ const STEP_LABELS = {
   topic_validator:     'Topic Validator',
   chapter_architect:   'Chapter Architect',
   methodology_advisor: 'Methodology Advisor',
-  writing_planner:     'Writing Planner',
   project_reviewer:    'Project Reviewer',
   defense_prep:        'Defense Prep',
 }

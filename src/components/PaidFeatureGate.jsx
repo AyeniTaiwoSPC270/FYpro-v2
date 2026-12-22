@@ -10,7 +10,7 @@ const FEATURE_META = {
     label: 'Student Pack',
     description:
       'Unlock the full FYPro workflow including Project Reviewer, ' +
-      'Literature Map, Instrument Builder, and more.',
+      'the Literature Map, and more.',
     price: '₦2,000',
     buttonText: 'Unlock Student Pack',
   },
@@ -38,7 +38,7 @@ const UPGRADE_META = {
 
 function hasAccess(requiredPack, hasPaidFeature) {
   if (requiredPack === 'student_pack') {
-    return hasPaidFeature('student_pack') || hasPaidFeature('defense_pack')
+    return hasPaidFeature('student_pack') || hasPaidFeature('defense_pack') || hasPaidFeature('express_defense')
   }
   return hasPaidFeature(requiredPack)
 }

@@ -85,7 +85,7 @@ function ProfileNavbar({ initials, name, avatarUrl }) {
   const navigate = useNavigate()
   const { clearState } = useApp()
   const { features } = usePaidFeatures()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Express Defence' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Defence Access' : 'Free Plan'
   const [open, setOpen] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [avatarImgError, setAvatarImgError] = useState(false)
@@ -425,7 +425,7 @@ export default function Profile() {
   const { features } = usePaidFeatures()
   const { resetProject } = useProjectState()
   const { user } = useUser()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Express Defence' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Defence Access' : 'Free Plan'
   const isGoogleUser = user?.identities?.some(i => i.provider === 'google') ?? false
 
   const [stats, setStats] = useState(null)
@@ -455,8 +455,6 @@ export default function Profile() {
     setAvatarUrl(user.user_metadata?.avatar_url || null)
   }, [user])
 
-  // Project/step counts span both modes, and express progress never reaches this page
-  // through context (Profile renders outside ExpressProviders) — so read them directly.
   useEffect(() => {
     if (!user?.id) return
     let cancelled = false
@@ -861,20 +859,14 @@ export default function Profile() {
               ))}
             </div>
           ) : (
-            // Tiles are built from what the user actually has: an express-only student has
-            // no main project to report "of 6" on, and someone running both gets both.
             // CountUp animates once on mount, so this only renders after stats resolve.
             (() => {
               const tiles = [
                 { label: 'Projects Started', display: <CountUp target={stats.projectCount} /> },
-                ...(stats.standard ? [{
-                  label: 'Main Project',
-                  display: <><CountUp target={stats.standard.completed} /><span className="text-base font-normal"> of {stats.standard.total}</span></>,
-                }] : []),
-                ...(stats.express ? [{
-                  label: 'Express Defence',
-                  display: <><CountUp target={stats.express.completed} /><span className="text-base font-normal"> of {stats.express.total}</span></>,
-                }] : []),
+                {
+                  label: 'Latest Project',
+                  display: <><CountUp target={stats.progress.completed} /><span className="text-base font-normal"> of {stats.progress.total}</span></>,
+                },
                 { label: 'Last Active', display: formatLastActive(stats.lastActiveAt) },
               ]
               const odd = tiles.length % 2 === 1

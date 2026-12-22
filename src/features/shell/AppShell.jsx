@@ -32,22 +32,16 @@ import { useRunLimit } from '../../hooks/useRunLimit'
 const TopicValidator     = safeLazy(() => import('../topicValidator/TopicValidator'))
 const ChapterArchitect   = safeLazy(() => import('../chapterArchitect/ChapterArchitect'))
 const MethodologyAdvisor = safeLazy(() => import('../methodology/MethodologyAdvisor'))
-const WritingPlanner     = safeLazy(() => import('../writingPlanner/WritingPlanner'))
 const ProjectReviewer    = safeLazy(() => import('../projectReviewer/ProjectReviewer'))
 const DefensePrep        = safeLazy(() => import('../defensePrep/DefensePrep'))
-const SupervisorEmail    = safeLazy(() => import('../supervisorEmail/SupervisorEmail'))
 import FyproLogo from '../../components/FyproLogo'
 import { AppShellSkeleton } from '../../components/skeletons/PageSkeletons'
 import FullPageLoadError from '../../components/FullPageLoadError'
-import RankPill from '../../components/rank/RankPill'
-import RatingModal from '../../components/rating/RatingModal'
-import { useRatingTrigger } from '../../hooks/useRatingTrigger'
 
 const STEPS = [
   'Topic Validator',
   'Chapter Architect',
   'Methodology Advisor',
-  'Writing Planner',
   'Project Reviewer',
   'Defence Prep',
 ]
@@ -56,23 +50,21 @@ const STEP_COMPONENTS = [
   TopicValidator,
   ChapterArchitect,
   MethodologyAdvisor,
-  WritingPlanner,
   ProjectReviewer,
   DefensePrep,
 ]
 
-const STEP_COLORS = ['#0066FF', '#06B6D4', '#F59E0B', '#16A34A', '#8B5CF6', '#DC2626']
+const STEP_COLORS = ['#0066FF', '#06B6D4', '#F59E0B', '#8B5CF6', '#DC2626']
 
 const CHECK_PATH = 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z'
 const LOCK_PATH  = 'M208,80H168V56a40,40,0,0,0-80,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM104,56a24,24,0,0,1,48,0V80H104Zm104,152H48V96H208V208Zm-80-48a8,8,0,1,1-8-8A8,8,0,0,1,136,160Z'
 
-const FREE_STEP_KEYS = ['topic_validator', 'chapter_architect', 'methodology_advisor', 'writing_planner']
+const FREE_STEP_KEYS = ['topic_validator', 'chapter_architect', 'methodology_advisor']
 
 const STEP_LIMIT_MESSAGES = {
   topic_validator:     "You've used your 3 free topic validations.",
   chapter_architect:   "You've used your 1 free chapter outline.",
   methodology_advisor: "You've used your 1 free methodology analysis.",
-  writing_planner:     "You've used your 1 free writing plan.",
   project_reviewer:    "You've used your 10 Project Reviewer submissions.",
   defense_simulator:   "You've used your 5 Defense Simulator sessions.",
 }
@@ -172,12 +164,6 @@ export default function AppShell() {
   const currentStepKey = FREE_STEP_KEYS[state.currentStep]
 
   const [sidebarOpen, setSidebarOpen]           = useState(false)
-  const [showSupervisorEmail, setShowSupervisorEmail] = useState(false)
-  const [ratingPrompt, setRatingPrompt] = useState({
-    show: false, triggerType: 'defense_simulator', feature: '',
-  })
-
-  useRatingTrigger(state.stepsCompleted, setRatingPrompt)
 
   // Step slide direction: 1 = forward (slide left), -1 = backward (slide right)
   const prevStepRef  = useRef(state.currentStep)
@@ -215,7 +201,12 @@ export default function AppShell() {
 
   const completedCount     = state.stepsCompleted.filter(Boolean).length
   const lastCompletedIdx   = state.stepsCompleted.lastIndexOf(true)
-  const furthestAccessible = lastCompletedIdx >= 0
+  // Defence-only customers bought the reviewer and the simulator without the
+  // earlier steps, so those steps must never be locked for them.
+  const hasDefenceOnlyAccess = features.includes('express_defense')
+  const furthestAccessible = hasDefenceOnlyAccess
+    ? STEPS.length - 1
+    : lastCompletedIdx >= 0
     ? Math.min(lastCompletedIdx + 1, STEPS.length - 1)
     : 0
 
@@ -270,11 +261,6 @@ export default function AppShell() {
           </p>
         </div>
 
-        {/* Research Rank */}
-        <div style={{ padding: '0 12px' }}>
-          <RankPill />
-        </div>
-
         {/* Step list */}
         <nav className="sidebar__steps" aria-label="Project steps">
           <ul className="step-list" id="sidebar-step-list">
@@ -298,11 +284,10 @@ export default function AppShell() {
                   tabIndex={isAccessible ? 0 : undefined}
                   aria-disabled={isLocked || undefined}
                   aria-current={isCurrent ? 'step' : undefined}
-                  onClick={isAccessible ? () => { setShowSupervisorEmail(false); navigateStep(i) } : undefined}
+                  onClick={isAccessible ? () => navigateStep(i) : undefined}
                   onKeyDown={isAccessible ? (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      setShowSupervisorEmail(false)
                       navigateStep(i)
                     }
                   } : undefined}
@@ -319,7 +304,7 @@ export default function AppShell() {
                     ) : String(i + 1)}
                   </div>
                   <span className="step-list__name">
-                    {name}{i === 4 ? ' (optional)' : ''}
+                    {name}{i === 3 ? ' (optional)' : ''}
                   </span>
                   {(isLocked || isCompleted) && (
                     <span className="step-list__icon">
@@ -334,32 +319,8 @@ export default function AppShell() {
           </ul>
         </nav>
 
-        {/* Supervisor Meeting Prep — available after Writing Planner (step 3) is done */}
-        {state.stepsCompleted[3] && (
-          <div className="sidebar__bonus" style={{ marginTop: 8 }}>
-            <button
-              className="sidebar__bonus-btn"
-              onClick={() => navigate('/supervisor-prep')}
-            >
-              📋 Meeting Prep
-            </button>
-          </div>
-        )}
-
-        {/* Bonus feature — Supervisor Email — paid users only, after all 6 steps complete */}
-        {state.stepsCompleted.every(Boolean) && (features.includes('student_pack') || features.includes('defense_pack')) && (
-          <div id="sidebar-bonus" className="sidebar__bonus" style={{ marginTop: 8 }}>
-            <button
-              className="sidebar__bonus-btn"
-              onClick={() => setShowSupervisorEmail(v => !v)}
-            >
-              ✉ Supervisor Email
-            </button>
-          </div>
-        )}
-
         {/* My Certificates — visible once the user has completed a defense session */}
-        {state.stepsCompleted[5] && (
+        {state.stepsCompleted[4] && (
           <div className="sidebar__bonus" style={{ marginTop: 8 }}>
             <button
               className="sidebar__bonus-btn"
@@ -369,16 +330,6 @@ export default function AppShell() {
             </button>
           </div>
         )}
-
-        {/* Achievements */}
-        <div className="sidebar__bonus" style={{ marginTop: 8 }}>
-          <button
-            className="sidebar__bonus-btn"
-            onClick={() => navigate('/account/achievements')}
-          >
-            🏅 Achievements
-          </button>
-        </div>
 
         {/* Back to Dashboard */}
         <button
@@ -441,11 +392,11 @@ export default function AppShell() {
           </div>
         </div>
 
-        {/* Current step or bonus feature */}
+        {/* Current step */}
         <div className="app-content__scroll" ref={scrollRef}>
           <AnimatePresence mode="wait" custom={directionRef.current}>
             <motion.div
-              key={showSupervisorEmail ? 'supervisor' : String(state.currentStep)}
+              key={String(state.currentStep)}
               custom={directionRef.current}
               variants={stepVariants}
               initial="enter"
@@ -459,13 +410,11 @@ export default function AppShell() {
                   re-applies the `enter` variant on restore and never animates to
                   `center` — the step renders at opacity 0 (blank screen). */}
               <Suspense fallback={<StepLoadingSkeleton />}>
-                {showSupervisorEmail ? (
-                  <SupervisorEmail onClose={() => setShowSupervisorEmail(false)} />
-                ) : state.currentStep === 4 ? (
+                {state.currentStep === 3 ? (
                   <PaidFeatureGate requiredPack="student_pack">
                     <CurrentStep />
                   </PaidFeatureGate>
-                ) : state.currentStep === 5 ? (
+                ) : state.currentStep === 4 ? (
                   <PaidFeatureGate requiredPack="defense_pack">
                     <CurrentStep />
                   </PaidFeatureGate>
@@ -484,12 +433,6 @@ export default function AppShell() {
 
       </main>
       </div>{/* end flex row wrapper */}
-
-      {/* ── Rating modal ──────────────────────────────────────────────────── */}
-      <RatingModal
-        prompt={ratingPrompt}
-        onClose={() => setRatingPrompt(p => ({ ...p, show: false }))}
-      />
 
     </div>
   )

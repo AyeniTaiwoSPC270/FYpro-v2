@@ -22,7 +22,7 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
   const firstName = STUDENT.name ? STUDENT.name.split(' ')[0] : 'there'
 
   const { features } = usePaidFeatures()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Express Defence' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Defence Access' : 'Free Plan'
 
   const { user } = useUser()
   const { notifications, unreadCount, loading, error, refetch, markAllRead } = useNotifications(user?.id)
@@ -93,7 +93,7 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
             className="hidden sm:flex items-center gap-1.5 px-[18px] py-[9px] bg-blue-600 hover:bg-blue-500 border-0 rounded-xl font-sans text-[0.8rem] font-semibold cursor-pointer transition-all duration-200"
             style={{ color: '#fff' }}
           >
-            <PlusIcon /> New Session
+            <PlusIcon /> New Project
           </motion.button>
         )}
 
@@ -212,9 +212,6 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
                   </Link>
                   <Link to="/settings" onClick={() => setAvatarOpen(false)} className="flex items-center gap-3 px-4 py-2.5 no-underline hover:bg-white/5 transition-colors duration-150">
                     <span className="font-sans text-[0.82rem] text-slate-300">Settings</span>
-                  </Link>
-                  <Link to="/account/referrals" onClick={() => setAvatarOpen(false)} className="flex items-center gap-3 px-4 py-2.5 no-underline hover:bg-white/5 transition-colors duration-150">
-                    <span className="font-sans text-[0.82rem] text-slate-300">My Referrals</span>
                   </Link>
                   <button
                     onClick={() => { setAvatarOpen(false); setReportOpen(true) }}

@@ -9,9 +9,6 @@ import { setCorsHeaders }       from './_lib/cors.js';
 import { sendTelegramAlert }   from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
-import { getExpressBetaFree, setExpressBetaFree } from './_lib/express-beta.js';
-import { getRatingForce, setRatingForce as setRatingForceLib } from './_lib/rating-force.js';
-import { validate, SubmitRatingSchema } from './_lib/validate.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
 
@@ -335,10 +332,6 @@ async function handleDashboard(req, res) {
 
     const projCountByUser = {};
     for (const p of projects) {
-      // Express onboarding creates a project row on step 1, before payment —
-      // an unpaid express row isn't a real project, so don't count it toward
-      // this user's project count (it would otherwise look like feature usage).
-      if (p.mode === 'express' && !(paidFeaturesByUser[p.user_id] || []).includes('express_defense')) continue;
       projCountByUser[p.user_id] = (projCountByUser[p.user_id] || 0) + 1;
     }
 
@@ -406,9 +399,8 @@ async function handleDashboard(req, res) {
     // ── Feature Usage — read from user_entitlements.run_counts ────
     const FEATURE_KEYS = [
       'topic_validator', 'chapter_architect', 'methodology_advisor',
-      'writing_planner', 'literature_map', 'abstract_generator',
-      'instrument_builder', 'project_reviewer', 'defense_simulator',
-      'red_flag_detector', 'meeting_prep',
+      'literature_map', 'project_reviewer', 'defense_simulator',
+      'red_flag_detector',
     ];
     const featureTotals = Object.fromEntries(FEATURE_KEYS.map(k => [k, 0]));
     for (const rc of Object.values(runCountsByUser)) {
@@ -421,7 +413,7 @@ async function handleDashboard(req, res) {
     // ── Drop-off Funnel ───────────────────────────────────────────
     const FUNNEL_STEPS = [
       'topic_validator', 'chapter_architect', 'methodology_advisor',
-      'writing_planner', 'defense_simulator',
+      'project_reviewer', 'defense_simulator',
     ];
     const stepUsers = Object.fromEntries(FUNNEL_STEPS.map(s => [s, new Set()]));
     for (const [userId, rc] of Object.entries(runCountsByUser)) {
@@ -653,11 +645,6 @@ async function handleResetRunCounts(req, res) {
       freeRunKey('topic_validator', userId),
       freeRunKey('chapter_architect', userId),
       freeRunKey('methodology_advisor', userId),
-      // Express Defence lifetime-cap reservation counters (reviewer + defence brief).
-      // The simulator cap is derived from completed defense_sessions, not a Redis
-      // counter, so it is intentionally not reset here.
-      freeRunKey('express_reviewer', userId),
-      freeRunKey('express_defence_brief', userId),
     ).catch(err => console.error('[admin/reset-run-counts] redis del failed:', err?.message));
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -855,8 +842,8 @@ async function handleGrantEntitlement(req, res) {
   if (!rl.allowed) return res.status(429).json({ error: 'Rate limited' });
 
   const { userId, plan } = req.body || {};
-  if (!userId || !['student', 'defense', 'express'].includes(plan)) {
-    return res.status(400).json({ error: 'userId and plan (student|defense|express) required' });
+  if (!userId || !['student', 'defense'].includes(plan)) {
+    return res.status(400).json({ error: 'userId and plan (student|defense) required' });
   }
 
   try {
@@ -873,11 +860,8 @@ async function handleGrantEntitlement(req, res) {
 
     if (plan === 'student') {
       features.add('student_pack');
-    } else if (plan === 'express') {
-      features.add('express_defense');
     } else {
       features.add('defense_pack');
-      features.add('project_reset');
       defensePacks += 1;
     }
 
@@ -1445,115 +1429,6 @@ async function handleFeedbackSummary(req, res) {
   }
 }
 
-// action: "submit-rating" — authenticated users only (no admin gate)
-async function handleSubmitRating(req, res) {
-  // Rate limit: 3 req/user/day, 10 req/IP/hour
-  const rl = await rateLimitCheck(req, { userDay: 3, ipDay: 10, prefix: 'rating' });
-  if (!rl.allowed) return res.status(429).json({ error: 'Too many requests. Please try again tomorrow.' });
-
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  if (!token) return res.status(401).json({ error: 'Unauthorized' });
-
-  let user;
-  try {
-    const { data, error: authErr } = await supabaseAdmin.auth.getUser(token);
-    if (authErr || !data?.user) return res.status(401).json({ error: 'Unauthorized' });
-    user = data.user;
-  } catch {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  const v = validate(SubmitRatingSchema, req.body);
-  if (!v.ok) return res.status(400).json({ error: v.error });
-
-  const { stars, trigger_type, feature, suggestion_feature, suggestion_ui } = req.body;
-
-  const { error: insertErr } = await supabaseAdmin.from('user_ratings').insert({
-    user_id:            user.id,
-    stars,
-    trigger_type,
-    feature,
-    suggestion_feature: suggestion_feature ?? null,
-    suggestion_ui:      suggestion_ui ?? null,
-  });
-  if (insertErr) {
-    console.error('[admin/submit-rating] insert error:', insertErr.message);
-    return res.status(500).json({ error: 'Failed to save rating' });
-  }
-
-  const starStr   = '★'.repeat(stars) + '☆'.repeat(5 - stars);
-  const featLine  = suggestion_feature ? `\n💡 Feature request: "${suggestion_feature.slice(0, 120)}"` : '';
-  const uiLine    = suggestion_ui      ? `\n🎨 UI feedback: "${suggestion_ui.slice(0, 120)}"` : '';
-
-  await sendTelegramAlert(
-    `⭐ <b>New Rating</b>\n` +
-    `👤 ${user.email}\n` +
-    `📋 Feature: ${feature}\n` +
-    `⭐ Stars: ${starStr} (${stars}/5)` +
-    featLine +
-    uiLine
-  ).catch(err => console.error('[admin/submit-rating] Telegram error:', err.message));
-
-  return res.status(200).json({ ok: true });
-}
-
-// action: "get-ratings" — admin only
-async function handleGetRatings(req, res) {
-  const caller = await verifyAdmin(req, res);
-  if (!caller) return;
-
-  try {
-    const { data: rows, error: fetchErr } = await supabaseAdmin
-      .from('user_ratings')
-      .select('id, user_id, stars, trigger_type, feature, suggestion_feature, suggestion_ui, created_at')
-      .order('created_at', { ascending: false })
-      .limit(200);
-
-    if (fetchErr) throw fetchErr;
-
-    const allRows = rows || [];
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const total          = allRows.length;
-    const withSuggestions = allRows.filter(r => r.suggestion_feature || r.suggestion_ui).length;
-    const thisWeek       = allRows.filter(r => r.created_at >= weekAgo).length;
-    const avgStars       = total > 0
-      ? parseFloat((allRows.reduce((s, r) => s + r.stars, 0) / total).toFixed(1))
-      : 0;
-
-    const distribution = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
-    const byTriggerAcc = {};
-    for (const r of allRows) {
-      distribution[String(r.stars)] = (distribution[String(r.stars)] || 0) + 1;
-      if (!byTriggerAcc[r.trigger_type]) byTriggerAcc[r.trigger_type] = { sum: 0, count: 0 };
-      byTriggerAcc[r.trigger_type].sum += r.stars;
-      byTriggerAcc[r.trigger_type].count++;
-    }
-    const by_trigger = {};
-    for (const [k, v] of Object.entries(byTriggerAcc)) {
-      by_trigger[k] = { avg: parseFloat((v.sum / v.count).toFixed(1)), count: v.count };
-    }
-
-    const recent = allRows.slice(0, 20);
-    const emailMap = {};
-    await Promise.all(
-      [...new Set(recent.map(r => r.user_id))].map(async uid => {
-        try {
-          const { data: { user } } = await supabaseAdmin.auth.admin.getUserById(uid);
-          if (user) emailMap[uid] = user.email;
-        } catch {}
-      })
-    );
-
-    return res.status(200).json({
-      stats: { avg_stars: avgStars, total, with_suggestions: withSuggestions, this_week: thisWeek, by_trigger, distribution },
-      recent: recent.map(r => ({ ...r, user_email: emailMap[r.user_id] || '—' })),
-    });
-  } catch (err) {
-    console.error('[admin/get-ratings] error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-}
-
 // ─── Nurture email dispatcher helpers ────────────────────────────────────────
 
 const NURTURE_BASE_URL = 'https://www.fypro.com.ng';
@@ -1719,41 +1594,6 @@ async function handleDailyReport(req, res) {
   if (!verifyCronSecret(req, res)) return;
 
   try {
-    // ── Cleanup: abandoned unpaid Express intake rows ─────────────────────
-    // Express onboarding creates a project row on step 1, before payment
-    // (see ExpressOnboarding.jsx handleFormSubmit) — rows left by people who
-    // never paid would otherwise accumulate forever. RequireExpress means an
-    // unpaid user could never have reached a real feature on the row, so any
-    // unpaid express project older than 48h is safe to purge.
-    try {
-      const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-      const { data: staleExpress } = await supabaseAdmin
-        .from('projects')
-        .select('id, user_id')
-        .eq('mode', 'express')
-        .lt('created_at', cutoff);
-      if (staleExpress?.length) {
-        const userIds = [...new Set(staleExpress.map(p => p.user_id))];
-        const { data: entRows } = await supabaseAdmin
-          .from('user_entitlements')
-          .select('user_id, paid_features')
-          .in('user_id', userIds);
-        const paidSet = new Set(
-          (entRows || [])
-            .filter(e => Array.isArray(e.paid_features) && e.paid_features.includes('express_defense'))
-            .map(e => e.user_id)
-        );
-        const toDelete = staleExpress.filter(p => !paidSet.has(p.user_id)).map(p => p.id);
-        if (toDelete.length) {
-          await supabaseAdmin.from('project_steps').delete().in('project_id', toDelete);
-          await supabaseAdmin.from('projects').delete().in('id', toDelete);
-          console.log(`[daily-report] cleaned up ${toDelete.length} abandoned unpaid express project(s)`);
-        }
-      }
-    } catch (cleanupErr) {
-      console.error('[daily-report] express cleanup failed:', cleanupErr.message);
-    }
-
     const today      = new Date().toISOString().slice(0, 10);
     const todayStart = `${today}T00:00:00.000Z`;
     const cap        = parseFloat(process.env.DAILY_CAP_USD || '10');
@@ -1921,65 +1761,6 @@ async function handleResolveSentryIssues(req, res) {
   }
 }
 
-// action: "get-express-beta" — admin only
-async function handleGetExpressBeta(req, res) {
-  const caller = await verifyAdmin(req, res);
-  if (!caller) return;
-
-  try {
-    const { data, error } = await supabaseAdmin
-      .from('app_config')
-      .select('key, value, updated_at')
-      .eq('key', 'express_beta_free')
-      .maybeSingle();
-
-    if (error) throw error;
-
-    return res.status(200).json({
-      express_beta_free: data?.value === 'true',
-      updated_at:        data?.updated_at || null,
-    });
-  } catch (err) {
-    console.error('[admin/get-express-beta] error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-}
-
-// action: "set-express-beta" — admin only
-async function handleSetExpressBeta(req, res) {
-  const caller = await verifyAdmin(req, res);
-  if (!caller) return;
-
-  const { enabled } = req.body || {};
-  if (typeof enabled !== 'boolean') {
-    return res.status(400).json({ error: 'enabled (boolean) required' });
-  }
-
-  try {
-    await setExpressBetaFree(enabled);
-
-    sendTelegramAlert(
-      `🎓 Express beta mode ${enabled ? 'ENABLED 🟢 — Express Defence is now free for all users' : 'DISABLED 🔒 — ₦2,000 paywall restored'}`
-    ).catch(() => {});
-
-    return res.status(200).json({ ok: true, express_beta_free: enabled });
-  } catch (err) {
-    console.error('[admin/set-express-beta] error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-}
-
-// action: "express-beta-info" — public, no auth
-async function handleExpressBetaInfo(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-  try {
-    const active = await getExpressBetaFree();
-    return res.status(200).json({ express_beta_free: active });
-  } catch {
-    return res.status(200).json({ express_beta_free: false });
-  }
-}
-
 // action: "get-maintenance-mode" — admin only
 async function handleGetMaintenanceMode(req, res) {
   const caller = await verifyAdmin(req, res);
@@ -2052,61 +1833,6 @@ async function handleMaintenanceInfo(req, res) {
     return res.status(200).json({ maintenance_message: data?.value || '' });
   } catch {
     return res.status(200).json({ maintenance_message: '' });
-  }
-}
-
-// action: "check-rating-force" — public, no auth required
-// Called by AppShell on mount to decide whether to force-show the rating modal.
-async function handleCheckRatingForce(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-  try {
-    const force = await getRatingForce();
-    return res.status(200).json({ force });
-  } catch {
-    return res.status(200).json({ force: false });
-  }
-}
-
-// action: "get-rating-force" — admin only
-async function handleGetRatingForce(req, res) {
-  const caller = await verifyAdmin(req, res);
-  if (!caller) return;
-
-  try {
-    const { data } = await supabaseAdmin
-      .from('app_config')
-      .select('value, updated_at')
-      .eq('key', 'rating_modal_force')
-      .maybeSingle();
-    return res.status(200).json({
-      enabled:    data?.value === 'true',
-      updated_at: data?.updated_at || null,
-    });
-  } catch (err) {
-    console.error('[admin/get-rating-force] error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-}
-
-// action: "set-rating-force" — admin only
-async function handleSetRatingForce(req, res) {
-  const caller = await verifyAdmin(req, res);
-  if (!caller) return;
-
-  const { enabled } = req.body;
-
-  try {
-    await setRatingForceLib(!!enabled);
-
-    await sendTelegramAlert(
-      `⭐ <b>Rating Modal Force: ${enabled ? 'ON' : 'OFF'}</b>\n` +
-      `👤 ${caller.email}`
-    ).catch(() => {});
-
-    return res.status(200).json({ ok: true, enabled: !!enabled });
-  } catch (err) {
-    console.error('[admin/set-rating-force] error:', err.message);
-    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -2539,8 +2265,6 @@ export default async function handler(req, res) {
   if (action === 'system_logs')        return handleSystemLogs(req, res);
   if (action === 'resolve_log')         return handleResolveLog(req, res);
   if (action === 'feedback-summary')        return handleFeedbackSummary(req, res);
-  if (action === 'submit-rating')           return handleSubmitRating(req, res);
-  if (action === 'get-ratings')             return handleGetRatings(req, res);
   if (action === 'report-payment-issue')    return handleReportPaymentIssue(req, res);
   if (action === 'test-all-alerts')         return handleTestAllAlerts(req, res);
   if (action === 'test-sentry-webhook')     return handleTestSentryWebhook(req, res);
@@ -2552,12 +2276,6 @@ export default async function handler(req, res) {
   if (action === 'get-maintenance-mode')    return handleGetMaintenanceMode(req, res);
   if (action === 'set-maintenance-mode')    return handleSetMaintenanceMode(req, res);
   if (action === 'maintenance-info')        return handleMaintenanceInfo(req, res);
-  if (action === 'get-express-beta')        return handleGetExpressBeta(req, res);
-  if (action === 'set-express-beta')        return handleSetExpressBeta(req, res);
-  if (action === 'express-beta-info')       return handleExpressBetaInfo(req, res);
-  if (action === 'check-rating-force')     return handleCheckRatingForce(req, res);
-  if (action === 'get-rating-force')       return handleGetRatingForce(req, res);
-  if (action === 'set-rating-force')       return handleSetRatingForce(req, res);
   if (action === 'sync-run-counts') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleSyncRunCounts(req, res);

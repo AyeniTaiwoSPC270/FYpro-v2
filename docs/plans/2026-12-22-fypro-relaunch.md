@@ -56,9 +56,13 @@ Database tables and data stay. Git history keeps the removed code.
 
 ## Still open
 
-- Design direction (needed by 28 December).
 - Price and free tier (needed by 6 January).
-- Name: keep "FYPro" unless you say otherwise.
+
+## Decided 22 December
+
+- Look: a calm writing desk. Quiet, paper-like, the document at the centre. Light theme only.
+- Name: FYPro stays.
+- Each phase is its own branch and pull request, merged in order by you.
 
 ## Rules while building
 

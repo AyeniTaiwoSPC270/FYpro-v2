@@ -36,28 +36,3 @@ self.addEventListener('message', (event) => {
     self.skipWaiting()
   }
 })
-
-// Push event: parse the JSON payload and show a system notification
-self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? {}
-  event.waitUntil(
-    self.registration.showNotification(data.title ?? 'FYPro', {
-      body: data.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { url: data.url ?? '/app' },
-    })
-  )
-})
-
-// Notification tap: focus an existing window or open the app at the target URL
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  const url = event.notification.data?.url ?? '/app'
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const existing = list.find((c) => c.url.includes(self.location.origin))
-      return existing ? existing.focus() : clients.openWindow(url)
-    })
-  )
-})

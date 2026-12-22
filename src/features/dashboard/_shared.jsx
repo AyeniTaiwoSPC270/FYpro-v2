@@ -8,46 +8,22 @@ export const STEP_DEFS = [
   { id: 1, name: 'Topic Validator',    desc: 'Validated your research topic for feasibility, scope, and originality against your department and level.',              path: '/app' },
   { id: 2, name: 'Chapter Architect',  desc: 'Generated a complete five-chapter breakdown with section headings, key literature, and a visual literature map.',        path: '/app' },
   { id: 3, name: 'Methodology Advisor',desc: 'Selected research design, sampling strategy, and data approach — all justified for Chapter 3.',                          path: '/app' },
-  { id: 4, name: 'Writing Planner',    desc: 'Get a week-by-week writing schedule calculated from your submission deadline with buffer weeks and word targets.',        path: '/app' },
-  { id: 5, name: 'Project Reviewer',   desc: 'Upload your draft chapters for AI-powered feedback on structure, argument, and academic writing quality.',               path: '/app' },
-  { id: 6, name: 'Defense Prep',       desc: 'Face three AI examiners in a full panel simulation. Receive a readiness score and know every question before the real thing.', path: '/app' },
+  { id: 4, name: 'Project Reviewer',   desc: 'Upload your draft chapters for AI-powered feedback on structure, argument, and academic writing quality.',               path: '/app' },
+  { id: 5, name: 'Defense Prep',       desc: 'Face three AI examiners in a full panel simulation. Receive a readiness score and know every question before the real thing.', path: '/app' },
 ]
 
 export const STEP_NAME_TO_NUM = {
   topic_validator:     1,
   chapter_architect:   2,
   methodology_advisor: 3,
-  writing_planner:     4,
-  project_reviewer:    5,
-  defense_prep:        6,
+  project_reviewer:    4,
+  defense_prep:        5,
 }
 
 export function buildSteps(stepsCompleted, activeStepId) {
   return STEP_DEFS.map((def, i) => ({
     ...def,
     status: stepsCompleted[i] ? 'completed' : activeStepId === def.id ? 'active' : 'locked',
-  }))
-}
-
-// ─── Express step definitions (3-step express app) ─────────────────────────────
-
-export const EXPRESS_STEP_DEFS = [
-  { id: 1, key: 'project_reviewer', name: 'Project Reviewer',  desc: 'Upload your draft for AI-powered feedback on structure, argument, and academic quality.', path: '/express/run' },
-  { id: 2, key: 'defense_brief',    name: 'Defence Brief',     desc: 'Get your personalised opening statement, model answers for weak spots, and likely examiner Q&As.', path: '/express/run' },
-  { id: 3, key: 'defense',          name: 'Defence Simulator', desc: 'Three AI examiners, voice-enabled, real hostile questions. Score 7/10+ to earn your certificate.', path: '/express/run' },
-]
-
-// Express progress model is { project_reviewer, defense_brief, defense } booleans.
-// The active step is the first incomplete one.
-export function expressBuildSteps(expressSteps = {}) {
-  const firstIncomplete = EXPRESS_STEP_DEFS.findIndex(d => !expressSteps[d.key])
-  return EXPRESS_STEP_DEFS.map((def, i) => ({
-    ...def,
-    status: expressSteps[def.key]
-      ? 'completed'
-      : i === firstIncomplete
-      ? 'active'
-      : 'locked',
   }))
 }
 

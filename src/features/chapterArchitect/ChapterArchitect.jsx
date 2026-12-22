@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { buildChapters, generateAbstract, handleApiError, logFailure } from '../../services/api'
+import { buildChapters, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
@@ -14,10 +14,6 @@ import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
-import { checkAchievements } from '../../lib/checkAchievements'
-import { shouldShowCelebration } from '../../lib/celebrations'
-import CelebrationModal from '../../components/celebration/CelebrationModal'
-import { useAchievements } from '../../hooks/useAchievements'
 
 const CHAPTER_LOADING_MESSAGES = [
   'Building your chapter structure...',
@@ -33,13 +29,6 @@ const GENERIC_LOADING_MESSAGES = [
 
 const CHEVRON_PATH = 'M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'
 
-const AG_COMPONENTS = [
-  { key: 'background',            label: 'Background' },
-  { key: 'problem_statement',     label: 'Problem Statement' },
-  { key: 'objectives',            label: 'Objectives' },
-  { key: 'methodology',           label: 'Methodology' },
-  { key: 'expected_contribution', label: 'Expected Contribution' },
-]
 
 function ProgressRing({ pct }) {
   const radius = 18
@@ -174,27 +163,19 @@ function ChapterRow({ chapter, idx, isOpen, isEditing, editDraft, setBodyRef, on
 }
 
 export default function ChapterArchitect() {
-  const { state, set, studentContext, completeStep, navigateStep } = useApp()
+  const { state, studentContext, completeStep, navigateStep } = useApp()
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
-  const CELEBRATION_KEY = 'step_2_complete'
-  const STEP_EMOJI = '📐'
-  const STEP_BODY = 'Your chapters are mapped. Time to define your methodology.'
-
-  const [celebration, setCelebration] = useState(null)
-  const { refetch: refetchAchievements } = useAchievements()
 
   const hasPaid = features.includes('student_pack') || features.includes('defense_pack')
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const overLimit   = isOverLimit('chapter_architect')
-  const agOverLimit = isOverLimit('abstract_generator')
 
   const restored = Boolean(state.stepsCompleted[1] && state.chapterStructure)
 
   // ── Main card state ───────────────────────────────────────────────────────
   const [hasSubmitted, setHasSubmitted]     = useState(false)
-  const [agHasSubmitted, setAgHasSubmitted] = useState(false)
   const [section, setSection]               = useState(restored ? 'result' : 'input')
   const [structureType, setStructureType]   = useState(state.structureType || 'standard-5')
   const [wordCount, setWordCount]           = useState(state.totalWordCount ? String(state.totalWordCount) : '')
@@ -225,37 +206,10 @@ export default function ChapterArchitect() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // ── Abstract Generator state ──────────────────────────────────────────────
-  const [agSection, setAgSection]         = useState(() => state.abstractData ? 'result' : 'input')
-  const [agData, setAgData]               = useState(() => state.abstractData ?? null)
-  const [agBtnDisabled, setAgBtnDisabled] = useState(false)
-
-  // Late hydration: Supabase abstract data arrives after mount
-  useEffect(() => {
-    if (state.abstractData && !agData) {
-      setAgData(state.abstractData)
-      setAgSection('result')
-      setAgVisible(AG_COMPONENTS.map((_, i) => i))
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.abstractData])
-  const [agError, setAgError]             = useState(null)
-  const [agCopied, setAgCopied]           = useState(false)
-  // If abstract data already exists (restored session), make all blocks visible immediately
-  const [agVisible, setAgVisible]         = useState(() => state.abstractData ? AG_COMPONENTS.map((_, i) => i) : [])
-  const agTimers          = useRef([])
   const loadingTimerRef   = useRef(null)
-  const agLoadingTimerRef = useRef(null)
   const caInflightRef     = useRef(false)
-  const agInflightRef     = useRef(false)
   const regenInflightRef  = useRef(false)
   const caTimedOutRef     = useRef(false)
-  const agTimedOutRef     = useRef(false)
-
-  // Cleanup timers on unmount
-  useEffect(() => {
-    return () => { agTimers.current.forEach(clearTimeout) }
-  }, [])
 
   // Safety timeout: force-stop main loading after 30s
   useEffect(() => {
@@ -274,21 +228,6 @@ export default function ChapterArchitect() {
     return () => clearTimeout(loadingTimerRef.current)
   }, [section])
 
-  // Safety timeout: force-stop abstract generator loading after 30s
-  useEffect(() => {
-    if (agSection === 'loading') {
-      agTimedOutRef.current = false
-      agLoadingTimerRef.current = setTimeout(() => {
-        agTimedOutRef.current = true
-        setAgSection('input')
-        setAgBtnDisabled(false)
-        setAgError('Request timed out. Please check your connection and try again.')
-      }, 30000)
-    } else {
-      clearTimeout(agLoadingTimerRef.current)
-    }
-    return () => clearTimeout(agLoadingTimerRef.current)
-  }, [agSection])
 
   // After editing starts/stops, adjust maxHeight so animation stays smooth
   useEffect(() => {
@@ -367,13 +306,6 @@ export default function ChapterArchitect() {
   // ── Reset companion cards (called after every generate/regenerate) ─────────
 
   function resetCompanions() {
-    agTimers.current.forEach(clearTimeout)
-    agTimers.current = []
-    setAgSection('input')
-    setAgData(null)
-    setAgVisible([])
-    setAgError(null)
-    setAgBtnDisabled(false)
   }
 
   // ── Generate chapters ─────────────────────────────────────────────────────
@@ -493,88 +425,6 @@ export default function ChapterArchitect() {
     markStepComplete('chapter_architect')
     if (isFirstChapterCompletion) notifyStepCompleted(user?.id, 'chapter_architect', 1).catch(() => {})
     showToast('Chapter structure confirmed ✓')
-
-    // Check achievements after step completion
-    if (isFirstChapterCompletion) {
-      checkAchievements().then(newKeys => {
-        if (newKeys.length > 0) {
-          showToast(`Achievement unlocked 🏅`, 'success')
-          refetchAchievements()
-        }
-        if (shouldShowCelebration(CELEBRATION_KEY)) {
-          setCelebration({
-            emoji: STEP_EMOJI,
-            headline: 'Step Complete!',
-            body: STEP_BODY,
-          })
-        }
-      })
-    }
-  }
-
-  // ── Abstract Generator ────────────────────────────────────────────────────
-
-  function handleGenerateAbstract() {
-    if (agInflightRef.current) return
-    agInflightRef.current = true
-    setAgBtnDisabled(true)
-    setAgError(null)
-    setAgHasSubmitted(true)
-    setAgSection('loading')
-
-    const chaps = chapters.length ? chapters : (data?.chapters || [])
-
-    generateAbstract(studentContext, state.validatedTopic, chaps)
-      .then(result => {
-        if (agTimedOutRef.current) return
-        agInflightRef.current = false
-        // Normalize: Claude sometimes wraps the response under a key like "abstract"
-        let agResult = result
-        if (!agResult?.background) {
-          const unwrapped = Object.values(agResult || {}).find(
-            v => v && typeof v === 'object' && v.background
-          )
-          if (unwrapped) agResult = unwrapped
-        }
-        setAgData(agResult)
-        setAgSection('result')
-        agTimers.current.forEach(clearTimeout)
-        setAgVisible([])
-        const timers = AG_COMPONENTS.map((_, i) =>
-          setTimeout(() => setAgVisible(prev => [...prev, i]), i * 350)
-        )
-        agTimers.current = timers
-        set({ abstractData: agResult })
-        saveStep('abstract_generator', agResult)
-      })
-      .catch(err => {
-        if (agTimedOutRef.current) return
-        agInflightRef.current = false
-        logFailure('Abstract Generator', err, state.validatedTopic || '')
-        setAgSection('input')
-        if (!handleApiError(err, msg => {
-          setAgError(msg)
-          if (!msg) setAgBtnDisabled(false)
-        })) {
-          setAgBtnDisabled(false)
-          setAgError('Something went wrong generating the abstract. Please try again.')
-        }
-      })
-  }
-
-  function copyAbstract() {
-    if (!agData) return
-    const text = [
-      'ABSTRACT SCAFFOLD — NOT FINAL ABSTRACT', '',
-      'Background',            agData.background || '', '',
-      'Problem Statement',     agData.problem_statement || '', '',
-      'Objectives',            agData.objectives || '', '',
-      'Methodology',           agData.methodology || '', '',
-      'Expected Contribution', agData.expected_contribution || '',
-    ].join('\n')
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {})
-    setAgCopied(true)
-    setTimeout(() => setAgCopied(false), 1800)
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -713,93 +563,11 @@ export default function ChapterArchitect() {
 
       </div>
 
-      {/* ── Abstract Generator companion card — student_pack only ─────────── */}
-      {showCompanions && hasPaid && (
-        <div className="ag-card" id="ag-card">
-
-          {agSection === 'input' && (
-            <div id="ag-input-section" className="ag-input-section tv-section--visible">
-              <p className="ag-step-label">Abstract Generator</p>
-              <span className="ag-companion-badge">Companion Card</span>
-              <p className="ag-description">
-                FYPro will draft a structured abstract scaffold for your project — five labelled
-                components for you to refine. This is not a finished abstract; it is a starting
-                point calibrated to your topic and chapter structure.
-              </p>
-              <ApiErrorBox error={agError} onRetry={handleGenerateAbstract} />
-              <button
-                id="ag-btn-generate"
-                className="ag-btn-generate"
-                onClick={handleGenerateAbstract}
-                disabled={agBtnDisabled || agOverLimit}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...(agOverLimit ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }}
-              >
-                {agBtnDisabled ? <><Spinner /> Working…</> : 'Generate Abstract'}
-              </button>
-              {agOverLimit && (
-                <p className="ca-error-text" style={{ marginTop: 8 }}>
-                  You've reached your limit for this feature. Start a new project or upgrade your plan.
-                </p>
-              )}
-            </div>
-          )}
-
-          {agSection === 'loading' && agHasSubmitted && (
-            <div id="ag-loading-section" className="ag-loading-section tv-section--visible">
-              <div className="skeleton-loader">
-                <div className="skeleton-bar" style={{ width: '100%' }} />
-                <div className="skeleton-bar" style={{ width: '75%' }} />
-                <div className="skeleton-bar" style={{ width: '90%' }} />
-                <div className="skeleton-bar" style={{ width: '60%' }} />
-              </div>
-              <LoadingMessages messages={GENERIC_LOADING_MESSAGES} />
-            </div>
-          )}
-
-          {agSection === 'result' && agData && (
-            <div id="ag-result-section" className="ag-result-section tv-section--visible">
-              <div className="ag-scaffold-notice">⚠ Scaffold — Not Final Abstract</div>
-              <div id="ag-components-list" className="ag-components-list">
-                {AG_COMPONENTS.map((comp, i) => (
-                  <div
-                    key={comp.key}
-                    className={`ag-component${agVisible.includes(i) ? ' ag-component--visible' : ''}`}
-                  >
-                    <p className="ag-component-label">{comp.label}</p>
-                    <p className="ag-component-text">{agData[comp.key] || ''}</p>
-                  </div>
-                ))}
-              </div>
-              <button
-                id="ag-btn-copy"
-                className={`ag-btn-copy${agCopied ? ' ag-btn-copy--copied' : ''}`}
-                onClick={copyAbstract}
-              >
-                {agCopied ? 'Copied to clipboard' : 'Copy Scaffold'}
-              </button>
-
-              <FeedbackThumbs feature="abstract_generator" contextId={projectId || undefined} />
-            </div>
-          )}
-
-        </div>
-      )}
-
       {/* ── Literature Map companion card — student_pack only ──────────────── */}
       {showCompanions && hasPaid && (
         <LiteratureMap chapters={chapters} />
       )}
 
-      <CelebrationModal
-        open={celebration !== null}
-        onClose={() => setCelebration(null)}
-        emoji={celebration?.emoji ?? '🎉'}
-        headline={celebration?.headline ?? ''}
-        body={celebration?.body ?? ''}
-        rankLabel={null}
-        ctaLabel="Continue"
-        onCta={() => setCelebration(null)}
-      />
     </>
   )
 }

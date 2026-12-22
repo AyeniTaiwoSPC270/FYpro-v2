@@ -8,7 +8,6 @@ import {
   animate as fmAnimate,
   useAnimate,
 } from 'framer-motion'
-import ReferralCapture from '../components/onboarding/ReferralCapture'
 import FyproLogo from '../components/FyproLogo'
 import { useTheme } from '../context/ThemeContext'
 import { skipEntranceAnimation } from '../lib/initialLoad'
@@ -481,8 +480,6 @@ function HeroMockup() {
     { label: 'Topic Validator', done: true },
     { label: 'Chapter Architect', done: true },
     { label: 'Methodology Advisor', done: true },
-    { label: 'Instrument Builder', done: true },
-    { label: 'Writing Planner', done: true },
     { label: 'Defense Simulator', active: true },
   ]
 
@@ -539,7 +536,7 @@ function HeroMockup() {
           {/* Content */}
           <div className="lp-hero-mockup-content-area p-6 flex flex-col gap-3.5">
             <div className="border-b border-white/5 pb-3.5">
-              <div className="font-mono text-[0.62rem] tracking-[0.12em] uppercase text-blue-brand mb-1">Step 6 of 6 — Defense Prep</div>
+              <div className="font-mono text-[0.62rem] tracking-[0.12em] uppercase text-blue-brand mb-1">Step 5 of 5 — Defense Prep</div>
               <div className="font-serif text-[1.1rem] text-white">Three-Examiner Panel Simulation</div>
             </div>
 
@@ -623,7 +620,6 @@ const FEATURE_MOCKUPS = [
   { dark: '/landing-mockups/topic-validator-dark.png', light: '/landing-mockups/topic-validator-light.png' },
   { dark: '/landing-mockups/chapter-architect-dark.png', light: '/landing-mockups/chapter-architect-light.png' },
   { dark: '/landing-mockups/methodology-advisor-dark.png', light: '/landing-mockups/methodology-advisor-light.png' },
-  { dark: '/landing-mockups/writing-planner-dark.png', light: '/landing-mockups/writing-planner-light.png' },
   { dark: '/landing-mockups/project-reviewer-dark.png', light: '/landing-mockups/project-reviewer-light.png' },
   { dark: '/landing-mockups/defense-simulator-dark.png', light: '/landing-mockups/defense-simulator-dark.png' },
 ]
@@ -798,12 +794,6 @@ const FEATURES = [
     hoverShadow: '0 16px 48px rgba(0,0,0,0.35), 0 0 0 1px rgba(245,158,11,0.3), 0 0 32px rgba(245,158,11,0.13)',
   },
   {
-    color: 'blue', n: '4', kicker: 'Step 4 — Writing Planner', title: 'A Writing Schedule You Can Actually Keep',
-    desc: 'Get a week-by-week writing schedule calculated from your submission deadline. Buffer weeks, milestone checkpoints, and chapter word targets — so you always know exactly what to write next.',
-    icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
-    hoverShadow: '0 16px 48px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,102,255,0.3), 0 0 32px rgba(0,102,255,0.18)',
-  },
-  {
     color: 'green', n: '5', kicker: 'Step 5 — Project Reviewer', title: 'Chapter-by-Chapter Feedback Before You Submit',
     desc: 'Submit any chapter and receive structured feedback on argument flow, citation gaps, and examiner-facing weaknesses. The independent review your supervisor may never give you — before it is too late.',
     icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
@@ -886,9 +876,8 @@ const STEPS = [
   { num: '01', title: 'Topic Validator', desc: 'Enter your rough idea. Get a researchability verdict, a feasibility score against your department and level, and a refined topic statement ready to show your supervisor.' },
   { num: '02', title: 'Chapter Architect', desc: 'Generate a complete five-chapter breakdown with section headings, key scholars to engage, and a visual literature map linking your theoretical framework to your research questions.' },
   { num: '03', title: 'Methodology Advisor', desc: 'Select the right research design, sampling strategy, and data approach for your topic. Quantitative, qualitative, or mixed methods — each choice justified and ready to write into Chapter 3.' },
-  { num: '04', title: 'Writing Planner', desc: 'Get a personalised week-by-week writing schedule calculated from your submission deadline. Buffer weeks, milestone checkpoints, and a chapter-by-chapter word target — all built in.' },
-  { num: '05', title: 'Project Reviewer', desc: 'Submit any chapter for structured AI feedback on argument flow, citation gaps, and examiner-facing weaknesses. The independent review your supervisor may never give you — before it is too late to act on it.' },
-  { num: '06', title: 'Defense Simulator — Three-Examiner Panel', desc: 'Face three AI examiners in a full viva simulation. Receive a readiness score, a weak-spots report by chapter, and a preparation guide for every angle they can attack. Walk into your real defense unshakeable.' },
+  { num: '04', title: 'Project Reviewer', desc: 'Submit any chapter for structured AI feedback on argument flow, citation gaps, and examiner-facing weaknesses. The independent review your supervisor may never give you — before it is too late to act on it.' },
+  { num: '05', title: 'Defense Simulator — Three-Examiner Panel', desc: 'Face three AI examiners in a full viva simulation. Receive a readiness score, a weak-spots report by chapter, and a preparation guide for every angle they can attack. Walk into your real defense unshakeable.' },
 ]
 
 function StepItem({ s, i }) {
@@ -967,7 +956,7 @@ const PLANS = [
   },
   {
     tier: 'Student', amount: '₦2,000', period: 'one-time per project', featured: true, badge: 'MOST POPULAR',
-    features: ['Everything in Free', 'Topic Validator (20 runs)', 'Chapter Architect (full breakdown)', 'Methodology Advisor (full + defense answer)', 'Writing Planner (full semester)', 'Literature Map', 'Instrument Builder', 'Abstract Generator', 'Project Reviewer (10 submissions)', 'Supervisor Email Generator'],
+    features: ['Everything in Free', 'Topic Validator (20 runs)', 'Chapter Architect (full breakdown)', 'Methodology Advisor (full + defense answer)', 'Literature Map', 'Project Reviewer (10 submissions)'],
     ctaLabel: 'Get Student Plan', ctaGhost: false,
   },
   {
@@ -1029,7 +1018,6 @@ function PricingSection() {
           ))}
         </div>
 
-        <p className="text-center mt-7 text-[0.8rem] text-white/65 font-mono">Project Reset — start a new project from ₦1,500</p>
       </div>
     </section>
   )
@@ -1040,7 +1028,7 @@ function PricingSection() {
 const LANDING_FAQ_ITEMS = [
   {
     q: 'Is FYPro free to use?',
-    a: "Yes. The first three steps — Topic Validator, Chapter Architect, and Methodology Advisor — are completely free. You only pay when you're ready to unlock Writing Planner, Project Reviewer, or the Defense Simulator.",
+    a: "Yes. The first three steps — Topic Validator, Chapter Architect, and Methodology Advisor — are completely free. You only pay when you're ready to unlock Project Reviewer or the Defense Simulator.",
   },
   {
     q: 'How is FYPro different from ChatGPT?',
@@ -1064,7 +1052,7 @@ const LANDING_FAQ_ITEMS = [
   },
   {
     q: 'What if I change my topic mid-project?',
-    a: 'You can reset your project at any time. A Project Reset costs ₦1,500 and gives you a fresh start while keeping your account and history.',
+    a: 'You can start a new project at any time, free. Your old one stays in My Projects.',
   },
 ]
 
@@ -1225,31 +1213,6 @@ function FinalCTA() {
   )
 }
 
-// ─── Express CTA ──────────────────────────────────────────────────────────────
-
-function ExpressCtaSection() {
-  return (
-    <section className="lp-express-cta">
-      <div className="lp-express-cta__inner">
-        <div className="lp-express-cta__eyebrow">FOR STUDENTS WITH COMPLETED PROJECTS</div>
-        <h2 className="lp-express-cta__heading">
-          Already finished your project?<br />Skip straight to defence practice.
-        </h2>
-        <p className="lp-express-cta__body">
-          You don&apos;t need the full research workflow. Get three tools — Defence Brief,
-          Project Reviewer, and the Defence Simulator — for ₦2,000. Walk in ready.
-        </p>
-        <a
-          href="/express-onboarding"
-          className="lp-express-cta__btn"
-        >
-          Get Express Defence — ₦2,000
-        </a>
-      </div>
-    </section>
-  )
-}
-
 // ─── FOOTER ───────────────────────────────────────────────────────────────────
 
 function Footer() {
@@ -1285,7 +1248,7 @@ function Footer() {
           <div>
             <div className="text-[0.78rem] font-bold text-white tracking-[0.05em] uppercase mb-4">Steps</div>
             <ul className="list-none flex flex-col gap-[9px]">
-              {['Topic Validator','Chapter Architect','Methodology Advisor','Writing Planner','Project Reviewer','Defense Simulator'].map(s => (
+              {['Topic Validator','Chapter Architect','Methodology Advisor','Project Reviewer','Defense Simulator'].map(s => (
                 <li key={s}><a href="/login" className="text-[0.84rem] text-white/65 hover:text-white transition-colors duration-150 no-underline">{s}</a></li>
               ))}
             </ul>
@@ -1296,7 +1259,7 @@ function Footer() {
           <div>
             <div className="text-[0.78rem] font-bold text-white tracking-[0.05em] uppercase mb-4">About</div>
             <ul className="list-none flex flex-col gap-[9px]">
-              {[['About FYPro', '/about'], ['Contact', '/contact'], ["What's new", '/changelog'], ['Roadmap', '/roadmap']].map(([label, href]) => (
+              {[['About FYPro', '/about'], ['Contact', '/contact']].map(([label, href]) => (
                 <li key={label}><a href={href} className="text-[0.84rem] text-white/65 hover:text-white transition-colors duration-150 no-underline">{label}</a></li>
               ))}
             </ul>
@@ -1371,18 +1334,15 @@ export default function LandingPage() {
       <SectionDivider />
       <HowItWorks />
       <SectionDivider />
-      <TestimonialsSection />
       <SectionDivider />
       <PricingSection />
       <SectionDivider />
-      <ExpressCtaSection />
       <SectionDivider />
       <LandingFAQSection />
       <TrustedCounter />
       <FinalCTA />
       <Footer />
       <BackToTop />
-      <ReferralCapture />
     </motion.div>
   )
 }

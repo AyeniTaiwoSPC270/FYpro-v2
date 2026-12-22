@@ -3,7 +3,6 @@ import { useNavigate, Link, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { showToast } from '../components/Toast'
 import { supabase } from '../lib/supabase'
-import { getStoredRef, callTrackReferral } from '../lib/referral'
 import { trackEvent } from '../lib/analytics'
 import { useUser } from '../hooks/useUser'
 import Spinner from '../components/Spinner'
@@ -298,11 +297,6 @@ export default function Signup() {
       } else {
         setSuccess(true)
         trackEvent('signed_up', { university: form.university })
-        // Fire-and-forget referral tracking — never block the signup UX
-        const refCode = getStoredRef()
-        if (refCode) {
-          callTrackReferral(form.email.trim().toLowerCase(), refCode).catch(() => {})
-        }
       }
     } catch {
       setAuthError('Connection failed. Check your internet and try again.')

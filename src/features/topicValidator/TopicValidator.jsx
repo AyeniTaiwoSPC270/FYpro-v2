@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { validateTopic, handleApiError, logFailure, subscribePush } from '../../services/api'
+import { validateTopic, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
@@ -10,15 +10,10 @@ import Spinner from '../../components/Spinner'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
-import { callCreditReferral } from '../../lib/referral'
 import { trackEvent } from '../../lib/analytics'
 import { useOnboardingState } from '../../hooks/useOnboardingState'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
-import { checkAchievements } from '../../lib/checkAchievements'
-import { shouldShowCelebration } from '../../lib/celebrations'
-import CelebrationModal from '../../components/celebration/CelebrationModal'
-import { useAchievements } from '../../hooks/useAchievements'
 
 const LOADING_MESSAGES = [
   'Analyzing your topic...',
@@ -29,15 +24,6 @@ const LOADING_MESSAGES = [
 
 function countWords(text) {
   return text.trim() === '' ? 0 : text.trim().split(/\s+/).length
-}
-
-function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const output = new Uint8Array(rawData.length)
-  for (let i = 0; i < rawData.length; i++) output[i] = rawData.charCodeAt(i)
-  return output
 }
 
 export default function TopicValidator() {
@@ -62,14 +48,7 @@ export default function TopicValidator() {
     restored ? (state.topicValidation?.refined_topic || '') : ''
   )
   const [typewriterActive, setTypewriterActive] = useState(false)
-  const [pushAsked, setPushAsked] = useState(() => !!localStorage.getItem('fypro_push_asked'))
 
-  const CELEBRATION_KEY = 'step_1_complete'
-  const STEP_EMOJI = '🔍'
-  const STEP_BODY = "Your topic is validated. You're ready to build your chapter structure."
-
-  const [celebration, setCelebration] = useState(null)
-  const { refetch: refetchAchievements } = useAchievements()
 
   const { showNudge, dismiss, loading: nudgeLoading } = useOnboardingState()
 
@@ -241,31 +220,10 @@ export default function TopicValidator() {
 
     // Update AppContext + localStorage cache
     completeStep(0, { validatedTopic: finalTopic })
-    // Await saveStep so project_steps row exists before checkAchievements queries it
     await saveStep('topic_validator', { ...data, refined_topic: finalTopic }, topic.trim())
-    // Await markStepComplete so user_progress row exists before credit endpoint checks it
-    markStepComplete('topic_validator').then(() => {
-      if (isFirstCompletion) callCreditReferral().catch(() => {})
-    })
+    markStepComplete('topic_validator')
     if (isFirstCompletion) notifyStepCompleted(user?.id, 'topic_validator', 0).catch(() => {})
     showToast('Topic validated ✓')
-
-    // Check achievements after step completion
-    if (isFirstCompletion) {
-      checkAchievements().then(newKeys => {
-        if (newKeys.length > 0) {
-          showToast(`Achievement unlocked 🏅`, 'success')
-          refetchAchievements()
-        }
-        if (shouldShowCelebration(CELEBRATION_KEY)) {
-          setCelebration({
-            emoji: STEP_EMOJI,
-            headline: 'Step Complete!',
-            body: STEP_BODY,
-          })
-        }
-      })
-    }
   }
 
   // ── Select alternative ────────────────────────────────────────────────────
@@ -274,33 +232,6 @@ export default function TopicValidator() {
     set({ roughTopic: altTopic })
     setError(null)
     setSection('input')
-  }
-
-  // ── Push permission ───────────────────────────────────────────────────────
-  async function handlePushAccept() {
-    setPushAsked(true)
-    localStorage.setItem('fypro_push_asked', '1')
-    try {
-      if (!import.meta.env.VITE_VAPID_PUBLIC_KEY) {
-        console.error('[push] VITE_VAPID_PUBLIC_KEY not configured')
-        return
-      }
-      const permission = await Notification.requestPermission()
-      if (permission !== 'granted') return
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(import.meta.env.VITE_VAPID_PUBLIC_KEY),
-      })
-      await subscribePush(sub.toJSON())
-    } catch (err) {
-      console.error('[push] subscribe failed:', err)
-    }
-  }
-
-  function handlePushDecline() {
-    setPushAsked(true)
-    localStorage.setItem('fypro_push_asked', '1')
   }
 
   // ── Derived classes ───────────────────────────────────────────────────────
@@ -320,15 +251,6 @@ export default function TopicValidator() {
     const key = (d || 'moderate').toLowerCase()
     return ['easy', 'moderate', 'challenging'].includes(key) ? key : 'moderate'
   }
-
-  const showPushCard =
-    section === 'result' &&
-    !restored &&
-    !pushAsked &&
-    typeof window !== 'undefined' &&
-    'Notification' in window &&
-    Notification.permission !== 'denied' &&
-    'serviceWorker' in navigator
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -508,29 +430,6 @@ export default function TopicValidator() {
 
             <FeedbackThumbs feature="topic_validator" contextId={projectId || undefined} />
 
-            {showPushCard && (
-              <div className="tv-push-card">
-                <div className="tv-push-card__icon">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                  </svg>
-                </div>
-                <div className="tv-push-card__text">
-                  <strong>Stay on track</strong>
-                  <p>Get a nudge if you go quiet for a few days. Research projects stall — we'll remind you.</p>
-                </div>
-                <div className="tv-push-card__actions">
-                  <button className="tv-push-card__btn--yes" onClick={handlePushAccept}>
-                    Yes, remind me
-                  </button>
-                  <button className="tv-push-card__btn--no" onClick={handlePushDecline}>
-                    No thanks
-                  </button>
-                </div>
-              </div>
-            )}
-
             {data.verdict === 'Not Suitable' && data.alternatives?.length > 0 && (
               <div id="tv-alternatives" className="tv-alternatives tv-section--visible">
                 <p className="tv-alternatives-heading">Alternative topics for your department</p>
@@ -559,16 +458,6 @@ export default function TopicValidator() {
         )}
       </div>
 
-      <CelebrationModal
-        open={celebration !== null}
-        onClose={() => setCelebration(null)}
-        emoji={celebration?.emoji ?? '🎉'}
-        headline={celebration?.headline ?? ''}
-        body={celebration?.body ?? ''}
-        rankLabel={null}
-        ctaLabel="Continue"
-        onCta={() => setCelebration(null)}
-      />
 
     </div>
   )

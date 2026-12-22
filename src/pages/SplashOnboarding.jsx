@@ -7,7 +7,6 @@ import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import FyproLogo from '../components/FyproLogo'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
-import TourCarousel from '../features/onboarding/TourCarousel'
 
 
 const SHIELD_D = 'M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z'
@@ -29,14 +28,12 @@ const DEFENCE_OPTIONS = [
 const GOAL_OPTIONS = [
   { label: 'Validate my topic',  value: 'validate_topic' },
   { label: 'Build my chapters',  value: 'build_chapters' },
-  { label: 'Plan my writing',    value: 'plan_writing' },
   { label: 'Defence practice',   value: 'defence_practice' },
 ]
 const GOAL_SUBTITLES = {
   validate_topic:    "Start with Step 1 — let's check if your idea is researchable.",
   build_chapters:    'Head to Step 2 to generate your chapter structure.',
-  plan_writing:      "Jump to Step 5 when you're ready to build your writing schedule.",
-  defence_practice:  "Jump to Step 6 when you're ready to face the panel.",
+  defence_practice:  "Jump to Step 5 when you're ready to face the panel.",
 }
 
 function ProgressBar({ stepNum, progressPct, almostDone }) {
@@ -94,7 +91,7 @@ function ChipScreen({ eyebrow, heading, options, selected, onSelect, onSkip, onC
   )
 }
 
-function NotificationsScreen({ notifyEmail, setNotifyEmail, notifyPush, setNotifyPush, onContinue, stepNum, progressPct, almostDone }) {
+function NotificationsScreen({ notifyEmail, setNotifyEmail, onContinue, stepNum, progressPct, almostDone }) {
   return (
     <motion.div
       className="oq-question"
@@ -121,20 +118,6 @@ function NotificationsScreen({ notifyEmail, setNotifyEmail, notifyPush, setNotif
             <div className="oq-toggle-track" />
           </div>
         </label>
-        <label className={`oq-toggle-row${notifyPush ? ' oq-toggle-row--on' : ''}`}>
-          <div className="oq-toggle-info">
-            <div className="oq-toggle-label">Push reminders</div>
-            <div className="oq-toggle-desc">Get nudges on this device</div>
-          </div>
-          <div className="oq-toggle-switch">
-            <input
-              type="checkbox"
-              checked={notifyPush}
-              onChange={(e) => setNotifyPush(e.target.checked)}
-            />
-            <div className="oq-toggle-track" />
-          </div>
-        </label>
       </div>
       <div className="oq-actions">
         <button type="button" className="oq-skip" onClick={onContinue}>Skip</button>
@@ -154,7 +137,7 @@ const TRUST_LINES = [
 
 // Phases that are part of the post-profile question flow — the isOnboarded
 // redirect guard must not fire during these phases.
-const POST_PROFILE_PHASES = ['attribution', 'defence-date', 'goal', 'notifications', 'congrats', 'walkthrough']
+const POST_PROFILE_PHASES = ['attribution', 'defence-date', 'goal', 'notifications', 'congrats']
 
 function prefersReducedMotion() {
   return (
@@ -186,11 +169,7 @@ export default function SplashOnboarding() {
   const [defenceBand, setDefenceBand]       = useState(null)
   const [primaryGoal, setPrimaryGoal]       = useState(null)
   const [notifyEmail, setNotifyEmail]       = useState(false)
-  const [notifyPush, setNotifyPush]         = useState(false)
 
-  // Tour
-  const [showTour, setShowTour] = useState(false)
-  const [tourTransitioning, setTourTransitioning] = useState(false)
 
   const topicRef = useRef(null)
   const starCanvasRef = useRef(null)
@@ -252,10 +231,10 @@ export default function SplashOnboarding() {
     }
   }, [isOnboarded, phase]) // eslint-disable-line
 
-  // Splash → persona after 1700ms
+  // Splash → form after 1700ms
   useEffect(() => {
     const t = setTimeout(() => {
-      setPhase('persona')
+      setPhase('onboarding')
     }, 1700)
     return () => clearTimeout(t)
   }, [])
@@ -354,36 +333,22 @@ export default function SplashOnboarding() {
     const { data: { session } } = await supabase.auth.getSession()
     const userId = session?.user?.id
     if (userId) {
-      if (notifyPush && 'serviceWorker' in navigator) {
-        try {
-          const reg = await navigator.serviceWorker.ready
-          const existing = await reg.pushManager.getSubscription()
-          if (!existing) {
-            const sub = await reg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY,
-            })
-            fetch('/api/notify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'subscribe', subscription: sub }),
-            }).catch(() => {})
-          }
-        } catch (err) {
-          console.warn('[onboarding] push subscribe failed (non-fatal):', err)
-        }
-      }
-
       saveOnboardingAnswers(userId, {
         referral_source:       referralSource,
         expected_defence_band: defenceBand,
         primary_goal:          primaryGoal,
         notify_email:          notifyEmail || null,
-        notify_push:           notifyPush  || null,
       })
     }
 
     setPhase('congrats')
+  }
+
+  async function enterApp() {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.user?.id) markWalkthroughSeen(session.user.id)
+    sessionStorage.setItem('intentional_app_entry', 'true')
+    navigate('/app')
   }
 
   // Progress bar — steps 1–5 map to the 5 wizard screens
@@ -393,7 +358,7 @@ export default function SplashOnboarding() {
 
   const congratsSubtitle = primaryGoal
     ? GOAL_SUBTITLES[primaryGoal]
-    : 'Your 6-step workflow is ready.'
+    : 'Your 5-step workflow is ready.'
 
   const firstName = (() => {
     const raw = state.fullName || ''
@@ -471,80 +436,15 @@ export default function SplashOnboarding() {
                   <a href="/pricing">unlock the 3-examiner defence panel</a>{' '}
                   whenever you&apos;re ready.
                 </p>
-                <button className="cs-btn-enter" onClick={() => setPhase('walkthrough')}>
+                <button className="cs-btn-enter" onClick={enterApp}>
                   Enter FYPro <span className="cs-btn-arrow" aria-hidden="true">→</span>
                 </button>
               </main>
             </div>
           </motion.div>
 
-        ) : phase === 'walkthrough' ? (
-          <motion.div
-            key="walkthrough"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-          >
-            <div className={`wt2-screen${tourTransitioning ? ' wt2-screen--exiting' : ''}`}>
-              <div className="wt2-modal" role="dialog" aria-modal="true" aria-labelledby="wt2-heading">
-                <div className="wt2-inner">
-                  <div className="wt2-icon-block">
-                    <div className="wt2-shield-wrap" aria-hidden="true">
-                      <svg className="wt2-shield-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="#0066FF" aria-hidden="true">
-                        <path d={SHIELD_D} />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="wt2-heading-block">
-                    <div className="wt2-eyebrow">Your research companion awaits</div>
-                    <h2 className="wt2-heading" id="wt2-heading">Quick look at FYPro?</h2>
-                  </div>
-                  <div className="wt2-bullets" role="list">
-                    {[
-                      'Validate your topic with real research',
-                      'Build chapters, methodology, and a writing schedule',
-                      'Face 3 AI examiners before your real panel',
-                    ].map((b) => (
-                      <div key={b} className="wt2-bullet" role="listitem">
-                        <div className="wt2-check" aria-hidden="true">
-                          <svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" /></svg>
-                        </div>
-                        <span className="wt2-bullet-text">{b}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="wt2-btn-group">
-                    <button
-                      className="wt2-btn-primary"
-                      onClick={async () => {
-                        const { data: { session } } = await supabase.auth.getSession()
-                        if (session?.user?.id) markWalkthroughSeen(session.user.id)
-                        setTourTransitioning(true)
-                        setTimeout(() => setShowTour(true), 320)
-                      }}
-                    >
-                      Take the tour <span className="wt2-arrow" aria-hidden="true">→</span>
-                    </button>
-                    <button
-                      className="wt2-btn-ghost"
-                      onClick={async () => {
-                        const { data: { session } } = await supabase.auth.getSession()
-                        if (session?.user?.id) markWalkthroughSeen(session.user.id)
-                        sessionStorage.setItem('intentional_app_entry', 'true')
-                        navigate('/app')
-                      }}
-                    >
-                      Skip to my project
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
         ) : (
-          /* .onb shell — covers persona, onboarding, attribution, defence-date, goal, notifications */
+          /* .onb shell — covers onboarding, attribution, defence-date, goal, notifications */
           <motion.div
             key="shell"
             className="onb"
@@ -584,45 +484,7 @@ export default function SplashOnboarding() {
             <main className="onb__pane">
               <div className="onb__pane-inner">
                 <AnimatePresence mode="wait">
-                  {phase === 'persona' ? (
-                    <motion.div
-                      key="persona"
-                      className="so-persona"
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <div className="so-persona__eyebrow">WELCOME TO FYPRO</div>
-                      <h1 className="so-persona__heading">What stage are you at?</h1>
-                      <p className="so-persona__sub">
-                        This helps us route you to the right experience.
-                      </p>
-                      <div className="so-persona__options">
-                        <button
-                          className="so-persona__option"
-                          onClick={() => setPhase('onboarding')}
-                        >
-                          <div className="so-persona__option-icon">📚</div>
-                          <div className="so-persona__option-title">I&apos;m starting my final year project</div>
-                          <div className="so-persona__option-desc">
-                            I need help choosing a topic, building my chapters, and planning my research from scratch.
-                          </div>
-                        </button>
-                        <button
-                          className="so-persona__option"
-                          onClick={() => navigate('/express-onboarding')}
-                        >
-                          <div className="so-persona__option-icon">🎯</div>
-                          <div className="so-persona__option-title">I already have a project — I need defence practice</div>
-                          <div className="so-persona__option-desc">
-                            My project is done (or nearly done). I want to face the AI examiners and get my readiness score.
-                          </div>
-                        </button>
-                      </div>
-                    </motion.div>
-
-                  ) : phase === 'attribution' ? (
+                  {phase === 'attribution' ? (
                     <ChipScreen
                       key="attribution"
                       eyebrow="HOW DID YOU HEAR ABOUT US?"
@@ -665,7 +527,6 @@ export default function SplashOnboarding() {
                     <NotificationsScreen
                       key="notifications"
                       notifyEmail={notifyEmail} setNotifyEmail={setNotifyEmail}
-                      notifyPush={notifyPush}   setNotifyPush={setNotifyPush}
                       onContinue={handleSaveAndCongrats}
                       stepNum={stepNum} progressPct={progressPct} almostDone={almostDone}
                     />
@@ -819,16 +680,6 @@ export default function SplashOnboarding() {
         )}
       </AnimatePresence>
 
-      {/* Tour carousel — mounted outside AnimatePresence so it layers above everything */}
-      {showTour && (
-        <TourCarousel
-          onClose={() => {
-            setShowTour(false)
-            sessionStorage.setItem('intentional_app_entry', 'true')
-            navigate('/app')
-          }}
-        />
-      )}
     </>
   )
 }

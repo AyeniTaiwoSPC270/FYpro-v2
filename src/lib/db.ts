@@ -85,7 +85,6 @@ export async function loadUserState(userId: string): Promise<UserState> {
       .from('projects')
       .select('*')
       .eq('user_id', userId)
-      .eq('mode', 'standard')
       .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -220,17 +219,16 @@ export async function getAllUserProjects(userId: string): Promise<Project[]> {
     .from('projects')
     .select('id, title, status, current_step, faculty, department, level, created_at, updated_at')
     .eq('user_id', userId)
-    .eq('mode', 'standard')
     .order('created_at', { ascending: false })
   if (error) { console.error('[supabase-client] getAllUserProjects:', error.message); return [] }
   return (data as Project[]) ?? []
 }
 
-// ─── Profile stats (/profile — spans BOTH modes, so it can't use getAllUserProjects) ──
+// ─── Profile stats (/profile) ──
 
 export async function getProfileStats(userId: string): Promise<ProfileStats> {
   const [projectsRes, stepsRes] = await Promise.all([
-    supabase.from('projects').select('id, mode, updated_at').eq('user_id', userId),
+    supabase.from('projects').select('id, updated_at').eq('user_id', userId),
     supabase.from('project_steps').select('project_id, step_type').eq('user_id', userId),
   ])
 
@@ -251,7 +249,6 @@ export async function archiveAllActiveProjects(): Promise<void> {
     .update({ status: 'archived', updated_at: new Date().toISOString() })
     .eq('user_id', user.id)
     .neq('status', 'archived')
-    .neq('mode', 'express')
   if (error) console.error('[supabase-client] archiveAllActiveProjects:', error.message)
 }
 
@@ -274,14 +271,12 @@ export async function deleteProject(projectId: string, userId: string): Promise<
 }
 
 export async function deleteAllUserData(userId: string): Promise<void> {
-  // Only the normal app's data — never touch the Express project.
-  const { data: stdProjects } = await supabase
+  const { data: projects } = await supabase
     .from('projects')
     .select('id')
     .eq('user_id', userId)
-    .eq('mode', 'standard')
 
-  const ids = (stdProjects ?? []).map(p => p.id)
+  const ids = (projects ?? []).map(p => p.id)
   if (ids.length === 0) return
 
   const { error: stepsError } = await supabase
@@ -314,58 +309,4 @@ export async function updateUserProfile(
     console.error('[supabase-client] updateUserProfile:', error.message)
     throw error
   }
-}
-
-// ─── Express project helpers ─────────────────────────────────────────────────
-
-export async function getExpressProject(userId: string): Promise<Project | null> {
-  const { data, error } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('mode', 'express')
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  if (error) { console.error('[db] getExpressProject:', error.message); return null }
-  return (data as Project) ?? null
-}
-
-export async function createExpressProject(data: {
-  title: string | null
-  faculty: string | null
-  department: string | null
-  level: string | null
-}): Promise<Project | null> {
-  const user = await sessionUser()
-  if (!user) return null
-
-  const { data: project, error } = await supabase
-    .from('projects')
-    .insert({
-      user_id: user.id,
-      mode: 'express',
-      status: 'active',
-      current_step: 'defense_prep',
-      title: data.title,
-      faculty: data.faculty,
-      department: data.department,
-      level: data.level,
-    })
-    .select()
-    .single()
-
-  if (error) { console.error('[db] createExpressProject:', error.message); return null }
-
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    if (session?.access_token && project) {
-      fetch('/api/notify', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body:    JSON.stringify({ action: 'project_created', payload: { title: 'Express Defence', mode: 'express' } }),
-      }).catch(err => console.error('[notify] project_created (express) failed:', err))
-    }
-  }).catch(err => console.error('[notify] getSession failed:', err))
-
-  return project as Project
 }

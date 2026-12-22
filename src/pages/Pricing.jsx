@@ -350,40 +350,25 @@ const FREE_FEATURES = [
   { type: 'check', label: 'Topic Validator' },
   { type: 'check', label: 'Chapter Architect' },
   { type: 'check', label: 'Methodology Advisor' },
-  { type: 'cross', label: 'Writing Planner' },
   { type: 'cross', label: 'Project Reviewer' },
   { type: 'cross', label: 'Defense Simulator' },
-  { type: 'cross', label: 'Project Reset' },
 ]
 
 const STUDENT_FEATURES = [
   { type: 'check', label: 'Topic Validator (20 runs)' },
   { type: 'check', label: 'Chapter Architect (10 runs)' },
   { type: 'check', label: 'Methodology Advisor (10 runs)' },
-  { type: 'check', label: 'Writing Planner (5 runs)' },
   { type: 'check', label: 'Literature Map (10 runs)' },
-  { type: 'check', label: 'Abstract Generator (10 runs)' },
-  { type: 'check', label: 'Instrument Builder (10 runs)' },
   { type: 'check', label: 'Project Reviewer (10 runs)' },
   { type: 'cross', label: 'Defense Simulator' },
-  { type: 'addon', label: 'Project Reset', addon: '— ₦1,500 add-on' },
 ]
 
 const DEFENSE_FEATURES = [
   { type: 'check', label: 'Topic Validator' },
   { type: 'check', label: 'Chapter Architect' },
   { type: 'check', label: 'Methodology Advisor' },
-  { type: 'check', label: 'Writing Planner' },
   { type: 'check', label: 'Project Reviewer' },
   { type: 'check', label: 'Defense Simulator' },
-  { type: 'included', label: 'Project Reset' },
-]
-
-const EXPRESS_FEATURES = [
-  { type: 'check', label: 'Defence Brief' },
-  { type: 'check', label: 'Project Reviewer (PDF upload)' },
-  { type: 'check', label: 'Defence Simulator + voice' },
-  { type: 'check', label: 'Defence certificate (score 7+)' },
 ]
 
 
@@ -518,34 +503,6 @@ function PricingCards() {
             </div>
           </Reveal>
 
-          {/* ── Express Defence ── */}
-          <Reveal delay={0.12}>
-            <motion.div
-              className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-5 sm:p-8"
-              whileHover={{ y: -4, borderColor: 'rgba(37,99,235,0.4)', transition: { duration: 0.2 } }}
-            >
-              <div className="font-mono text-sm font-semibold uppercase tracking-wider text-blue-brand">
-                Express Defence
-              </div>
-              <div className="font-serif text-4xl sm:text-5xl mt-2" style={{ color: 'var(--pub-text, var(--text-primary))' }}>₦2,000</div>
-              <div className="text-slate-500 text-sm mt-1">already done? skip straight to defence</div>
-              <div className="border-t border-[var(--border-color)] my-6" />
-              <ul className="flex flex-col gap-3">
-                {EXPRESS_FEATURES.map((f, i) => (
-                  <FeatureItem key={i} {...f} />
-                ))}
-              </ul>
-              <a
-                href="/express-onboarding"
-                className="mt-8 flex items-center justify-center text-center w-full py-3 rounded-xl font-sans font-semibold text-xs text-white no-underline transition-all duration-200 hover:-translate-y-0.5 bg-blue-600 hover:bg-blue-500 whitespace-nowrap"
-                onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 8px 20px rgba(37,99,235,0.4)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none' }}
-              >
-                Get Express Defence — ₦2,000
-              </a>
-            </motion.div>
-          </Reveal>
-
           {/* ── Defense Plan ── */}
           <Reveal delay={0.16}>
             <motion.div
@@ -609,14 +566,11 @@ function PricingCards() {
 // ─── COMPARISON TABLE ─────────────────────────────────────────────────────────
 
 const TABLE_ROWS = [
-  { feature: 'Topic Validator',     free: true,    student: true,     express: false,   defense: true },
-  { feature: 'Chapter Architect',   free: true,    student: true,     express: false,   defense: true },
-  { feature: 'Methodology Advisor', free: true,    student: true,     express: false,   defense: true },
-  { feature: 'Writing Planner',     free: false,   student: true,     express: false,   defense: true },
-  { feature: 'Project Reviewer',    free: false,   student: true,     express: true,    defense: true },
-  { feature: 'Defence Brief',        free: false,   student: false,    express: true,    defense: false },
-  { feature: 'Defense Simulator',   free: false,   student: false,    express: true,    defense: true },
-  { feature: 'Project Reset',       free: false,   student: '₦1,500', express: false,   defense: 'Included' },
+  { feature: 'Topic Validator',     free: true,    student: true,     defense: true },
+  { feature: 'Chapter Architect',   free: true,    student: true,     defense: true },
+  { feature: 'Methodology Advisor', free: true,    student: true,     defense: true },
+  { feature: 'Project Reviewer',    free: false,   student: true,     defense: true },
+  { feature: 'Defense Simulator',   free: false,   student: false,    defense: true },
 ]
 
 function TableCell({ value, isEven }) {
@@ -672,9 +626,6 @@ function ComparisonTable() {
                   <th className="text-center py-4 px-6 text-blue-400 text-sm font-semibold font-sans border-b border-[var(--border-color)]">
                     Student
                   </th>
-                  <th className="text-center py-4 px-6 text-sm font-semibold font-sans border-b border-[var(--border-color)]" style={{ color: '#16A34A' }}>
-                    Express
-                  </th>
                   <th className="text-center py-4 px-6 text-slate-300 text-sm font-semibold font-sans border-b border-[var(--border-color)]">
                     Defense
                   </th>
@@ -693,7 +644,6 @@ function ComparisonTable() {
                       </td>
                       <TableCell value={row.free} isEven={isEven} />
                       <TableCell value={row.student} isEven={isEven} />
-                      <TableCell value={row.express} isEven={isEven} />
                       <TableCell value={row.defense} isEven={isEven} />
                     </tr>
                   )
@@ -712,11 +662,11 @@ function ComparisonTable() {
 const FAQ_ITEMS = [
   {
     q: 'What counts as one project?',
-    a: 'One project is one final year research topic from start to finish. If you start a new topic or reset your project, that counts as a new project.',
+    a: 'One project is one final year research topic from start to finish. You can start a new one at any time and your plan still applies.',
   },
   {
     q: 'Do I pay before or after using FYPro?',
-    a: "The first three steps — Topic Validator, Chapter Architect, and Methodology Advisor — are completely free. You only pay when you're ready to unlock the Writing Planner and beyond.",
+    a: "The first three steps — Topic Validator, Chapter Architect, and Methodology Advisor — are completely free. You only pay when you're ready to unlock the Project Reviewer and beyond.",
   },
   {
     q: 'What payment methods are accepted?',

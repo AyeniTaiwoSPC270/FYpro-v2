@@ -17,7 +17,7 @@ export function NewSessionModal({ onClose, onConfirm }) {
       >
         <h2 className="text-white font-semibold text-lg">Start a new project?</h2>
         <p className="text-slate-400 text-sm mt-2">
-          Starting a new session will require a project payment. Your current project progress will be saved.
+          Your current project will be archived and its progress saved. You can reopen it from My Projects.
         </p>
         <div className="flex gap-3 mt-6">
           <button
@@ -31,7 +31,7 @@ export function NewSessionModal({ onClose, onConfirm }) {
             onClick={handleConfirm}
             className="flex-1 bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-6 py-2 font-sans text-sm font-semibold transition-colors duration-150"
           >
-            Continue to Payment
+            Start new project
           </button>
         </div>
       </div>

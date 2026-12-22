@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { STEP_NAME_TO_NUM, DotsHorizontalIcon, LockIcon, PlusIcon, TrashIcon, ArrowRightIcon } from './_shared'
+import { STEP_NAME_TO_NUM, DotsHorizontalIcon, PlusIcon, TrashIcon, ArrowRightIcon } from './_shared'
 
 function ProjectCard({ project, onContinue, onDelete, isLoading }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -81,7 +81,7 @@ function ProjectCard({ project, onContinue, onDelete, isLoading }) {
           {lastActive}
         </span>
         <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.61rem', fontWeight: 600, color: '#3B82F6', background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.22)', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
-          Step {stepNum} of 6
+          Step {stepNum} of 5
         </span>
       </div>
 
@@ -110,23 +110,15 @@ function ProjectCard({ project, onContinue, onDelete, isLoading }) {
   )
 }
 
-function NewProjectCard({ features, featuresLoading, projects, onStartNew, onPay, isStarting }) {
-  const hasProjectReset = !featuresLoading && Array.isArray(features) && features.includes('project_reset')
-  const isDefense = Array.isArray(features) && features.includes('defense_pack')
-  const hasDefenseFreeSlot = !featuresLoading && isDefense && Array.isArray(projects) && projects.length === 0
-  const canStartNew = hasProjectReset || hasDefenseFreeSlot
-
+function NewProjectCard({ onStartNew, isStarting }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
-      onClick={canStartNew ? undefined : onPay}
       style={{
-        background: canStartNew
-          ? 'linear-gradient(145deg, rgba(22,163,74,0.06) 0%, rgba(22,163,74,0.02) 100%)'
-          : 'linear-gradient(145deg, var(--bg-card) 0%, var(--bg-input) 100%)',
-        border: canStartNew ? '1.5px dashed rgba(22,163,74,0.4)' : '1.5px dashed var(--border-color)',
+        background: 'linear-gradient(145deg, rgba(22,163,74,0.06) 0%, rgba(22,163,74,0.02) 100%)',
+        border: '1.5px dashed rgba(22,163,74,0.4)',
         borderRadius: 16,
         padding: '28px 28px 24px',
         display: 'flex',
@@ -135,13 +127,10 @@ function NewProjectCard({ features, featuresLoading, projects, onStartNew, onPay
         justifyContent: 'center',
         gap: 12,
         minHeight: 160,
-        cursor: canStartNew ? 'default' : 'pointer',
+        cursor: 'default',
         transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
       }}
-      whileHover={!canStartNew ? { boxShadow: '0 4px 20px rgba(0,0,0,0.1)' } : {}}
     >
-      {canStartNew ? (
-        <>
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(22,163,74,0.12)', border: '1px solid rgba(22,163,74,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <PlusIcon />
           </div>
@@ -166,59 +155,11 @@ function NewProjectCard({ features, featuresLoading, projects, onStartNew, onPay
               'Start New Project'
             )}
           </motion.button>
-        </>
-      ) : (
-        <>
-          <LockIcon size={20} />
-          <p className="font-sans" style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-            New Project
-          </p>
-          <p className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0 }}>
-            ₦1,500 to unlock
-          </p>
-        </>
-      )}
     </motion.div>
   )
 }
 
-function ExpressCard({ onOpen }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
-      onClick={onOpen}
-      style={{
-        background: 'linear-gradient(145deg, rgba(0,102,255,0.08) 0%, rgba(0,102,255,0.02) 100%)',
-        border: '1.5px solid rgba(0,102,255,0.35)',
-        borderRadius: 16,
-        padding: '24px 24px 20px',
-        display: 'flex', flexDirection: 'column', gap: 12,
-        cursor: 'pointer', position: 'relative',
-        boxShadow: '0 4px 24px rgba(0,0,0,0.08)',
-      }}
-      whileHover={{ boxShadow: '0 8px 32px rgba(0,102,255,0.18)' }}
-    >
-      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', color: '#0066FF' }}>
-        ⚡ Express Defence
-      </span>
-      <h3 className="font-serif" style={{ fontSize: '1rem', color: 'var(--text-primary)', lineHeight: 1.35, margin: 0 }}>
-        Your fast-track defence app
-      </h3>
-      <p className="font-sans" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
-        Separate from your project — its own dashboard and data.
-      </p>
-      <button
-        style={{ width: '100%', background: '#0066FF', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', marginTop: 4 }}
-      >
-        Open Express →
-      </button>
-    </motion.div>
-  )
-}
-
-export default function ProjectsGrid({ projects, features, featuresLoading, onContinue, onStartNew, onPay, onDelete, isStartingProject, continuingProjectId, hasExpress, onOpenExpress }) {
+export default function ProjectsGrid({ projects, onContinue, onStartNew, onDelete, isStartingProject, continuingProjectId }) {
   return (
     <div style={{ maxWidth: 860, margin: '0 auto' }}>
       <div style={{ marginBottom: 28 }}>
@@ -233,8 +174,7 @@ export default function ProjectsGrid({ projects, features, featuresLoading, onCo
         {projects.map(p => (
           <ProjectCard key={p.id} project={p} onContinue={onContinue} onDelete={onDelete} isLoading={continuingProjectId === p.id} />
         ))}
-        {hasExpress && <ExpressCard onOpen={onOpenExpress} />}
-        <NewProjectCard features={features} featuresLoading={featuresLoading} projects={projects} onStartNew={onStartNew} onPay={onPay} isStarting={isStartingProject} />
+        <NewProjectCard onStartNew={onStartNew} isStarting={isStartingProject} />
       </div>
     </div>
   )

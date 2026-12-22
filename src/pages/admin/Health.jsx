@@ -5,7 +5,6 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
-import RatingsWidget from './widgets/RatingsWidget'
 import { supabase } from '../../lib/supabase'
 
 // ── Design tokens (dark admin theme) ────────────────────────────────
@@ -636,12 +635,6 @@ function AdminHealth() {
   const [maintenanceToast,     setMaintenanceToast]     = useState(null)
   const maintenanceToastTimer                           = useRef(null)
 
-  const [expressBeta,          setExpressBeta]          = useState(false)
-  const [expressBetaLoading,   setExpressBetaLoading]   = useState(true)
-  const [expressBetaBusy,      setExpressBetaBusy]      = useState(false)
-  const [expressBetaUpdatedAt, setExpressBetaUpdatedAt] = useState(null)
-  const [expressBetaToast,     setExpressBetaToast]     = useState(null)
-  const expressBetaToastTimer                           = useRef(null)
 
   const [confirmModal, setConfirmModal] = useState(null) // { title, body, onConfirm, danger }
 
@@ -653,13 +646,7 @@ function AdminHealth() {
   const [reportFilter, setReportFilter]     = useState('open')
   const [expandedReport, setExpandedReport] = useState(null)
 
-  const [ratingsData, setRatingsData]       = useState(null)
-  const [ratingsLoading, setRatingsLoading] = useState(false)
-  const [ratingsError, setRatingsError]     = useState(null)
 
-  const [ratingForce, setRatingForce]               = useState(null)
-  const [ratingForceBusy, setRatingForceBusy]       = useState(false)
-  const [ratingForceUpdatedAt, setRatingForceUpdatedAt] = useState(null)
 
   const [dataTabData,    setDataTabData]    = useState(null)
   const [dataTabLoading, setDataTabLoading] = useState(false)
@@ -813,39 +800,6 @@ function AdminHealth() {
     }
   }, [session?.access_token])
 
-  const loadRatings = useCallback(async () => {
-    if (!session?.access_token) return
-    setRatingsLoading(true)
-    setRatingsError(null)
-    try {
-      const res = await fetch('/api/admin?action=get-ratings', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      setRatingsData(data)
-    } catch (err) {
-      console.error('[Health/loadRatings]', err)
-      setRatingsError(err.message || 'Failed to load')
-    } finally {
-      setRatingsLoading(false)
-    }
-  }, [session?.access_token])
-
-  const loadRatingForce = useCallback(async () => {
-    if (!session?.access_token) return
-    try {
-      const res = await fetch('/api/admin?action=get-rating-force', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      })
-      const d = await res.json()
-      setRatingForce(d.enabled ?? false)
-      setRatingForceUpdatedAt(d.updated_at || null)
-    } catch {
-      // ignore — force stays null (loading state)
-    }
-  }, [session?.access_token])
-
   const loadDataTab = useCallback(() => {
     if (!session?.access_token) return
     setDataTabLoading(true)
@@ -887,45 +841,6 @@ function AdminHealth() {
       })
       .catch(e => setBrowserError(e.message || 'Failed to load'))
       .finally(() => setBrowserLoading(false))
-  }, [session?.access_token])
-
-  async function toggleRatingForce() {
-    if (ratingForceBusy || ratingForce === null || !session?.access_token) return
-    setRatingForceBusy(true)
-    try {
-      const res = await fetch('/api/admin?action=set-rating-force', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ enabled: !ratingForce }),
-      })
-      const d = await res.json()
-      if (d.ok) {
-        setRatingForce(!ratingForce)
-        setRatingForceUpdatedAt(new Date().toISOString())
-      }
-    } catch {
-      // ignore
-    } finally {
-      setRatingForceBusy(false)
-    }
-  }
-
-  const loadExpressBeta = useCallback(() => {
-    if (!session?.access_token) return Promise.resolve()
-    return fetch('/api/admin?action=get-express-beta', {
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    })
-      .then(r => r.json())
-      .then(d => {
-        if (d.error) throw new Error(d.error)
-        setExpressBeta(d.express_beta_free)
-        setExpressBetaUpdatedAt(d.updated_at)
-        setExpressBetaLoading(false)
-      })
-      .catch(() => { setExpressBetaLoading(false) })
   }, [session?.access_token])
 
   const loadMaintenanceMode = useCallback(() => {
@@ -1081,13 +996,12 @@ function AdminHealth() {
       loadSystemLogs(),
       loadFeedbackSummary(),
       loadMaintenanceMode(),
-      loadExpressBeta(),
       fetchRtMetrics(),
       loadDataTab(),
     ])
     setLastUpdated(new Date())
     setRefreshing(false)
-  }, [loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, loadExpressBeta, fetchRtMetrics, loadDataTab])
+  }, [loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, fetchRtMetrics, loadDataTab])
 
   // Initial parallel fetch — all 9 widgets at once; one failure never blocks the rest
   // Guard uses === false (not !isAdmin) so the null loading state still triggers the fetch
@@ -1104,11 +1018,10 @@ function AdminHealth() {
       loadSystemLogs(),
       loadFeedbackSummary(),
       loadMaintenanceMode(),
-      loadExpressBeta(),
       fetchRtMetrics(),
       loadDataTab(),
     ]).finally(() => setInitialLoading(false))
-  }, [isAdmin, session, loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, loadExpressBeta, fetchRtMetrics, loadDataTab])
+  }, [isAdmin, session, loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, fetchRtMetrics, loadDataTab])
 
   // Polling — each loader uses a tab-specific rate.
   // Callbacks are no-ops when document is hidden; the visibilitychange handler
@@ -1193,12 +1106,6 @@ function AdminHealth() {
     }, 30_000)
     return () => clearInterval(id)
   }, [isAdmin, session, loadReports, activeTab])
-
-  useEffect(() => {
-    if (!isAdmin || !session) return
-    loadRatings()
-    loadRatingForce()
-  }, [isAdmin, session, loadRatings, loadRatingForce])
 
   useEffect(() => {
     if (!isAdmin || !session) return
@@ -1701,30 +1608,6 @@ function AdminHealth() {
     }
   }
 
-  // ── Express Beta handlers ───────────────────────────────────────
-  async function handleToggleExpressBeta() {
-    if (expressBetaBusy) return
-    const next = !expressBeta
-    setExpressBetaBusy(true)
-    clearTimeout(expressBetaToastTimer.current)
-    try {
-      const res  = await fetch('/api/admin?action=set-express-beta', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body:    JSON.stringify({ enabled: next }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
-      setExpressBeta(next)
-      setExpressBetaToast({ type: 'success', message: next ? 'Express beta ON — Express Defence is now free' : 'Express beta OFF — paywall restored' })
-    } catch (err) {
-      setExpressBetaToast({ type: 'error', message: err.message })
-    } finally {
-      setExpressBetaBusy(false)
-      expressBetaToastTimer.current = setTimeout(() => setExpressBetaToast(null), 4000)
-    }
-  }
-
   // ── Maintenance mode handlers ───────────────────────────────────
   async function handleToggleMaintenance() {
     const next = !maintenanceMode
@@ -1866,7 +1749,6 @@ function AdminHealth() {
     { id: 'vitals',    label: 'Vitals' },
     { id: 'logs',      label: 'Logs' },
     { id: 'reports',   label: openReportCount > 0 ? `Reports (${openReportCount})` : 'Reports' },
-    { id: 'ratings',   label: '⭐ Ratings' },
     { id: 'data',      label: '📊 Data' },
   ]
 
@@ -1917,7 +1799,6 @@ function AdminHealth() {
     else if (id === 'payments') { loadPaymentIssues(); loadFeedbackSummary() }
     else if (id === 'logs') { loadSystemLogs(); loadFailures() }
     else if (id === 'reports') loadReports()
-    else if (id === 'ratings') { loadRatings(); loadRatingForce() }
     else if (id === 'data') loadDataTab()
   }
 
@@ -2263,38 +2144,6 @@ function AdminHealth() {
               )}
             </div>
 
-            {/* Express Beta toggle */}
-            <div className="mc-card mc-card-enter" style={{ padding:'20px 24px', animationDelay:'0.5s', marginBottom:16 }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12, marginBottom:8 }}>
-                <div>
-                  <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Express Beta Mode</div>
-                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                    <div style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background:expressBetaLoading?MUTED:expressBeta?GREEN:'rgba(255,255,255,0.12)', animation:!expressBetaLoading&&expressBeta?'vitalPulse 1.5s ease-in-out infinite':'none' }} />
-                    <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:14, fontWeight:700, color:expressBetaLoading?MUTED:expressBeta?GREEN:DIM }}>
-                      {expressBetaLoading?'…':expressBeta?'BETA — FREE':'PAID'}
-                    </span>
-                    {expressBetaUpdatedAt && <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED }}>· Updated {timeAgo(expressBetaUpdatedAt)}</span>}
-                  </div>
-                  <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, marginTop:4 }}>
-                    {expressBeta ? 'Express Defence is free for all users — no payment required.' : 'Normal ₦2,000 paid flow active.'}
-                  </div>
-                </div>
-                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:DIM }}>Toggle</span>
-                  <button
-                    onClick={handleToggleExpressBeta}
-                    disabled={expressBetaBusy||expressBetaLoading}
-                    aria-label={expressBeta?'Disable express beta mode':'Enable express beta mode'}
-                    style={{ width:48, height:26, borderRadius:13, border:'none', background:expressBeta?GREEN:'rgba(255,255,255,0.12)', cursor:expressBetaBusy||expressBetaLoading?'not-allowed':'pointer', position:'relative', transition:'background 0.2s ease', opacity:expressBetaBusy?0.6:1, flexShrink:0 }}
-                  >
-                    <div style={{ width:20, height:20, borderRadius:'50%', background:WHITE, position:'absolute', top:3, left:expressBeta?25:3, transition:'left 0.2s ease', boxShadow:'0 1px 4px rgba(0,0,0,0.3)' }} />
-                  </button>
-                </div>
-              </div>
-              {expressBetaToast && (
-                <div style={{ marginTop:10, fontFamily:"'Poppins',sans-serif", fontSize:12, color:expressBetaToast.type==='success'?'#4ade80':RED }}>{expressBetaToast.message}</div>
-              )}
-            </div>
           </>
         )}
 
@@ -2350,7 +2199,6 @@ function AdminHealth() {
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleDeleteUser(u.id, u.email)} style={{ color:'rgba(248,113,113,0.7)', borderColor:'rgba(220,38,38,0.2)' }}>{busy?'…':'Del'}</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'student')}>+Stu</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'defense')}>+Def</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'express')}>+Exp</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleResetUsage(u.id, u.email)}>Reset</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleResetRunCounts(u.id, u.email)}>Runs</button>
                                 <button className="mc-action-btn" disabled={diagnoseBusy[u.id]} onClick={() => handleDiagnose(u.id, u.email)}>{diagnoseBusy[u.id]?'…':'Diag'}</button>
@@ -2856,64 +2704,6 @@ function AdminHealth() {
                 })}
             </div>
           </div>
-        )}
-
-        {activeTab === 'ratings' && (
-          <>
-            {/* Force Rating Modal toggle */}
-            <div style={{
-              background: CARD,
-              border: `1px solid ${ratingForce ? 'rgba(245,158,11,0.35)' : BORDER}`,
-              borderRadius: 12, padding: '16px 20px', marginBottom: 20,
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
-            }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: WHITE, marginBottom: 4 }}>
-                  Force Rating Modal
-                </div>
-                <div style={{ fontSize: 11, color: MUTED, lineHeight: 1.5 }}>
-                  When ON, every user sees the rating modal on their next AppShell load — regardless of step or prior dismissal. Turn OFF when done testing.
-                </div>
-                {ratingForceUpdatedAt && (
-                  <div style={{
-                    fontSize: 10, color: MUTED, marginTop: 5,
-                    fontFamily: "'JetBrains Mono', monospace",
-                  }}>
-                    Last toggled: {timeAgo(ratingForceUpdatedAt)}
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={toggleRatingForce}
-                disabled={ratingForceBusy || ratingForce === null}
-                style={{
-                  background:   ratingForce ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.07)',
-                  border:       `1.5px solid ${ratingForce ? 'rgba(245,158,11,0.5)' : BORDER}`,
-                  borderRadius: 8,
-                  padding:      '9px 18px',
-                  color:        ratingForceBusy || ratingForce === null ? MUTED
-                                : ratingForce ? AMBER : DIM,
-                  fontFamily:   "'JetBrains Mono', monospace",
-                  fontSize:     11, fontWeight: 600,
-                  cursor:       ratingForceBusy || ratingForce === null ? 'not-allowed' : 'pointer',
-                  whiteSpace:   'nowrap', flexShrink: 0,
-                  transition:   'all 0.2s ease',
-                }}
-              >
-                {ratingForceBusy    ? 'Saving…'
-                  : ratingForce === null ? 'Loading…'
-                  : ratingForce          ? '● ON — Click to Disable'
-                  :                        '○ OFF — Click to Enable'}
-              </button>
-            </div>
-
-            <RatingsWidget
-              stats={ratingsData?.stats}
-              recent={ratingsData?.recent}
-              loading={ratingsLoading}
-              error={ratingsError}
-            />
-          </>
         )}
 
         {/* ═══════════ DATA TAB ═══════════ */}

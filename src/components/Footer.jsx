@@ -13,13 +13,6 @@ export default function Footer() {
 
         <nav className="flex flex-wrap items-center justify-center gap-3">
           <Link
-            to="/roadmap"
-            className="font-sans text-xs no-underline hover:opacity-80 transition-opacity"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Public roadmap
-          </Link>
-          <Link
             to="/privacy"
             className="font-sans text-xs no-underline hover:opacity-80 transition-opacity"
             style={{ color: 'var(--text-muted)' }}

@@ -76,11 +76,11 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
     const hasDefense = currentFeatures.includes('defense_pack')
     const hasStudent = currentFeatures.includes('student_pack')
 
-    if (hasDefense && tier !== 'project_reset') {
+    if (hasDefense) {
       isInitiatingRef.current = false
       setBlockInfo({
         tier,
-        message: "You're already on the Defense Plan for this project. Start a new project to continue your research journey.",
+        message: "You're already on the Defense Plan. Everything is unlocked.",
       })
       return
     }

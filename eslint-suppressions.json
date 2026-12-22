@@ -14,11 +14,6 @@
       "count": 2
     }
   },
-  "api/admin.js": {
-    "no-empty": {
-      "count": 1
-    }
-  },
   "api/certificate.js": {
     "no-unused-vars": {
       "count": 3
@@ -26,15 +21,10 @@
   },
   "api/notify.js": {
     "no-empty": {
-      "count": 7
+      "count": 6
     },
     "no-unused-vars": {
       "count": 2
-    }
-  },
-  "api/share-card.js": {
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "public/brain.js": {
@@ -80,52 +70,6 @@
       "count": 1
     }
   },
-  "src/components/badges/AchievementsRow.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/badges/BadgeRow.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/badges/DefenseReadyBadge.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/badges/StepBadge.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/components/celebration/CelebrationModal.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/celebration/DefenseCelebration.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/changelog/AnnouncementBanner.jsx": {
-    "no-empty": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/defense/CertificateDownloadModal.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/components/defense/CertificateUnlock.jsx": {
     "no-unused-vars": {
       "count": 1
@@ -136,17 +80,7 @@
       "count": 1
     }
   },
-  "src/components/onboarding/ReferralCapture.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/components/profile/AvatarEditor.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/components/share/ShareCardStyleModal.jsx": {
     "no-unused-vars": {
       "count": 1
     }
@@ -171,11 +105,8 @@
     "no-empty": {
       "count": 1
     },
-    "react-hooks/immutability": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/dashboard/DashProgressJourney.jsx": {
@@ -218,7 +149,7 @@
       "count": 1
     },
     "react-refresh/only-export-components": {
-      "count": 8
+      "count": 6
     }
   },
   "src/features/defensePrep/DefensePrep.jsx": {
@@ -232,11 +163,6 @@
       "count": 2
     },
     "react-hooks/set-state-in-effect": {
-      "count": 3
-    }
-  },
-  "src/features/expressDefense/DefenceBrief.jsx": {
-    "react-hooks/set-state-in-effect": {
       "count": 2
     }
   },
@@ -245,21 +171,7 @@
       "count": 1
     }
   },
-  "src/features/methodology/MethodologyAdvisor.jsx": {
-    "no-empty": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/features/projectReviewer/ProjectReviewer.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 3
     }
@@ -272,39 +184,10 @@
       "count": 6
     }
   },
-  "src/features/supervisorEmail/SupervisorEmail.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/supervisorPrep/SupervisorPrep.jsx": {
-    "no-empty": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/features/topicValidator/TopicValidator.jsx": {
     "no-empty": {
       "count": 1
     },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/writingPlanner/WritingPlanner.jsx": {
-    "no-empty": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/hooks/useExpressBeta.js": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -316,11 +199,6 @@
   },
   "src/hooks/usePaidFeatures.js": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/lib/generateDefenceBrief.js": {
-    "no-irregular-whitespace": {
       "count": 1
     }
   },
@@ -354,17 +232,7 @@
       "count": 2
     },
     "react-hooks/set-state-in-effect": {
-      "count": 4
-    }
-  },
-  "src/pages/ExpressDashboard.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/ExpressOnboarding.jsx": {
-    "no-unused-vars": {
-      "count": 1
+      "count": 3
     }
   },
   "src/pages/ForgotPassword.jsx": {
@@ -463,11 +331,6 @@
       "count": 1
     }
   },
-  "src/pages/account/MyReferrals.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/pages/admin/Health.jsx": {
     "no-empty": {
       "count": 1
@@ -479,7 +342,7 @@
       "count": 1
     },
     "react-hooks/preserve-manual-memoization": {
-      "count": 14
+      "count": 11
     },
     "react-hooks/purity": {
       "count": 4
@@ -488,7 +351,7 @@
       "count": 4
     },
     "react-hooks/set-state-in-effect": {
-      "count": 4
+      "count": 3
     }
   },
   "src/pages/auth/AuthConfirm.jsx": {
@@ -496,24 +359,9 @@
       "count": 1
     }
   },
-  "src/pages/changelog/ChangelogPage.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/pages/roadmap/RoadmapCard.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/pages/roadmap/RoadmapPage.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/services/api.js": {
     "no-unused-vars": {
-      "count": 4
+      "count": 2
     }
   }
 }

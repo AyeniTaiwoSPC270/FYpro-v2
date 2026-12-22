@@ -18,7 +18,7 @@ export const AuthForgotSchema = z.object({
 });
 
 export const PaymentInitiateSchema = z.object({
-  tier: z.enum(['student_pack', 'defense_pack', 'defense_pack_upgrade', 'express_defense', 'project_reset']),
+  tier: z.enum(['student_pack', 'defense_pack', 'defense_pack_upgrade']),
 });
 
 // Bounds are defence-in-depth against token/cost abuse. They are generous enough
@@ -35,14 +35,6 @@ export const AiMessagesSchema = z.object({
     )
     .min(1, 'At least one message is required.')
     .max(100, 'Too many messages in one request.'),
-});
-
-export const SubmitRatingSchema = z.object({
-  stars:              z.number().int().min(1).max(5),
-  trigger_type:       z.enum(['defense_simulator', 'steps_milestone']),
-  feature:            z.string().min(1).max(100),
-  suggestion_feature: z.string().max(500).nullable().optional(),
-  suggestion_ui:      z.string().max(500).nullable().optional(),
 });
 
 /**
