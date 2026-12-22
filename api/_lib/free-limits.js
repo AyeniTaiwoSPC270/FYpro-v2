@@ -15,3 +15,11 @@ export const FREE_STEP_LIMITS = {
   chapter_architect:   3,
   methodology_advisor: 3,
 };
+
+// The editor's two AI tools, per plan. The server enforces these in
+// api/_lib/workspace-ai.js. A plan that is missing here has no lifetime limit,
+// only the daily one.
+export const WORKSPACE_LIMITS = {
+  chapter_check: { free: 3, student_pack: 40 },
+  chapter_draft: { free: 3, student_pack: 40 },
+};

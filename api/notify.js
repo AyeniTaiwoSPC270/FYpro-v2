@@ -655,7 +655,7 @@ async function cmdReports() {
   return `📋 <b>Open Reports (${rows.length})</b>\n\n${lines}`
 }
 
-// ─── /data command — query any of the 29 allowed tables ─────────────────────
+// ─── /data command — query any of the 31 allowed tables ─────────────────────
 
 const DATA_KEY_COLS = {
   users:                ['id','email','full_name','university','created_at'],
@@ -688,6 +688,7 @@ const DATA_KEY_COLS = {
   user_reports:         ['id','user_id','reason','created_at'],
   user_ratings:         ['id','user_id','rating','feedback','created_at'],
   ai_call_log:          ['id','user_id','feature','model','cost_usd','cache_hit','created_at'],
+  workspace_documents:  ['id','user_id','section_key','words','version','updated_at'],
 }
 
 // Precomputed set of allowed table names — avoids rebuilding on every /data call
@@ -892,7 +893,7 @@ function cmdHelp() {
 /resolve-report &lt;id&gt; — mark report resolved
 
 <b>🗄️ Database</b>
-/data &lt;table&gt; — browse last 5 rows of any of the 29 tables
+/data &lt;table&gt; — browse last 5 rows of any of the 31 tables
 
 Use the buttons below for quick access:`
 }

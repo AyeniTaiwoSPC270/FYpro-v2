@@ -1,5 +1,6 @@
 // FYPro — AI proxy
 // ?action=defense → Defense Simulator (JWT + defense_pack required, no cache)
+// ?action=workspace → the editor's AI Supervisor and section drafts (see _lib/workspace-ai.js)
 // default         → General Claude proxy (cached, no auth required)
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, isRefusal } from './_lib/claude-model.js';
@@ -19,6 +20,7 @@ import { validate, AiMessagesSchema } from './_lib/validate.js';
 import { FREE_STEP_LIMITS as SERVER_FREE_LIMITS } from './_lib/free-limits.js';
 import { extractModelJson } from './_lib/parse-model-json.js';
 import { logServerGenerationFailure } from './_lib/generation-failure.js';
+import { handleWorkspace } from './_lib/workspace-ai.js';
 
 export const config = { maxDuration: 60 };
 
@@ -626,15 +628,6 @@ async function handleDefense(req, res) {
   }
 }
 
-const SUPERVISOR_PREP_SYSTEM = `You are a final year project advisor at a Nigerian university.
-A student is preparing for a supervisor meeting.
-Based on their project stage, last supervisor feedback, and current blockers,
-generate 8 specific questions they should ask their supervisor in their next meeting.
-Questions must be concrete and actionable — not generic.
-Format: return ONLY a JSON array of 8 strings. No preamble. No markdown.`;
-
-const SUPERVISOR_PREP_TTL = 21600; // 6 hours
-
 export default async function handler(req, res) {
   try {
     setCorsHeaders(req, res);
@@ -644,6 +637,7 @@ export default async function handler(req, res) {
 
     if (req.query.action === 'defense')             return handleDefense(req, res);
     if (req.query.action === 'finalize-defense')    return handleFinalizeDefense(req, res);
+    if (req.query.action === 'workspace')           return handleWorkspace(req, res);
     return handleGeneral(req, res);
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });

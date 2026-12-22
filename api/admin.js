@@ -21,6 +21,7 @@ const ALLOWED_TABLES = new Set([
   'project_steps','projects','push_subscriptions','referrals',
   'response_times','system_logs','user_achievements','user_entitlements',
   'user_onboarding','user_progress','user_ratings','user_reports','users',
+  'workspace_documents',
 ])
 
 // Redis client used exclusively by admin actions (key inspection, reset)
@@ -646,6 +647,8 @@ async function handleResetRunCounts(req, res) {
       freeRunKey('topic_validator', userId),
       freeRunKey('chapter_architect', userId),
       freeRunKey('methodology_advisor', userId),
+      freeRunKey('chapter_check', userId),
+      freeRunKey('chapter_draft', userId),
     ).catch(err => console.error('[admin/reset-run-counts] redis del failed:', err?.message));
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -2055,7 +2058,7 @@ async function handleDataTab(req, res) {
       .sort((a, b) => b[1] - a[1])
       .map(([name, kobo]) => ({ name, value: Math.round(kobo / 100) }))
 
-    // ── Table row counts (all 30 tables in parallel) ─────────────────────────
+    // ── Table row counts (all 31 tables in parallel) ─────────────────────────
     const ALL_TABLES = [
       'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
       'defense_certificates','defense_credits','defense_sessions','defense_turns',
@@ -2064,6 +2067,7 @@ async function handleDataTab(req, res) {
       'project_steps','projects','push_subscriptions','referrals',
       'response_times','system_logs','user_achievements','user_entitlements',
       'user_onboarding','user_progress','user_ratings','user_reports','users',
+      'workspace_documents',
     ]
     const countResults = await Promise.all(
       ALL_TABLES.map(t =>

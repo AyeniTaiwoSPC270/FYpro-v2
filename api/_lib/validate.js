@@ -37,6 +37,28 @@ export const AiMessagesSchema = z.object({
     .max(100, 'Too many messages in one request.'),
 });
 
+// The editor's AI tools. Text limits cover a long chapter (about 15,000 words).
+const shortText = max => z.string().max(max).nullish();
+export const WorkspaceSchema = z.object({
+  mode:    z.enum(['review', 'draft']),
+  section: z.string().regex(/^(abstract|chapter-\d{1,2})$/, 'Unknown section.'),
+  title:   z.string().max(300),
+  text:    z.string().max(100000, 'This chapter is too long to check in one go. Split it into two chapters or trim it first.'),
+  others:  z.array(z.object({ title: z.string().max(300), text: z.string().max(100000) })).max(14).optional(),
+  student: z.object({ topic: shortText(1000), department: shortText(200), faculty: shortText(200), level: shortText(20) }).optional(),
+  plan:    z.object({ method: shortText(500), question: shortText(1000), points: z.array(z.string().max(1000)).max(30).optional() }).optional(),
+  heading: z.string().max(300).optional(),
+  notes:   z.string().max(4000, 'Your notes are too long. Keep them under 4,000 characters.').optional(),
+  length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
+}).superRefine((body, ctx) => {
+  if (body.mode === 'review' && body.text.trim().split(/\s+/).length < 50) {
+    ctx.addIssue({ code: 'custom', message: 'Write at least 50 words before asking for a check.' });
+  }
+  if (body.mode === 'draft' && (!body.heading?.trim() || !body.length)) {
+    ctx.addIssue({ code: 'custom', message: 'Say which section you want drafted.' });
+  }
+});
+
 /**
  * Returns { ok: true } or { ok: false, error: '<first Zod issue message>' }.
  * @param {import('zod').ZodTypeAny} schema

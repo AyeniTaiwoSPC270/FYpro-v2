@@ -30,6 +30,7 @@ const BROWSER_TABLES = [
   'project_steps', 'projects', 'push_subscriptions', 'referrals',
   'response_times', 'system_logs', 'user_achievements', 'user_entitlements',
   'user_onboarding', 'user_progress', 'user_ratings', 'user_reports', 'users',
+  'workspace_documents',
 ]
 
 const FEATURE_LABELS = {
