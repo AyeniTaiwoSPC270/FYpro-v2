@@ -784,10 +784,8 @@ v3 target:        December 2026
 
 `eslint-suppressions.json` freezes **95 pre-existing lint errors across 28 files** (December 2026) as a
 baseline via ESLint 9's bulk-suppressions feature, so `npm run lint` is a real CI/deploy
-gate against *new* violations without blocking on an unbounded cleanup. Top categories:
-`no-unused-vars` (96), `react-hooks/set-state-in-effect` (44, concentrated in
-`src/pages/admin/Health.jsx`), `no-empty` (20), `react-hooks/preserve-manual-memoization`
-(14), `react-refresh/only-export-components` (13), `react-hooks/refs` (12).
+gate against *new* violations without blocking on an unbounded cleanup. Most of what is left
+is in `src/pages/admin/Health.jsx`.
 
 Fixing one: run `npm run lint:prune` after the fix and commit the updated
 `eslint-suppressions.json` (see §17). The baseline can only shrink — a file with fewer
