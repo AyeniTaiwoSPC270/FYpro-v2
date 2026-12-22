@@ -8,7 +8,7 @@ import { useRunLimit } from '../hooks/useRunLimit'
 import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
 import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { downloadProgressReport } from '../lib/generateReport'
-import { STEPS, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
+import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
 import { planName, planUsage } from '../data/planUsage'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
@@ -33,6 +33,14 @@ function Pen() {
   return (
     <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M10.5 2.5l3 3L5.5 13.5l-3.5.5.5-3.5z" />
+    </svg>
+  )
+}
+
+function Screen() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1.5 2.5h13v8h-13zM8 10.5v3M5 13.5h6" />
     </svg>
   )
 }
@@ -187,6 +195,15 @@ export default function Dashboard() {
                         <span className="hm-step__mark"><Pen /></span>
                         <span className="hm-step__text"><b>Write your chapters</b>Type or import from Word, with an AI Supervisor beside you</span>
                         <span className="hm-step__state">{words ? `${words.toLocaleString()} words` : 'Open'}</span>
+                      </Link>
+                    </li>
+                  )}
+                  {i === SLIDES_BEFORE_STEP && (
+                    <li>
+                      <Link to="/slides" className="hm-step hm-step--write">
+                        <span className="hm-step__mark"><Screen /></span>
+                        <span className="hm-step__text"><b>Defence slides</b>PowerPoint slides from your chapters, with notes on what to say</span>
+                        <span className="hm-step__state">Open</span>
                       </Link>
                     </li>
                   )}

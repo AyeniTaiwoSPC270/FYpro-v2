@@ -24,7 +24,7 @@ export function chartElement(figure, { font = 'inherit', width: room } = {}) {
   return svg
 }
 
-function tableElement(figure) {
+export function tableElement(figure) {
   const table = el('table')
   figureTable(figure).forEach((cells, r) => {
     const row = el('tr')
@@ -49,8 +49,8 @@ export function figureElement(figure, { table, chart, width } = {}) {
 const SHARP = 3
 
 /** @returns {Promise<{ data: Uint8Array, width: number, height: number }>} a PNG and the size to show it at */
-export async function drawPicture(figure, font = 'Times New Roman') {
-  const svg = chartElement(figure, { font: `'${font}', sans-serif` })
+export async function drawPicture(figure, font = 'Times New Roman', room = undefined) {
+  const svg = chartElement(figure, { font: `'${font}', sans-serif`, width: room })
   const [width, height] = [Number(svg.getAttribute('width')), Number(svg.getAttribute('height'))]
   svg.setAttribute('width', width * SHARP)
   svg.setAttribute('height', height * SHARP)

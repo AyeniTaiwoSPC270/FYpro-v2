@@ -1,0 +1,71 @@
+/* ============================================================
+   SLIDES — sl- prefix. The page at /slides: small slides on the
+   left, the one being edited in the middle, its words on the right.
+   ============================================================ */
+
+.sl { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); }
+.sl .wr-head { position: sticky; top: 0; z-index: 20; }
+.sl-main { flex: 1; width: 100%; }
+.sl-note { max-width: 720px; margin: 20px auto 0; }
+
+/* the page behind a set of slides being made */
+.sl-busy { max-width: 640px; margin: 0 auto; padding: 40px 16px; }
+.sl-begin { display: grid; gap: 24px; max-width: 640px; margin: 0 auto; padding: 72px 20px; }
+.sl-begin h1 { font-size: clamp(1.75rem, 4.5vw, 2.5rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+.sl-begin h1 + p { margin-top: -8px; font-size: 1.0625rem; line-height: 1.6; color: var(--ink-2); }
+.sl-begin .fy-choices { margin-top: 10px; }
+.sl-begin__row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.sl-grid { display: grid; grid-template-columns: 188px minmax(0, 1fr) 360px; align-items: start; }
+.sl-list { position: sticky; top: 65px; max-height: calc(100vh - 65px); overflow-y: auto; padding: 20px 12px; border-right: 1px solid var(--rule); background: var(--surface); }
+.sl-list ol { display: grid; gap: 10px; }
+.sl-list button { width: 100%; display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 5px; border: 0; border-radius: 10px; background: none; font-size: 0.75rem; color: var(--ink-3); text-align: left; cursor: pointer; }
+.sl-list button:hover { background: var(--ground); }
+.sl-list [aria-current] { background: var(--blue-wash); color: var(--blue-dark); font-weight: 700; }
+.sl-list .sl-slide { box-shadow: 0 0 0 1px var(--rule); border-radius: 4px; }
+.sl-list [aria-current] .sl-slide { box-shadow: 0 0 0 2px var(--blue); }
+.sl-now { display: grid; gap: 16px; padding: 28px; position: sticky; top: 65px; }
+.sl-now > .sl-slide { border-radius: 8px; box-shadow: var(--card-shadow); }
+.sl-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sl-form { display: grid; gap: 18px; padding: 28px 24px 60px; border-left: 1px solid var(--rule); min-height: calc(100vh - 65px); align-content: start; }
+.sl-form textarea.sl-title { min-height: 0; }
+.sl-form textarea.sl-notes { min-height: 190px; }
+.sl-again { justify-self: start; min-height: 44px; }
+
+/* One slide. --pt is one point of a 960-point slide, whatever size it is shown at. */
+.sl-slide { container-type: inline-size; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface); color: var(--ink); font-family: Arial, sans-serif; }
+.sl-slide > div { --pt: calc(100cqw / 960); position: relative; height: 100%; }
+.sl-slide > div > * { position: absolute; margin: 0; }
+.sl-slide__title { display: flex; align-items: center; font-weight: 700; line-height: 1.15; }
+.sl-slide ul { list-style: disc; padding-left: 1em; line-height: 1.25; }
+.sl-slide li + li { margin-top: 0.5em; }
+.sl-slide__number { right: calc(56 * var(--pt)); bottom: calc(20 * var(--pt)); color: var(--ink-3); }
+.sl-slide__place { display: grid; align-items: center; }
+.sl-slide__figure svg { width: 100%; height: auto; max-height: calc(340 * var(--pt)); }
+.sl-slide__figure table { width: 100%; border-collapse: collapse; border-block: 1px solid var(--ink); }
+.sl-slide__figure :is(td, th) { padding: 0.25em 0.5em; text-align: right; }
+.sl-slide__figure :is(td, th):first-child { text-align: left; }
+.sl-slide__figure th { border-bottom: 1px solid var(--ink); }
+.sl-slide--cover { background: var(--ink); color: #fff; }
+.sl-slide--cover > div { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 calc(100 * var(--pt)); }
+.sl-slide--cover > div > * { position: static; line-height: 1.5; }
+.sl-slide--cover .sl-slide__cover { margin-bottom: 0.5em; font-weight: 700; line-height: 1.15; }
+
+@media (max-width: 1099px) {
+  .sl-grid { grid-template-columns: minmax(0, 1fr); }
+  .sl-list { top: 65px; z-index: 10; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+  .sl-list ol { display: flex; }
+  .sl-list li { flex: 0 0 124px; }
+  .sl-list button { grid-template-columns: 1fr; }
+  .sl-list button > span:first-child { display: none; }
+  .sl-now { position: static; padding: 20px 16px 0; }
+  .sl-form { border-left: 0; padding: 20px 16px 60px; min-height: 0; }
+}
+@media (max-width: 859px) {
+  .sl .wr-head .fy-btn { min-height: 44px; }
+  .sl .wr-status { justify-content: flex-start; }
+  .sl-list { top: 58px; }
+  .sl-tools .fy-btn { min-height: 44px; flex: 1 1 40%; }
+  .sl-begin { padding-top: 40px; }
+  .sl-begin__row .fy-btn { flex: 1 1 100%; }
+}

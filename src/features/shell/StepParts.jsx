@@ -13,6 +13,7 @@ const RUN_NAMES = {
   defense_simulator:   'practice defences',
   chapter_check:       'chapter checks',
   chapter_draft:       'section drafts',
+  project_slides:      'sets of slides',
 }
 
 export function StepHead({ title, children }) {
@@ -34,15 +35,19 @@ export function Working({ messages, children }) {
   )
 }
 
+const ONE_RUN = { project_slides: 'set of slides' }
+
 // Shown in place of the main button when the plan's runs are used up.
 export function LimitNote({ stepKey, features }) {
-  const used = `You have used your ${resolveLimit(stepKey, features)}`
+  const limit = resolveLimit(stepKey, features)
+  const what = limit === 1 ? ONE_RUN[stepKey] ?? RUN_NAMES[stepKey] : RUN_NAMES[stepKey]
+  const used = `You have used your ${limit}`
   if (features.length > 0) {
-    return <p className="st-limit"><span><b>{used} {RUN_NAMES[stepKey]}.</b> What you already made stays here.</span></p>
+    return <p className="st-limit"><span><b>{used} {what}.</b> What you already made stays here.</span></p>
   }
   return (
     <div className="st-limit">
-      <p><b>{used} free {RUN_NAMES[stepKey]}.</b> The Student Plan gives you more. What you already made stays here.</p>
+      <p><b>{used} free {what}.</b> The Student Plan gives you more. What you already made stays here.</p>
       <Link to="/pricing" className="fy-btn fy-btn--blue fy-btn--small">Get the Student Plan, ₦2,000</Link>
     </div>
   )

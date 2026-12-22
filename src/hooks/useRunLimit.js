@@ -15,6 +15,7 @@ const FREE_LIMITS = {
   ...FREE_STEP_LIMITS,
   chapter_check:       WORKSPACE_LIMITS.chapter_check.free,
   chapter_draft:       WORKSPACE_LIMITS.chapter_draft.free,
+  project_slides:      WORKSPACE_LIMITS.project_slides.free,
   red_flag_detector:   3,
 }
 
@@ -26,6 +27,7 @@ const STUDENT_LIMITS = {
   project_reviewer:    10,
   chapter_check:       WORKSPACE_LIMITS.chapter_check.student_pack,
   chapter_draft:       WORKSPACE_LIMITS.chapter_draft.student_pack,
+  project_slides:      WORKSPACE_LIMITS.project_slides.student_pack,
 }
 
 const DEFENSE_LIMITS = {

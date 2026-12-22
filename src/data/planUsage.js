@@ -7,6 +7,7 @@ const ROWS = [
   ['literature_map',      'Literature Map'],
   ['chapter_check',       'Chapter checks'],
   ['chapter_draft',       'Section drafts'],
+  ['project_slides',      'Defence slides'],
   ['project_reviewer',    'Project Reviewer'],
 ]
 

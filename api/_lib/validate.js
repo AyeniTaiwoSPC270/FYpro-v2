@@ -40,8 +40,8 @@ export const AiMessagesSchema = z.object({
 // The editor's AI tools. Text limits cover a long chapter (about 15,000 words).
 const shortText = max => z.string().max(max).nullish();
 export const WorkspaceSchema = z.object({
-  mode:    z.enum(['review', 'draft']),
-  section: z.string().regex(/^(abstract|chapter-\d{1,2})$/, 'Unknown section.'),
+  mode:    z.enum(['review', 'draft', 'slides']),
+  section: z.string().regex(/^(abstract|chapter-\d{1,2}|slides)$/, 'Unknown section.'),
   title:   z.string().max(300),
   text:    z.string().max(100000, 'This chapter is too long to check in one go. Split it into two chapters or trim it first.'),
   others:  z.array(z.object({ title: z.string().max(300), text: z.string().max(100000) })).max(14).optional(),
@@ -50,12 +50,17 @@ export const WorkspaceSchema = z.object({
   heading: z.string().max(300).optional(),
   notes:   z.string().max(4000, 'Your notes are too long. Keep them under 4,000 characters.').optional(),
   length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
+  minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
+  figures: z.array(z.string().max(1500)).max(30).optional(),
 }).superRefine((body, ctx) => {
   if (body.mode === 'review' && body.text.trim().split(/\s+/).length < 50) {
     ctx.addIssue({ code: 'custom', message: 'Write at least 50 words before asking for a check.' });
   }
   if (body.mode === 'draft' && (!body.heading?.trim() || !body.length)) {
     ctx.addIssue({ code: 'custom', message: 'Say which section you want drafted.' });
+  }
+  if (body.mode === 'slides' && (!body.minutes || (body.others ?? []).map(o => o.text).join(' ').trim().split(/\s+/).length < 200)) {
+    ctx.addIssue({ code: 'custom', message: 'Write at least 200 words of your project first, so there is something to put on the slides.' });
   }
 });
 

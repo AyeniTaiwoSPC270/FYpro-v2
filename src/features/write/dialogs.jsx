@@ -123,12 +123,13 @@ export function PageDialog({ page, onSave, onClose }) {
 }
 
 export function ConflictDialog({ section, mine, theirs, onChoose }) {
-  const words = d => `${countWords(d?.content).toLocaleString()} words`
+  const slides = section.key === 'slides'
+  const words = d => (slides ? `${d?.content?.items?.length ?? 0} slides` : `${countWords(d?.content).toLocaleString()} words`)
   return (
-    <Dialog title={`${nameOf(section)} was changed on another device`} onClose={() => {}}>
+    <Dialog title={slides ? 'Your slides were changed on another device' : `${nameOf(section)} was changed on another device`} onClose={() => {}}>
       <p>This device has {words(mine)}. The other one has {words(theirs)}. Nothing has been deleted. Which one do you want?</p>
       <div className="wr-stack">
-        <button type="button" className="fy-btn fy-btn--blue" onClick={() => onChoose('both')}>Keep both, one after the other</button>
+        {!slides && <button type="button" className="fy-btn fy-btn--blue" onClick={() => onChoose('both')}>Keep both, one after the other</button>}
         <button type="button" className="fy-btn fy-btn--line" onClick={() => onChoose('mine')}>Keep this device’s version</button>
         <button type="button" className="fy-btn fy-btn--line" onClick={() => onChoose('theirs')}>Keep the other version</button>
       </div>

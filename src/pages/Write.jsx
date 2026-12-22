@@ -10,6 +10,7 @@ import { showToast } from '../components/Toast'
 import FullPageLoadError from '../components/FullPageLoadError'
 import { AppShellSkeleton } from '../components/skeletons/PageSkeletons'
 import { useWriting } from '../features/write/useWriting'
+import { STATUS } from '../features/write/status'
 import ChapterEditor from '../features/write/ChapterEditor'
 import Toolbar from '../features/write/Toolbar'
 import SupervisorPanel from '../features/write/SupervisorPanel'
@@ -25,14 +26,6 @@ import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, has
 import { addSources, citer } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
-const STATUS = {
-  saved:    'Saved',
-  saving:   'Saving',
-  waiting:  'Saved on this device. We will send it when you are back online.',
-  device:   'Saved on this device only',
-  conflict: 'Waiting for you to choose a version',
-  unsafe:   'Not saved. Download a copy now.',
-}
 const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 const NO_SOURCES = []
 const NO_REVIEW = {}
@@ -299,7 +292,7 @@ export default function Write() {
           onDelete={() => editor?.commands.deleteRange({ from: dialog.pos, to: dialog.pos + 1 })}
         />
       )}
-      {clash && <ConflictDialog section={sections.find(s => s.key === clash) ?? { title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
+      {clash && <ConflictDialog section={sections.find(s => s.key === clash) ?? { key: clash, title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
     </div>
   )
 }

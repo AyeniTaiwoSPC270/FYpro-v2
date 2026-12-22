@@ -32,7 +32,7 @@ const ChapterArchitect   = safeLazy(() => import('../chapterArchitect/ChapterArc
 const MethodologyAdvisor = safeLazy(() => import('../methodology/MethodologyAdvisor'))
 const ProjectReviewer    = safeLazy(() => import('../projectReviewer/ProjectReviewer'))
 const DefensePrep        = safeLazy(() => import('../defensePrep/DefensePrep'))
-import { STEPS, WRITE_BEFORE_STEP, canOpenStep } from '../../data/steps'
+import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep } from '../../data/steps'
 import FyproLogo from '../../components/FyproLogo'
 import { AppShellSkeleton } from '../../components/skeletons/PageSkeletons'
 import FullPageLoadError from '../../components/FullPageLoadError'
@@ -57,6 +57,14 @@ function PenIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M10.5 2.5l3 3L5.5 13.5l-3.5.5.5-3.5z" />
+    </svg>
+  )
+}
+
+function ScreenIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1.5 2.5h13v8h-13zM8 10.5v3M5 13.5h6" />
     </svg>
   )
 }
@@ -173,6 +181,9 @@ export default function AppShell() {
                   <Fragment key={step.key}>
                   {i === WRITE_BEFORE_STEP && (
                     <li><Link to="/write" className="ws-steps__write"><span className="ws-steps__mark"><PenIcon /></span><span><b>Write your chapters</b>Open the editor</span></Link></li>
+                  )}
+                  {i === SLIDES_BEFORE_STEP && (
+                    <li><Link to="/slides" className="ws-steps__write"><span className="ws-steps__mark"><ScreenIcon /></span><span><b>Defence slides</b>Made from your chapters</span></Link></li>
                   )}
                   <li>
                     <button

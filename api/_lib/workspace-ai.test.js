@@ -13,7 +13,7 @@ vi.mock('./anthropic-proxy.js', () => ({ callAnthropic: (...a) => h.claude(...a)
 vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async () => {} }))
 vi.mock('./papers.js', () => ({ fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 
-const { handleWorkspace, cleanReview, cleanCitations, cleanDraft, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, cleanReview, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -147,3 +147,15 @@ describe('helpers', () => {
     expect(new Set(kinds.map(k => getWorkspaceSystemPrompt('review', k))).size).toBe(5)
   })
 })
+
+describe('cleanSlides', () => {
+  const slide = extra => ({ title: 'Problem', points: ['- One', 'Two [3]'], notes: 'Say it.', figure: null, ...extra });
+  it('tidies points, keeps each chart once and drops empty slides', () => {
+    const { slides } = cleanSlides({ slides: [slide(), slide({ points: [], figure: 1 }), slide({ points: [], figure: 1 }), slide({ figure: 9 }), { title: '' }] }, 10, 1);
+    expect(slides.map(s => [s.points, s.figure])).toEqual([[['One', 'Two'], null], [[], 0], [['One', 'Two'], null]]);
+  });
+  it('never makes more slides than the time allows', () => {
+    expect(cleanSlides({ slides: Array(30).fill(slide()) }, 5, 0).slides).toHaveLength(6);
+    expect(cleanSlides(null, 5, 0).slides).toEqual([]);
+  });
+});

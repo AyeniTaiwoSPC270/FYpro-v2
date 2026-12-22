@@ -649,6 +649,7 @@ async function handleResetRunCounts(req, res) {
       freeRunKey('methodology_advisor', userId),
       freeRunKey('chapter_check', userId),
       freeRunKey('chapter_draft', userId),
+      freeRunKey('project_slides', userId),
     ).catch(err => console.error('[admin/reset-run-counts] redis del failed:', err?.message));
     return res.status(200).json({ ok: true });
   } catch (err) {

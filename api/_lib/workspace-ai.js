@@ -1,6 +1,7 @@
 // AI tools for the editor (/write), served by /api/ai?action=workspace.
 //   mode 'review' → the AI Supervisor's comments on one chapter
 //   mode 'draft'  → a first draft of one section, citing only papers we looked up
+//   mode 'slides' → defence slides made from the chapters (/slides)
 // Prompts are resolved here from ai-prompts.js; the browser only sends the student's work.
 
 import { supabaseAdmin } from './supabase-admin.js';
@@ -22,6 +23,7 @@ import { findQuote } from './quote.js';
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
+  slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 5000, effort: 'low' },
 };
 
 const KINDS = ['problem', 'source', 'panel', 'good'];
@@ -163,6 +165,38 @@ ${body.text}
 Leave your comments as JSON.`;
 }
 
+const SLIDE_COUNT = { 5: 6, 10: 10, 15: 13 }; // besides the title slide and the last one
+
+function slidesMessage(body) {
+  const figures = body.figures ?? [];
+  return `PROJECT\n${projectBlock(body)}
+
+CHAPTERS
+${otherChapters(body.others, 60000)}
+
+CHARTS AND TABLES THE STUDENT MADE
+${figures.length ? figures.map((f, i) => `[${i + 1}] ${f}`).join('\n\n') : 'None.'}
+
+The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON.`;
+}
+
+/** Slides short enough to read across a room, each chart used once and only if it exists. */
+export function cleanSlides(parsed, minutes, figureCount) {
+  const used = new Set();
+  const plain = (value, max) => str(value, max).replace(/^[-•*]\s+/, '').replace(/\s*\[P?\d+\]/g, '');
+  const slides = (Array.isArray(parsed?.slides) ? parsed.slides : []).map(s => {
+    const n = Number.isInteger(s?.figure) && s.figure >= 1 && s.figure <= figureCount && !used.has(s.figure) ? s.figure : null;
+    if (n) used.add(n);
+    return {
+      title:  plain(s?.title, 110),
+      points: (Array.isArray(s?.points) ? s.points : []).map(p => plain(p, 180)).filter(Boolean).slice(0, 5),
+      notes:  str(s?.notes, 900),
+      figure: n === null ? null : n - 1,
+    };
+  }).filter(s => s.title && (s.points.length || s.figure !== null));
+  return { slides: slides.slice(0, SLIDE_COUNT[minutes]) };
+}
+
 function draftMessage(body, papers) {
   const list = papers.length
     ? papers.map((p, i) => `[P${i + 1}] ${p.title} (${p.year})\n${str(p.abstract, 900)}`).join('\n\n')
@@ -281,7 +315,7 @@ export async function handleWorkspace(req, res) {
     const { response, data } = await callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, chapterKind(body.section, body.title)),
-      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : draftMessage(body, papers) }],
+      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : draftMessage(body, papers) }],
     });
 
     if (!response.ok) {
@@ -294,8 +328,10 @@ export async function handleWorkspace(req, res) {
     const json = extractModelJson(data);
     const result = !json.ok ? null
       : body.mode === 'review' ? cleanReview(json.parsed, body.text)
+      : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
       : cleanDraft(json.parsed, papers);
-    if (!result || (body.mode === 'draft' ? !result.blocks.length : !result.summary && !result.comments.length)) {
+    const usable = result && (result.blocks?.length || result.slides?.length >= 3 || result.summary || result.comments?.length);
+    if (!usable) {
       await run.refund();
       await logServerGenerationFailure({ userId: user.id, feature: runKey, errorMessage: `unusable output (${json.reason ?? 'empty'})` });
       return res.status(422).json({ error: 'That came back unusable, so it did not count as one of your runs. Please try again.' });

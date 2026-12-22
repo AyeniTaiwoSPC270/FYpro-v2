@@ -15,6 +15,9 @@ const FIRST_OPEN_STEP = 3
 // numbered step because it is never "done", so it has no place in stepsCompleted.
 export const WRITE_BEFORE_STEP = 3
 
+// Slides (/slides) are made just before the practice defence, and aren't numbered either.
+export const SLIDES_BEFORE_STEP = 4
+
 export function canOpenStep(stepsCompleted, index) {
   return index <= stepsCompleted.lastIndexOf(true) + 1 || index >= FIRST_OPEN_STEP
 }
