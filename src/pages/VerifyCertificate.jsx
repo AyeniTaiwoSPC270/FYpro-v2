@@ -30,26 +30,26 @@ export default function VerifyCertificate() {
       .catch(() => setState('error'))
   }, [certNumber])
 
-  const bg   = isDark ? '#060E18' : '#F0F4F8'
+  const bg   = isDark ? '#060E18' : '#F1F2EF'
   const card = isDark
-    ? 'linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.025) 100%)'
-    : 'linear-gradient(145deg, #ffffff 0%, #f8faff 100%)'
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(13,27,42,0.1)'
-  const text   = isDark ? '#FFFFFF' : '#0D1B2A'
-  const muted  = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(13,27,42,0.5)'
+    ? 'linear-gradient(145deg, rgba(255, 255, 255,0.06) 0%, rgba(255, 255, 255,0.025) 100%)'
+    : 'linear-gradient(145deg, #ffffff 0%, #EEF1FA 100%)'
+  const border = isDark ? 'rgba(255, 255, 255,0.08)' : 'rgba(27, 30, 36,0.1)'
+  const text   = isDark ? '#FFFFFF' : '#1B1E24'
+  const muted  = isDark ? 'rgba(255, 255, 255,0.5)' : 'rgba(27, 30, 36,0.5)'
 
   return (
     <div style={{
       minHeight: '100vh',
       background: bg,
-      backgroundImage: 'radial-gradient(circle, rgba(0,102,255,0.06) 1px, transparent 1px)',
+      backgroundImage: 'radial-gradient(circle, rgba(31, 63, 168,0.06) 1px, transparent 1px)',
       backgroundSize: '28px 28px',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '32px 16px',
-      fontFamily: "'Poppins', sans-serif",
+      fontFamily: "'Public Sans', sans-serif",
     }}>
       {/* Logo */}
       <Link to="/" style={{ textDecoration: 'none', marginBottom: 40 }}>
@@ -64,8 +64,8 @@ export default function VerifyCertificate() {
         borderRadius: 16,
         padding: '40px 36px',
         boxShadow: isDark
-          ? '0 8px 40px rgba(0,0,0,0.5)'
-          : '0 8px 40px rgba(0,0,0,0.08)',
+          ? '0 8px 40px rgba(0, 0, 0,0.5)'
+          : '0 8px 40px rgba(0, 0, 0,0.08)',
         textAlign: 'center',
         animation: 'card-enter 0.4s ease forwards',
       }}>
@@ -73,7 +73,7 @@ export default function VerifyCertificate() {
         {state === 'lookup' && (
           <>
             <h1 style={{
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
               fontSize: '1.4rem',
               color: text,
               margin: '0 0 8px',
@@ -96,10 +96,10 @@ export default function VerifyCertificate() {
                 placeholder="FYP-2026-000123"
                 autoFocus
                 style={{
-                  fontFamily: "'JetBrains Mono', monospace",
+                  fontFamily: "'Public Sans', monospace",
                   fontSize: '0.9rem',
                   color: text,
-                  background: isDark ? 'rgba(255,255,255,0.04)' : '#fff',
+                  background: isDark ? 'rgba(255, 255, 255,0.04)' : '#fff',
                   border: `1px solid ${border}`,
                   borderRadius: 10,
                   padding: '12px 14px',
@@ -112,11 +112,11 @@ export default function VerifyCertificate() {
                 type="submit"
                 disabled={!lookupValue.trim()}
                 style={{
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                   fontWeight: 600,
                   fontSize: '0.9rem',
                   color: '#fff',
-                  background: lookupValue.trim() ? '#0066FF' : 'rgba(0,102,255,0.4)',
+                  background: lookupValue.trim() ? '#1F3FA8' : 'rgba(31, 63, 168,0.4)',
                   border: 'none',
                   borderRadius: 10,
                   padding: '12px 14px',
@@ -137,10 +137,10 @@ export default function VerifyCertificate() {
             <div style={{
               width: 64, height: 64,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #16A34A 0%, #15803D 100%)',
+              background: 'linear-gradient(135deg, #2C6A4B 0%, #21523A 100%)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 20px',
-              boxShadow: '0 0 24px rgba(22,163,74,0.4)',
+              boxShadow: '0 0 24px rgba(44, 106, 75,0.4)',
             }}>
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
                 <path d="M9 12l2 2 4-4" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -149,10 +149,10 @@ export default function VerifyCertificate() {
             </div>
 
             <div style={{
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: "'Public Sans', monospace",
               fontSize: '0.7rem',
               fontWeight: 700,
-              background: '#16A34A',
+              background: '#2C6A4B',
               color: '#fff',
               padding: '4px 14px',
               borderRadius: 999,
@@ -162,19 +162,19 @@ export default function VerifyCertificate() {
             }}>VERIFIED</div>
 
             <h1 style={{
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
               fontSize: '1.5rem',
               color: text,
               margin: '0 0 6px',
-            }}>Certificate of Defense Readiness</h1>
+            }}>Certificate of Defence Readiness</h1>
 
             <p style={{ color: muted, fontSize: '0.85rem', margin: '0 0 28px' }}>
               This certificate has been verified as authentic.
             </p>
 
             <div style={{
-              background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,102,255,0.04)',
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,102,255,0.12)'}`,
+              background: isDark ? 'rgba(255, 255, 255,0.04)' : 'rgba(31, 63, 168,0.04)',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255,0.06)' : 'rgba(31, 63, 168,0.12)'}`,
               borderRadius: 12,
               padding: '20px 24px',
               textAlign: 'left',
@@ -199,10 +199,10 @@ export default function VerifyCertificate() {
                 }}>
                   <span style={{ color: muted, whiteSpace: 'nowrap' }}>{label}</span>
                   <span style={{
-                    color: label === 'Score' ? '#16A34A' : text,
+                    color: label === 'Score' ? '#2C6A4B' : text,
                     fontWeight: label === 'Score' || label === 'Certificate' ? 700 : 500,
                     fontFamily: label === 'Certificate' || label === 'Score'
-                      ? "'JetBrains Mono', monospace" : 'inherit',
+                      ? "'Public Sans', monospace" : 'inherit',
                     fontSize: label === 'Certificate' ? '0.75rem' : '0.85rem',
                     textAlign: 'right',
                   }}>{value || '—'}</span>
@@ -221,20 +221,20 @@ export default function VerifyCertificate() {
             <div style={{
               width: 64, height: 64,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #DC2626 0%, #B91C1C 100%)',
+              background: 'linear-gradient(135deg, #B2332B 0%, #8C241E 100%)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 20px',
-              boxShadow: '0 0 24px rgba(220,38,38,0.35)',
+              boxShadow: '0 0 24px rgba(178, 51, 43,0.35)',
             }}>
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
                 <path d="M6 6l12 12M6 18L18 6" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
               </svg>
             </div>
             <div style={{
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: "'Public Sans', monospace",
               fontSize: '0.7rem',
               fontWeight: 700,
-              background: '#DC2626',
+              background: '#B2332B',
               color: '#fff',
               padding: '4px 14px',
               borderRadius: 999,
@@ -243,25 +243,25 @@ export default function VerifyCertificate() {
               marginBottom: 20,
             }}>NOT FOUND</div>
             <h1 style={{
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
               fontSize: '1.4rem',
               color: text,
               margin: '0 0 10px',
             }}>Certificate Not Found</h1>
             <p style={{ color: muted, fontSize: '0.85rem', margin: '0 0 24px' }}>
               No certificate matching <code style={{
-                fontFamily: "'JetBrains Mono', monospace",
+                fontFamily: "'Public Sans', monospace",
                 fontSize: '0.8rem',
-                background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                background: isDark ? 'rgba(255, 255, 255,0.08)' : 'rgba(0, 0, 0,0.06)',
                 padding: '2px 8px',
                 borderRadius: 6,
               }}>{certNumber}</code> was found. It may be invalid or not yet issued.
             </p>
             <p style={{ color: muted, fontSize: '0.75rem', margin: '0 0 16px' }}>
               If you believe this is an error, contact{' '}
-              <a href="mailto:hello@fypro.com.ng" style={{ color: '#0066FF' }}>hello@fypro.com.ng</a>
+              <a href="mailto:hello@fypro.com.ng" style={{ color: '#1F3FA8' }}>hello@fypro.com.ng</a>
             </p>
-            <Link to="/verify" style={{ color: '#0066FF', fontSize: '0.8rem', textDecoration: 'none' }}>
+            <Link to="/verify" style={{ color: '#1F3FA8', fontSize: '0.8rem', textDecoration: 'none' }}>
               Try another certificate number
             </Link>
           </>
@@ -271,7 +271,7 @@ export default function VerifyCertificate() {
           <>
             <div style={{ fontSize: '2.5rem', marginBottom: 16 }}>⚠️</div>
             <h1 style={{
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
               fontSize: '1.4rem',
               color: text,
               margin: '0 0 10px',

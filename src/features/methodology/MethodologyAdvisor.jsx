@@ -188,7 +188,7 @@ export default function MethodologyAdvisor() {
           {/* Empty state — shown before first generation */}
           {!maData && (
             <p style={{
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
               fontSize: '0.8125rem',
               color: 'var(--color-text-muted)',
               marginTop: '20px',

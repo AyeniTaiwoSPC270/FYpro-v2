@@ -1,9 +1,0 @@
-/* ═══════════════════════════════════════════════════════
-   LANDING PAGE — FEATURE CARD MOCKUPS
-   Static screenshots of each workflow step's real UI, rendered inside the
-   feature cards on the public landing page. Source images live in
-   public/landing-mockups/ (see LandingPage.jsx FEATURE_MOCKUPS + FeatureMockup).
-   ═══════════════════════════════════════════════════════ */
-
-.lp-fmock-outer{width:100%;line-height:0}
-.lp-fmock-img{display:block;width:100%;height:auto;border-radius:16px}

@@ -1,3 +1,8 @@
+const pen   = { 50: '#EEF1FA', 100: '#DDE4F5', 200: '#BAC7EA', 300: '#1F3FA8', 400: '#1F3FA8', 500: '#1F3FA8', 600: '#1F3FA8', 700: '#17307F', 800: '#17307F', 900: '#EEF1FA', 950: '#EEF1FA' }
+const tick  = { 50: '#EDF4EF', 100: '#EDF4EF', 300: '#2C6A4B', 400: '#2C6A4B', 500: '#2C6A4B', 600: '#2C6A4B', 700: '#21523A', 900: '#EDF4EF', 950: '#EDF4EF' }
+const mark  = { 50: '#FAEFEE', 100: '#FAEFEE', 300: '#B2332B', 400: '#B2332B', 500: '#B2332B', 600: '#B2332B', 700: '#8C241E', 900: '#FAEFEE', 950: '#FAEFEE' }
+const amber = { 50: '#F8F2E3', 100: '#F8F2E3', 300: '#8F5F0A', 400: '#8F5F0A', 500: '#8F5F0A', 600: '#8F5F0A', 700: '#6E4906' }
+
 export default {
   content: [
     "./index.html",
@@ -6,29 +11,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        serif: ["'Inter'", "-apple-system", "sans-serif"],
-        sans:  ["'Poppins'", "sans-serif"],
-        mono:  ["'JetBrains Mono'", "monospace"],
+        serif: ["'Literata'", "Georgia", "serif"],
+        sans:  ["'Public Sans'", "system-ui", "sans-serif"],
+        mono:  ["'Public Sans'", "system-ui", "sans-serif"],
       },
       colors: {
-        page:         "#0A0F1C",
-        sidebar:      "#070C18",
-        card:         "#0D1425",
-        input:        "#111827",
-        surface:      "#0F1A2E",
-        "blue-brand": "#2563EB",
-        "blue-light": "#3B82F6",
-        "green-brand":"#10B981",
-        "amber-brand":"#F59E0B",
-        "red-brand":  "#EF4444",
-        "border-dim": "#1E293B",
+        blue: pen, green: tick, red: mark, amber,
+        page:         "#F1F2EF",
+        sidebar:      "#F1F2EF",
+        card:         "#FFFFFF",
+        input:        "#FFFFFF",
+        surface:      "#FFFFFF",
+        "blue-brand": "#1F3FA8",
+        "blue-light": "#1F3FA8",
+        "green-brand":"#2C6A4B",
+        "amber-brand":"#8F5F0A",
+        "red-brand":  "#B2332B",
+        "border-dim": "#DADDD6",
       },
-      boxShadow: {
-        card:       "0 8px 40px rgba(59,130,246,0.06)",
-        "card-h":   "0 12px 48px rgba(59,130,246,0.12)",
-        "blue-glow":"0 0 24px rgba(37,99,235,0.4)",
-        "green-glow":"0 0 20px rgba(16,185,129,0.35)",
-      },
+      borderRadius: { md: "4px", lg: "5px", xl: "6px", "2xl": "8px", "3xl": "8px" },
       animation: {
         "fade-up":   "fadeUp 0.4s ease forwards",
         "fade-in":   "fadeIn 0.3s ease forwards",

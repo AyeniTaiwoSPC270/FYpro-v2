@@ -1,149 +1,42 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { UNIVERSITIES, getFaculties, getDepartments } from '../data/universities'
-import { motion, AnimatePresence } from 'framer-motion'
 import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
-import FyproLogo from '../components/FyproLogo'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
+import AuthLayout from '../components/AuthLayout'
 
+const LEVELS = ['400', '500', 'HND 2']
+const OTHER = 'other'
+const SOURCES = ['Friend or colleague', 'WhatsApp', 'Lecturer', 'Google Search', 'TikTok', 'Instagram', 'Twitter / X', 'Other']
 
-const SHIELD_D = 'M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z'
-
-const LEVELS = ['400', '500']
-
-const STEP_PHASES = ['onboarding', 'attribution', 'defence-date', 'goal', 'notifications']
-
-const REFERRAL_OPTIONS = [
-  'Friend or colleague', 'Twitter / X', 'TikTok', 'Instagram',
-  'WhatsApp', 'Lecturer', 'Google Search', 'Other',
-]
-const DEFENCE_OPTIONS = [
-  { label: 'Within 1 month', value: '<1m' },
-  { label: '1–3 months',     value: '1-3m' },
-  { label: '3–6 months',     value: '3-6m' },
-  { label: 'Not sure yet',   value: 'unsure' },
-]
-const GOAL_OPTIONS = [
-  { label: 'Validate my topic',  value: 'validate_topic' },
-  { label: 'Build my chapters',  value: 'build_chapters' },
-  { label: 'Defence practice',   value: 'defence_practice' },
-]
-const GOAL_SUBTITLES = {
-  validate_topic:    "Start with Step 1 — let's check if your idea is researchable.",
-  build_chapters:    'Head to Step 2 to generate your chapter structure.',
-  defence_practice:  "Jump to Step 5 when you're ready to face the panel.",
-}
-
-function ProgressBar({ stepNum, progressPct, almostDone }) {
-  if (stepNum === 0) return null
-  return (
-    <div className="oq-progress-wrap">
-      {almostDone && <div className="oq-progress-label">Almost done.</div>}
-      <div className="oq-progress">
-        <div className="oq-progress__fill" style={{ width: `${progressPct}%` }} />
+// One list plus "not on the list": shows a text box when the school, faculty
+// or department is missing, so nobody gets stuck at sign-up.
+function PickOrType({ id, label, options, value, onChange, disabled }) {
+  const [typing, setTyping] = useState(false)
+  if (typing || options.length === 0) {
+    return (
+      <div className="fy-field">
+        <label htmlFor={id}>{label}</label>
+        <input id={id} className="fy-input" type="text" maxLength={120} disabled={disabled} required value={value} onChange={(e) => onChange(e.target.value)} />
       </div>
+    )
+  }
+  return (
+    <div className="fy-field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id} className="fy-input" disabled={disabled} required value={value}
+        onChange={(e) => {
+          if (e.target.value === OTHER) { setTyping(true); onChange('') } else onChange(e.target.value)
+        }}
+      >
+        <option value="">Choose…</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+        <option value={OTHER}>Not on this list</option>
+      </select>
     </div>
-  )
-}
-
-function ChipScreen({ eyebrow, heading, options, selected, onSelect, onSkip, onContinue, stepNum, progressPct, almostDone }) {
-  return (
-    <motion.div
-      className="oq-question"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <ProgressBar stepNum={stepNum} progressPct={progressPct} almostDone={almostDone} />
-      <div className="oq-question__eyebrow">{eyebrow}</div>
-      <h1 className="oq-question__heading">{heading}</h1>
-      <div className="oq-chips">
-        {options.map((opt) => {
-          const value = typeof opt === 'string' ? opt : opt.value
-          const label = typeof opt === 'string' ? opt : opt.label
-          return (
-            <button
-              key={value}
-              type="button"
-              className={`oq-chip${selected === value ? ' oq-chip--selected' : ''}`}
-              onClick={() => onSelect(value)}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
-      <div className="oq-actions">
-        <button type="button" className="oq-skip" onClick={onSkip}>Skip</button>
-        <button
-          type="button"
-          className="oq-continue"
-          disabled={!selected}
-          onClick={onContinue}
-        >
-          Continue
-        </button>
-      </div>
-    </motion.div>
-  )
-}
-
-function NotificationsScreen({ notifyEmail, setNotifyEmail, onContinue, stepNum, progressPct, almostDone }) {
-  return (
-    <motion.div
-      className="oq-question"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <ProgressBar stepNum={stepNum} progressPct={progressPct} almostDone={almostDone} />
-      <div className="oq-question__eyebrow">STAY ON TRACK</div>
-      <h1 className="oq-question__heading">Want reminders?</h1>
-      <div className="oq-toggles">
-        <label className={`oq-toggle-row${notifyEmail ? ' oq-toggle-row--on' : ''}`}>
-          <div className="oq-toggle-info">
-            <div className="oq-toggle-label">Email nudges</div>
-            <div className="oq-toggle-desc">Writing reminders and defence tips by email</div>
-          </div>
-          <div className="oq-toggle-switch">
-            <input
-              type="checkbox"
-              checked={notifyEmail}
-              onChange={(e) => setNotifyEmail(e.target.checked)}
-            />
-            <div className="oq-toggle-track" />
-          </div>
-        </label>
-      </div>
-      <div className="oq-actions">
-        <button type="button" className="oq-skip" onClick={onContinue}>Skip</button>
-        <button type="button" className="oq-continue" onClick={onContinue}>
-          Continue
-        </button>
-      </div>
-    </motion.div>
-  )
-}
-
-const TRUST_LINES = [
-  { icon: '🎓', text: 'Face 3 AI examiners before the real panel' },
-  { icon: '★', text: 'Score 7/10+ to unlock your defence certificate' },
-  { icon: '🇳🇬', text: 'Built for Nigerian final-year students' },
-]
-
-// Phases that are part of the post-profile question flow — the isOnboarded
-// redirect guard must not fire during these phases.
-const POST_PROFILE_PHASES = ['attribution', 'defence-date', 'goal', 'notifications', 'congrats']
-
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 }
 
@@ -151,535 +44,102 @@ export default function SplashOnboarding() {
   const navigate = useNavigate()
   const { set, state, isOnboarded } = useApp()
 
-  const [phase, setPhase] = useState('splash')
-  const [visible, setVisible] = useState(false)
-  const [trustIdx, setTrustIdx] = useState(0)
-
-  // Profile form fields
   const [university, setUniversity] = useState(state.university || '')
-  const [faculty, setFaculty] = useState(state.faculty || '')
+  const [faculty, setFaculty]       = useState(state.faculty || '')
   const [department, setDepartment] = useState(state.department || '')
-  const [level, setLevel] = useState(state.level || '')
-  const [topic, setTopic] = useState(state.roughTopic || '')
-  const [submitError, setSubmitError] = useState(null)
+  const [level, setLevel]           = useState(state.level || '')
+  const [topic, setTopic]           = useState(state.roughTopic || '')
+  const [source, setSource]         = useState('')
+  const [submitError, setSubmitError]   = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // New question answers
-  const [referralSource, setReferralSource] = useState(null)
-  const [defenceBand, setDefenceBand]       = useState(null)
-  const [primaryGoal, setPrimaryGoal]       = useState(null)
-  const [notifyEmail, setNotifyEmail]       = useState(false)
-
-
-  const topicRef = useRef(null)
-  const starCanvasRef = useRef(null)
-
-  // Star field animation for the completion screen
-  useEffect(() => {
-    if (phase !== 'congrats') return
-    const canvas = starCanvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    let rafId
-    let stars = []
-    const N = 55
-
-    function resize() {
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
-    }
-    function init() {
-      stars = []
-      for (let i = 0; i < N; i++) {
-        stars.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          r: Math.random() * 0.85 + 0.15,
-          a: Math.random() * 0.09 + 0.02,
-          sp: Math.random() * 0.0005 + 0.0002,
-          ph: Math.random() * Math.PI * 2,
-        })
-      }
-    }
-    function frame(t) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      for (const s of stars) {
-        const a = s.a * (0.5 + 0.5 * Math.sin(s.ph + t * s.sp * 700))
-        ctx.beginPath()
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(180,210,255,${a})`
-        ctx.fill()
-      }
-      rafId = requestAnimationFrame(frame)
-    }
-    function handleResize() { resize(); init() }
-    window.addEventListener('resize', handleResize)
-    resize(); init()
-    rafId = requestAnimationFrame(frame)
-    return () => {
-      cancelAnimationFrame(rafId)
-      window.removeEventListener('resize', handleResize)
-    }
-  }, [phase])
-
-  // Resume existing session — only redirect on early phases so that the
-  // post-profile question flow is not interrupted by onboarding_completed firing.
-  useEffect(() => {
-    if (isOnboarded && !POST_PROFILE_PHASES.includes(phase)) {
-      sessionStorage.setItem('intentional_app_entry', 'true')
-      navigate('/app', { replace: true })
-    }
-  }, [isOnboarded, phase]) // eslint-disable-line
-
-  // Splash → form after 1700ms
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setPhase('onboarding')
-    }, 1700)
-    return () => clearTimeout(t)
-  }, [])
-
-  // Staggered reveal after form phase starts
-  useEffect(() => {
-    if (phase === 'onboarding') {
-      const t = setTimeout(() => setVisible(true), 50)
-      return () => clearTimeout(t)
-    }
-  }, [phase])
-
-  // Rotating trust line in the rail (paused during splash + when reduced motion)
-  useEffect(() => {
-    if (phase === 'splash') return
-    if (prefersReducedMotion()) return
-    const t = setInterval(() => {
-      setTrustIdx((i) => (i + 1) % TRUST_LINES.length)
-    }, 3500)
-    return () => clearInterval(t)
-  }, [phase])
-
-  const universities = Object.keys(UNIVERSITIES)
-  const faculties = university ? getFaculties(university) : []
-  const departments = faculty ? getDepartments(university, faculty) : []
-
-  const showFaculty = Boolean(university)
-  const showDept = Boolean(faculty)
-  const showLevel = Boolean(department)
-  const showTopic = Boolean(level)
-
-  const canSubmit = university && faculty && department && level && topic.trim().length >= 10
-
-  function handleUniversityChange(e) {
-    setUniversity(e.target.value)
-    setFaculty('')
-    setDepartment('')
-    setLevel('')
-    setTopic('')
-  }
-
-  function handleFacultyChange(e) {
-    setFaculty(e.target.value)
-    setDepartment('')
-    setLevel('')
-    setTopic('')
-  }
-
-  function handleDeptChange(e) {
-    setDepartment(e.target.value)
-    setLevel('')
-    setTopic('')
-  }
-
-  function handleLevelClick(l) {
-    setLevel(l)
-    setTimeout(() => topicRef.current?.focus(), 50)
-  }
+  const canSubmit = university.trim() && faculty.trim() && department.trim() && level && !isSubmitting
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!canSubmit || isSubmitting) return
-
+    if (!canSubmit) return
     setSubmitError(null)
     setIsSubmitting(true)
 
+    const profile = { faculty: faculty.trim(), department: department.trim(), level }
     try {
-      await updateUserProfile({ faculty, department, level })
+      await updateUserProfile(profile)
     } catch (err) {
-      console.error('[onboarding] Supabase profile update failed:', err)
-      setSubmitError('Could not save your profile. Please check your connection and try again.')
+      console.error('[onboarding] profile update failed:', err)
+      setSubmitError('Your details were not saved. Check your connection and try again.')
       setIsSubmitting(false)
       return
     }
 
-    // Persist onboarding completion to user_metadata so new devices / incognito
-    // sessions can skip onboarding without relying on localStorage alone.
-    const { error: authUpdateError } = await supabase.auth.updateUser({
-      data: { onboarding_completed: true },
-    })
-    if (authUpdateError) {
-      console.error('[onboarding] user_metadata update failed:', authUpdateError)
-      setSubmitError('Setup could not complete. Please check your connection and try again.')
+    // Kept in user_metadata so another device or a private window skips setup.
+    const { data, error } = await supabase.auth.updateUser({ data: { onboarding_completed: true, university: university.trim() } })
+    if (error) {
+      console.error('[onboarding] user_metadata update failed:', error)
+      setSubmitError('Your details were not saved. Check your connection and try again.')
       setIsSubmitting(false)
       return
     }
 
-    set({ university, faculty, department, level, roughTopic: topic.trim() })
-    setIsSubmitting(false)
-    // Advance to question flow — navigation to /app happens at the end of the flow
-    setPhase('attribution')
-  }
-
-  async function handleSaveAndCongrats() {
-    // Fire-and-forget — network failure must not block the user
-    const { data: { session } } = await supabase.auth.getSession()
-    const userId = session?.user?.id
+    const userId = data?.user?.id
     if (userId) {
-      saveOnboardingAnswers(userId, {
-        referral_source:       referralSource,
-        expected_defence_band: defenceBand,
-        primary_goal:          primaryGoal,
-        notify_email:          notifyEmail || null,
-      })
+      // Neither of these may hold the student up.
+      if (source) saveOnboardingAnswers(userId, { referral_source: source })
+      markWalkthroughSeen(userId)
     }
 
-    setPhase('congrats')
-  }
-
-  async function enterApp() {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (session?.user?.id) markWalkthroughSeen(session.user.id)
     sessionStorage.setItem('intentional_app_entry', 'true')
+    set({ university: university.trim(), ...profile, roughTopic: topic.trim() })
     navigate('/app')
   }
 
-  // Progress bar — steps 1–5 map to the 5 wizard screens
-  const stepNum     = STEP_PHASES.indexOf(phase) + 1
-  const progressPct = stepNum > 0 ? (stepNum / 5) * 100 : 0
-  const almostDone  = stepNum >= 4
-
-  const congratsSubtitle = primaryGoal
-    ? GOAL_SUBTITLES[primaryGoal]
-    : 'Your 5-step workflow is ready.'
-
-  const firstName = (() => {
-    const raw = state.fullName || ''
-    return raw.split(' ')[0] || 'there'
-  })()
-
-  // ── Render ────────────────────────────────────────────────────────────────
-
-  // Hard guard: if this user is already onboarded (localStorage flag or context),
-  // bail out immediately without showing even the splash animation.
-  // Prevents low-network / Supabase-down cases from landing a real user here.
-  if (isOnboarded && !POST_PROFILE_PHASES.includes(phase)) {
-    return <Navigate to="/dashboard" replace />
-  }
+  if (isOnboarded && !isSubmitting) return <Navigate to="/dashboard" replace />
 
   return (
-    <>
-      <AnimatePresence mode="wait">
-        {phase === 'splash' ? (
-          <motion.div
-            key="splash"
-            id="splash-screen"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.7, x: -120, y: -90 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="splash__content">
-              <motion.svg
-                className="splash__shield"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 256 256"
-                width="120"
-                height="120"
-                fill="#0066FF"
-                aria-hidden="true"
-                animate={{ y: [0, -10, 0], filter: ['drop-shadow(0 0 12px rgba(0,102,255,0.4))', 'drop-shadow(0 0 24px rgba(0,102,255,0.7))', 'drop-shadow(0 0 12px rgba(0,102,255,0.4))'] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                <path d={SHIELD_D} />
-              </motion.svg>
-              <p className="splash__wordmark">
-                <span>FY</span><span style={{ color: '#0066FF' }}>Pro</span>
-              </p>
-            </div>
-          </motion.div>
-
-        ) : phase === 'congrats' ? (
-          <motion.div
-            key="congrats"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 1.03 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
-            <div className="cs-screen">
-              <canvas ref={starCanvasRef} className="cs-canvas" aria-hidden="true" />
-              <div className="cs-bg-glow" aria-hidden="true" />
-              <main className="cs-stage">
-                <div className="cs-shield-wrap" aria-hidden="true">
-                  <div className="cs-ring-mid" />
-                  <div className="cs-ring-inner" />
-                  <svg className="cs-shield" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="#0066FF" aria-hidden="true">
-                    <path d={SHIELD_D} />
-                  </svg>
-                </div>
-                <div className="cs-dots" aria-hidden="true">
-                  <div className="cs-dot" /><div className="cs-dot" />
-                  <div className="cs-dot cs-dot--center" />
-                  <div className="cs-dot" /><div className="cs-dot" />
-                </div>
-                <h1 className="cs-heading">🎉 You&apos;re all set, {firstName}.</h1>
-                <p className="cs-subtitle">{congratsSubtitle}</p>
-                <p className="cs-nudge">
-                  You&apos;re on the free plan —{' '}
-                  <a href="/pricing">unlock the 3-examiner defence panel</a>{' '}
-                  whenever you&apos;re ready.
-                </p>
-                <button className="cs-btn-enter" onClick={enterApp}>
-                  Enter FYPro <span className="cs-btn-arrow" aria-hidden="true">→</span>
-                </button>
-              </main>
-            </div>
-          </motion.div>
-
-        ) : (
-          /* .onb shell — covers onboarding, attribution, defence-date, goal, notifications */
-          <motion.div
-            key="shell"
-            className="onb"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {/* Persistent left brand rail */}
-            <aside className="onb__rail">
-              <div className="onb__rail-top">
-                <FyproLogo className="onb__logo" style={{ height: 40, width: 'auto' }} />
-                <p className="onb__tagline">The supervisor you never had.</p>
-              </div>
-
-              <svg className="onb__watermark" viewBox="0 0 256 256" aria-hidden="true">
-                <path d={SHIELD_D} />
-              </svg>
-
-              <div className="onb__trust">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={trustIdx}
-                    className="onb__trust-line"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.4 }}
-                  >
-                    <span className="onb__trust-ic">{TRUST_LINES[trustIdx].icon}</span>
-                    {TRUST_LINES[trustIdx].text}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </aside>
-
-            {/* Right interactive pane */}
-            <main className="onb__pane">
-              <div className="onb__pane-inner">
-                <AnimatePresence mode="wait">
-                  {phase === 'attribution' ? (
-                    <ChipScreen
-                      key="attribution"
-                      eyebrow="HOW DID YOU HEAR ABOUT US?"
-                      heading="How did you find FYPro?"
-                      options={REFERRAL_OPTIONS}
-                      selected={referralSource}
-                      onSelect={setReferralSource}
-                      onSkip={() => setPhase('defence-date')}
-                      onContinue={() => setPhase('defence-date')}
-                      stepNum={stepNum} progressPct={progressPct} almostDone={almostDone}
-                    />
-
-                  ) : phase === 'defence-date' ? (
-                    <ChipScreen
-                      key="defence-date"
-                      eyebrow="WHEN'S YOUR DEFENCE OR SUBMISSION?"
-                      heading="When are you defending?"
-                      options={DEFENCE_OPTIONS}
-                      selected={defenceBand}
-                      onSelect={setDefenceBand}
-                      onSkip={() => setPhase('goal')}
-                      onContinue={() => setPhase('goal')}
-                      stepNum={stepNum} progressPct={progressPct} almostDone={almostDone}
-                    />
-
-                  ) : phase === 'goal' ? (
-                    <ChipScreen
-                      key="goal"
-                      eyebrow="WHAT DO YOU WANT MOST RIGHT NOW?"
-                      heading="What&apos;s your main goal?"
-                      options={GOAL_OPTIONS}
-                      selected={primaryGoal}
-                      onSelect={setPrimaryGoal}
-                      onSkip={() => setPhase('notifications')}
-                      onContinue={() => setPhase('notifications')}
-                      stepNum={stepNum} progressPct={progressPct} almostDone={almostDone}
-                    />
-
-                  ) : phase === 'notifications' ? (
-                    <NotificationsScreen
-                      key="notifications"
-                      notifyEmail={notifyEmail} setNotifyEmail={setNotifyEmail}
-                      onContinue={handleSaveAndCongrats}
-                      stepNum={stepNum} progressPct={progressPct} almostDone={almostDone}
-                    />
-
-                  ) : (
-                    /* phase === 'onboarding' — profile form */
-                    <motion.div
-                      key="form"
-                      className="onb-form"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <ProgressBar />
-                      <div className={`onb-form__eyebrow reveal-item${visible ? ' is-visible' : ''}`}>
-                        YOUR PROFILE
-                      </div>
-                      <h1 className={`onb-form__heading reveal-item${visible ? ' is-visible' : ''}`}>
-                        Let&apos;s set up your project.
-                      </h1>
-                      <p className={`onb-form__intro reveal-item${visible ? ' is-visible' : ''}`}>
-                        Tell FYPro about your project and we&apos;ll tell you if it&apos;s researchable.
-                      </p>
-
-                      <form
-                        onSubmit={handleSubmit}
-                        className={`onboarding__fields reveal-item${visible ? ' is-visible' : ''}`}
-                      >
-                        {/* University */}
-                        <div className="field-group">
-                          <label className="field-label" htmlFor="sel-university">University</label>
-                          <select
-                            id="sel-university"
-                            className="field-select"
-                            value={university}
-                            onChange={handleUniversityChange}
-                          >
-                            <option value="">Select university…</option>
-                            {universities.map((u) => (
-                              <option key={u} value={u}>{u}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Faculty */}
-                        <div className={`field-group${!showFaculty ? ' field-group--locked' : ''}`}>
-                          <label className="field-label" htmlFor="sel-faculty">Faculty</label>
-                          <select
-                            id="sel-faculty"
-                            className="field-select"
-                            disabled={!showFaculty}
-                            value={faculty}
-                            onChange={handleFacultyChange}
-                          >
-                            <option value="">Select faculty…</option>
-                            {faculties.map((f) => (
-                              <option key={f} value={f}>{f}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Department */}
-                        <div className={`field-group${!showDept ? ' field-group--locked' : ''}`}>
-                          <label className="field-label" htmlFor="sel-department">Department</label>
-                          <select
-                            id="sel-department"
-                            className="field-select"
-                            disabled={!showDept}
-                            value={department}
-                            onChange={handleDeptChange}
-                          >
-                            <option value="">Select department…</option>
-                            {departments.map((d) => (
-                              <option key={d} value={d}>{d}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Level */}
-                        <div className={`field-group${!showLevel ? ' field-group--locked' : ''}`}>
-                          <label className="field-label">Level</label>
-                          <div id="level-selector" className="level-selector">
-                            {LEVELS.map((l) => (
-                              <motion.button
-                                key={l}
-                                type="button"
-                                className={`level-btn${level === l ? ' is-selected' : ''}`}
-                                data-level={l}
-                                disabled={!showLevel}
-                                onClick={() => handleLevelClick(l)}
-                                whileTap={showLevel ? { scale: 0.95 } : {}}
-                              >
-                                {l}
-                              </motion.button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Topic */}
-                        <div className={`field-group${!showTopic ? ' field-group--locked' : ''}`}>
-                          <label className="field-label" htmlFor="inp-topic">Research Topic</label>
-                          <input
-                            id="inp-topic"
-                            ref={topicRef}
-                            className="field-input"
-                            type="text"
-                            disabled={!showTopic}
-                            placeholder="e.g. Impact of social media on academic performance among undergraduates"
-                            value={topic}
-                            onChange={(e) => setTopic(e.target.value)}
-                          />
-                        </div>
-
-                        {submitError && (
-                          <div
-                            role="alert"
-                            style={{
-                              marginBottom: 12,
-                              padding: '10px 14px',
-                              background: 'rgba(220, 38, 38, 0.1)',
-                              border: '1px solid rgba(220, 38, 38, 0.3)',
-                              borderRadius: 8,
-                              fontFamily: "'Poppins', sans-serif",
-                              fontSize: '0.8rem',
-                              color: '#FCA5A5',
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            {submitError}
-                          </div>
-                        )}
-
-                        <motion.button
-                          id="btn-begin"
-                          type="submit"
-                          className={`begin-btn${canSubmit && !isSubmitting ? ' is-ready' : ''}`}
-                          disabled={!canSubmit || isSubmitting}
-                          whileHover={canSubmit && !isSubmitting ? { scale: 1.02, boxShadow: '0 8px 24px rgba(0,102,255,0.4)' } : {}}
-                          whileTap={canSubmit && !isSubmitting ? { scale: 0.97 } : {}}
-                          transition={{ duration: 0.15 }}
-                        >
-                          {isSubmitting ? 'Saving…' : 'Begin'}
-                        </motion.button>
-                      </form>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </main>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-    </>
+    <AuthLayout wide title="Set up your project" intro="Every step uses these details, so you only enter them once.">
+      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 18 }}>
+        <PickOrType
+          id="setup-university" label="School" options={Object.keys(UNIVERSITIES)} value={university}
+          onChange={(v) => { setUniversity(v); setFaculty(''); setDepartment('') }}
+        />
+        <PickOrType
+          key={`f-${university}`} id="setup-faculty" label="Faculty" options={getFaculties(university)} value={faculty}
+          disabled={!university.trim()} onChange={(v) => { setFaculty(v); setDepartment('') }}
+        />
+        <PickOrType
+          key={`d-${university}-${getFaculties(university).includes(faculty) ? faculty : ''}`}
+          id="setup-department" label="Department" options={getDepartments(university, faculty)} value={department}
+          disabled={!faculty.trim()} onChange={setDepartment}
+        />
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="fy-label" style={{ marginBottom: 8 }}>Level</legend>
+          <div className="fy-choices">
+            {LEVELS.map(l => (
+              <label key={l} className="fy-choice">
+                <input type="radio" name="level" value={l} checked={level === l} onChange={() => setLevel(l)} />
+                <span>{l}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="fy-field">
+          <label htmlFor="setup-topic">Your topic so far <span className="fy-muted" style={{ fontWeight: 400 }}>(optional)</span></label>
+          <textarea
+            id="setup-topic" className="fy-input" style={{ minHeight: 84 }} maxLength={400}
+            placeholder="For example: mobile banking and small traders in Lagos"
+            value={topic} onChange={(e) => setTopic(e.target.value)}
+          />
+          <span className="fy-small fy-muted">A rough idea is enough. Leave it empty if you have none yet.</span>
+        </div>
+        <div className="fy-field">
+          <label htmlFor="setup-source">How did you hear about FYPro? <span className="fy-muted" style={{ fontWeight: 400 }}>(optional)</span></label>
+          <select id="setup-source" className="fy-input" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">Choose…</option>
+            {SOURCES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        {submitError && <p className="fy-note fy-note--bad" role="alert">{submitError}</p>}
+        <button type="submit" className="fy-btn fy-btn--pen fy-btn--wide" disabled={!canSubmit}>{isSubmitting ? 'Saving…' : 'Continue'}</button>
+      </form>
+    </AuthLayout>
   )
 }

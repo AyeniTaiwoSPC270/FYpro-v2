@@ -63,7 +63,7 @@ export default function NotificationPanel({
         zIndex: 100,
         background: 'var(--bg-card)',
         border: '1px solid var(--dropdown-border)',
-        boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
+        boxShadow: '0 24px 64px rgba(0, 0, 0,0.18)',
         overflow: 'hidden',
       }
     : {
@@ -74,7 +74,7 @@ export default function NotificationPanel({
         background: 'var(--bg-card)',
         border: '1px solid var(--dropdown-border)',
         borderRadius: '14px',
-        boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
+        boxShadow: '0 24px 64px rgba(0, 0, 0,0.18)',
         overflow: 'hidden',
         zIndex: 50,
       }
@@ -134,11 +134,11 @@ export default function NotificationPanel({
         alignItems: 'center',
         justifyContent: 'space-between',
         borderBottom: '1px solid var(--border-subtle)',
-        background: 'rgba(0,102,255,0.04)',
+        background: 'rgba(31, 63, 168,0.04)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{
-            fontFamily: "'Inter', -apple-system, sans-serif",
+            fontFamily: "'Literata', Georgia, serif",
             fontSize: '0.9rem',
             fontWeight: 700,
             color: 'var(--text-primary)',
@@ -153,7 +153,7 @@ export default function NotificationPanel({
               borderRadius: '999px',
               fontSize: '0.6rem',
               fontWeight: 800,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: "'Public Sans', monospace",
             }}>
               {unreadCount} new
             </span>
@@ -171,7 +171,7 @@ export default function NotificationPanel({
               cursor: 'pointer',
               padding: '4px 8px',
               borderRadius: '6px',
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
             }}
           >
             Mark all read
@@ -214,7 +214,7 @@ export default function NotificationPanel({
 
         {!loading && error && (
           <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '12px', fontFamily: "'Poppins', sans-serif" }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '12px', fontFamily: "'Public Sans', sans-serif" }}>
               Couldn't load notifications
             </div>
             <button
@@ -228,7 +228,7 @@ export default function NotificationPanel({
                 fontWeight: 600,
                 color: 'var(--color-blue-light)',
                 cursor: 'pointer',
-                fontFamily: "'Poppins', sans-serif",
+                fontFamily: "'Public Sans', sans-serif",
               }}
             >
               Retry
@@ -243,14 +243,14 @@ export default function NotificationPanel({
               justifyContent: 'center',
               marginBottom: '8px',
               '--gl-stroke': 'var(--text-muted)',
-              '--gl-fill': 'rgba(148,163,184,0.25)',
+              '--gl-fill': 'rgba(100, 105, 115,0.25)',
             }}>
               <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">{GLYPHS.bell}</svg>
             </div>
             <div style={{
               fontSize: '0.82rem', fontWeight: 600,
               color: 'var(--text-secondary)',
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
             }}>
               You're all caught up
             </div>
@@ -258,7 +258,7 @@ export default function NotificationPanel({
               fontSize: '0.7rem',
               color: 'var(--text-muted)',
               marginTop: '4px',
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
             }}>
               New activity will show up here
             </div>
@@ -276,7 +276,7 @@ export default function NotificationPanel({
                 gap: '12px',
                 alignItems: 'flex-start',
                 borderBottom: '1px solid var(--border-subtle)',
-                background: n.read ? 'transparent' : 'rgba(0,102,255,0.04)',
+                background: n.read ? 'transparent' : 'rgba(31, 63, 168,0.04)',
               }}
             >
               <div style={{
@@ -300,7 +300,7 @@ export default function NotificationPanel({
                   color: 'var(--text-primary)',
                   lineHeight: 1.3,
                   marginBottom: '2px',
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                 }}>
                   {n.title}
                 </div>
@@ -308,7 +308,7 @@ export default function NotificationPanel({
                   fontSize: '0.7rem',
                   color: 'var(--text-secondary)',
                   lineHeight: 1.4,
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                 }}>
                   {n.message}
                 </div>
@@ -322,7 +322,7 @@ export default function NotificationPanel({
                   <span style={{
                     fontSize: isMobile ? '0.75rem' : '0.62rem',
                     color: 'var(--text-muted)',
-                    fontFamily: "'JetBrains Mono', monospace",
+                    fontFamily: "'Public Sans', monospace",
                   }}>
                     {relativeTime(n.created_at)}
                   </span>
@@ -344,7 +344,7 @@ export default function NotificationPanel({
           <span style={{
             fontSize: '0.65rem',
             color: 'var(--text-muted)',
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Public Sans', sans-serif",
           }}>
             Showing last 50 notifications
           </span>

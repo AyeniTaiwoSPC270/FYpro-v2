@@ -57,7 +57,7 @@ export default memo(function DashSidebar({ STUDENT, STEPS, onNewSession, isOpen,
                 }`}
                 style={
                   isActive
-                    ? { background: '#0066FF' }
+                    ? { background: '#1F3FA8' }
                     : !isCompleted
                     ? { background: 'var(--badge-inactive-bg)', border: '1.5px solid var(--badge-inactive-border)' }
                     : {}

@@ -212,21 +212,6 @@
       "count": 1
     }
   },
-  "src/pages/About.jsx": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
-  "src/pages/Contact.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/CookiePolicy.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/Dashboard.jsx": {
     "no-unused-vars": {
       "count": 2
@@ -235,36 +220,8 @@
       "count": 3
     }
   },
-  "src/pages/ForgotPassword.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/pages/LandingPage.jsx": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/pages/Login.jsx": {
     "no-empty": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/NotFound.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/PaymentSuccess.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/Privacy.jsx": {
-    "no-unused-vars": {
       "count": 1
     }
   },
@@ -280,9 +237,6 @@
     }
   },
   "src/pages/ResetPassword.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -295,30 +249,12 @@
       "count": 2
     }
   },
-  "src/pages/Signup.jsx": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
-  "src/pages/SplashOnboarding.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/Terms.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/VerifyCertificate.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
   "src/pages/VerifyEmail.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -352,11 +288,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 3
-    }
-  },
-  "src/pages/auth/AuthConfirm.jsx": {
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/services/api.js": {

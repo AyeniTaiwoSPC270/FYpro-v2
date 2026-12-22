@@ -174,7 +174,7 @@ describe('buildReportHTML', () => {
     const h = buildReportHTML(full, null)
     expect(h).toContain('Topic Validator'); expect(h).toContain('Chapter Architect')
     expect(h).toContain('Methodology Advisor')
-    expect(h).toContain('Project Reviewer'); expect(h).toContain('Defense Prep')
+    expect(h).toContain('Project Reviewer'); expect(h).toContain('Defence Prep')
   })
   it('contains closing message',    () => { expect(buildReportHTML(full, null)).toContain("You've done the thinking") })
   it('contains footer',             () => { expect(buildReportHTML(full, null)).toContain('fypro.com.ng') })

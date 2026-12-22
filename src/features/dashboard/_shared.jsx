@@ -9,7 +9,7 @@ export const STEP_DEFS = [
   { id: 2, name: 'Chapter Architect',  desc: 'Generated a complete five-chapter breakdown with section headings, key literature, and a visual literature map.',        path: '/app' },
   { id: 3, name: 'Methodology Advisor',desc: 'Selected research design, sampling strategy, and data approach — all justified for Chapter 3.',                          path: '/app' },
   { id: 4, name: 'Project Reviewer',   desc: 'Upload your draft chapters for AI-powered feedback on structure, argument, and academic writing quality.',               path: '/app' },
-  { id: 5, name: 'Defense Prep',       desc: 'Face three AI examiners in a full panel simulation. Receive a readiness score and know every question before the real thing.', path: '/app' },
+  { id: 5, name: 'Defence Prep',       desc: 'Face three AI examiners in a full panel simulation. Receive a readiness score and know every question before the real thing.', path: '/app' },
 ]
 
 export const STEP_NAME_TO_NUM = {
@@ -64,7 +64,7 @@ export const SHIELD_D =
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
-export const ShieldIcon = ({ size = 22, color = '#0066FF' }) => (
+export const ShieldIcon = ({ size = 22, color = '#1F3FA8' }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={size} height={size} fill={color} aria-hidden="true">
     <path d={SHIELD_D} />
   </svg>
@@ -200,8 +200,8 @@ export function ProgressRing({ completed, total }) {
         aria-valuemax={total}
         aria-label={`${completed} of ${total} steps completed`}
       >
-        <circle cx="68" cy="68" r={radius} fill="transparent" stroke="rgba(0,102,255,0.12)" strokeWidth="10" strokeLinecap="round" />
-        <motion.circle cx="68" cy="68" r={radius} fill="transparent" stroke="#0066FF" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} style={{ strokeDashoffset }} />
+        <circle cx="68" cy="68" r={radius} fill="transparent" stroke="rgba(31, 63, 168,0.12)" strokeWidth="10" strokeLinecap="round" />
+        <motion.circle cx="68" cy="68" r={radius} fill="transparent" stroke="#1F3FA8" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} style={{ strokeDashoffset }} />
       </svg>
       <div className="absolute flex flex-col items-center justify-center">
         <motion.span className="font-mono font-bold leading-none text-white" style={{ fontSize: '1.9rem' }}>

@@ -8,7 +8,7 @@ export default function WhatsAppButton() {
   const { state } = useApp()
   const [hovered, setHovered] = useState(false)
 
-  // Defense Simulator step is index 5. Hide the button once a session has started
+  // Defence Simulator step is index 5. Hide the button once a session has started
   // so it does not distract from the examiner panel.
   if (state.currentStep === 5 && state.defenseStarted) return null
 
@@ -30,8 +30,8 @@ export default function WhatsAppButton() {
         alignItems: 'center',
         justifyContent: 'center',
         boxShadow: hovered
-          ? '0 6px 24px rgba(37,211,102,0.55)'
-          : '0 4px 16px rgba(37,211,102,0.35)',
+          ? '0 6px 24px rgba(37, 211, 102,0.55)'
+          : '0 4px 16px rgba(37, 211, 102,0.35)',
         cursor: 'pointer',
         // Sit above the Sentry feedback widget (which uses z-index ~999)
         zIndex: 1050,
@@ -50,9 +50,9 @@ export default function WhatsAppButton() {
           right: '60px',
           top: '50%',
           transform: 'translateY(-50%)',
-          background: '#0D1B2A',
+          background: '#1B1E24',
           color: '#ffffff',
-          fontFamily: "'Poppins', sans-serif",
+          fontFamily: "'Public Sans', sans-serif",
           fontSize: '0.75rem',
           fontWeight: 500,
           padding: '6px 12px',
@@ -75,7 +75,7 @@ export default function WhatsAppButton() {
             transform: 'translateY(-50%) rotate(45deg)',
             width: '8px',
             height: '8px',
-            background: '#0D1B2A',
+            background: '#1B1E24',
             borderRadius: '2px',
           }}
         />

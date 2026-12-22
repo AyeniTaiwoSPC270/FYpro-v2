@@ -37,22 +37,22 @@ export default function CookieBanner() {
         right: 0,
         zIndex: 9999,
         background: isLight ? '#FFFFFF' : '#060E18',
-        borderTop: isLight ? '1px solid rgba(13,27,42,0.12)' : '1px solid rgba(255,255,255,0.1)',
+        borderTop: isLight ? '1px solid rgba(27, 30, 36,0.12)' : '1px solid rgba(255, 255, 255,0.1)',
         padding: '14px 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '12px',
-        boxShadow: isLight ? '0 -4px 24px rgba(0,0,0,0.08)' : '0 -4px 24px rgba(0,0,0,0.5)',
+        boxShadow: isLight ? '0 -4px 24px rgba(0, 0, 0,0.08)' : '0 -4px 24px rgba(0, 0, 0,0.5)',
         animation: 'fy-banner-enter 0.35s ease',
       }}
     >
       <p
         style={{
-          color: isLight ? 'rgba(13,27,42,0.7)' : 'rgba(255,255,255,0.75)',
+          color: isLight ? 'rgba(27, 30, 36,0.7)' : 'rgba(255, 255, 255,0.75)',
           fontSize: '0.8125rem',
-          fontFamily: 'Poppins, sans-serif',
+          fontFamily: 'Public Sans, sans-serif',
           margin: 0,
           flex: 1,
           minWidth: 240,
@@ -62,7 +62,7 @@ export default function CookieBanner() {
         We use cookies to improve your experience and analyse usage. By continuing, you accept our use of cookies.{' '}
         <Link
           to="/cookie-policy"
-          style={{ color: '#3B82F6', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+          style={{ color: '#1F3FA8', textDecoration: 'underline', whiteSpace: 'nowrap' }}
         >
           Cookie Policy
         </Link>
@@ -74,11 +74,11 @@ export default function CookieBanner() {
           style={{
             padding: '7px 18px',
             background: 'transparent',
-            color: isLight ? 'rgba(13,27,42,0.55)' : 'rgba(255,255,255,0.65)',
-            border: isLight ? '1px solid rgba(13,27,42,0.2)' : '1px solid rgba(255,255,255,0.22)',
+            color: isLight ? 'rgba(27, 30, 36,0.55)' : 'rgba(255, 255, 255,0.65)',
+            border: isLight ? '1px solid rgba(27, 30, 36,0.2)' : '1px solid rgba(255, 255, 255,0.22)',
             borderRadius: '10px',
             fontSize: '0.8125rem',
-            fontFamily: 'Poppins, sans-serif',
+            fontFamily: 'Public Sans, sans-serif',
             fontWeight: 600,
             cursor: 'pointer',
             whiteSpace: 'nowrap',
@@ -90,12 +90,12 @@ export default function CookieBanner() {
           onClick={handleAccept}
           style={{
             padding: '7px 18px',
-            background: '#0066FF',
+            background: '#1F3FA8',
             color: '#ffffff',
             border: 'none',
             borderRadius: '10px',
             fontSize: '0.8125rem',
-            fontFamily: 'Poppins, sans-serif',
+            fontFamily: 'Public Sans, sans-serif',
             fontWeight: 600,
             cursor: 'pointer',
             whiteSpace: 'nowrap',

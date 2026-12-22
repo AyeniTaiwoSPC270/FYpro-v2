@@ -30,7 +30,7 @@ export default function ApiErrorBox({ error, onRetry, stepName }) {
             <span style={{
               fontSize: 'var(--text-sm)',
               color: 'var(--color-text-muted)',
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
             }}>
               Still not working?
             </span>

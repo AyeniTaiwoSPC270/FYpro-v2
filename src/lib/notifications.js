@@ -5,7 +5,7 @@ const STEP_LABELS = {
   chapter_architect:   'Chapter Architect',
   methodology_advisor: 'Methodology Advisor',
   project_reviewer:    'Project Reviewer',
-  defense_prep:        'Defense Prep',
+  defense_prep:        'Defence Prep',
 }
 
 const STEP_KEYS = Object.keys(STEP_LABELS)

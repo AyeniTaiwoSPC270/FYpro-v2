@@ -36,7 +36,7 @@ export default memo(function DashStatCards({ STUDENT, STEPS, navTarget = '/app' 
               aria-label={`${completed} of ${total} steps completed`}
             >
               <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="var(--border-color)" strokeWidth="7" />
-              <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="#0066FF" strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} strokeDashoffset={dashoffset} />
+              <circle cx="33" cy="33" r={RADIUS} fill="none" stroke="#1F3FA8" strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRCUMFERENCE} strokeDashoffset={dashoffset} />
             </svg>
             <div className="absolute font-mono font-bold text-white text-[0.7rem] sm:text-[0.88rem]">{completed}/{total}</div>
           </div>
@@ -49,7 +49,7 @@ export default memo(function DashStatCards({ STUDENT, STEPS, navTarget = '/app' 
               {activeStep?.name ?? 'All Steps Complete'}
             </div>
             <p className="font-sans text-[0.8rem] leading-[1.55] max-w-[48ch] text-slate-500">
-              {activeStep?.desc ?? 'Review your results or run the Defense Simulator again.'}
+              {activeStep?.desc ?? 'Review your results or run the Defence Simulator again.'}
             </p>
           </div>
         </div>

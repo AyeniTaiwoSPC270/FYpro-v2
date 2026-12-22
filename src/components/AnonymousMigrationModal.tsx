@@ -20,16 +20,16 @@ export default function AnonymousMigrationModal({ onBringOver, onStartFresh }: P
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-color)',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.4)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0,0.4)',
           maxWidth: 'min(28rem, calc(100vw - 2rem))',
         }}
       >
         <div className="flex items-center gap-3 mb-4">
           <div
             className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ background: 'rgba(0,102,255,0.12)' }}
+            style={{ background: 'rgba(31, 63, 168,0.12)' }}
           >
-            <svg width="20" height="20" viewBox="0 0 256 256" fill="#0066FF" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 256 256" fill="#1F3FA8" aria-hidden="true">
               <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a16,16,0,1,1,16,16A16,16,0,0,1,112,84Z" />
             </svg>
           </div>
@@ -47,7 +47,7 @@ export default function AnonymousMigrationModal({ onBringOver, onStartFresh }: P
           <button
             onClick={onBringOver}
             className="w-full py-3 rounded-xl font-sans text-[0.85rem] font-semibold text-white cursor-pointer transition-all duration-200 hover:opacity-90"
-            style={{ background: '#0066FF', border: 'none' }}
+            style={{ background: '#1F3FA8', border: 'none' }}
           >
             Bring it over
           </button>
@@ -57,7 +57,7 @@ export default function AnonymousMigrationModal({ onBringOver, onStartFresh }: P
             style={{
               background: 'transparent',
               border: '1px solid var(--border-color)',
-              color: 'var(--color-text-secondary, rgba(255,255,255,0.5))',
+              color: 'var(--color-text-secondary, rgba(255, 255, 255,0.5))',
             }}
           >
             Start fresh

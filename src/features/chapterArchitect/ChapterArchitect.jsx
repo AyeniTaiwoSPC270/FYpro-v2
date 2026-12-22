@@ -37,14 +37,14 @@ function ProgressRing({ pct }) {
   return (
     <svg className="ca-chapter-ring" width="44" height="44" viewBox="0 0 44 44"
       aria-label={`${pct}% of total word count`} role="img">
-      <circle cx="22" cy="22" r={radius} fill="none" stroke="rgba(0,0,0,0.08)" strokeWidth="3.5" />
-      <circle cx="22" cy="22" r={radius} fill="none" stroke="#0066FF" strokeWidth="3.5"
+      <circle cx="22" cy="22" r={radius} fill="none" stroke="rgba(0, 0, 0,0.08)" strokeWidth="3.5" />
+      <circle cx="22" cy="22" r={radius} fill="none" stroke="#1F3FA8" strokeWidth="3.5"
         strokeDasharray={circumference.toFixed(2)}
         strokeDashoffset={offset.toFixed(2)}
         strokeLinecap="round"
         transform="rotate(-90 22 22)" />
-      <text x="22" y="26" textAnchor="middle" fontFamily="JetBrains Mono, monospace"
-        fontSize="8" fontWeight="500" fill="#0D1B2A">{pct}%</text>
+      <text x="22" y="26" textAnchor="middle" fontFamily="Public Sans, monospace"
+        fontSize="8" fontWeight="500" fill="#1B1E24">{pct}%</text>
     </svg>
   )
 }
@@ -504,7 +504,7 @@ export default function ChapterArchitect() {
           {/* Empty state — shown before chapter structure is generated */}
           {!data && section === 'input' && (
             <div style={{ textAlign: 'center', padding: '24px 0 8px', color: 'var(--color-text-muted)' }}>
-              <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
+              <p style={{ fontFamily: "'Public Sans', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
                 Your validated topic is ready. Generate your recommended chapter structure — FYPro will map out a research-appropriate outline based on your discipline.
               </p>
             </div>

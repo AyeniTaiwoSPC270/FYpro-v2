@@ -54,7 +54,7 @@ const STEP_COMPONENTS = [
   DefensePrep,
 ]
 
-const STEP_COLORS = ['#0066FF', '#06B6D4', '#F59E0B', '#8B5CF6', '#DC2626']
+const STEP_COLORS = ['#1F3FA8', '#1F3FA8', '#8F5F0A', '#1F3FA8', '#B2332B']
 
 const CHECK_PATH = 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z'
 const LOCK_PATH  = 'M208,80H168V56a40,40,0,0,0-80,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM104,56a24,24,0,0,1,48,0V80H104Zm104,152H48V96H208V208Zm-80-48a8,8,0,1,1-8-8A8,8,0,0,1,136,160Z'
@@ -66,7 +66,7 @@ const STEP_LIMIT_MESSAGES = {
   chapter_architect:   "You've used your 1 free chapter outline.",
   methodology_advisor: "You've used your 1 free methodology analysis.",
   project_reviewer:    "You've used your 10 Project Reviewer submissions.",
-  defense_simulator:   "You've used your 5 Defense Simulator sessions.",
+  defense_simulator:   "You've used your 5 Defence Simulator sessions.",
 }
 
 function RunLimitBanner({ stepKey, onUpgrade }) {
@@ -78,15 +78,15 @@ function RunLimitBanner({ stepKey, onUpgrade }) {
       justifyContent: 'space-between',
       flexWrap: 'wrap',
       gap: '16px',
-      background: 'rgba(245,158,11,0.06)',
-      border: '1px solid rgba(245,158,11,0.2)',
-      borderLeft: '4px solid #F59E0B',
+      background: 'rgba(143, 95, 10,0.06)',
+      border: '1px solid rgba(143, 95, 10,0.2)',
+      borderLeft: '4px solid #8F5F0A',
       borderRadius: '12px',
       padding: '14px 20px',
       marginBottom: '16px',
     }}>
       <p style={{
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily: "'Public Sans', sans-serif",
         fontSize: '0.875rem',
         color: 'var(--text-primary)',
         margin: 0,
@@ -99,19 +99,19 @@ function RunLimitBanner({ stepKey, onUpgrade }) {
         style={{
           flexShrink: 0,
           padding: '8px 16px',
-          background: '#16A34A',
+          background: '#2C6A4B',
           color: '#ffffff',
           border: 'none',
           borderRadius: '8px',
-          fontFamily: "'Poppins', sans-serif",
+          fontFamily: "'Public Sans', sans-serif",
           fontWeight: 600,
           fontSize: '0.8125rem',
           cursor: 'pointer',
           whiteSpace: 'nowrap',
           transition: 'background 0.2s ease',
         }}
-        onMouseOver={e => { e.currentTarget.style.background = '#15803d' }}
-        onMouseOut={e => { e.currentTarget.style.background = '#16A34A' }}
+        onMouseOver={e => { e.currentTarget.style.background = '#21523A' }}
+        onMouseOut={e => { e.currentTarget.style.background = '#2C6A4B' }}
       >
         Upgrade for ₦2,000
       </button>
@@ -305,7 +305,7 @@ export default function AppShell() {
                   </span>
                   {(isLocked || isCompleted) && (
                     <span className="step-list__icon">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill={isCompleted ? '#0066FF' : 'currentColor'} aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 256 256" fill={isCompleted ? '#1F3FA8' : 'currentColor'} aria-hidden="true">
                         <path d={isLocked ? LOCK_PATH : CHECK_PATH} />
                       </svg>
                     </span>

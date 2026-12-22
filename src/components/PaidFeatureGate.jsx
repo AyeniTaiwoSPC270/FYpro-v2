@@ -15,24 +15,24 @@ const FEATURE_META = {
     buttonText: 'Unlock Student Pack',
   },
   defense_pack: {
-    label: 'Defense Pack',
+    label: 'Defence Pack',
     description:
-      'Project Reviewer and Defence Simulator are part of the Defense Pack. ' +
+      'Project Reviewer and Defence Simulator are part of the Defence Pack. ' +
       'Get your project graded by AI and walk into your viva prepared.',
     price: '₦3,500',
-    buttonText: 'Unlock Defense Pack',
+    buttonText: 'Unlock Defence Pack',
   },
 }
 
 const UPGRADE_META = {
   defense_pack: {
-    label: 'Defense Pack Upgrade',
+    label: 'Defence Pack Upgrade',
     description:
-      "You're on the Student Plan. Pay just ₦1,500 to unlock the Defense Simulator " +
+      "You're on the Student Plan. Pay just ₦1,500 to unlock the Defence Simulator " +
       'and walk into your viva prepared.',
     price: '₦1,500',
     originalPrice: '₦3,500',
-    buttonText: 'Upgrade to Defense Pack',
+    buttonText: 'Upgrade to Defence Pack',
   },
 }
 
@@ -95,8 +95,8 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           background: 'var(--bg-card)',
           borderRadius: '16px',
           border: '1px solid var(--border)',
-          borderLeft: '4px solid #F59E0B',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+          borderLeft: '4px solid #8F5F0A',
+          boxShadow: '0 4px 24px rgba(0, 0, 0,0.3)',
           padding: '40px',
           maxWidth: '480px',
           width: '100%',
@@ -104,13 +104,13 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           animation: 'pfg-enter 0.4s ease forwards',
         }}>
           <p style={{
-            fontFamily: "'Inter', -apple-system, sans-serif",
+            fontFamily: "'Literata', Georgia, serif",
             fontSize: '1.25rem',
             color: 'var(--text-primary)',
             marginBottom: '12px',
           }}>Already Unlocked</p>
           <p style={{
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Public Sans', sans-serif",
             fontSize: '0.875rem',
             color: 'var(--text-secondary)',
             lineHeight: 1.6,
@@ -124,7 +124,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
               color: 'var(--text-primary)',
               border: '1.5px solid var(--border-strong)',
               borderRadius: '12px',
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "'Public Sans', sans-serif",
               fontWeight: 600,
               fontSize: '0.875rem',
               cursor: 'pointer',
@@ -150,8 +150,8 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
         background: 'var(--bg-card)',
         borderRadius: '16px',
         border: '1px solid var(--border)',
-        borderLeft: `4px solid ${isUpgrader ? '#16A34A' : '#0066FF'}`,
-        boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+        borderLeft: `4px solid ${isUpgrader ? '#2C6A4B' : '#1F3FA8'}`,
+        boxShadow: '0 4px 24px rgba(0, 0, 0,0.3)',
         padding: '40px',
         maxWidth: '480px',
         width: '100%',
@@ -162,7 +162,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           width: '56px',
           height: '56px',
           borderRadius: '50%',
-          background: isUpgrader ? 'rgba(22, 163, 74, 0.08)' : 'rgba(0, 102, 255, 0.08)',
+          background: isUpgrader ? 'rgba(44, 106, 75, 0.08)' : 'rgba(31, 63, 168, 0.08)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -173,7 +173,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
             width="28"
             height="28"
             viewBox="0 0 256 256"
-            fill={isUpgrader ? '#16A34A' : '#0066FF'}
+            fill={isUpgrader ? '#2C6A4B' : '#1F3FA8'}
             aria-hidden="true"
           >
             <path d={LOCK_PATH} />
@@ -185,21 +185,21 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            background: 'rgba(22, 163, 74, 0.08)',
-            border: '1px solid rgba(22, 163, 74, 0.25)',
+            background: 'rgba(44, 106, 75, 0.08)',
+            border: '1px solid rgba(44, 106, 75, 0.25)',
             borderRadius: '999px',
             padding: '4px 12px',
             marginBottom: '16px',
           }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.7rem', color: '#4ADE80', letterSpacing: '0.04em' }}>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2C6A4B" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.7rem', color: '#2C6A4B', letterSpacing: '0.04em' }}>
               Student Plan credit applied
             </span>
           </div>
         )}
 
         <p style={{
-          fontFamily: "'Inter', -apple-system, sans-serif",
+          fontFamily: "'Literata', Georgia, serif",
           fontSize: '1.5rem',
           color: 'var(--text-primary)',
           marginBottom: '12px',
@@ -209,7 +209,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
         </p>
 
         <p style={{
-          fontFamily: "'Poppins', sans-serif",
+          fontFamily: "'Public Sans', sans-serif",
           fontSize: '0.875rem',
           color: 'var(--text-secondary)',
           lineHeight: 1.6,
@@ -222,14 +222,14 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           display: 'inline-flex',
           alignItems: 'center',
           gap: '8px',
-          background: isUpgrader ? 'rgba(22, 163, 74, 0.06)' : 'rgba(0, 102, 255, 0.06)',
-          border: `1px solid ${isUpgrader ? 'rgba(22, 163, 74, 0.2)' : 'rgba(0, 102, 255, 0.2)'}`,
+          background: isUpgrader ? 'rgba(44, 106, 75, 0.06)' : 'rgba(31, 63, 168, 0.06)',
+          border: `1px solid ${isUpgrader ? 'rgba(44, 106, 75, 0.2)' : 'rgba(31, 63, 168, 0.2)'}`,
           borderRadius: '999px',
           padding: '6px 16px',
           marginBottom: '24px',
         }}>
           <span style={{
-            fontFamily: "'JetBrains Mono', monospace",
+            fontFamily: "'Public Sans', monospace",
             fontSize: '0.75rem',
             color: 'var(--text-muted)',
             textTransform: 'uppercase',
@@ -239,7 +239,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           </span>
           {isUpgrader && meta.originalPrice && (
             <span style={{
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: "'Public Sans', monospace",
               fontSize: '0.875rem',
               color: 'var(--text-muted)',
               textDecoration: 'line-through',
@@ -248,10 +248,10 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
             </span>
           )}
           <span style={{
-            fontFamily: "'JetBrains Mono', monospace",
+            fontFamily: "'Public Sans', monospace",
             fontSize: '1rem',
             fontWeight: 600,
-            color: isUpgrader ? '#4ADE80' : 'var(--text-primary)',
+            color: isUpgrader ? '#2C6A4B' : 'var(--text-primary)',
           }}>
             {meta.price}
           </span>
@@ -259,13 +259,13 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
 
         {payError && (
           <p style={{
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Public Sans', sans-serif",
             fontSize: '0.8125rem',
             color: 'var(--color-red)',
             marginBottom: '16px',
             padding: '10px 14px',
             background: 'var(--color-red-light)',
-            border: '1px solid rgba(220, 38, 38, 0.2)',
+            border: '1px solid rgba(178, 51, 43, 0.2)',
             borderRadius: '8px',
           }}>
             {payError}
@@ -282,7 +282,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
             color: '#ffffff',
             border: 'none',
             borderRadius: '12px',
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Public Sans', sans-serif",
             fontWeight: 600,
             fontSize: '0.9375rem',
             cursor: isLoading ? 'not-allowed' : 'pointer',
@@ -295,13 +295,13 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
           }}
           onMouseOver={e => {
             if (!isLoading) {
-              e.currentTarget.style.background = '#15803d'
-              e.currentTarget.style.boxShadow = '0 0 20px rgba(22, 163, 74, 0.35)'
+              e.currentTarget.style.background = '#21523A'
+              e.currentTarget.style.boxShadow = '0 0 20px rgba(44, 106, 75, 0.35)'
             }
           }}
           onMouseOut={e => {
             if (!isLoading) {
-              e.currentTarget.style.background = '#16A34A'
+              e.currentTarget.style.background = '#2C6A4B'
               e.currentTarget.style.boxShadow = 'none'
             }
           }}
@@ -310,7 +310,7 @@ function UpgradeCard({ requiredPack, isUpgrader, handlePay, paying, verifying, p
             <span style={{
               width: '16px',
               height: '16px',
-              border: '2px solid rgba(255,255,255,0.4)',
+              border: '2px solid rgba(255, 255, 255,0.4)',
               borderTopColor: '#ffffff',
               borderRadius: '50%',
               display: 'inline-block',
@@ -344,8 +344,8 @@ function Spinner() {
       <div style={{
         width: 32,
         height: 32,
-        border: '3px solid rgba(0, 102, 255, 0.2)',
-        borderTopColor: '#0066FF',
+        border: '3px solid rgba(31, 63, 168, 0.2)',
+        borderTopColor: '#1F3FA8',
         borderRadius: '50%',
         animation: 'pfg-spin 0.7s linear infinite',
       }} />

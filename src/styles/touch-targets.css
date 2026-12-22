@@ -49,20 +49,20 @@
 }
 
 .fy-loading-status {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.9rem;
-  color: rgba(13, 27, 42, 0.55);
+  color: rgba(27, 30, 36, 0.55);
   letter-spacing: 0.02em;
   min-height: 1.4em;
   animation: fx-loading-pulse 1.5s ease-in-out infinite;
 }
 
 .fy-loading-long-wait {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.775rem;
-  color: var(--color-amber, #F59E0B);
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.22);
+  color: var(--color-amber, #8F5F0A);
+  background: rgba(143, 95, 10, 0.08);
+  border: 1px solid rgba(143, 95, 10, 0.22);
   border-radius: 8px;
   padding: 8px 14px;
   line-height: 1.55;
@@ -83,7 +83,7 @@
 /* Light mode: loading status text in app content area */
 [data-theme="light"] .app-content .fy-loading-status,
 .light .app-content .fy-loading-status {
-  color: rgba(13, 27, 42, 0.55) !important;
+  color: rgba(27, 30, 36, 0.55) !important;
 }
 
 /* ── Light mode: hover:text-white fix ────────────────────────────────────────
@@ -92,13 +92,13 @@
    ─────────────────────────────────────────────────────────────────────────── */
 [data-theme="light"] .hover\:text-white:hover,
 .light .hover\:text-white:hover {
-  color: var(--color-text-primary, #0D1B2A) !important;
+  color: var(--color-text-primary, #1B1E24) !important;
 }
 
 /* ── Light mode: dp-share-section labels ─────────────────────────────────── */
 [data-theme="light"] .dp-share-section .dp-summary-section-label,
 .light .dp-share-section .dp-summary-section-label {
-  color: rgba(13,27,42,0.55) !important;
+  color: rgba(27, 30, 36,0.55) !important;
 }
 
 /* ── Dark mode: dp-share-section "Download Result Card" label ─────────────── */
@@ -110,21 +110,21 @@
 /* ── Light mode: dp-results-bar ──────────────────────────────────────────── */
 [data-theme="light"] .dp-results-bar,
 .light .dp-results-bar {
-  background: rgba(240,244,248,0.97) !important;
-  border-bottom-color: rgba(13,27,42,0.1) !important;
+  background: rgba(240, 244, 248,0.97) !important;
+  border-bottom-color: rgba(27, 30, 36,0.1) !important;
 }
 [data-theme="light"] .dp-results-bar__text,
-.light .dp-results-bar__text { color: rgba(13,27,42,0.45) !important; }
+.light .dp-results-bar__text { color: rgba(27, 30, 36,0.45) !important; }
 [data-theme="light"] .dp-results-bar__divider,
-.light .dp-results-bar__divider { color: rgba(13,27,42,0.2) !important; }
+.light .dp-results-bar__divider { color: rgba(27, 30, 36,0.2) !important; }
 [data-theme="light"] .dp-results-bar__score,
-.light .dp-results-bar__score { color: #0D1B2A !important; }
+.light .dp-results-bar__score { color: #1B1E24 !important; }
 [data-theme="light"] .dp-results-bar--fail .dp-results-bar__label,
-.light .dp-results-bar--fail .dp-results-bar__label { color: #DC2626 !important; }
+.light .dp-results-bar--fail .dp-results-bar__label { color: #B2332B !important; }
 [data-theme="light"] .dp-results-bar--pass .dp-results-bar__label,
-.light .dp-results-bar--pass .dp-results-bar__label { color: #16A34A !important; }
+.light .dp-results-bar--pass .dp-results-bar__label { color: #2C6A4B !important; }
 [data-theme="light"] .dp-results-bar--merit .dp-results-bar__label,
-.light .dp-results-bar--merit .dp-results-bar__label { color: #2563EB !important; }
+.light .dp-results-bar--merit .dp-results-bar__label { color: #1F3FA8 !important; }
 [data-theme="light"] .dp-results-bar--distinction .dp-results-bar__label,
 .light .dp-results-bar--distinction .dp-results-bar__label { color: #059669 !important; }
 
@@ -143,7 +143,7 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.65rem;
   letter-spacing: 0.15em;
   color: rgba(255, 255, 255, 0.4);
@@ -155,14 +155,14 @@
 /* End button — flat outlined red, no fill */
 .dp-defense-end-btn {
   background: transparent !important;
-  border: 1px solid rgba(220, 38, 38, 0.4) !important;
-  color: rgba(220, 38, 38, 0.7) !important;
+  border: 1px solid rgba(178, 51, 43, 0.4) !important;
+  color: rgba(178, 51, 43, 0.7) !important;
   box-shadow: none !important;
 }
 .dp-defense-end-btn:hover {
   background: transparent !important;
-  border-color: rgba(220, 38, 38, 0.8) !important;
-  color: #F87171 !important;
+  border-color: rgba(178, 51, 43, 0.8) !important;
+  color: #B2332B !important;
   box-shadow: none !important;
   filter: none !important;
 }
@@ -170,7 +170,7 @@
 /* 2. QUESTION COUNTER ────────────────────────────────────────────────────── */
 
 .dp-counter-text {
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'Public Sans', monospace !important;
   font-size: 0.65rem !important;
   letter-spacing: 0.12em !important;
   color: rgba(255, 255, 255, 0.4) !important;
@@ -182,24 +182,24 @@
   background: rgba(255, 255, 255, 0.15) !important;
 }
 .dp-counter-dot--active {
-  background: #0066FF !important;
-  box-shadow: 0 0 8px rgba(0, 102, 255, 0.6) !important;
+  background: #1F3FA8 !important;
+  box-shadow: 0 0 8px rgba(31, 63, 168, 0.6) !important;
   transform: scale(1) !important;
 }
 .dp-counter-dot--done {
-  background: rgba(0, 102, 255, 0.4) !important;
+  background: rgba(31, 63, 168, 0.4) !important;
 }
 
 /* 3. EXAMINER BUBBLE ─────────────────────────────────────────────────────── */
 
 .dp-examiner-label {
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'Public Sans', monospace !important;
   font-size: 0.6rem !important;
   letter-spacing: 0.15em !important;
 }
-.dp-examiner-label--methodologist     { color: #0066FF !important; }
-.dp-examiner-label--subject-expert    { color: #7C3AED !important; }
-.dp-examiner-label--external-examiner { color: #DC2626 !important; }
+.dp-examiner-label--methodologist     { color: #1F3FA8 !important; }
+.dp-examiner-label--subject-expert    { color: #1F3FA8 !important; }
+.dp-examiner-label--external-examiner { color: #B2332B !important; }
 
 .dp-examiner-bubble {
   background: rgba(255, 255, 255, 0.04) !important;
@@ -208,12 +208,12 @@
   border-radius: 8px !important;
   padding: 16px 20px !important;
 }
-.dp-examiner-bubble--methodologist     { border-left-color: #0066FF !important; }
-.dp-examiner-bubble--subject-expert    { border-left-color: #7C3AED !important; }
-.dp-examiner-bubble--external-examiner { border-left-color: #DC2626 !important; }
+.dp-examiner-bubble--methodologist     { border-left-color: #1F3FA8 !important; }
+.dp-examiner-bubble--subject-expert    { border-left-color: #1F3FA8 !important; }
+.dp-examiner-bubble--external-examiner { border-left-color: #B2332B !important; }
 
 .dp-examiner-text {
-  font-family: 'Inter', -apple-system, sans-serif !important;
+  font-family: 'Literata', Georgia, serif !important;
   font-size: 1.05rem !important;
   color: rgba(255, 255, 255, 0.92) !important;
   line-height: 1.6 !important;
@@ -222,7 +222,7 @@
 /* 4. STUDENT INPUT AREA ──────────────────────────────────────────────────── */
 
 .dp-student-response-label {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.6rem;
   letter-spacing: 0.12em;
   color: rgba(255, 255, 255, 0.3);
@@ -237,13 +237,13 @@
   box-shadow: none !important;
 }
 .dp-student-input:focus {
-  border-color: rgba(0, 102, 255, 0.5) !important;
-  box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.08) !important;
+  border-color: rgba(31, 63, 168, 0.5) !important;
+  box-shadow: 0 0 0 3px rgba(31, 63, 168, 0.08) !important;
 }
 
 .dp-send-btn {
-  background: #0066FF !important;
-  font-family: 'Poppins', sans-serif !important;
+  background: #1F3FA8 !important;
+  font-family: 'Public Sans', sans-serif !important;
   font-weight: 600 !important;
   font-size: 0.85rem !important;
   letter-spacing: 0.05em !important;
@@ -255,7 +255,7 @@
 }
 .dp-send-btn::after { display: none !important; }
 .dp-send-btn:hover:not(:disabled) {
-  background: #0052CC !important;
+  background: #17307F !important;
   transform: translateY(-1px) !important;
   filter: none !important;
   box-shadow: none !important;
@@ -264,7 +264,7 @@
   transform: translateY(0) !important;
 }
 .dp-send-btn:disabled {
-  background: #0066FF !important;
+  background: #1F3FA8 !important;
   opacity: 0.45 !important;
 }
 
@@ -277,7 +277,7 @@
   padding: 24px !important;
 }
 .dp-circuit-complete__heading {
-  font-family: 'Inter', -apple-system, sans-serif !important;
+  font-family: 'Literata', Georgia, serif !important;
   font-size: 1.3rem !important;
 }
 
@@ -286,21 +286,21 @@
 .dp-circuit-terminated {
   background: rgba(255, 255, 255, 0.03) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-top: 2px solid rgba(220, 38, 38, 0.5) !important;
+  border-top: 2px solid rgba(178, 51, 43, 0.5) !important;
   border-radius: 12px !important;
   padding: 24px !important;
 }
 .dp-circuit-terminated__heading {
-  font-family: 'Inter', -apple-system, sans-serif !important;
+  font-family: 'Literata', Georgia, serif !important;
   font-size: 1.3rem !important;
 }
 
 /* 7. PANEL WARNING — amber, left-accent, no red fill ────────────────────── */
 
 .dp-circuit-warning {
-  background: rgba(245, 158, 11, 0.06) !important;
+  background: rgba(143, 95, 10, 0.06) !important;
   border: none !important;
-  border-left: 3px solid #F59E0B !important;
+  border-left: 3px solid #8F5F0A !important;
   border-radius: 0 8px 8px 0 !important;
   padding: 12px 16px !important;
 }
@@ -311,7 +311,7 @@
   align-items: center;
   margin-top: 1px;
 }
-.dp-circuit-warning__heading { color: #F59E0B !important; }
+.dp-circuit-warning__heading { color: #8F5F0A !important; }
 
 /* 8. OVERALL CHAT + INPUT MAX-WIDTH: 720px ──────────────────────────────── */
 
@@ -337,23 +337,23 @@
 
 /* ── 5. Topic Validator — related research dark mode text colours ─────── */
 .app-content .tv-papers-heading {
-  color: rgba(255,255,255,0.35) !important;
+  color: rgba(255, 255, 255,0.35) !important;
 }
 .app-content .tv-paper-item {
-  background: rgba(255,255,255,0.04) !important;
-  border-color: rgba(255,255,255,0.08) !important;
+  background: rgba(255, 255, 255,0.04) !important;
+  border-color: rgba(255, 255, 255,0.08) !important;
 }
 .app-content .tv-paper-title {
-  color: rgba(255,255,255,0.92) !important;
+  color: rgba(255, 255, 255,0.92) !important;
 }
 .app-content .tv-paper-meta {
-  color: rgba(160,173,184,0.85) !important;
+  color: rgba(100, 105, 115,0.85) !important;
 }
 .app-content .tv-paper-author {
-  color: rgba(160,173,184,0.85) !important;
+  color: rgba(100, 105, 115,0.85) !important;
 }
 .app-content .tv-paper-year {
-  color: rgba(160,173,184,0.85) !important;
+  color: rgba(100, 105, 115,0.85) !important;
 }
 .app-content .tv-paper-citations {
   color: var(--color-blue-primary) !important;
@@ -361,17 +361,17 @@
 
 /* ── 5. Light mode overrides — keep existing tv-paper light colours ───── */
 [data-theme="light"] .app-content .tv-papers-heading,
-.light .app-content .tv-papers-heading { color: rgba(13,27,42,0.4) !important; }
+.light .app-content .tv-papers-heading { color: rgba(27, 30, 36,0.4) !important; }
 [data-theme="light"] .app-content .tv-paper-item,
-.light .app-content .tv-paper-item { background: rgba(13,27,42,0.03) !important; border-color: rgba(13,27,42,0.07) !important; }
+.light .app-content .tv-paper-item { background: rgba(27, 30, 36,0.03) !important; border-color: rgba(27, 30, 36,0.07) !important; }
 [data-theme="light"] .app-content .tv-paper-title,
-.light .app-content .tv-paper-title { color: #0D1B2A !important; }
+.light .app-content .tv-paper-title { color: #1B1E24 !important; }
 [data-theme="light"] .app-content .tv-paper-meta,
-.light .app-content .tv-paper-meta { color: rgba(13,27,42,0.45) !important; }
+.light .app-content .tv-paper-meta { color: rgba(27, 30, 36,0.45) !important; }
 [data-theme="light"] .app-content .tv-paper-author,
-.light .app-content .tv-paper-author { color: rgba(13,27,42,0.7) !important; }
+.light .app-content .tv-paper-author { color: rgba(27, 30, 36,0.7) !important; }
 [data-theme="light"] .app-content .tv-paper-year,
-.light .app-content .tv-paper-year { color: rgba(13,27,42,0.6) !important; }
+.light .app-content .tv-paper-year { color: rgba(27, 30, 36,0.6) !important; }
 [data-theme="light"] .app-content .tv-paper-citations,
 .light .app-content .tv-paper-citations { color: var(--color-blue-primary) !important; }
 
@@ -394,17 +394,17 @@
   --bg-input:   #111827;
   --bg-sidebar: #070C18;
   --border-color:        #1E293B;
-  --border-subtle:       rgba(255,255,255,0.07);
-  --text-primary:        #F8FAFC;
-  --text-secondary:      #94A3B8;
-  --text-muted:          #475569;
-  --color-text-primary:  rgba(255,255,255,0.90);
-  --color-text-secondary:rgba(255,255,255,0.58);
-  --color-text-muted:    rgba(255,255,255,0.32);
-  --dot-bg-image:        radial-gradient(circle, rgba(0,102,255,0.07) 1.2px, transparent 1px);
-  --header-btn-bg:       rgba(255,255,255,0.04);
-  --header-btn-border:   rgba(255,255,255,0.1);
-  --dropdown-border:     rgba(255,255,255,0.1);
+  --border-subtle:       rgba(255, 255, 255,0.07);
+  --text-primary:        #F1F2EF;
+  --text-secondary:      #646973;
+  --text-muted:          #40454E;
+  --color-text-primary:  rgba(255, 255, 255,0.90);
+  --color-text-secondary:rgba(255, 255, 255,0.58);
+  --color-text-muted:    rgba(255, 255, 255,0.32);
+  --dot-bg-image:        radial-gradient(circle, rgba(31, 63, 168,0.07) 1.2px, transparent 1px);
+  --header-btn-bg:       rgba(255, 255, 255,0.04);
+  --header-btn-border:   rgba(255, 255, 255,0.1);
+  --dropdown-border:     rgba(255, 255, 255,0.1);
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -492,13 +492,13 @@ html {
 /* All cards share the same #112240→#0D1E35 gradient base.
    Each step gets a distinct border-left, border tint, and glow.    */
 
-/* Step 1 — Topic Validator: Blue #0066FF */
+/* Step 1 — Topic Validator: Blue #1F3FA8 */
 [data-theme="dark"] .app-content .tv-card,
 .dark .app-content .tv-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(0,102,255,0.09) !important;
-  border-left: 4px solid #0066FF !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(0,102,255,0.09) !important;
+  border: 1px solid rgba(31, 63, 168,0.09) !important;
+  border-left: 4px solid #1F3FA8 !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(31, 63, 168,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
@@ -510,7 +510,7 @@ html {
 [data-theme="dark"] .app-content .tv-card.tv-card--red,
 .dark .app-content .tv-card.tv-card--red    { background: linear-gradient(145deg,#1a0608 0%,#14060a 100%) !important; }
 
-/* Step 2 — Chapter Architect / Literature Map / Abstract Gen: Cyan #06B6D4 */
+/* Step 2 — Chapter Architect / Literature Map / Abstract Gen: Cyan #1F3FA8 */
 [data-theme="dark"] .app-content .ca-card,
 [data-theme="dark"] .app-content .ag-card,
 [data-theme="dark"] .app-content .lm-card,
@@ -518,55 +518,55 @@ html {
 .dark .app-content .ag-card,
 .dark .app-content .lm-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(6,182,212,0.09) !important;
-  border-left: 4px solid #06B6D4 !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(6,182,212,0.09) !important;
+  border: 1px solid rgba(31, 63, 168,0.09) !important;
+  border-left: 4px solid #1F3FA8 !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(31, 63, 168,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
 
-/* Step 3 — Methodology Advisor / Instrument Builder: Amber #F59E0B */
+/* Step 3 — Methodology Advisor / Instrument Builder: Amber #8F5F0A */
 [data-theme="dark"] .app-content .ma-card,
 [data-theme="dark"] .app-content .di-card,
 .dark .app-content .ma-card,
 .dark .app-content .di-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(245,158,11,0.09) !important;
-  border-left: 4px solid #F59E0B !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(245,158,11,0.09) !important;
+  border: 1px solid rgba(143, 95, 10,0.09) !important;
+  border-left: 4px solid #8F5F0A !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(143, 95, 10,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
 
-/* Step 4 — Writing Planner: Green #16A34A */
+/* Step 4 — Writing Planner: Green #2C6A4B */
 [data-theme="dark"] .app-content .wp-card,
 .dark .app-content .wp-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(22,163,74,0.09) !important;
-  border-left: 4px solid #16A34A !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(22,163,74,0.09) !important;
+  border: 1px solid rgba(44, 106, 75,0.09) !important;
+  border-left: 4px solid #2C6A4B !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(44, 106, 75,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
 
-/* Step 5 — Project Reviewer: Violet #8B5CF6 */
+/* Step 5 — Project Reviewer: Violet #1F3FA8 */
 [data-theme="dark"] .app-content .pr-card,
 .dark .app-content .pr-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(139,92,246,0.09) !important;
-  border-left: 4px solid #8B5CF6 !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(139,92,246,0.09) !important;
+  border: 1px solid rgba(31, 63, 168,0.09) !important;
+  border-left: 4px solid #1F3FA8 !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(31, 63, 168,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
 
-/* Step 6 — Defense Prep: Red #DC2626 */
+/* Step 6 — Defence Prep: Red #B2332B */
 [data-theme="dark"] .app-content .dp-card,
 .dark .app-content .dp-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(220,38,38,0.09) !important;
-  border-left: 4px solid #DC2626 !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(220,38,38,0.09) !important;
+  border: 1px solid rgba(178, 51, 43,0.09) !important;
+  border-left: 4px solid #B2332B !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(178, 51, 43,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
@@ -575,9 +575,9 @@ html {
 [data-theme="dark"] .app-content .se-card,
 .dark .app-content .se-card {
   background: linear-gradient(145deg, #112240 0%, #0D1E35 100%) !important;
-  border: 1px solid rgba(0,102,255,0.09) !important;
-  border-left: 4px solid #0066FF !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 36px rgba(0,102,255,0.09) !important;
+  border: 1px solid rgba(31, 63, 168,0.09) !important;
+  border-left: 4px solid #1F3FA8 !important;
+  box-shadow: 0 8px 40px rgba(0, 0, 0,0.5), 0 0 36px rgba(31, 63, 168,0.09) !important;
   position: relative !important;
   overflow: hidden !important;
 }
@@ -587,10 +587,10 @@ html {
 
 .app-content .tv-card::before {
   content: '1';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(0,102,255,0.05);
+  color: rgba(31, 63, 168,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -604,10 +604,10 @@ html {
 .app-content .ag-card::before,
 .app-content .lm-card::before {
   content: '2';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(6,182,212,0.05);
+  color: rgba(31, 63, 168,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -620,10 +620,10 @@ html {
 .app-content .ma-card::before,
 .app-content .di-card::before {
   content: '3';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(245,158,11,0.05);
+  color: rgba(143, 95, 10,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -635,10 +635,10 @@ html {
 
 .app-content .wp-card::before {
   content: '4';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(22,163,74,0.05);
+  color: rgba(44, 106, 75,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -650,10 +650,10 @@ html {
 
 .app-content .pr-card::before {
   content: '5';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(139,92,246,0.05);
+  color: rgba(31, 63, 168,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -665,10 +665,10 @@ html {
 
 .app-content .dp-card::before {
   content: '6';
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 140px;
   font-weight: 700;
-  color: rgba(220,38,38,0.05);
+  color: rgba(178, 51, 43,0.05);
   position: absolute;
   top: -20px;
   right: -10px;
@@ -684,80 +684,80 @@ html {
 /* Step 1 — Blue */
 .nav-pill[data-step="1"].nav-pill--current,
 .nav-pill[data-step="1"].nav-pill--completed {
-  background: #0066FF !important;
-  border-color: #0066FF !important;
+  background: #1F3FA8 !important;
+  border-color: #1F3FA8 !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(0,102,255,0.45) !important;
+  box-shadow: 0 0 12px rgba(31, 63, 168,0.45) !important;
 }
 
 /* Step 2 — Cyan */
 .nav-pill[data-step="2"].nav-pill--current,
 .nav-pill[data-step="2"].nav-pill--completed {
-  background: #06B6D4 !important;
-  border-color: #06B6D4 !important;
+  background: #1F3FA8 !important;
+  border-color: #1F3FA8 !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(6,182,212,0.45) !important;
+  box-shadow: 0 0 12px rgba(31, 63, 168,0.45) !important;
 }
 
 /* Step 3 — Amber (dark text for contrast on light amber) */
 .nav-pill[data-step="3"].nav-pill--current,
 .nav-pill[data-step="3"].nav-pill--completed {
-  background: #F59E0B !important;
-  border-color: #F59E0B !important;
+  background: #8F5F0A !important;
+  border-color: #8F5F0A !important;
   color: #000000 !important;
-  box-shadow: 0 0 12px rgba(245,158,11,0.45) !important;
+  box-shadow: 0 0 12px rgba(143, 95, 10,0.45) !important;
 }
 
 /* Step 4 — Green */
 .nav-pill[data-step="4"].nav-pill--current,
 .nav-pill[data-step="4"].nav-pill--completed {
-  background: #16A34A !important;
-  border-color: #16A34A !important;
+  background: #2C6A4B !important;
+  border-color: #2C6A4B !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(22,163,74,0.45) !important;
+  box-shadow: 0 0 12px rgba(44, 106, 75,0.45) !important;
 }
 
 /* Step 5 — Violet */
 .nav-pill[data-step="5"].nav-pill--current,
 .nav-pill[data-step="5"].nav-pill--completed {
-  background: #8B5CF6 !important;
-  border-color: #8B5CF6 !important;
+  background: #1F3FA8 !important;
+  border-color: #1F3FA8 !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(139,92,246,0.45) !important;
+  box-shadow: 0 0 12px rgba(31, 63, 168,0.45) !important;
 }
 
 /* Step 6 — Red */
 .nav-pill[data-step="6"].nav-pill--current,
 .nav-pill[data-step="6"].nav-pill--completed {
-  background: #DC2626 !important;
-  border-color: #DC2626 !important;
+  background: #B2332B !important;
+  border-color: #B2332B !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(220,38,38,0.45) !important;
+  box-shadow: 0 0 12px rgba(178, 51, 43,0.45) !important;
 }
 
 /* ── A4b. Nav connector per-step gradients ───────────────────────── */
 /* Adjacent sibling selector: pill (completed) → its connector        */
 .nav-pill[data-step="1"].nav-pill--completed + .nav-connector--completed {
-  background: linear-gradient(90deg, #0066FF, #06B6D4) !important;
+  background: linear-gradient(90deg, #1F3FA8, #1F3FA8) !important;
 }
 .nav-pill[data-step="2"].nav-pill--completed + .nav-connector--completed {
-  background: linear-gradient(90deg, #06B6D4, #F59E0B) !important;
+  background: linear-gradient(90deg, #1F3FA8, #8F5F0A) !important;
 }
 .nav-pill[data-step="3"].nav-pill--completed + .nav-connector--completed {
-  background: linear-gradient(90deg, #F59E0B, #16A34A) !important;
+  background: linear-gradient(90deg, #8F5F0A, #2C6A4B) !important;
 }
 .nav-pill[data-step="4"].nav-pill--completed + .nav-connector--completed {
-  background: linear-gradient(90deg, #16A34A, #8B5CF6) !important;
+  background: linear-gradient(90deg, #2C6A4B, #1F3FA8) !important;
 }
 .nav-pill[data-step="5"].nav-pill--completed + .nav-connector--completed {
-  background: linear-gradient(90deg, #8B5CF6, #DC2626) !important;
+  background: linear-gradient(90deg, #1F3FA8, #B2332B) !important;
 }
 
-/* ── A5b. Defense score display → JetBrains Mono ─────────────────── */
+/* ── A5b. Defense score display → Public Sans ─────────────────── */
 /* The final panel score (e.g. "7/10") should feel like a readout.   */
 
 .dp-results-bar__score {
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: 'Public Sans', monospace !important;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -789,12 +789,12 @@ html {
    contrast than divider borders, and must apply outside <nav> too — ghost
    buttons in the pricing cards and the mobile dropdown menu are siblings of
    <nav>, not children, so the nav-scoped rule further down misses them. */
-[data-theme="light"] [data-pub] .border-white\/\[0\.22\] { border-color: rgba(13,27,42,0.2) !important; }
-[data-theme="light"] [data-pub] .border-white\/\[0\.2\] { border-color: rgba(13,27,42,0.2) !important; }
-[data-theme="light"] [data-pub] .border-white\/\[0\.18\] { border-color: rgba(13,27,42,0.15) !important; }
-[data-theme="light"] [data-pub] .hover\:border-white\/45:hover { border-color: rgba(13,27,42,0.35) !important; }
-[data-theme="light"] [data-pub] .hover\:border-white\/\[0\.42\]:hover { border-color: rgba(13,27,42,0.35) !important; }
-[data-theme="light"] [data-pub] .hover\:border-white\/40:hover { border-color: rgba(13,27,42,0.3) !important; }
+[data-theme="light"] [data-pub] .border-white\/\[0\.22\] { border-color: rgba(27, 30, 36,0.2) !important; }
+[data-theme="light"] [data-pub] .border-white\/\[0\.2\] { border-color: rgba(27, 30, 36,0.2) !important; }
+[data-theme="light"] [data-pub] .border-white\/\[0\.18\] { border-color: rgba(27, 30, 36,0.15) !important; }
+[data-theme="light"] [data-pub] .hover\:border-white\/45:hover { border-color: rgba(27, 30, 36,0.35) !important; }
+[data-theme="light"] [data-pub] .hover\:border-white\/\[0\.42\]:hover { border-color: rgba(27, 30, 36,0.35) !important; }
+[data-theme="light"] [data-pub] .hover\:border-white\/40:hover { border-color: rgba(27, 30, 36,0.3) !important; }
 
 /* Colored-bg buttons (Start Free, Try Free) must keep white text in light
    mode. Same specificity (0,3,0) as the blanket .text-white rule above, but
@@ -808,8 +808,8 @@ html {
 [data-theme="light"] [data-pub] .bg-green-600.text-white,
 [data-theme="light"] [data-pub] .bg-green-700.text-white,
 [data-theme="light"] [data-pub] .bg-green-brand.text-white,
-[data-theme="light"] [data-pub] .bg-\[\#0066FF\].text-white,
-[data-theme="light"] [data-pub] .bg-\[\#16A34A\].text-white { color: #ffffff !important; }
+[data-theme="light"] [data-pub] .bg-\[\#1F3FA8\].text-white,
+[data-theme="light"] [data-pub] .bg-\[\#2C6A4B\].text-white { color: #ffffff !important; }
 
 /* ══════════════════════════════════════════════════════════════════
    PUBLIC PAGES — WARM ACADEMIA LIGHT MODE
@@ -825,7 +825,7 @@ html {
 /* ── How It Works: warm sand break ───────────────────────────────── */
 [data-theme="light"] [data-pub] [data-hiw] {
   background-color: var(--pub-bg-sand) !important;
-  background-image: radial-gradient(circle, rgba(13,27,42,0.04) 1px, transparent 1px) !important;
+  background-image: radial-gradient(circle, rgba(27, 30, 36,0.04) 1px, transparent 1px) !important;
   background-size: 28px 28px !important;
 }
 
@@ -843,73 +843,73 @@ html {
 
 /* ── Feature cards: white gradient + real shadow ─────────────────── */
 [data-theme="light"] [data-pub] .lp-feat-lift > div {
-  background: linear-gradient(145deg, #FFFFFF 0%, #F8FAFC 100%) !important;
-  border-color: rgba(13,27,42,0.07) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03) !important;
+  background: linear-gradient(145deg, #FFFFFF 0%, #F1F2EF 100%) !important;
+  border-color: rgba(27, 30, 36,0.07) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0,0.05), 0 1px 2px rgba(0, 0, 0,0.03) !important;
 }
 
 /* ── Feature card watermark: blue tint visible on white ─────────── */
 [data-theme="light"] [data-pub] .lp-feat-wm {
-  color: rgba(0,102,255,0.05) !important;
+  color: rgba(31, 63, 168,0.05) !important;
 }
 
 /* ── Testimonial cards: white with light border ──────────────────── */
 [data-theme="light"] [data-pub] .lp-testi-card {
   background: #FFFFFF !important;
-  border-color: rgba(13,27,42,0.08) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05) !important;
+  border-color: rgba(27, 30, 36,0.08) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0,0.05) !important;
 }
 
 /* ── Testimonial quote mark: softer blue on white ────────────────── */
 [data-theme="light"] [data-pub] .lp-testi-card span.font-serif {
-  color: rgba(0,102,255,0.15) !important;
+  color: rgba(31, 63, 168,0.15) !important;
 }
 
 /* ── Stat numbers: darker blue for legibility on light bg ────────── */
 [data-theme="light"] [data-pub] .lp-stat-num-wrap:not(.lp-stat-urgent) {
-  color: #0066FF !important;
+  color: #1F3FA8 !important;
 }
 
 /* ── Pricing plan cards ───────────────────────────────────────────── */
 [data-theme="light"] [data-pub] .lp-plan-card {
   background: #FFFFFF !important;
-  border-color: rgba(13,27,42,0.08) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03) !important;
+  border-color: rgba(27, 30, 36,0.08) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0,0.05), 0 1px 2px rgba(0, 0, 0,0.03) !important;
 }
 
 [data-theme="light"] [data-pub] .lp-plan-card--featured {
-  background: linear-gradient(145deg, rgba(0,102,255,0.05) 0%, #FFFFFF 100%) !important;
-  border-color: #0066FF !important;
-  box-shadow: 0 0 0 2px rgba(0,102,255,0.12), 0 4px 16px rgba(0,102,255,0.08) !important;
+  background: linear-gradient(145deg, rgba(31, 63, 168,0.05) 0%, #FFFFFF 100%) !important;
+  border-color: #1F3FA8 !important;
+  box-shadow: 0 0 0 2px rgba(31, 63, 168,0.12), 0 4px 16px rgba(31, 63, 168,0.08) !important;
 }
 
 /* Plan card divider line */
 [data-theme="light"] [data-pub] .lp-plan-card hr {
-  border-top-color: rgba(13,27,42,0.08) !important;
+  border-top-color: rgba(27, 30, 36,0.08) !important;
 }
 
 /* Ghost CTA buttons inside plan cards */
 [data-theme="light"] [data-pub] .lp-plan-card button.bg-transparent {
-  border-color: rgba(13,27,42,0.2) !important;
-  color: #0D1B2A !important;
+  border-color: rgba(27, 30, 36,0.2) !important;
+  color: #1B1E24 !important;
 }
 
 /* ── FAQ container card ───────────────────────────────────────────── */
 [data-theme="light"] [data-pub] .lp-faq-card {
   background: #FFFFFF !important;
-  border-color: rgba(13,27,42,0.08) !important;
+  border-color: rgba(27, 30, 36,0.08) !important;
 }
 
 /* FAQ chevron icon */
 [data-theme="light"] [data-pub] .lp-faq-card .text-slate-500 {
-  color: rgba(13,27,42,0.55) !important;
+  color: rgba(27, 30, 36,0.55) !important;
 }
 
 /* ── Hero eyebrow pill: softer on warm light bg ───────────────────── */
 [data-theme="light"] [data-pub] .lp-hero-eyebrow {
-  background: rgba(0,102,255,0.07) !important;
-  border-color: rgba(0,102,255,0.2) !important;
-  color: #0066FF !important;
+  background: rgba(31, 63, 168,0.07) !important;
+  border-color: rgba(31, 63, 168,0.2) !important;
+  color: #1F3FA8 !important;
 }
 
 /* ── How It Works step circle: sand bg so it floats on sand ─────── */
@@ -919,8 +919,8 @@ html {
 
 /* ── Nav: global light-mode text/border fixes (all pages, not just data-pub) ── */
 [data-theme="light"] nav .text-white\/65,
-[data-theme="light"] nav .text-white\/40 { color: rgba(13,27,42,0.6) !important; }
-[data-theme="light"] nav .text-white { color: #0D1B2A !important; }
+[data-theme="light"] nav .text-white\/40 { color: rgba(27, 30, 36,0.6) !important; }
+[data-theme="light"] nav .text-white { color: #1B1E24 !important; }
 
 /* But colored-bg CTA buttons ("Try Free" etc.) in the nav must stay white —
    higher specificity (0,3,1) than the blanket rule above (0,2,1) so it wins
@@ -934,71 +934,71 @@ html {
 [data-theme="light"] nav .bg-green-600.text-white,
 [data-theme="light"] nav .bg-green-700.text-white,
 [data-theme="light"] nav .bg-green-brand.text-white,
-[data-theme="light"] nav .bg-\[\#0066FF\].text-white,
-[data-theme="light"] nav .bg-\[\#16A34A\].text-white { color: #ffffff !important; }
+[data-theme="light"] nav .bg-\[\#1F3FA8\].text-white,
+[data-theme="light"] nav .bg-\[\#2C6A4B\].text-white { color: #ffffff !important; }
 
-[data-theme="light"] nav .border-white\/\[0\.22\] { border-color: rgba(13,27,42,0.2) !important; }
-[data-theme="light"] nav .border-white\/\[0\.18\] { border-color: rgba(13,27,42,0.15) !important; }
-[data-theme="light"] nav .hover\:text-white:hover { color: #0D1B2A !important; }
-[data-theme="light"] nav .bg-white\/\[0\.04\] { background: rgba(0,0,0,0.02) !important; }
-[data-theme="light"] nav .bg-white\/85 { background: rgba(13,27,42,0.85) !important; }
-[data-theme="light"] nav .bg-white\/\[0\.08\] { background: rgba(0,0,0,0.06) !important; }
+[data-theme="light"] nav .border-white\/\[0\.22\] { border-color: rgba(27, 30, 36,0.2) !important; }
+[data-theme="light"] nav .border-white\/\[0\.18\] { border-color: rgba(27, 30, 36,0.15) !important; }
+[data-theme="light"] nav .hover\:text-white:hover { color: #1B1E24 !important; }
+[data-theme="light"] nav .bg-white\/\[0\.04\] { background: rgba(0, 0, 0,0.02) !important; }
+[data-theme="light"] nav .bg-white\/85 { background: rgba(27, 30, 36,0.85) !important; }
+[data-theme="light"] nav .bg-white\/\[0\.08\] { background: rgba(0, 0, 0,0.06) !important; }
 
-/* ── Defense Simulator mockup: light mode app appearance ─────────── */
+/* ── Defence Simulator mockup: light mode app appearance ─────────── */
 [data-theme="light"] [data-pub] .lp-hero-mockup-outer {
-  background: #F0F4F8 !important;
-  box-shadow: 0 0 0 1px rgba(13,27,42,0.1), 0 16px 48px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04) !important;
-  border-color: rgba(13,27,42,0.12) !important;
+  background: #F1F2EF !important;
+  box-shadow: 0 0 0 1px rgba(27, 30, 36,0.1), 0 16px 48px rgba(0, 0, 0,0.08), 0 4px 16px rgba(0, 0, 0,0.04) !important;
+  border-color: rgba(27, 30, 36,0.12) !important;
 }
 /* Chrome bar on light mockup */
 [data-theme="light"] [data-pub] .lp-hero-mockup-outer > div:first-child {
-  background: rgba(0,0,0,0.02) !important;
-  border-bottom-color: rgba(0,0,0,0.06) !important;
+  background: rgba(0, 0, 0,0.02) !important;
+  border-bottom-color: rgba(0, 0, 0,0.06) !important;
 }
 /* Sidebar: light in light mode — matches real app */
 [data-theme="light"] [data-pub] .lp-hero-mockup-sidebar {
-  background: #EEF2F8 !important;
-  border-right-color: rgba(13,27,42,0.1) !important;
+  background: #F1F2EF !important;
+  border-right-color: rgba(27, 30, 36,0.1) !important;
 }
 /* Sidebar text: dark on light background */
-[data-theme="light"] [data-pub] .lp-hero-mockup-sidebar .text-white { color: rgba(13,27,42,0.85) !important; }
-[data-theme="light"] [data-pub] .lp-hero-mockup-sidebar .text-white\/40 { color: rgba(13,27,42,0.4) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-sidebar .text-white { color: rgba(27, 30, 36,0.85) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-sidebar .text-white\/40 { color: rgba(27, 30, 36,0.4) !important; }
 /* Content panel: white workspace */
 [data-theme="light"] [data-pub] .lp-hero-mockup-content-area {
   background: #FFFFFF !important;
 }
 /* Content text: dark on white */
-[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white { color: #0D1B2A !important; }
-[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/65 { color: rgba(13,27,42,0.6) !important; }
-[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/35 { color: rgba(13,27,42,0.35) !important; }
-[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/\[0\.62\] { color: rgba(13,27,42,0.55) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white { color: #1B1E24 !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/65 { color: rgba(27, 30, 36,0.6) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/35 { color: rgba(27, 30, 36,0.35) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .text-white\/\[0\.62\] { color: rgba(27, 30, 36,0.55) !important; }
 /* Content dividers */
-[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .border-white\/5 { border-color: rgba(0,0,0,0.07) !important; }
+[data-theme="light"] [data-pub] .lp-hero-mockup-content-area .border-white\/5 { border-color: rgba(0, 0, 0,0.07) !important; }
 /* Examiner cards on white panel */
 [data-theme="light"] [data-pub] .lp-mockup-examiner {
-  background: rgba(0,0,0,0.03) !important;
-  border: 1px solid rgba(0,0,0,0.07) !important;
+  background: rgba(0, 0, 0,0.03) !important;
+  border: 1px solid rgba(0, 0, 0,0.07) !important;
   box-shadow: none !important;
 }
 [data-theme="light"] [data-pub] .lp-mockup-examiner--asking {
-  background: rgba(0,102,255,0.06) !important;
-  border: 1px solid rgba(0,102,255,0.25) !important;
-  box-shadow: 0 0 12px rgba(0,102,255,0.08) !important;
+  background: rgba(31, 63, 168,0.06) !important;
+  border: 1px solid rgba(31, 63, 168,0.25) !important;
+  box-shadow: 0 0 12px rgba(31, 63, 168,0.08) !important;
   opacity: 1 !important;
 }
 
-/* ── Accent blue text: #60A5FA is tuned for the dark canvas and drops to
-      ~2.2:1 on the light one. #0066FF matches what .lp-hero-eyebrow and
+/* ── Accent blue text: #1F3FA8 is tuned for the dark canvas and drops to
+      ~2.2:1 on the light one. #1F3FA8 matches what .lp-hero-eyebrow and
       .lp-stat-num-wrap already switch to above. !important is required —
       these accents are set via inline style attributes in the JSX. ─────── */
 [data-theme="light"] [data-pub] .lp-accent {
-  color: #0066FF !important;
+  color: #1F3FA8 !important;
 }
 
 /* ── Section dividers: bg-white/[0.04] is invisible on a light canvas.
       The nav-scoped rule above misses these — they are siblings of <nav>. ── */
 [data-theme="light"] [data-pub] .lp-section-divider {
-  background-color: rgba(13,27,42,0.09) !important;
+  background-color: rgba(27, 30, 36,0.09) !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1196,9 +1196,9 @@ html {
 .light .skeleton-bar {
   background: linear-gradient(
     90deg,
-    var(--skeleton-base, #E2E8F0) 25%,
-    var(--skeleton-shimmer, #CBD5E1) 50%,
-    var(--skeleton-base, #E2E8F0) 75%
+    var(--skeleton-base, #DADDD6) 25%,
+    var(--skeleton-shimmer, #DADDD6) 50%,
+    var(--skeleton-base, #DADDD6) 75%
   );
   background-size: 400px 100%;
 }
@@ -1213,9 +1213,9 @@ html {
 .light .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    var(--skeleton-base, #E2E8F0) 25%,
-    var(--skeleton-shimmer, #CBD5E1) 50%,
-    var(--skeleton-base, #E2E8F0) 75%
+    var(--skeleton-base, #DADDD6) 25%,
+    var(--skeleton-shimmer, #DADDD6) 50%,
+    var(--skeleton-base, #DADDD6) 75%
   );
   background-size: 400px 100%;
 }
@@ -1233,7 +1233,7 @@ html {
 }
 
 .dp-tab {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.82rem;
   font-weight: 600;
   padding: 8px 18px;
@@ -1280,7 +1280,7 @@ html {
 [data-theme="dark"] .dp-tab:hover:not(.dp-tab--active),
 .dark .dp-tab:hover:not(.dp-tab--active) {
   color: rgba(255, 255, 255, 0.75);
-  background: rgba(0, 102, 255, 0.08);
+  background: rgba(31, 63, 168, 0.08);
 }
 
 /* History list container */
@@ -1293,14 +1293,14 @@ html {
 /* Session item */
 .dp-history-item {
   background: var(--color-bg-deep);
-  border: 1px solid rgba(0, 102, 255, 0.12);
+  border: 1px solid rgba(31, 63, 168, 0.12);
   border-radius: var(--radius-md);
   overflow: hidden;
   transition: border-color var(--transition-fast);
 }
 
 .dp-history-item--expanded {
-  border-color: rgba(0, 102, 255, 0.3);
+  border-color: rgba(31, 63, 168, 0.3);
 }
 
 .dp-history-item__header {
@@ -1318,7 +1318,7 @@ html {
 }
 
 .dp-history-item__header:hover {
-  background: rgba(0, 102, 255, 0.06);
+  background: rgba(31, 63, 168, 0.06);
 }
 
 .dp-history-item__meta {
@@ -1329,14 +1329,14 @@ html {
 }
 
 .dp-history-item__date {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-white);
 }
 
 .dp-history-item__count {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.68rem;
   color: rgba(255, 255, 255, 0.4);
   letter-spacing: 0.3px;
@@ -1352,21 +1352,21 @@ html {
 }
 
 .dp-history-item__score {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--color-text-white);
 }
 
 .dp-history-cert-chip {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.65rem;
   font-weight: 600;
   padding: 3px 8px;
   border-radius: var(--radius-pill);
-  background: rgba(0, 102, 255, 0.12);
-  color: #60A5FA;
-  border: 1px solid rgba(0, 102, 255, 0.25);
+  background: rgba(31, 63, 168, 0.12);
+  color: #1F3FA8;
+  border: 1px solid rgba(31, 63, 168, 0.25);
   white-space: nowrap;
   margin-top: 5px;
   align-self: flex-start;
@@ -1410,7 +1410,7 @@ html {
 }
 
 .dp-history-turn__label {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.8px;
@@ -1419,19 +1419,19 @@ html {
 }
 
 .dp-history-turn__question .dp-history-turn__text {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.82rem;
-  color: #93c5fd;
+  color: #1F3FA8;
   line-height: 1.6;
   padding: 10px 14px;
-  background: rgba(59, 130, 246, 0.08);
-  border-left: 2px solid rgba(59, 130, 246, 0.35);
+  background: rgba(31, 63, 168, 0.08);
+  border-left: 2px solid rgba(31, 63, 168, 0.35);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   margin: 0;
 }
 
 .dp-history-turn__answer .dp-history-turn__text {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.82rem;
   color: rgba(255, 255, 255, 0.72);
   line-height: 1.6;
@@ -1459,7 +1459,7 @@ html {
 }
 
 .dp-history-turn__reasoning {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.45);
   line-height: 1.55;
@@ -1467,7 +1467,7 @@ html {
 }
 
 .dp-history-turn__reasoning-examiner {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.6px;
@@ -1478,7 +1478,7 @@ html {
 
 /* Empty state */
 .dp-history-empty {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.4);
   text-align: center;
@@ -1494,13 +1494,13 @@ html {
 
 [data-theme="light"] .dp-history-item,
 .light .dp-history-item {
-  background: #F8FAFC;
+  background: #F1F2EF;
   border-color: var(--color-border-strong);
 }
 
 [data-theme="light"] .dp-history-item--expanded,
 .light .dp-history-item--expanded {
-  border-color: rgba(0, 102, 255, 0.25);
+  border-color: rgba(31, 63, 168, 0.25);
 }
 
 [data-theme="light"] .dp-history-item__date,
@@ -1520,7 +1520,7 @@ html {
 .page-skel__sidebar {
   width: 220px;
   flex-shrink: 0;
-  background: linear-gradient(180deg, #0D1B2A 0%, #091420 100%);
+  background: linear-gradient(180deg, #1B1E24 0%, #091420 100%);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   padding: 20px 16px;
   display: flex;
@@ -1587,22 +1587,22 @@ html {
 [data-theme="light"] .dp-history-turn__answer .dp-history-turn__text,
 .light .dp-history-turn__answer .dp-history-turn__text {
   color: var(--color-text-secondary);
-  background: rgba(13, 27, 42, 0.04);
-  border-left-color: rgba(13, 27, 42, 0.15);
+  background: rgba(27, 30, 36, 0.04);
+  border-left-color: rgba(27, 30, 36, 0.15);
 }
 
 [data-theme="light"] .dp-history-empty,
 .light .dp-history-empty {
-  background: rgba(13, 27, 42, 0.03);
+  background: rgba(27, 30, 36, 0.03);
   color: var(--color-text-muted);
   border-color: var(--color-border);
 }
 
 [data-theme="light"] .dp-history-turn__question .dp-history-turn__text,
 .light .dp-history-turn__question .dp-history-turn__text {
-  color: #1D4ED8;
-  background: rgba(59, 130, 246, 0.06);
-  border-left-color: rgba(59, 130, 246, 0.4);
+  color: #17307F;
+  background: rgba(31, 63, 168, 0.06);
+  border-left-color: rgba(31, 63, 168, 0.4);
 }
 
 [data-theme="light"] .dp-history-turn__reasoning,
@@ -1633,8 +1633,8 @@ html {
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--color-bg-dark, #0D1B2A);
-  border-top: 1px solid var(--color-border, rgba(13, 27, 42, 0.1));
+  background: var(--color-bg-dark, #1B1E24);
+  border-top: 1px solid var(--color-border, rgba(27, 30, 36, 0.1));
   border-radius: 16px 16px 0 0;
   padding: 24px;
   z-index: 1000;
@@ -1655,14 +1655,14 @@ html {
 }
 
 .pwa-sheet__title {
-  font-family: 'Inter', -apple-system, sans-serif;
+  font-family: 'Literata', Georgia, serif;
   font-size: 1.125rem;
   color: var(--color-text-white, #fff);
   margin-bottom: 4px;
 }
 
 .pwa-sheet__subtitle {
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.875rem;
   color: var(--color-text-white-dim, rgba(255, 255, 255, 0.7));
 }
@@ -1676,7 +1676,7 @@ html {
   flex: 1;
   padding: 12px;
   border-radius: var(--radius-md, 12px);
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;
@@ -1686,7 +1686,7 @@ html {
 .pwa-sheet__btn:hover { opacity: 0.85; }
 
 .pwa-sheet__btn--primary {
-  background: var(--color-blue-primary, #0066FF);
+  background: var(--color-blue-primary, #1F3FA8);
   color: #fff;
   border: none;
 }
@@ -1704,7 +1704,7 @@ html {
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
   background: var(--color-bg-mid, #0F2235);
-  border: 1px solid var(--color-border-blue, rgba(0, 102, 255, 0.3));
+  border: 1px solid var(--color-border-blue, rgba(31, 63, 168, 0.3));
   border-radius: var(--radius-md, 12px);
   padding: 12px 16px;
   color: var(--color-text-white, #fff);
@@ -1713,17 +1713,17 @@ html {
   align-items: center;
   gap: 12px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.875rem;
 }
 
 .pwa-update-toast__reload {
-  background: var(--color-blue-primary, #0066FF);
+  background: var(--color-blue-primary, #1F3FA8);
   color: #fff;
   border: none;
   border-radius: var(--radius-sm, 8px);
   padding: 6px 14px;
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-weight: 600;
   font-size: 0.75rem;
   cursor: pointer;
@@ -1743,34 +1743,34 @@ html {
 .light .pwa-update-toast,
 [data-theme="light"] .pwa-update-toast {
   background: #ffffff;
-  border-color: rgba(0, 102, 255, 0.2);
-  color: var(--color-text-primary, #0D1B2A);
+  border-color: rgba(31, 63, 168, 0.2);
+  color: var(--color-text-primary, #1B1E24);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
 }
 
 .light .pwa-update-toast__close,
 [data-theme="light"] .pwa-update-toast__close {
-  color: rgba(13, 27, 42, 0.45);
+  color: rgba(27, 30, 36, 0.45);
 }
 
 .light .pwa-sheet,
 [data-theme="light"] .pwa-sheet {
   background: #ffffff;
-  border-top: 1px solid rgba(13, 27, 42, 0.1);
+  border-top: 1px solid rgba(27, 30, 36, 0.1);
 }
 
 .light .pwa-sheet__title,
 [data-theme="light"] .pwa-sheet__title {
-  color: var(--color-text-primary, #0D1B2A);
+  color: var(--color-text-primary, #1B1E24);
 }
 
 .light .pwa-sheet__subtitle,
 [data-theme="light"] .pwa-sheet__subtitle {
-  color: rgba(13, 27, 42, 0.6);
+  color: rgba(27, 30, 36, 0.6);
 }
 
 .light .pwa-sheet__btn--ghost,
 [data-theme="light"] .pwa-sheet__btn--ghost {
-  color: rgba(13, 27, 42, 0.6);
-  border-color: rgba(13, 27, 42, 0.2);
+  color: rgba(27, 30, 36, 0.6);
+  border-color: rgba(27, 30, 36, 0.2);
 }

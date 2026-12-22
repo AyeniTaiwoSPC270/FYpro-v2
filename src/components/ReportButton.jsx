@@ -6,7 +6,7 @@ const ghostBtn = {
   border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-md)',
   padding: '10px 20px',
-  fontFamily: "'Poppins', sans-serif",
+  fontFamily: "'Public Sans', sans-serif",
   fontSize: 'var(--text-base)',
   fontWeight: 600,
   color: 'var(--color-text-primary)',
@@ -81,7 +81,7 @@ export default function ReportButton({
             padding: 0,
             color: 'var(--color-text-secondary)',
             fontSize: 'var(--text-sm)',
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "'Public Sans', sans-serif",
             cursor: 'pointer',
             textDecoration: 'underline',
             textUnderlineOffset: '2px',
@@ -99,7 +99,7 @@ export default function ReportButton({
           style={{
             position: 'fixed', inset: 0, zIndex: 9999,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.5)',
+            background: 'rgba(0, 0, 0,0.5)',
             padding: '16px',
           }}
           onClick={e => { if (e.target === e.currentTarget) handleClose() }}
@@ -117,7 +117,7 @@ export default function ReportButton({
               <div style={{ textAlign: 'center', padding: '16px 0' }}>
                 <div style={{ fontSize: '32px', marginBottom: '12px' }}>✅</div>
                 <h2 style={{
-                  fontFamily: "'Inter', -apple-system, sans-serif",
+                  fontFamily: "'Literata', Georgia, serif",
                   fontSize: 'var(--text-xl)',
                   color: 'var(--color-text-primary)',
                   margin: '0 0 8px',
@@ -125,7 +125,7 @@ export default function ReportButton({
                   Report received
                 </h2>
                 <p style={{
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                   fontSize: 'var(--text-base)',
                   color: 'var(--color-text-secondary)',
                   margin: '0 0 24px',
@@ -139,7 +139,7 @@ export default function ReportButton({
                 <h2
                   id="report-modal-title"
                   style={{
-                    fontFamily: "'Inter', -apple-system, sans-serif",
+                    fontFamily: "'Literata', Georgia, serif",
                     fontSize: 'var(--text-xl)',
                     color: 'var(--color-text-primary)',
                     margin: '0 0 6px',
@@ -148,7 +148,7 @@ export default function ReportButton({
                   Report an issue
                 </h2>
                 <p style={{
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                   fontSize: 'var(--text-sm)',
                   color: 'var(--color-text-secondary)',
                   margin: '0 0 20px',
@@ -168,7 +168,7 @@ export default function ReportButton({
                     border: '1px solid var(--border-color)',
                     borderRadius: 'var(--radius-sm)',
                     padding: '12px 14px',
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Public Sans', sans-serif",
                     fontSize: 'var(--text-base)',
                     color: 'var(--color-text-primary)',
                     resize: 'vertical',
@@ -177,7 +177,7 @@ export default function ReportButton({
                   }}
                 />
                 <div style={{
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Public Sans', sans-serif",
                   fontSize: 'var(--text-xs)',
                   color: 'var(--color-text-muted)',
                   textAlign: 'right',
@@ -188,7 +188,7 @@ export default function ReportButton({
 
                 {status === 'error' && (
                   <p style={{
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Public Sans', sans-serif",
                     fontSize: 'var(--text-sm)',
                     color: 'var(--color-red)',
                     margin: '0 0 14px',
@@ -216,7 +216,7 @@ export default function ReportButton({
                       border: 'none',
                       borderRadius: 'var(--radius-md)',
                       padding: '10px 20px',
-                      fontFamily: "'Poppins', sans-serif",
+                      fontFamily: "'Public Sans', sans-serif",
                       fontSize: 'var(--text-base)',
                       fontWeight: 600,
                       cursor: description.trim() && status !== 'submitting' ? 'pointer' : 'not-allowed',

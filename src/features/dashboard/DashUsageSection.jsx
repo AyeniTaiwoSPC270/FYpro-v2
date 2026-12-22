@@ -9,7 +9,7 @@ const USAGE_FEATURE_LABELS = {
   methodology_advisor: 'Methodology Advisor',
   literature_map:      'Literature Map',
   project_reviewer:    'Project Reviewer',
-  defense_simulator:   'Defense Simulator',
+  defense_simulator:   'Defence Simulator',
 }
 
 const PLAN_FEATURES = {
@@ -19,9 +19,9 @@ const PLAN_FEATURES = {
 }
 
 function usageBarColor(pct) {
-  if (pct < 0.6) return '#16A34A'
-  if (pct < 0.8) return '#F59E0B'
-  return '#DC2626'
+  if (pct < 0.6) return '#2C6A4B'
+  if (pct < 0.8) return '#8F5F0A'
+  return '#B2332B'
 }
 
 function joinWithAnd(labels) {
@@ -38,7 +38,7 @@ function ConstrainedFeature({ label, used, limit, visible, barIndex }) {
   return (
     <div
       className="rounded-xl px-4 py-3.5"
-      style={{ background: pct >= 0.8 ? 'rgba(220,38,38,0.06)' : 'var(--bg-page, rgba(255,255,255,0.02))', border: `1px solid ${pct >= 0.8 ? 'rgba(220,38,38,0.2)' : 'var(--border-color)'}` }}
+      style={{ background: pct >= 0.8 ? 'rgba(178, 51, 43,0.06)' : 'var(--bg-page, rgba(255, 255, 255,0.02))', border: `1px solid ${pct >= 0.8 ? 'rgba(178, 51, 43,0.2)' : 'var(--border-color)'}` }}
     >
       <div className="flex items-center justify-between mb-2">
         <span className="font-sans text-[0.85rem] font-semibold text-white">{label}</span>
@@ -66,9 +66,9 @@ export default function DashUsageSection({ features, runCounts, loading, onPayme
   const isStudent = !isDefense && features.includes('student_pack')
   const planKey   = isDefense ? 'defense' : isStudent ? 'student' : 'free'
 
-  const planLabel = isDefense ? 'Defense Plan' : isStudent ? 'Student Plan' : 'Free Plan'
-  const planBadgeBg = isDefense ? 'rgba(0,102,255,0.18)' : isStudent ? 'rgba(59,130,246,0.14)' : 'rgba(100,116,139,0.18)'
-  const planBadgeColor = isDefense ? '#60A5FA' : isStudent ? '#93C5FD' : '#94A3B8'
+  const planLabel = isDefense ? 'Defence Plan' : isStudent ? 'Student Plan' : 'Free Plan'
+  const planBadgeBg = isDefense ? 'rgba(31, 63, 168,0.18)' : isStudent ? 'rgba(31, 63, 168,0.14)' : 'rgba(100, 105, 115,0.18)'
+  const planBadgeColor = isDefense ? '#1F3FA8' : isStudent ? '#1F3FA8' : '#646973'
 
   const featureKeys = PLAN_FEATURES[planKey]
 
@@ -122,9 +122,9 @@ export default function DashUsageSection({ features, runCounts, loading, onPayme
       {planKey === 'free' && (
         <div
           className="mt-6 flex items-center gap-3 rounded-xl px-4 py-3"
-          style={{ background: 'rgba(0,102,255,0.07)', border: '1px solid rgba(0,102,255,0.18)' }}
+          style={{ background: 'rgba(31, 63, 168,0.07)', border: '1px solid rgba(31, 63, 168,0.18)' }}
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1F3FA8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
           </svg>
           <p className="font-sans text-[0.76rem] text-blue-400 flex-1">
@@ -140,8 +140,8 @@ export default function DashUsageSection({ features, runCounts, loading, onPayme
         onClick={onPaymentIssue}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
-          color: isLightUsage ? 'rgba(13,27,42,0.45)' : 'rgba(255,255,255,0.4)', fontSize: '0.72rem',
-          fontFamily: "'Poppins', sans-serif", marginTop: 12,
+          color: isLightUsage ? 'rgba(27, 30, 36,0.45)' : 'rgba(255, 255, 255,0.4)', fontSize: '0.72rem',
+          fontFamily: "'Public Sans', sans-serif", marginTop: 12,
           padding: 0, textDecoration: 'underline', display: 'block',
         }}
       >

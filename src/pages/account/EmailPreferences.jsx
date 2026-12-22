@@ -20,7 +20,7 @@ function ToggleSwitch({ checked, onChange, disabled = false, ariaLabel }) {
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
       }`}
       style={{
-        background: checked && !disabled ? '#2563EB' : 'var(--toggle-track)',
+        background: checked && !disabled ? '#1F3FA8' : 'var(--toggle-track)',
       }}
     >
       <span
@@ -199,13 +199,13 @@ export default function EmailPreferences() {
             transition={{ delay: 0.08, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
             className="mt-8 p-6 sm:p-8 text-center"
             style={{
-              background:    'rgba(220,38,38,0.08)',
+              background:    'rgba(178, 51, 43,0.08)',
               borderRadius:  '1rem',
-              border:        '1px solid rgba(220,38,38,0.25)',
+              border:        '1px solid rgba(178, 51, 43,0.25)',
               boxShadow:     'var(--card-shadow)',
             }}
           >
-            <p className="font-sans text-sm font-semibold mb-2" style={{ color: '#DC2626' }}>
+            <p className="font-sans text-sm font-semibold mb-2" style={{ color: '#B2332B' }}>
               Failed to load preferences
             </p>
             <p className="font-sans text-xs mb-5" style={{ color: 'var(--text-muted)' }}>
@@ -214,7 +214,7 @@ export default function EmailPreferences() {
             <button
               onClick={() => { setLoadError(null); setLoading(true); setLoadAttempt(a => a + 1) }}
               className="font-sans font-semibold text-white text-sm rounded-xl px-5 py-2.5 cursor-pointer border-0"
-              style={{ background: '#DC2626' }}
+              style={{ background: '#B2332B' }}
             >
               Retry
             </button>
@@ -246,8 +246,8 @@ export default function EmailPreferences() {
                 />
                 <div className="border-t" style={{ borderColor: 'var(--border-color)' }} />
                 <ToggleRow
-                  title="Defense Simulator nudge"
-                  desc="Sent 3 days after signup — introduces the three-examiner Defense Simulator"
+                  title="Defence Simulator nudge"
+                  desc="Sent 3 days after signup — introduces the three-examiner Defence Simulator"
                   checked={prefs.defense_nudge_enabled && !isUnsubscribed}
                   onChange={() => toggle('defense_nudge_enabled')}
                   disabled={isUnsubscribed}
@@ -272,7 +272,7 @@ export default function EmailPreferences() {
               style={{
                 ...cardStyle,
                 border: isUnsubscribed
-                  ? '1px solid rgba(239,68,68,0.3)'
+                  ? '1px solid rgba(178, 51, 43,0.3)'
                   : `1px solid var(--border-color)`,
               }}
             >

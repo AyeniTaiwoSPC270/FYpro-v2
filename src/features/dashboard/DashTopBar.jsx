@@ -22,7 +22,7 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
   const firstName = STUDENT.name ? STUDENT.name.split(' ')[0] : 'there'
 
   const { features } = usePaidFeatures()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Defence Access' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defence Plan' : features.includes('student_pack') ? 'Student Plan' : features.includes('express_defense') ? 'Defence Access' : 'Free Plan'
 
   const { user } = useUser()
   const { notifications, unreadCount, loading, error, refetch, markAllRead } = useNotifications(user?.id)
@@ -116,9 +116,9 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
                 className="absolute font-bold text-white rounded-full"
                 style={{
                   width: '16px', height: '16px',
-                  background: '#DC2626',
+                  background: '#B2332B',
                   fontSize: '0.55rem',
-                  fontFamily: "'JetBrains Mono', monospace",
+                  fontFamily: "'Public Sans', monospace",
                   top: '-4px', right: '-4px',
                   border: '2px solid var(--bg-sidebar)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -175,11 +175,11 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
             onClick={() => setAvatarOpen((v) => !v)}
             className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-bold cursor-pointer overflow-hidden"
             style={{
-              background: 'linear-gradient(135deg, #0066FF 0%, #3B82F6 100%)',
-              border: '2px solid rgba(0,102,255,0.35)',
+              background: 'linear-gradient(135deg, #1F3FA8 0%, #1F3FA8 100%)',
+              border: '2px solid rgba(31, 63, 168,0.35)',
               color: '#fff',
               fontSize: '0.68rem',
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
             }}
           >
             {STUDENT.avatarUrl && !avatarImgError
@@ -199,7 +199,7 @@ export default memo(function DashTopBar({ STUDENT, onNewSession, onToggleSidebar
                   top: '100%',
                   background: 'var(--bg-card)',
                   border: '1px solid var(--dropdown-border)',
-                  boxShadow: '0 16px 40px rgba(0,0,0,0.25)',
+                  boxShadow: '0 16px 40px rgba(0, 0, 0,0.25)',
                 }}
               >
                 <div className="px-4 py-3 border-b border-slate-800/80">

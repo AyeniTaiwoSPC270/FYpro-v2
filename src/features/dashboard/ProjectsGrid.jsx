@@ -34,14 +34,14 @@ function ProjectCard({ project, onContinue, onDelete, isLoading }) {
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
-        boxShadow: '0 4px 24px rgba(0,0,0,0.08)',
+        boxShadow: '0 4px 24px rgba(0, 0, 0,0.08)',
         position: 'relative',
       }}
-      whileHover={{ boxShadow: '0 8px 32px rgba(0,0,0,0.14)' }}
+      whileHover={{ boxShadow: '0 8px 32px rgba(0, 0, 0,0.14)' }}
     >
       {/* Faculty + options menu */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+        <span style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
           {project.faculty || '—'}
         </span>
         <div style={{ position: 'relative' }} ref={menuRef}>
@@ -56,11 +56,11 @@ function ProjectCard({ project, onContinue, onDelete, isLoading }) {
             <DotsHorizontalIcon />
           </button>
           {menuOpen && (
-            <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 10, overflow: 'hidden', zIndex: 20, boxShadow: '0 8px 24px rgba(0,0,0,0.25)', minWidth: 130 }}>
+            <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 10, overflow: 'hidden', zIndex: 20, boxShadow: '0 8px 24px rgba(0, 0, 0,0.25)', minWidth: 130 }}>
               <button
                 onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDelete(project.id) }}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', fontFamily: "'Poppins', sans-serif", fontSize: '0.8rem', color: '#DC2626', textAlign: 'left', transition: 'background 0.15s ease' }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.06)' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: '10px 14px', fontFamily: "'Public Sans', sans-serif", fontSize: '0.8rem', color: '#B2332B', textAlign: 'left', transition: 'background 0.15s ease' }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(178, 51, 43,0.06)' }}
                 onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
               >
                 <TrashIcon size={13} /> Delete
@@ -77,23 +77,23 @@ function ProjectCard({ project, onContinue, onDelete, isLoading }) {
 
       {/* Last active + step progress */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.64rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.64rem', color: 'var(--text-muted)' }}>
           {lastActive}
         </span>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.61rem', fontWeight: 600, color: '#3B82F6', background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.22)', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
+        <span style={{ fontFamily: "'Public Sans', monospace", fontSize: '0.61rem', fontWeight: 600, color: '#1F3FA8', background: 'rgba(31, 63, 168,0.10)', border: '1px solid rgba(31, 63, 168,0.22)', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
           Step {stepNum} of 5
         </span>
       </div>
 
       {/* Continue button */}
       <motion.button
-        whileHover={!isLoading ? { y: -1, boxShadow: '0 0 20px rgba(22,163,74,0.35)' } : {}}
+        whileHover={!isLoading ? { y: -1, boxShadow: '0 0 20px rgba(44, 106, 75,0.35)' } : {}}
         whileTap={!isLoading ? { scale: 0.97 } : {}}
         onClick={() => { if (!isLoading) onContinue(project.id) }}
         disabled={isLoading}
-        style={{ width: '100%', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '0.85rem', cursor: isLoading ? 'default' : 'pointer', transition: 'background 0.15s ease, opacity 0.15s ease', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4, opacity: isLoading ? 0.65 : 1 }}
-        onMouseEnter={e => { if (!isLoading) e.currentTarget.style.background = '#15803D' }}
-        onMouseLeave={e => { e.currentTarget.style.background = '#16A34A' }}
+        style={{ width: '100%', background: '#2C6A4B', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontFamily: "'Public Sans', sans-serif", fontWeight: 600, fontSize: '0.85rem', cursor: isLoading ? 'default' : 'pointer', transition: 'background 0.15s ease, opacity 0.15s ease', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4, opacity: isLoading ? 0.65 : 1 }}
+        onMouseEnter={e => { if (!isLoading) e.currentTarget.style.background = '#21523A' }}
+        onMouseLeave={e => { e.currentTarget.style.background = '#2C6A4B' }}
       >
         {isLoading ? (
           <>
@@ -117,8 +117,8 @@ function NewProjectCard({ onStartNew, isStarting }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
       style={{
-        background: 'linear-gradient(145deg, rgba(22,163,74,0.06) 0%, rgba(22,163,74,0.02) 100%)',
-        border: '1.5px dashed rgba(22,163,74,0.4)',
+        background: 'linear-gradient(145deg, rgba(44, 106, 75,0.06) 0%, rgba(44, 106, 75,0.02) 100%)',
+        border: '1.5px dashed rgba(44, 106, 75,0.4)',
         borderRadius: 16,
         padding: '28px 28px 24px',
         display: 'flex',
@@ -131,18 +131,18 @@ function NewProjectCard({ onStartNew, isStarting }) {
         transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
       }}
     >
-          <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(22,163,74,0.12)', border: '1px solid rgba(22,163,74,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(44, 106, 75,0.12)', border: '1px solid rgba(44, 106, 75,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <PlusIcon />
           </div>
           <p className="font-sans" style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
             New Project
           </p>
           <motion.button
-            whileHover={!isStarting ? { y: -1, boxShadow: '0 0 20px rgba(22,163,74,0.35)' } : {}}
+            whileHover={!isStarting ? { y: -1, boxShadow: '0 0 20px rgba(44, 106, 75,0.35)' } : {}}
             whileTap={!isStarting ? { scale: 0.97 } : {}}
             onClick={() => { if (!isStarting) onStartNew() }}
             disabled={isStarting}
-            style={{ background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 20px', fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: '0.82rem', cursor: isStarting ? 'default' : 'pointer', transition: 'background 0.15s ease, opacity 0.15s ease', opacity: isStarting ? 0.65 : 1, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            style={{ background: '#2C6A4B', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 20px', fontFamily: "'Public Sans', sans-serif", fontWeight: 600, fontSize: '0.82rem', cursor: isStarting ? 'default' : 'pointer', transition: 'background 0.15s ease, opacity 0.15s ease', opacity: isStarting ? 0.65 : 1, display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             {isStarting ? (
               <>

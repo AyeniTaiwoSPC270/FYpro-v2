@@ -44,7 +44,7 @@ export default function FeedbackThumbs({ feature, contextId }) {
   if (status === 'confirmed') {
     return (
       <p style={{
-        fontFamily:  "'Poppins', sans-serif",
+        fontFamily:  "'Public Sans', sans-serif",
         fontSize:    '0.75rem',
         color:       'var(--text-secondary)',
         margin:      '12px 0 0',
@@ -58,7 +58,7 @@ export default function FeedbackThumbs({ feature, contextId }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '12px 0 0' }}>
       <span style={{
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily: "'Public Sans', sans-serif",
         fontSize:   '0.75rem',
         color:      'var(--text-secondary)',
         marginRight: 2,
@@ -90,9 +90,9 @@ export default function FeedbackThumbs({ feature, contextId }) {
 
       {errMsg && (
         <span style={{
-          fontFamily: "'Poppins', sans-serif",
+          fontFamily: "'Public Sans', sans-serif",
           fontSize:   '0.7rem',
-          color:      '#DC2626',
+          color:      '#B2332B',
           marginLeft: 4,
         }}>
           {errMsg}
@@ -110,8 +110,8 @@ function btnStyle(hovered) {
     width:           '30px',
     height:          '30px',
     borderRadius:    '8px',
-    border:          `1.5px solid ${hovered ? 'rgba(13,27,42,0.3)' : 'rgba(13,27,42,0.12)'}`,
-    background:      hovered ? 'rgba(13,27,42,0.06)' : 'transparent',
+    border:          `1.5px solid ${hovered ? 'rgba(27, 30, 36,0.3)' : 'rgba(27, 30, 36,0.12)'}`,
+    background:      hovered ? 'rgba(27, 30, 36,0.06)' : 'transparent',
     color:           hovered ? 'var(--text-primary)' : 'var(--text-muted)',
     cursor:          'pointer',
     transition:      'all 0.15s ease',

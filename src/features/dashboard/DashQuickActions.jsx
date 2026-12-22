@@ -10,30 +10,30 @@ const QUICK_ACTIONS_BASE = [
     sub: 'Active Step',
     pathKey: 'active',
     lockable: false,
-    iconBg: 'rgba(22,163,74,0.15)',
-    iconColor: '#16A34A',
+    iconBg: 'rgba(44, 106, 75,0.15)',
+    iconColor: '#2C6A4B',
     cardBg: 'var(--bg-input)',
-    border: 'rgba(22,163,74,0.28)',
-    hoverBorder: 'rgba(22,163,74,0.55)',
+    border: 'rgba(44, 106, 75,0.28)',
+    hoverBorder: 'rgba(44, 106, 75,0.55)',
     ctaLabel: 'Continue',
-    ctaBg: '#16A34A',
+    ctaBg: '#2C6A4B',
     ctaColor: '#fff',
     ctaBorder: 'none',
     Icon: PlayIcon,
   },
   {
-    label: 'Jump to Defense Simulator',
+    label: 'Jump to Defence Simulator',
     sub: 'Preview the three-examiner panel',
     lockable: true,
-    iconBg: 'rgba(0,102,255,0.15)',
-    iconColor: '#0066FF',
+    iconBg: 'rgba(31, 63, 168,0.15)',
+    iconColor: '#1F3FA8',
     cardBg: 'var(--bg-input)',
-    border: 'rgba(0,102,255,0.24)',
-    hoverBorder: 'rgba(0,102,255,0.5)',
+    border: 'rgba(31, 63, 168,0.24)',
+    hoverBorder: 'rgba(31, 63, 168,0.5)',
     ctaLabel: 'Preview',
     ctaBg: 'transparent',
-    ctaColor: '#60A5FA',
-    ctaBorder: '1.5px solid rgba(0,102,255,0.38)',
+    ctaColor: '#1F3FA8',
+    ctaBorder: '1.5px solid rgba(31, 63, 168,0.38)',
     Icon: ZapIcon,
     onClickKey: 'defense',
   },
@@ -42,15 +42,15 @@ const QUICK_ACTIONS_BASE = [
     sub: 'Export your research summary as PDF',
     lockable: false,
     onClickKey: 'download',
-    iconBg: 'rgba(245,158,11,0.15)',
-    iconColor: '#F59E0B',
+    iconBg: 'rgba(143, 95, 10,0.15)',
+    iconColor: '#8F5F0A',
     cardBg: 'var(--bg-input)',
-    border: 'rgba(245,158,11,0.24)',
-    hoverBorder: 'rgba(245,158,11,0.5)',
+    border: 'rgba(143, 95, 10,0.24)',
+    hoverBorder: 'rgba(143, 95, 10,0.5)',
     ctaLabel: 'Export PDF',
     ctaBg: 'transparent',
-    ctaColor: '#FCD34D',
-    ctaBorder: '1.5px solid rgba(245,158,11,0.38)',
+    ctaColor: '#8F5F0A',
+    ctaBorder: '1.5px solid rgba(143, 95, 10,0.38)',
     Icon: DownloadIcon,
   },
 ]
@@ -147,15 +147,15 @@ export default function DashQuickActions({ STEPS, allComplete, showToastMessage,
                   <span
                     className="inline-flex items-center gap-1.5 px-4 py-[7px] rounded-lg font-sans text-[0.76rem] font-semibold transition-all duration-200"
                     style={{
-                      background: dlState === 'success' ? 'rgba(22,163,74,0.15)'
-                               : dlState === 'error'   ? 'rgba(220,38,38,0.15)'
+                      background: dlState === 'success' ? 'rgba(44, 106, 75,0.15)'
+                               : dlState === 'error'   ? 'rgba(178, 51, 43,0.15)'
                                : action.ctaBg,
-                      color: dlState === 'success' ? '#4ADE80'
-                           : dlState === 'error'   ? '#F87171'
-                           : dlState === 'loading' ? 'rgba(252,211,77,0.6)'
+                      color: dlState === 'success' ? '#2C6A4B'
+                           : dlState === 'error'   ? '#B2332B'
+                           : dlState === 'loading' ? 'rgba(143, 95, 10,0.6)'
                            : action.ctaColor,
-                      border: dlState === 'success' ? '1.5px solid rgba(22,163,74,0.4)'
-                            : dlState === 'error'   ? '1.5px solid rgba(220,38,38,0.4)'
+                      border: dlState === 'success' ? '1.5px solid rgba(44, 106, 75,0.4)'
+                            : dlState === 'error'   ? '1.5px solid rgba(178, 51, 43,0.4)'
                             : action.ctaBorder,
                       opacity: isLockedAction ? 0.5 : 1,
                       cursor: dlState === 'loading' ? 'wait' : isLockedAction ? 'not-allowed' : 'pointer',

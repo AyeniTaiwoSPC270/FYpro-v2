@@ -4,8 +4,8 @@ import PaymentIssueModal from './PaymentIssueModal'
 
 const TIER_LABELS = {
   student_pack:         'Student Plan',
-  defense_pack:         'Defense Plan',
-  defense_pack_upgrade: 'Defense Plan',
+  defense_pack:         'Defence Plan',
+  defense_pack_upgrade: 'Defence Plan',
   express_defense:      'Express Defence',
   project_reset:        'Project Reset',
 }
@@ -44,7 +44,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
           padding: '36px 32px 32px',
           maxWidth: 400,
           width: '100%',
-          boxShadow: '0 8px 40px rgba(220,38,38,0.07)',
+          boxShadow: '0 8px 40px rgba(178, 51, 43,0.07)',
         }}
       >
         <motion.div
@@ -56,7 +56,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
           <div style={{
             width: 72, height: 72, borderRadius: '50%',
             backgroundColor: 'var(--color-red-light)',
-            border: '2px solid rgba(220,38,38,0.3)',
+            border: '2px solid rgba(178, 51, 43,0.3)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
@@ -78,7 +78,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
           <motion.h2
             variants={rowVariant}
             style={{
-              fontFamily: "'Inter', -apple-system, sans-serif",
+              fontFamily: "'Literata', Georgia, serif",
               fontSize: '1.5rem',
               color: 'var(--text-primary)',
               textAlign: 'center',
@@ -132,7 +132,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
                 <span style={{
                   color: 'var(--text-primary)',
                   fontSize: row.mono ? '0.72rem' : '0.875rem',
-                  fontFamily: row.mono ? "'JetBrains Mono', monospace" : "'Poppins', sans-serif",
+                  fontFamily: row.mono ? "'Public Sans', monospace" : "'Public Sans', sans-serif",
                 }}>
                   {row.value}
                 </span>
@@ -143,12 +143,12 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
               <span style={{
                 backgroundColor: 'var(--color-red-light)',
                 color: 'var(--color-red)',
-                border: '1px solid rgba(220,38,38,0.3)',
+                border: '1px solid rgba(178, 51, 43,0.3)',
                 borderRadius: 999,
                 padding: '3px 11px',
                 fontSize: '0.68rem',
                 fontWeight: 600,
-                fontFamily: "'JetBrains Mono', monospace",
+                fontFamily: "'Public Sans', monospace",
                 letterSpacing: '0.04em',
               }}>
                 Failed
@@ -175,7 +175,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
             style={{
               display: 'block', width: '100%', padding: '15px 0',
               backgroundColor: 'var(--color-blue-primary)', color: '#fff',
-              border: 'none', borderRadius: 12, fontFamily: "'Poppins', sans-serif",
+              border: 'none', borderRadius: 12, fontFamily: "'Public Sans', sans-serif",
               fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer', marginBottom: 14,
             }}
           >
@@ -187,7 +187,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
               onClick={() => setIssueOpen(true)}
               style={{
                 background: 'none', border: 'none', color: 'var(--text-secondary)',
-                fontSize: '0.8125rem', fontFamily: "'Poppins', sans-serif",
+                fontSize: '0.8125rem', fontFamily: "'Public Sans', sans-serif",
                 cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px',
               }}
             >
@@ -198,7 +198,7 @@ export default function PaymentFailedBanner({ tier, reference, reason, onRetry, 
                 onClick={onDismiss}
                 style={{
                   background: 'none', border: 'none', color: 'var(--text-secondary)',
-                  fontSize: '0.8125rem', fontFamily: "'Poppins', sans-serif",
+                  fontSize: '0.8125rem', fontFamily: "'Public Sans', sans-serif",
                   cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px',
                 }}
               >

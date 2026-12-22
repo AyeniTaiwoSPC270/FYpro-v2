@@ -12,9 +12,9 @@
 }
 
 @keyframes nav-complete-pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(0,102,255,0.65); }
-  70%  { box-shadow: 0 0 0 10px rgba(0,102,255,0); }
-  100% { box-shadow: 0 0 0 0 rgba(0,102,255,0); }
+  0%   { box-shadow: 0 0 0 0 rgba(31, 63, 168,0.65); }
+  70%  { box-shadow: 0 0 0 10px rgba(31, 63, 168,0); }
+  100% { box-shadow: 0 0 0 0 rgba(31, 63, 168,0); }
 }
 
 @keyframes check-pop {
@@ -34,7 +34,7 @@
 
 .tv-card:hover, .ca-card:hover, .ma-card:hover,
 .wp-card:hover, .dp-card:hover, .se-card:hover {
-  box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: 0 8px 32px rgba(0, 0, 0,0.12), 0 2px 8px rgba(0, 0, 0,0.06);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
@@ -42,33 +42,33 @@
 .tv-card::before {
   content: '1';
   position: absolute; right: 28px; top: 12px;
-  font-family: 'Inter', -apple-system, sans-serif;
+  font-family: 'Literata', Georgia, serif;
   font-size: 7.5rem; line-height: 1;
-  color: rgba(37,99,235,0.04);
+  color: rgba(31, 63, 168,0.04);
   pointer-events: none; user-select: none;
 }
 .ca-card::before {
   content: '2';
   position: absolute; right: 28px; top: 12px;
-  font-family: 'Inter', -apple-system, sans-serif;
+  font-family: 'Literata', Georgia, serif;
   font-size: 7.5rem; line-height: 1;
-  color: rgba(37,99,235,0.04);
+  color: rgba(31, 63, 168,0.04);
   pointer-events: none; user-select: none;
 }
 .ma-card::before {
   content: '3';
   position: absolute; right: 28px; top: 12px;
-  font-family: 'Inter', -apple-system, sans-serif;
+  font-family: 'Literata', Georgia, serif;
   font-size: 7.5rem; line-height: 1;
-  color: rgba(37,99,235,0.04);
+  color: rgba(31, 63, 168,0.04);
   pointer-events: none; user-select: none;
 }
 .wp-card::before {
   content: '4';
   position: absolute; right: 28px; top: 12px;
-  font-family: 'Inter', -apple-system, sans-serif;
+  font-family: 'Literata', Georgia, serif;
   font-size: 7.5rem; line-height: 1;
-  color: rgba(37,99,235,0.04);
+  color: rgba(31, 63, 168,0.04);
   pointer-events: none; user-select: none;
 }
 .dp-card::before {
@@ -86,85 +86,85 @@
 :root {
   /* ── Surface & background ─────────────────────────────── */
   --color-bg-deep:        #060E18;
-  --color-bg-dark:        #0D1B2A;
+  --color-bg-dark:        #1B1E24;
   --color-bg-mid:         #0F2235;
-  --color-bg-surface:     #F0F4F8;
+  --color-bg-surface:     #F1F2EF;
   --color-bg-card:        #FFFFFF;
 
   /* ── Brand blue ───────────────────────────────────────── */
-  --color-blue-primary:   #0066FF;
-  --color-blue-light:     #3B82F6;
-  --color-blue-glow:      rgba(0, 102, 255, 0.15);
-  --color-blue-subtle:    #EFF6FF;
+  --color-blue-primary:   #1F3FA8;
+  --color-blue-light:     #1F3FA8;
+  --color-blue-glow:      rgba(31, 63, 168, 0.15);
+  --color-blue-subtle:    #EEF1FA;
 
   /* ── Semantic accents ─────────────────────────────────── */
-  --color-green:          #16A34A;
-  --color-green-dark:     #15803D;
-  --color-green-light:    #F0FFF4;
-  --color-red:            #DC2626;
-  --color-red-light:      #FFF5F5;
-  --color-amber:          #F59E0B;
-  --color-amber-light:    #FFFBEB;
-  --color-teal:           #0891B2;
+  --color-green:          #2C6A4B;
+  --color-green-dark:     #21523A;
+  --color-green-light:    #EDF4EF;
+  --color-red:            #B2332B;
+  --color-red-light:      #FAEFEE;
+  --color-amber:          #8F5F0A;
+  --color-amber-light:    #F8F2E3;
+  --color-teal:           #1F3FA8;
   --color-orange:         #EA580C;
 
   /* ── Per-step accent colors (left-border identity) ────── */
-  --color-step-topic:      #0066FF;
-  --color-step-chapter:    #F59E0B;
-  --color-step-method:     #16A34A;
-  --color-step-instrument: #8B5CF6;
-  --color-step-writing:    #0891B2;
-  --color-step-defense:    #DC2626;
+  --color-step-topic:      #1F3FA8;
+  --color-step-chapter:    #8F5F0A;
+  --color-step-method:     #2C6A4B;
+  --color-step-instrument: #1F3FA8;
+  --color-step-writing:    #1F3FA8;
+  --color-step-defense:    #B2332B;
 
   /* ── Text ─────────────────────────────────────────────── */
-  --color-text-primary:   #0D1B2A;
-  --color-text-secondary: rgba(13, 27, 42, 0.6);
-  --color-text-muted:     rgba(13, 27, 42, 0.4);
-  --color-text-faint:     rgba(13, 27, 42, 0.25);
+  --color-text-primary:   #1B1E24;
+  --color-text-secondary: rgba(27, 30, 36, 0.6);
+  --color-text-muted:     rgba(27, 30, 36, 0.4);
+  --color-text-faint:     rgba(27, 30, 36, 0.25);
   --color-text-white:     #FFFFFF;
   --color-text-white-dim: rgba(255, 255, 255, 0.7);
   --color-text-white-faint: rgba(255, 255, 255, 0.45);
 
   /* ── Borders ──────────────────────────────────────────── */
-  --color-border:         rgba(13, 27, 42, 0.1);
-  --color-border-strong:  rgba(13, 27, 42, 0.2);
-  --color-border-blue:    rgba(0, 102, 255, 0.3);
+  --color-border:         rgba(27, 30, 36, 0.1);
+  --color-border-strong:  rgba(27, 30, 36, 0.2);
+  --color-border-blue:    rgba(31, 63, 168, 0.3);
   --color-border-white:   rgba(255, 255, 255, 0.08);
   --color-border-white-strong: rgba(255, 255, 255, 0.15);
 
   /* ── Onboarding (split canvas) — dark defaults ─────────────── */
-  --onb-rail-bg:        #0D1B2A;
+  --onb-rail-bg:        #1B1E24;
   --onb-rail-bg-2:      #091420;
   --onb-rail-border:    rgba(255, 255, 255, 0.08);
   --onb-rail-text:      #ffffff;
   --onb-rail-text-dim:  rgba(255, 255, 255, 0.60);
-  --onb-pane-bg:        #0D1B2A;
-  --onb-pane-dot:       rgba(0, 102, 255, 0.07);
+  --onb-pane-bg:        #1B1E24;
+  --onb-pane-dot:       rgba(31, 63, 168, 0.07);
   --onb-pane-text:      #ffffff;
   --onb-pane-text-dim:  rgba(255, 255, 255, 0.55);
   --onb-card-bg:        rgba(255, 255, 255, 0.04);
   --onb-card-border:    rgba(255, 255, 255, 0.12);
   --onb-field-bg:       rgba(255, 255, 255, 0.04);
   --onb-field-border:   rgba(255, 255, 255, 0.10);
-  --onb-watermark:      rgba(0, 102, 255, 0.07);
+  --onb-watermark:      rgba(31, 63, 168, 0.07);
 
   /* ── Shadows ──────────────────────────────────────────── */
-  --shadow-card:          0 4px 24px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04);
-  --shadow-card-hover:    0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-blue-glow:     0 0 24px rgba(0, 102, 255, 0.4);
-  --shadow-blue-glow-soft:0 0 16px rgba(0, 102, 255, 0.25);
-  --shadow-green-glow:    0 0 20px rgba(22, 163, 74, 0.35);
-  --shadow-red-glow:      0 0 18px rgba(220, 38, 38, 0.35);
-  --shadow-shield:        0 8px 32px rgba(0, 102, 255, 0.45);
+  --shadow-card:          var(--sheet-shadow);
+  --shadow-card-hover:    var(--sheet-shadow);
+  --shadow-blue-glow: none;
+  --shadow-blue-glow-soft: none;
+  --shadow-green-glow: none;
+  --shadow-red-glow: none;
+  --shadow-shield: none;
 
   /* ── Gradients — for card surfaces ────────────────────── */
-  --gradient-card-blue:   linear-gradient(145deg, #ffffff 0%, #f4f8ff 100%);
-  --gradient-card-amber:  linear-gradient(145deg, #ffffff 0%, #fffdf5 100%);
-  --gradient-card-green:  linear-gradient(145deg, #ffffff 0%, #f4fff8 100%);
-  --gradient-card-violet: linear-gradient(145deg, #ffffff 0%, #faf7ff 100%);
-  --gradient-card-cyan:   linear-gradient(145deg, #ffffff 0%, #f3fbfd 100%);
-  --gradient-card-red:    linear-gradient(145deg, #ffffff 0%, #fff5f5 100%);
-  --gradient-sidebar:     linear-gradient(180deg, #0D1B2A 0%, #091420 100%);
+  --gradient-card-blue:   var(--paper);
+  --gradient-card-amber:  var(--paper);
+  --gradient-card-green:  var(--paper);
+  --gradient-card-violet: var(--paper);
+  --gradient-card-cyan:   var(--paper);
+  --gradient-card-red:    var(--paper);
+  --gradient-sidebar:     var(--desk);
 
   /* ── Spacing ──────────────────────────────────────────── */
   --space-xs:   4px;
@@ -176,22 +176,22 @@
   --space-3xl:  64px;
 
   /* ── Border radius ────────────────────────────────────── */
-  --radius-sm:  8px;
-  --radius-md:  10px;
-  --radius-lg:  12px;
-  --radius-xl:  16px;
-  --radius-2xl: 24px;
+  --radius-sm:  4px;
+  --radius-md:  5px;
+  --radius-lg:  6px;
+  --radius-xl:  6px;
+  --radius-2xl: 8px;
   --radius-pill:999px;
 
   /* ── Typography — families ────────────────────────────── */
-  --font-display: 'Inter', -apple-system, sans-serif;
-  --font-body:    'Poppins', -apple-system, sans-serif;
-  --font-mono:    'JetBrains Mono', 'Menlo', monospace;
+  --font-display: 'Literata', Georgia, serif;
+  --font-body:    'Public Sans', system-ui, sans-serif;
+  --font-mono:    'Public Sans', system-ui, sans-serif;
 
   /* ── Type scale ───────────────────────────────────────── */
-  --text-xs:     0.65rem;    /* 10.4px — tiny labels, mono badges */
-  --text-sm:     0.75rem;    /* 12px — metadata, uppercase labels */
-  --text-base:   0.875rem;   /* 14px — body text, descriptions */
+  --text-xs:     0.75rem;
+  --text-sm:     0.8125rem;
+  --text-base:   0.9375rem;
   --text-md:     1rem;       /* 16px — emphasized body */
   --text-lg:     1.125rem;   /* 18px — onboarding tagline */
   --text-xl:     1.4rem;     /* 22.4px — step labels (serif) */

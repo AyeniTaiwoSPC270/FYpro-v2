@@ -23,7 +23,7 @@ vi.mock('./useUser', () => ({ useUser: () => ({ user: null }) }))
 const { resolveLimit } = await import('./useRunLimit')
 
 describe('resolveLimit — past Express Defence buyers', () => {
-  it('get the same limits as the Defense Pack', () => {
+  it('get the same limits as the Defence Pack', () => {
     for (const key of ['project_reviewer', 'defense_simulator', 'red_flag_detector', 'topic_validator']) {
       expect(resolveLimit(key, ['express_defense'])).toBe(resolveLimit(key, ['defense_pack']))
     }

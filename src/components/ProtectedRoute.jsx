@@ -110,8 +110,8 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
       <div style={{
         width: 36,
         height: 36,
-        border: '3px solid rgba(0,102,255,0.15)',
-        borderTopColor: '#0066FF',
+        border: '3px solid rgba(31, 63, 168,0.15)',
+        borderTopColor: '#1F3FA8',
         borderRadius: '50%',
         animation: 'pr-spin 0.7s linear infinite',
       }} />
@@ -136,7 +136,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'var(--bg-base, #060E18)',
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily: "'Public Sans', sans-serif",
         textAlign: 'center',
         padding: '32px',
       }}>
@@ -144,7 +144,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
           <p style={{ fontSize: '1.1rem', fontWeight: 600, color: '#fff', marginBottom: 8 }}>
             Account Suspended
           </p>
-          <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: '0.88rem' }}>
+          <p style={{ color: 'rgba(255, 255, 255,0.82)', fontSize: '0.88rem' }}>
             Your account has been suspended. Contact support.
           </p>
         </div>

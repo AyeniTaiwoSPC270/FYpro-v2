@@ -163,9 +163,9 @@ export default function PastSessions({ projectId }) {
                   </div>
                 ) : turns.length === 0 ? (
                   <p style={{
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Public Sans', sans-serif",
                     fontSize: '0.8rem',
-                    color: theme === 'dark' ? 'rgba(255,255,255,0.35)' : 'var(--color-text-muted)',
+                    color: theme === 'dark' ? 'rgba(255, 255, 255,0.35)' : 'var(--color-text-muted)',
                     margin: 0,
                   }}>
                     Transcript not available for this session.

@@ -26,7 +26,7 @@ Design System — Utility Classes
   border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: var(--text-base);
   font-weight: 600;
   padding: 9px 18px;
@@ -62,9 +62,9 @@ Design System — Utility Classes
   100% { transform: translate(-30px, 20px) scale(1.05); }
 }
 @keyframes fx-nav-pulse {
-  0%   { box-shadow: 0 0 0 4px rgba(37,99,235,0.22), 0 0 20px rgba(37,99,235,0.4); }
-  50%  { box-shadow: 0 0 0 7px rgba(37,99,235,0.08), 0 0 28px rgba(37,99,235,0.25); }
-  100% { box-shadow: 0 0 0 4px rgba(37,99,235,0.22), 0 0 20px rgba(37,99,235,0.4); }
+  0%   { box-shadow: 0 0 0 4px rgba(31, 63, 168,0.22), 0 0 20px rgba(31, 63, 168,0.4); }
+  50%  { box-shadow: 0 0 0 7px rgba(31, 63, 168,0.08), 0 0 28px rgba(31, 63, 168,0.25); }
+  100% { box-shadow: 0 0 0 4px rgba(31, 63, 168,0.22), 0 0 20px rgba(31, 63, 168,0.4); }
 }
 @keyframes fx-beam-slide {
   0%   { left: -60px; }
@@ -109,7 +109,7 @@ Design System — Utility Classes
   right: -100px;
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(37,99,235,0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(31, 63, 168,0.04) 0%, transparent 70%);
   animation: fx-aurora-1 12s ease-in-out infinite alternate;
 }
 .app-content::after {
@@ -117,7 +117,7 @@ Design System — Utility Classes
   left: 200px;
   width: 400px;
   height: 400px;
-  background: radial-gradient(circle, rgba(37,99,235,0.03) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(31, 63, 168,0.03) 0%, transparent 70%);
   animation: fx-aurora-2 12s ease-in-out infinite alternate;
 }
 .step-navigator,
@@ -141,7 +141,7 @@ Design System — Utility Classes
   left: -60px;
   width: 60px;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255,0.55), transparent);
   animation: fx-beam-slide 2s linear infinite;
 }
 
@@ -156,18 +156,18 @@ Design System — Utility Classes
   right: 0;
   width: 1px;
   height: 100%;
-  background: linear-gradient(180deg, rgba(37,99,235,0.28) 0%, transparent 80%);
+  background: linear-gradient(180deg, rgba(31, 63, 168,0.28) 0%, transparent 80%);
   pointer-events: none;
 }
 .step-list__item:not(.step-list__item--locked) {
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 .step-list__item:not(.step-list__item--locked):hover:not(.step-list__item--current) {
-  background: rgba(37,99,235,0.07);
+  background: rgba(31, 63, 168,0.07);
   border-radius: 8px;
 }
 .step-list__item--current {
-  box-shadow: inset 3px 0 10px rgba(37,99,235,0.14) !important;
+  box-shadow: inset 3px 0 10px rgba(31, 63, 168,0.14) !important;
 }
 .sidebar__context-card {
   backdrop-filter: blur(8px) !important;
@@ -185,19 +185,19 @@ Design System — Utility Classes
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   background: rgba(10, 16, 35, 0.75) !important;
-  border: 1px solid rgba(37,99,235,0.2) !important;
-  border-left: 3px solid #2563EB !important;
-  box-shadow: 0 0 30px rgba(37,99,235,0.08), 0 8px 40px rgba(0,0,0,0.5) !important;
+  border: 1px solid rgba(31, 63, 168,0.2) !important;
+  border-left: 3px solid #1F3FA8 !important;
+  box-shadow: 0 0 30px rgba(31, 63, 168,0.08), 0 8px 40px rgba(0, 0, 0,0.5) !important;
   transition: box-shadow 0.3s ease !important;
 }
 /* Override left border for cards that need specific colors */
 .app-content .dp-card {
-  border-left-color: rgba(217,119,6,0.65) !important;
+  border-left-color: rgba(143, 95, 10,0.65) !important;
 }
 /* Verdict tint overrides — keep dark but tinted */
-.app-content .tv-card--green  { background: rgba(4, 18, 10, 0.82) !important; border-left-color: rgba(74,222,128,0.5) !important; }
-.app-content .tv-card--yellow { background: rgba(18, 14, 4, 0.82) !important; border-left-color: rgba(251,191,36,0.5) !important; }
-.app-content .tv-card--red    { background: rgba(18, 4, 6, 0.82) !important;  border-left-color: rgba(248,113,113,0.5) !important; }
+.app-content .tv-card--green  { background: rgba(4, 18, 10, 0.82) !important; border-left-color: rgba(44, 106, 75,0.5) !important; }
+.app-content .tv-card--yellow { background: rgba(18, 14, 4, 0.82) !important; border-left-color: rgba(143, 95, 10,0.5) !important; }
+.app-content .tv-card--red    { background: rgba(18, 4, 6, 0.82) !important;  border-left-color: rgba(178, 51, 43,0.5) !important; }
 
 /* Card hover glow */
 .app-content .tv-card:hover,
@@ -207,7 +207,7 @@ Design System — Utility Classes
 .app-content .wp-card:hover,
 .app-content .dp-card:hover,
 .app-content .se-card:hover {
-  box-shadow: 0 0 50px rgba(37,99,235,0.15), 0 12px 48px rgba(0,0,0,0.56) !important;
+  box-shadow: 0 0 50px rgba(31, 63, 168,0.15), 0 12px 48px rgba(0, 0, 0,0.56) !important;
 }
 
 /* ── 5. Card Spotlight Layer ───────────────────────────────── */
@@ -254,7 +254,7 @@ Design System — Utility Classes
 .lm-btn-generate:hover:not(:disabled),
 .se-btn-generate:hover:not(:disabled) {
   transform: scale(1.02) translateY(-1px) !important;
-  box-shadow: 0 0 20px rgba(37,99,235,0.4) !important;
+  box-shadow: 0 0 20px rgba(31, 63, 168,0.4) !important;
 }
 .tv-btn-validate:active:not(:disabled),
 .tv-btn-use:active:not(:disabled),
@@ -300,7 +300,7 @@ Design System — Utility Classes
   left: -120%;
   width: 55%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.13), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255,0.13), transparent);
   transform: skewX(-18deg);
   pointer-events: none;
 }
@@ -328,8 +328,8 @@ Design System — Utility Classes
 .app-content input:focus,
 .app-content textarea:focus,
 .app-content select:focus {
-  border-color: #2563EB !important;
-  box-shadow: 0 0 0 3px rgba(37,99,235,0.15) !important;
+  border-color: #1F3FA8 !important;
+  box-shadow: 0 0 0 3px rgba(31, 63, 168,0.15) !important;
   transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
@@ -344,7 +344,7 @@ Design System — Utility Classes
               color 0.2s ease, box-shadow 0.2s ease !important;
 }
 .fy-back-btn:hover {
-  box-shadow: 0 0 12px rgba(37,99,235,0.15) !important;
+  box-shadow: 0 0 12px rgba(31, 63, 168,0.15) !important;
 }
 /* The arrow span injected by enhancements.js */
 
@@ -370,7 +370,7 @@ Design System — Utility Classes
 .app-content .lm-step-label,
 .app-content .ag-step-label,
 .app-content .pr-step-label {
-  background: linear-gradient(90deg, #ffffff 0%, #93c5fd 100%) !important;
+  background: linear-gradient(90deg, #ffffff 0%, #1F3FA8 100%) !important;
   -webkit-background-clip: text !important;
   background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
@@ -403,12 +403,12 @@ Design System — Utility Classes
   gap: 10px;
   background: rgba(9, 14, 28, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-left: 3px solid #2563EB;
+  border-left: 3px solid #1F3FA8;
   border-radius: 10px;
   padding: 12px 16px;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  font-family: 'Poppins', sans-serif;
+  font-family: 'Public Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.88);
@@ -432,11 +432,11 @@ Design System — Utility Classes
 }
 
 .fy-toast--error {
-  border-left-color: #DC2626;
+  border-left-color: #B2332B;
 }
 
 .fy-toast--unlock {
-  border-left-color: #16A34A;
+  border-left-color: #2C6A4B;
 }
 
 .fy-toast-icon {
@@ -448,18 +448,18 @@ Design System — Utility Classes
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(37, 99, 235, 0.18);
-  color: #93c5fd;
+  background: rgba(31, 63, 168, 0.18);
+  color: #1F3FA8;
 }
 
 .fy-toast--error .fy-toast-icon {
-  background: rgba(220, 38, 38, 0.15);
-  color: #f87171;
+  background: rgba(178, 51, 43, 0.15);
+  color: #B2332B;
 }
 
 .fy-toast--unlock .fy-toast-icon {
-  background: rgba(22, 163, 74, 0.15);
-  color: #4ade80;
+  background: rgba(44, 106, 75, 0.15);
+  color: #2C6A4B;
 }
 
 /* ── 4. Bento grid — Methodology Advisor results ────────────── */
@@ -515,14 +515,14 @@ Design System — Utility Classes
 
 /* ── MA bento cell helpers & dark shell overrides ────────────── */
 .ma-bento-cell-label {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Public Sans', monospace;
   font-size: 0.65rem;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(13, 27, 42, 0.4);
+  color: rgba(27, 30, 36, 0.4);
   margin-bottom: 8px;
 }
-.app-content .ma-bento-cell-label  { color: rgba(255,255,255,0.35) !important; }
+.app-content .ma-bento-cell-label  { color: rgba(255, 255, 255,0.35) !important; }
 
 

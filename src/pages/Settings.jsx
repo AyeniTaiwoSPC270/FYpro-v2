@@ -17,7 +17,7 @@ import NotificationPanel from '../components/NotificationPanel'
 const SHIELD_D =
   'M80.57,117A8,8,0,0,1,91,112.57l29,11.61V96a8,8,0,0,1,16,0v28.18l29-11.61A8,8,0,1,1,171,127.43l-30.31,12.12L158.4,163.2a8,8,0,1,1-12.8,9.6L128,149.33,110.4,172.8a8,8,0,1,1-12.8-9.6l17.74-23.65L85,127.43A8,8,0,0,1,80.57,117ZM224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Zm-16,0L48,56l0,56c0,37.3,13.82,67.51,41.07,89.81A128.25,128.25,0,0,0,128,223.62a129.3,129.3,0,0,0,39.41-22.2C194.34,179.16,208,149.07,208,112Z'
 
-const ShieldIcon = ({ size = 22, color = '#0066FF' }) => (
+const ShieldIcon = ({ size = 22, color = '#1F3FA8' }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width={size} height={size} fill={color} aria-hidden="true">
     <path d={SHIELD_D} />
   </svg>
@@ -111,7 +111,7 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
   const navigate = useNavigate()
   const { clearState } = useApp()
   const { features } = usePaidFeatures()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('express_defense') ? 'Defence Access' : features.includes('student_pack') ? 'Student Plan' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defence Plan' : features.includes('express_defense') ? 'Defence Access' : features.includes('student_pack') ? 'Student Plan' : 'Free Plan'
   const [open, setOpen] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [avatarImgError, setAvatarImgError] = useState(false)
@@ -158,10 +158,10 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
                 className="absolute font-bold rounded-full"
                 style={{
                   width: '16px', height: '16px',
-                  background: '#DC2626',
+                  background: '#B2332B',
                   color: '#fff',
                   fontSize: '0.55rem',
-                  fontFamily: "'JetBrains Mono', monospace",
+                  fontFamily: "'Public Sans', monospace",
                   top: '-4px', right: '-4px',
                   border: '2px solid var(--bg-sidebar)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -200,8 +200,8 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
             <div
               className="w-[34px] h-[34px] rounded-full flex items-center justify-center font-mono text-[0.65rem] font-bold flex-shrink-0 overflow-hidden"
               style={{
-                background: 'linear-gradient(135deg, #0066FF 0%, #3B82F6 100%)',
-                border: '2px solid rgba(0,102,255,0.35)',
+                background: 'linear-gradient(135deg, #1F3FA8 0%, #1F3FA8 100%)',
+                border: '2px solid rgba(31, 63, 168,0.35)',
                 color: '#fff',
               }}
             >
@@ -228,7 +228,7 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
                 style={{
                   background: 'var(--bg-card)',
                   border: '1px solid var(--dropdown-border)',
-                  boxShadow: '0 16px 40px rgba(0,0,0,0.25)',
+                  boxShadow: '0 16px 40px rgba(0, 0, 0,0.25)',
                   top: '100%',
                 }}
               >
@@ -258,7 +258,7 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
                     to="/settings"
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 px-4 py-2.5 no-underline transition-colors duration-150"
-                    style={{ background: 'rgba(0,102,255,0.1)' }}
+                    style={{ background: 'rgba(31, 63, 168,0.1)' }}
                   >
                     <span className="text-blue-400"><GearIcon /></span>
                     <span className="font-sans text-[0.82rem] text-blue-400 font-medium">Settings</span>
@@ -285,7 +285,7 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
         className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
         style={{
           background:
-            'linear-gradient(to right, transparent 0%, rgba(0,102,255,0.18) 20%, rgba(0,102,255,0.45) 50%, rgba(0,102,255,0.18) 80%, transparent 100%)',
+            'linear-gradient(to right, transparent 0%, rgba(31, 63, 168,0.18) 20%, rgba(31, 63, 168,0.45) 50%, rgba(31, 63, 168,0.18) 80%, transparent 100%)',
         }}
       />
     </header>
@@ -322,7 +322,7 @@ function ToggleSwitch({ checked, onChange, ariaLabel, disabled = false }) {
         disabled ? 'cursor-not-allowed' : 'cursor-pointer'
       }`}
       style={{
-        background: checked && !disabled ? '#2563EB' : disabled ? 'var(--toggle-track-off)' : 'var(--toggle-track)',
+        background: checked && !disabled ? '#1F3FA8' : disabled ? 'var(--toggle-track-off)' : 'var(--toggle-track)',
       }}
     >
       <span
@@ -360,9 +360,9 @@ function getStrength(pw) {
 }
 
 const STRENGTH_CONFIG = {
-  weak:   { label: 'Weak',   color: '#EF4444', barClass: 'w-1/4' },
+  weak:   { label: 'Weak',   color: '#B2332B', barClass: 'w-1/4' },
   fair:   { label: 'Fair',   color: '#EAB308', barClass: 'w-2/4' },
-  strong: { label: 'Strong', color: '#22C55E', barClass: 'w-full' },
+  strong: { label: 'Strong', color: '#2C6A4B', barClass: 'w-full' },
 }
 
 function PasswordStrengthBar({ value }) {
@@ -416,10 +416,10 @@ function PasswordInput({ label, name, value, onChange, showStrength = false }) {
             color: 'var(--text-primary)',
             background: 'var(--bg-input)',
             border: '1px solid var(--border-color)',
-            borderLeftColor: 'rgba(0,102,255,0.2)',
+            borderLeftColor: 'rgba(31, 63, 168,0.2)',
           }}
-          onFocus={(e) => { e.target.style.borderLeftColor = 'rgba(0,102,255,0.8)'; e.target.style.boxShadow = '0 0 0 3px rgba(0,102,255,0.15)' }}
-          onBlur={(e)  => { e.target.style.borderLeftColor = 'rgba(0,102,255,0.2)'; e.target.style.boxShadow = 'none' }}
+          onFocus={(e) => { e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.8)'; e.target.style.boxShadow = '0 0 0 3px rgba(31, 63, 168,0.15)' }}
+          onBlur={(e)  => { e.target.style.borderLeftColor = 'rgba(31, 63, 168,0.2)'; e.target.style.boxShadow = 'none' }}
         />
         <button
           type="button"
@@ -633,12 +633,12 @@ export default function Settings() {
               />
 
               <motion.button
-                whileHover={!updatingPassword ? { y: -2, boxShadow: '0 8px 20px rgba(59,130,246,0.4)' } : {}}
+                whileHover={!updatingPassword ? { y: -2, boxShadow: '0 8px 20px rgba(31, 63, 168,0.4)' } : {}}
                 whileTap={!updatingPassword ? { scale: 0.97 } : {}}
                 onClick={!updatingPassword ? handleUpdatePassword : undefined}
                 disabled={updatingPassword}
                 className={`font-sans font-semibold rounded-xl px-6 py-3 cursor-pointer transition-all duration-200 self-start mt-1 border-0 flex items-center gap-2 ${updatingPassword ? 'opacity-60 cursor-not-allowed' : ''}`}
-                style={{ background: '#2563EB', color: '#fff' }}
+                style={{ background: '#1F3FA8', color: '#fff' }}
               >
                 {updatingPassword ? <><SpinnerIcon />Updating…</> : 'Update Password'}
               </motion.button>
@@ -718,12 +718,12 @@ export default function Settings() {
             >
               <motion.button
                 onClick={() => theme !== 'dark' && toggleTheme()}
-                animate={theme === 'dark' ? { scale: 1.05, boxShadow: '0 0 14px rgba(37,99,235,0.45)' } : { scale: 1, boxShadow: 'none' }}
+                animate={theme === 'dark' ? { scale: 1.05, boxShadow: '0 0 14px rgba(31, 63, 168,0.45)' } : { scale: 1, boxShadow: 'none' }}
                 whileHover={theme !== 'dark' ? { scale: 1.02 } : {}}
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-2 font-sans text-sm font-semibold px-4 py-2 rounded-lg cursor-pointer border-0"
                 style={{
-                  background: theme === 'dark' ? '#2563EB' : 'transparent',
+                  background: theme === 'dark' ? '#1F3FA8' : 'transparent',
                   color: theme === 'dark' ? '#fff' : 'var(--text-muted)',
                 }}
               >
@@ -731,12 +731,12 @@ export default function Settings() {
               </motion.button>
               <motion.button
                 onClick={() => theme !== 'light' && toggleTheme()}
-                animate={theme === 'light' ? { scale: 1.05, boxShadow: '0 0 14px rgba(37,99,235,0.45)' } : { scale: 1, boxShadow: 'none' }}
+                animate={theme === 'light' ? { scale: 1.05, boxShadow: '0 0 14px rgba(31, 63, 168,0.45)' } : { scale: 1, boxShadow: 'none' }}
                 whileHover={theme !== 'light' ? { scale: 1.02 } : {}}
                 transition={{ duration: 0.2 }}
                 className="flex items-center gap-2 font-sans text-sm font-semibold px-4 py-2 rounded-lg cursor-pointer border-0"
                 style={{
-                  background: theme === 'light' ? '#2563EB' : 'transparent',
+                  background: theme === 'light' ? '#1F3FA8' : 'transparent',
                   color: theme === 'light' ? '#fff' : 'var(--text-muted)',
                 }}
               >
@@ -770,9 +770,9 @@ export default function Settings() {
                   onClick={() => setGoogleConnected(false)}
                   className="font-sans text-xs px-3 py-1.5 rounded-lg cursor-pointer transition-all duration-200 border-0"
                   style={{
-                    background: 'rgba(239,68,68,0.15)',
-                    color: '#F87171',
-                    border: '1px solid rgba(239,68,68,0.3)',
+                    background: 'rgba(178, 51, 43,0.15)',
+                    color: '#B2332B',
+                    border: '1px solid rgba(178, 51, 43,0.3)',
                   }}
                 >
                   Disconnect
@@ -787,8 +787,8 @@ export default function Settings() {
                   className="font-sans text-xs px-3 py-1.5 rounded-lg cursor-pointer transition-all duration-200 border-0"
                   style={{
                     background: 'transparent',
-                    color: '#60A5FA',
-                    border: '1px solid rgba(59,130,246,0.4)',
+                    color: '#1F3FA8',
+                    border: '1px solid rgba(31, 63, 168,0.4)',
                   }}
                 >
                   Connect Google
@@ -817,7 +817,7 @@ export default function Settings() {
               </div>
             </div>
             <motion.button
-              whileHover={!signingOut ? { borderColor: 'rgba(239,68,68,0.4)', color: '#F87171' } : {}}
+              whileHover={!signingOut ? { borderColor: 'rgba(178, 51, 43,0.4)', color: '#B2332B' } : {}}
               whileTap={!signingOut ? { scale: 0.97 } : {}}
               onClick={!signingOut ? handleSignOutEverywhere : undefined}
               disabled={signingOut}
