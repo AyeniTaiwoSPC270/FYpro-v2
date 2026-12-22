@@ -201,14 +201,11 @@ export default function AppShell() {
 
   const completedCount     = state.stepsCompleted.filter(Boolean).length
   const lastCompletedIdx   = state.stepsCompleted.lastIndexOf(true)
-  // Defence-only customers bought the reviewer and the simulator without the
-  // earlier steps, so those steps must never be locked for them.
-  const hasDefenceOnlyAccess = features.includes('express_defense')
-  const furthestAccessible = hasDefenceOnlyAccess
-    ? STEPS.length - 1
-    : lastCompletedIdx >= 0
-    ? Math.min(lastCompletedIdx + 1, STEPS.length - 1)
-    : 0
+  const furthestAccessible = Math.min(lastCompletedIdx + 1, STEPS.length - 1)
+  // The planning steps unlock in order. The reviewer and the simulator are always open:
+  // students arrive with a finished draft, and each one runs its own trial or paywall check.
+  const FIRST_OPEN_STEP = 3
+  const canOpenStep = (i) => i <= furthestAccessible || i >= FIRST_OPEN_STEP
 
   const CurrentStep = STEP_COMPONENTS[state.currentStep] ?? STEP_COMPONENTS[0]
 
@@ -267,7 +264,7 @@ export default function AppShell() {
             {STEPS.map((name, i) => {
               const isCompleted  = state.stepsCompleted[i]
               const isCurrent    = i === state.currentStep
-              const isAccessible = i <= furthestAccessible
+              const isAccessible = canOpenStep(i)
               const isLocked     = !isAccessible
 
               return (
@@ -361,7 +358,7 @@ export default function AppShell() {
             {STEPS.map((name, i) => {
               const isCompleted  = state.stepsCompleted[i]
               const isCurrent    = i === state.currentStep
-              const isAccessible = i <= furthestAccessible
+              const isAccessible = canOpenStep(i)
 
               return (
                 <Fragment key={i}>
@@ -415,9 +412,8 @@ export default function AppShell() {
                     <CurrentStep />
                   </PaidFeatureGate>
                 ) : state.currentStep === 4 ? (
-                  <PaidFeatureGate requiredPack="defense_pack">
-                    <CurrentStep />
-                  </PaidFeatureGate>
+                  /* No gate here: DefensePrep runs one free trial, then shows its own paywall. */
+                  <CurrentStep />
                 ) : (
                   <>
                     {currentStepKey && isOverLimit(currentStepKey) && (

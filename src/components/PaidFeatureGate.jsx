@@ -37,9 +37,8 @@ const UPGRADE_META = {
 }
 
 function hasAccess(requiredPack, hasPaidFeature) {
-  if (requiredPack === 'student_pack') {
-    return hasPaidFeature('student_pack') || hasPaidFeature('defense_pack') || hasPaidFeature('express_defense')
-  }
+  // express_defense is no longer sold, but its buyers paid for the reviewer and the simulator.
+  if (hasPaidFeature('defense_pack') || hasPaidFeature('express_defense')) return true
   return hasPaidFeature(requiredPack)
 }
 

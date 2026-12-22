@@ -1426,7 +1426,7 @@ export default function DefensePrep() {
                         <span>✓ Project Reviewer</span>
                         <span>✓ Defence certificate if you score 7+</span>
                       </div>
-                      <PaidFeatureGate feature="defense_pack" label="Unlock Defence Pack — ₦3,500" />
+                      <PaidFeatureGate requiredPack="defense_pack" />
                     </div>
                   ) : (
                     <div className="dp-trial-sell">

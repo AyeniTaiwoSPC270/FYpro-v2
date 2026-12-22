@@ -168,7 +168,7 @@ export default function ChapterArchitect() {
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
-  const hasPaid = features.includes('student_pack') || features.includes('defense_pack')
+  const hasPaid = features.includes('student_pack') || features.includes('defense_pack') || features.includes('express_defense')
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const overLimit   = isOverLimit('chapter_architect')
 

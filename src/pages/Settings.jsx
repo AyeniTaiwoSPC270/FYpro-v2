@@ -111,7 +111,7 @@ function SettingsNavbar({ initials, name, avatarUrl }) {
   const navigate = useNavigate()
   const { clearState } = useApp()
   const { features } = usePaidFeatures()
-  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('student_pack') ? 'Student Plan' : 'Free Plan'
+  const planLabel = features.includes('defense_pack') ? 'Defense Plan' : features.includes('express_defense') ? 'Defence Access' : features.includes('student_pack') ? 'Student Plan' : 'Free Plan'
   const [open, setOpen] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [avatarImgError, setAvatarImgError] = useState(false)
