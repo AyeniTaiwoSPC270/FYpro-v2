@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { adviseMethodology, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
@@ -26,7 +27,7 @@ const MA_LOADING_MESSAGES = [
 ]
 
 export default function MethodologyAdvisor() {
-  const { state, studentContext, navigateStep, set } = useApp()
+  const { state, studentContext, set } = useApp()
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
@@ -190,7 +191,7 @@ export default function MethodologyAdvisor() {
           <button type="button" id="btn-confirm-method" className={`fy-btn fy-btn--large ${confirmDone ? 'fy-btn--line' : 'fy-btn--blue'}`} onClick={handleConfirm} disabled={!selectedMethodology}>
             {selectedMethodology ? `Save ${selectedMethodology}` : 'Choose one above to save it'}
           </button>
-          {confirmDone && <button type="button" className="fy-btn fy-btn--blue fy-btn--large" onClick={() => navigateStep(3)}>Go to Project Reviewer</button>}
+          {confirmDone && <Link to="/write" className="fy-btn fy-btn--blue fy-btn--large">Write my chapters</Link>}
         </div>
         <FeedbackThumbs feature="methodology_advisor" contextId={projectId || undefined} />
       </div>

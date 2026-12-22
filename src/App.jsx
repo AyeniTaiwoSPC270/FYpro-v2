@@ -72,6 +72,7 @@ const Dashboard         = safeLazy(() => import('./pages/Dashboard'))
 const Profile           = safeLazy(() => import('./pages/Profile'))
 const Settings          = safeLazy(() => import('./pages/Settings'))
 const MyCertificates    = safeLazy(() => import('./pages/account/MyCertificates'))
+const Write             = safeLazy(() => import('./pages/Write'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
 
@@ -152,6 +153,8 @@ function AppRoutes() {
 
       {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
+
+      <Route path="/write"           element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Write /></S></ProtectedRoute>} />
 
       {/* Retired pages — old links and bookmarks still land somewhere useful */}
       {['/express', '/express/*', '/express-onboarding', '/supervisor-prep', '/account/achievements', '/account/referrals'].map(path => (

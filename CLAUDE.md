@@ -19,6 +19,7 @@ Expansion planned: Ghana, Kenya, South Africa (v3+).
 
 The five steps: Topic Validator → Chapter Architect (with the Literature Map) →
 Methodology Advisor → Project Reviewer → Defense Simulator.
+Between steps 3 and 4 students write in the editor at /write (v2.1). It is not a numbered step.
 
 **Removed December 2026 (v2.1 rebuild, phase 3) — do not bring back:** Express Defence as a
 separate product, Defence Brief, Writing Planner, Abstract Generator, Instrument Builder,
@@ -83,12 +84,15 @@ fypro-v2/
 │   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, rough topic
 │   │   ├── Dashboard.jsx          # Current project first, older projects below
 │   │   ├── Profile, Settings, account/MyCertificates
+│   │   ├── Write.jsx              # /write: chapters, page, AI Supervisor / Draft / Plan panels
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control. Keeps its own dark look, only the owner sees it
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
 │   │   ├── topicValidator/ chapterArchitect/ literatureMap/ methodology/ projectReviewer/
+│   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
+│   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
 │   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
 │   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
 │   │   ├── dashboard/             # DashTopBar, DashModals
@@ -113,7 +117,7 @@ fypro-v2/
 │   │                              #   + nurture email only fire for genuine new signups (not re-signup attempts)
 │   ├── certificate.js             # Certificate record creation/verification (score >= 7/10)
 │   ├── notify.js                  # Telegram alerts + bot webhook + push subscribe/unsubscribe + send-nudges cron
-│   │                              #   + submit-report handler + /data command (query any of 30 tables)
+│   │                              #   + submit-report handler + /data command (query any of 31 tables)
 │   ├── payments.js                # Paystack initiate/verify/webhook/consume-reset (CAS guard)
 │   ├── project-reviewer.js        # PDF upload + Claude review (Defense Pack only, 4 MB cap)
 │   ├── research.js                # Semantic Scholar + OpenAlex + Claude
@@ -133,6 +137,8 @@ fypro-v2/
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
+│   │   ├── workspace-ai.js        # Editor AI: chapter checks and section drafts (/api/ai?action=workspace)
+│   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
 │   │   ├── validate.js            # Shared Zod validation schemas
@@ -140,7 +146,7 @@ fypro-v2/
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
-│   └── 0002 through 0041_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
+│   └── 0002 through 0044_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
 │                                  #  0026 user_achievements,
 │                                  #  0030 project_mode, 0031 achievements_project_scope,
 │                                  #  0032 onboarding_questions,
@@ -414,6 +420,14 @@ No longer read by the app: old express projects show in My Projects like any oth
 - Service-role only: no client INSERT/SELECT/UPDATE/DELETE policies. Written by
   api/_lib/reliable-async.js when a retried side effect exhausts all attempts.
 
+### workspace_documents (migration 0044)
+- id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
+- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page style), 'sources' (cited papers)
+- title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words
+- version (integer) — a save only lands if the row still has the version the browser started from
+- UNIQUE (project_id, section_key). Own-row SELECT/INSERT/UPDATE/DELETE policies; the client writes it directly.
+- Until the table exists the editor saves on the device only and says so.
+
 ### ai_call_log (migration 0043)
 - id (uuid)
 - user_id (uuid, nullable — FK auth.users)
@@ -500,7 +514,9 @@ The ANTHROPIC_API_KEY is NEVER in the frontend.
 
 Actions handled by /api/ai:
 - general workflow (topic_validator, chapter_architect, etc.)
-- defense (Defense Simulator turns)
+- defense (Defense Simulator turns; reads the student's chapters from the editor)
+- workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft. Drafts cite only
+  papers from our own search, and stay marked in the editor until the student says they checked them.
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.
@@ -517,6 +533,7 @@ Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
 - Defense: 5 sessions/user/day
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
+- Editor: 3 free chapter checks and 3 free section drafts, 40 each on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
@@ -577,13 +594,13 @@ Inbound commands (tap buttons or type):
 - /broadcast <message> → email all users; /broadcast_paid <message> → email paid users only
 - /alerts [on|off] → mute/unmute the daily 9PM WAT report (tappable toggle button; state
   stored in app_config key daily_report_enabled, default enabled)
-- /data <table> → query any of 30 tables (rows shown in HTML-escaped format, row count in footer)
+- /data <table> → query any of 31 tables (rows shown in HTML-escaped format, row count in footer)
   ALLOWED tables: admin_users, ai_call_log, app_config, auth_attempts, daily_usage, defense_certificates,
   defense_credits, defense_sessions, defense_turns, email_log, email_preferences,
   feature_feedback, generation_failures, institutions, notifications, payment_issues,
   payments, project_steps, projects, push_subscriptions, referrals, response_times,
   system_logs, user_achievements, user_entitlements, user_onboarding, user_progress,
-  user_ratings, user_reports, users
+  user_ratings, user_reports, users, workspace_documents
 
 Daily report: cron-job.org fires daily at 20:00 UTC (9PM WAT) hitting
 GET /api/admin?action=daily-report&secret=CRON_SECRET
@@ -715,7 +732,7 @@ table update, isNewUser guard on signup side effects (commits be84760..1b222de).
 
 ## 16. WHAT IS LIVE
 
-The five steps, Literature Map, Project Reviewer (PDF/DOCX/TXT, 4 MB cap), Defense Simulator with
+The five steps, the writing editor (Word import and export, AI Supervisor, AI drafts), Literature Map, Project Reviewer (PDF/DOCX/TXT, 4 MB cap), Defense Simulator with
 ElevenLabs voices, Past Sessions, certificates with a public verify page, multi-project dashboard,
 PDF progress report, in-app notifications, user reports, PWA install and offline snapshot,
 Paystack (Student Pack, Defense Pack, Defense Pack Upgrade), nurture and receipt emails, the
@@ -752,13 +769,15 @@ Session discipline:
 
 CSS naming prefixes (one per file, never mix):
 fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
-dr- defence-room.css · ac- and av- account.css
+wr- write.css · dr- defence-room.css · ac- and av- account.css
 
 index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
 of the stylesheet).
 
 Page weight matters, students are on mobile data:
 - The offline list in vite.config.js is downloaded by every visitor. Don't widen it.
+- The editor (TipTap), docx and mammoth load only when used. Never import src/features/write/extensions.js
+  or the editor components from another page; doc.js, reading.js and useWritten.js are light and fine to share.
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.
 - Analytics loads only after a visitor accepts cookies. Never send PostHog an email or name.

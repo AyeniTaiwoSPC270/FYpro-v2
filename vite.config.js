@@ -15,9 +15,10 @@ export default defineConfig({
       injectManifest: {
         // Every visitor downloads this list in the background, often on mobile data.
         // Keep it to what the app needs to open offline: no flyers, screenshots,
-        // admin page or PDF library. Those load when someone actually uses them.
+        // admin page, writing editor, Word or PDF library. Those load when someone
+        // actually uses them, and sw.js keeps them from then on.
         globPatterns: ['assets/*.{js,css}', 'shell.html', 'favicon*', 'icons/*.png'],
-        globIgnores: ['assets/Health-*', 'assets/html2pdf-*', 'assets/certificate-*'],
+        globIgnores: ['assets/Health-*', 'assets/html2pdf-*', 'assets/certificate-*', 'assets/Write-*', 'assets/toWord-*', 'assets/fromWord-*', 'assets/lib-*'],
       },
     }),
   ],

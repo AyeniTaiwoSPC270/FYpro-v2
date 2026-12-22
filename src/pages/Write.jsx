@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { generateJSON } from '@tiptap/react'
+import { useApp } from '../context/AppContext'
+import { useUser } from '../hooks/useUser'
+import { useProjectState } from '../hooks/useProjectState'
+import { usePaidFeatures } from '../hooks/usePaidFeatures'
+import { resolveLimit, useRunLimit } from '../hooks/useRunLimit'
+import { showToast } from '../components/Toast'
+import FullPageLoadError from '../components/FullPageLoadError'
+import { AppShellSkeleton } from '../components/skeletons/PageSkeletons'
+import { useWriting } from '../features/write/useWriting'
+import ChapterEditor from '../features/write/ChapterEditor'
+import Toolbar from '../features/write/Toolbar'
+import SupervisorPanel from '../features/write/SupervisorPanel'
+import DraftPanel from '../features/write/DraftPanel'
+import PlanPanel from '../features/write/PlanPanel'
+import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog } from '../features/write/dialogs'
+import { extensions, locate } from '../features/write/extensions'
+import { insertDraft, scrollToPos } from '../features/write/insertDraft'
+import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, isEmpty, leftToDo, sectionList, usualHeadings } from '../features/write/doc'
+import { addSources, citeLabel, referenceList } from '../features/write/sources'
+
+const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['plan', 'Plan']]
+const STATUS = {
+  saved:    'Saved',
+  saving:   'Saving',
+  waiting:  'Saved on this device. We will send it when you are back online.',
+  device:   'Saved on this device only',
+  conflict: 'Waiting for you to choose a version',
+  unsafe:   'Not saved. Download a copy now.',
+}
+const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
+const NO_SOURCES = []
+const NO_REVIEW = {}
+
+const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
+const lastKey = projectId => `fypro_write_last:${projectId}`
+
+export default function Write() {
+  const navigate = useNavigate()
+  const { state, navigateStep, isOnboarded, onboardingResolved } = useApp()
+  const { user } = useUser()
+  const { projectId, isLoading, loadError, retryLoad } = useProjectState()
+  const { features, loading: featuresLoading } = usePaidFeatures()
+  const { isOverLimit, getRemainingRuns } = useRunLimit(features, featuresLoading)
+  const { store, docs, revs, conflicts, status, ready } = useWriting(projectId, user?.id)
+
+  const [editor, setEditor] = useState(null)
+  const handOver = useRef(null) // passes on what was typed in the last moment
+  const editorReady = useCallback((next, flush) => { setEditor(next); handOver.current = flush ?? null }, [])
+  const [panel, setPanel] = useState('comments')
+  const [sheetOpen, setSheetOpen] = useState(false) // on a phone the panel slides up over the text
+  const [activeComment, setActiveComment] = useState(null)
+  const [dialog, setDialog] = useState(null)        // download | import | page
+
+  // ── Which chapter ──
+  const [params, setParams] = useSearchParams()
+  const planned = state.chapterStructure?.chapters
+  const sections = useMemo(() => sectionList(planned, docs), [planned, docs])
+  const wanted = params.get('section') ?? localStorage.getItem(lastKey(projectId))
+  const section = sections.find(s => s.key === wanted) ?? sections[1]
+  const key = section.key
+  const doc = docs[key]
+
+  function open(next) {
+    if (next === key) return
+    try { localStorage.setItem(lastKey(projectId), next) } catch { /* only remembers the place */ }
+    setActiveComment(null)
+    setParams({ section: next }, { replace: true })
+  }
+
+  // ── Shared across chapters ──
+  const sources = docs.sources?.content?.items ?? NO_SOURCES
+  const page = { ...DEFAULT_PAGE, ...docs.settings?.content?.page }
+  const label = useCallback(ids => citeLabel(ids, sources), [sources])
+  const textOf = (s, content) => docText(content, { number: s.number, label })
+  const current = () => editor?.getJSON() ?? doc?.content
+
+  // ── AI Supervisor ──
+  const review = doc?.comments?.summary ? doc.comments : NO_REVIEW
+  const comments = review.items ?? NO_SOURCES
+  const stale = useMemo(
+    () => new Set(editor && !editor.isDestroyed ? comments.filter(c => !locate(editor.state.doc, c.quote, label)).map(c => c.id) : []),
+    [editor, comments, label, doc?.content], // eslint-disable-line react-hooks/exhaustive-deps -- content stands in for editor.state
+  )
+  const request = () => ({
+    section: key,
+    title: section.title,
+    text: textOf(section, current()),
+    others: sections.filter(s => s.key !== key && docs[s.key]?.content).map(s => ({ title: [s.number && nameOf(s), s.title].filter(Boolean).join(': '), text: textOf(s, docs[s.key].content) })).filter(o => o.text),
+    student: { topic: state.validatedTopic || state.roughTopic, department: state.department, faculty: state.faculty, level: String(state.level ?? '') },
+    plan: { method: state.chosenMethodology, question: section.question, points: section.points },
+  })
+  const setReview = next => store.update(key, { title: section.title, comments: next })
+  function pickComment(id) {
+    setActiveComment(id)
+    setPanel('comments')
+    const c = comments.find(x => x.id === id)
+    const range = c && editor && locate(editor.state.doc, c.quote, label)
+    if (range) { setSheetOpen(false); scrollToPos(editor, range.from) }
+  }
+  function pickFromText(id) {
+    setActiveComment(id)
+    setPanel('comments')
+    setSheetOpen(true)
+    requestAnimationFrame(() => document.getElementById(`comment-${id}`)?.scrollIntoView({ block: 'nearest' }))
+  }
+
+  // ── Drafts ──
+  function putDraft(heading, { blocks, sources: papers }) {
+    const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], papers)
+    if (papers.length) store.update('sources', { content: { ...store.docs.sources?.content, items } })
+    if (editor && !editor.isDestroyed) { insertDraft(editor, { heading, blocks, ids }); return }
+    // They moved to another chapter while it was being written.
+    store.update(key, { title: section.title, content: addDraft(store.docs[key]?.content, heading, blocks, ids) }, { outside: true })
+    showToast(`Your draft is ready in ${nameOf(section)}`)
+  }
+
+  // ── Word ──
+  const fileName = what => `${(what === 'all' ? state.validatedTopic || 'My project' : nameOf(section)).replace(/[^\w\s-]/g, '').trim().slice(0, 80)}.docx`
+  async function download(what) {
+    handOver.current?.()
+    const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))
+    const { toWord } = await import('../features/write/toWord')
+    const blob = await toWord({
+      sections: list, label, page,
+      references: referenceList(list.flatMap(s => citedIds(s.content)), sources),
+      cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
+    })
+    const url = URL.createObjectURL(blob)
+    Object.assign(document.createElement('a'), { href: url, download: fileName(what) }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+  async function readWord(file) {
+    const { fromWord } = await import('../features/write/fromWord')
+    return fromWord(file, html => generateJSON(html, extensions()))
+  }
+  function importParts(parts) {
+    parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: {} }, { outside: true }))
+    if (!parts.some(p => p.key === key)) open(parts[0].key)
+    showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
+  }
+
+  // On a phone, stop the page behind the panel from scrolling.
+  useEffect(() => {
+    if (!sheetOpen) return
+    const close = e => { if (e.key === 'Escape') setSheetOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [sheetOpen])
+
+  if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="write" />
+  if (isLoading || !onboardingResolved) return <AppShellSkeleton />
+  if (!isOnboarded) return <Navigate to="/start" replace />
+  if (!projectId) return <Navigate to="/dashboard" replace />
+  if (!ready) return <AppShellSkeleton />
+
+  const openStep = index => {
+    sessionStorage.setItem('intentional_app_entry', 'true')
+    navigateStep(index)
+    navigate('/app')
+  }
+  const runs = stepKey => ({ over: isOverLimit(stepKey), left: getRemainingRuns(stepKey), limit: resolveLimit(stepKey, features) })
+  const words = countWords(doc?.content)
+  const headings = docHeadings(doc?.content)
+  const numbers = headingNumbers(headings, section.number)
+  const sectionNames = [...new Set([...headings.map(h => h.text.trim()), ...usualHeadings(section.title)])].filter(Boolean)
+  const clash = Object.keys(conflicts)[0]
+
+  const goToHeading = index => {
+    let seen = -1
+    editor?.state.doc.forEach((node, pos) => { if (node.type.name === 'heading' && ++seen === index) scrollToPos(editor, pos) })
+  }
+
+  return (
+    <div className="wr" style={{ '--page-font': `'${page.font}', 'Tinos', serif`, '--page-size': `${page.size / 12 * 1.0625}rem`, '--page-line': 1.15 + (page.spacing - 1) * 0.75 }}>
+      <a href="#chapter" className="skip-to-content">Skip to your writing</a>
+      <header className="wr-head">
+        <Link to="/dashboard" className="wr-head__back" aria-label="Back to my project">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6" /></svg>
+          <span>My project</span>
+        </Link>
+        <p className="wr-head__topic">{state.validatedTopic || state.roughTopic || 'Your project'}</p>
+        <p className={`wr-status is-${status}`} role="status"><span>{STATUS[status]}</span></p>
+        <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('import')}>Import</button>
+        <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog('download') }}>Download</button>
+      </header>
+
+      <div className="wr-body">
+        <nav className="wr-nav" aria-label="Chapters">
+          <ol>
+            {sections.map(s => {
+              const count = countWords(docs[s.key]?.content)
+              return (
+                <li key={s.key}>
+                  <button type="button" aria-current={s.key === key ? 'page' : undefined} onClick={() => open(s.key)}>
+                    <b>{s.number ? `${s.number}. ${s.title}` : s.title}</b>
+                    <span>{count === 0 ? 'Not started' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
+                    {s.target > 0 && count > 0 && <i style={{ transform: `scaleX(${Math.min(1, count / s.target)})` }} />}
+                  </button>
+                  {s.key === key && headings.some(h => h.text.trim()) && (
+                    <ul>{headings.map((h, i) => h.text.trim() && <li key={i} className={`is-l${h.level}`}><button type="button" onClick={() => goToHeading(i)}>{numbers[i] ? `${numbers[i]} ` : ''}{h.text}</button></li>)}</ul>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+
+        <main className="wr-main" id="chapter">
+          <div className="wr-pick">
+            <label className="sr-only" htmlFor="chapter-pick">Chapter</label>
+            <select id="chapter-pick" value={key} onChange={e => open(e.target.value)}>
+              {sections.map(s => <option key={s.key} value={s.key}>{s.number ? `${s.number}. ${s.title}` : s.title}</option>)}
+            </select>
+          </div>
+          {editor && !editor.isDestroyed && <Toolbar editor={editor} onPage={() => setDialog('page')} />}
+          <div className="wr-scroll">
+            {status === 'device' && <p className="fy-note wr-warn wr-bar">Your writing is saved in this browser, not in your account yet. Download a copy before you change device or clear your browser.</p>}
+            {hasDraft(doc?.content) && editor && (
+              <div className="fy-note wr-bar wr-bar--draft">
+                <p><b>The shaded text is an AI draft.</b> Check the facts, read the papers it cites and put it in your own words.</p>
+                <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => editor.commands.removeDrafts()}>Remove it</button>
+                <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => editor.commands.acceptDrafts()}>I have checked it</button>
+              </div>
+            )}
+            <article className="wr-page">
+              <h1>{section.number && <span>{chapterLabel(section.number)}</span>}{section.title}</h1>
+              {isEmpty(doc?.content) && (
+                <div className="wr-start">
+                  {usualHeadings(section.title).length > 0 && <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => store.update(key, { title: section.title, content: headingsDoc(section.title) }, { outside: true })}>Start with the usual headings</button>}
+                  <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('import')}>Bring in my Word file</button>
+                </div>
+              )}
+              <ChapterEditor
+                key={`${key}:${revs[key] ?? 0}`}
+                section={section} content={doc?.content} label={label}
+                comments={comments} activeComment={activeComment} onPickComment={pickFromText}
+                onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
+              />
+            </article>
+            <p className="wr-count">{words.toLocaleString()} {words === 1 ? 'word' : 'words'}{section.target ? `, aim for about ${section.target.toLocaleString()}` : ''}</p>
+          </div>
+        </main>
+
+        {sheetOpen && <div className="wr-shade" onClick={() => setSheetOpen(false)} aria-hidden="true" />}
+        <aside className={`wr-side${sheetOpen ? ' is-open' : ''}`} aria-label="Help with this chapter">
+          <div className="wr-tabs" role="group" aria-label="Help">
+            {PANELS.map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={panel === id} onClick={() => { setSheetOpen(!(sheetOpen && panel === id)); setPanel(id) }}>
+                {name}{id === 'comments' && comments.length > 0 && <span>{comments.length}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="wr-side__body">
+            {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
+            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} features={features} /></div>
+            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
+            <div hidden={panel !== 'plan'}><PlanPanel section={section} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
+          </div>
+        </aside>
+      </div>
+
+      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s))]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={() => setDialog(null)} />}
+      {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
+      {clash && <ConflictDialog section={sections.find(s => s.key === clash) ?? { title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
+    </div>
+  )
+}

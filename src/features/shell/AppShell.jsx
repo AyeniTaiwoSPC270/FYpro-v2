@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, lazy, Suspense } from 'react'
+import { Fragment, useEffect, useState, useRef, lazy, Suspense } from 'react'
 
 function safeLazy(factory) {
   return lazy(() =>
@@ -32,7 +32,7 @@ const ChapterArchitect   = safeLazy(() => import('../chapterArchitect/ChapterArc
 const MethodologyAdvisor = safeLazy(() => import('../methodology/MethodologyAdvisor'))
 const ProjectReviewer    = safeLazy(() => import('../projectReviewer/ProjectReviewer'))
 const DefensePrep        = safeLazy(() => import('../defensePrep/DefensePrep'))
-import { STEPS, canOpenStep } from '../../data/steps'
+import { STEPS, WRITE_BEFORE_STEP, canOpenStep } from '../../data/steps'
 import FyproLogo from '../../components/FyproLogo'
 import { AppShellSkeleton } from '../../components/skeletons/PageSkeletons'
 import FullPageLoadError from '../../components/FullPageLoadError'
@@ -49,6 +49,14 @@ function DoneIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2.5 7.5l3 3 6-7" />
+    </svg>
+  )
+}
+
+function PenIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10.5 2.5l3 3L5.5 13.5l-3.5.5.5-3.5z" />
     </svg>
   )
 }
@@ -162,7 +170,11 @@ export default function AppShell() {
                 const done = stepsCompleted[i]
                 const open = canOpenStep(stepsCompleted, i)
                 return (
-                  <li key={step.key}>
+                  <Fragment key={step.key}>
+                  {i === WRITE_BEFORE_STEP && (
+                    <li><Link to="/write" className="ws-steps__write"><span className="ws-steps__mark"><PenIcon /></span><span><b>Write your chapters</b>Open the editor</span></Link></li>
+                  )}
+                  <li>
                     <button
                       type="button" disabled={!open} aria-current={i === currentStep ? 'step' : undefined}
                       className={done ? 'is-done' : undefined} onClick={() => goTo(i)}
@@ -171,6 +183,7 @@ export default function AppShell() {
                       <span><b>{step.name}</b>{done ? 'Done' : open ? 'Not started' : `Opens after step ${i}`}</span>
                     </button>
                   </li>
+                  </Fragment>
                 )
               })}
             </ol>

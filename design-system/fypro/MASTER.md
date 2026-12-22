@@ -63,6 +63,7 @@ One prefix per file. Never use a prefix outside its own area.
 | `home.css` | `hm-` | Dashboard |
 | `workspace.css` | `ws-` | Sidebar and frame around the steps |
 | `steps.css` | `st-` | The five steps |
+| `write.css` | `wr-` | The writing editor at /write. The page itself is set in the student's document font |
 | `defence-room.css` | `dr-` | Defence Simulator |
 | `account.css` | `ac-`, `av-` | Profile, settings, certificates |
 

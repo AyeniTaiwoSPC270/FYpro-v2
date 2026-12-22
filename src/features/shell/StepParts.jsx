@@ -11,6 +11,8 @@ const RUN_NAMES = {
   literature_map:      'literature maps',
   project_reviewer:    'draft reviews',
   defense_simulator:   'practice defences',
+  chapter_check:       'chapter checks',
+  chapter_draft:       'section drafts',
 }
 
 export function StepHead({ title, children }) {

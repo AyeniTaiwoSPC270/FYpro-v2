@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { Fragment, useEffect, useState, useRef } from 'react'
 import { Link, useNavigate, useSearchParams, Navigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useUser } from '../hooks/useUser'
@@ -8,13 +8,14 @@ import { useRunLimit } from '../hooks/useRunLimit'
 import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
 import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { downloadProgressReport } from '../lib/generateReport'
-import { STEPS, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
+import { STEPS, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
 import { planName, planUsage } from '../data/planUsage'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
 import FullPageLoadError from '../components/FullPageLoadError'
 import { DashboardPageSkeleton } from '../components/skeletons/PageSkeletons'
+import { useWordTotal } from '../features/write/useWritten'
 import DashTopBar from '../features/dashboard/DashTopBar'
 import { NewProjectModal, DeleteProjectModal } from '../features/dashboard/DashModals'
 
@@ -24,6 +25,14 @@ function Tick() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2.5 7.5l3 3 6-7" />
+    </svg>
+  )
+}
+
+function Pen() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10.5 2.5l3 3L5.5 13.5l-3.5.5.5-3.5z" />
     </svg>
   )
 }
@@ -55,6 +64,7 @@ export default function Dashboard() {
   const { user } = useUser()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { runCounts } = useRunLimit(features)
+  const words = useWordTotal(projectId, user?.id)
   const { payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
 
   const [projects, setProjects] = useState([])
@@ -135,6 +145,8 @@ export default function Dashboard() {
   const doneCount = stepsCompleted.filter(Boolean).length
   const next = nextStepIndex(stepsCompleted)
   const title = state.validatedTopic || state.roughTopic
+  // Once the planning steps are done, the next thing to do is write.
+  const writing = next === WRITE_BEFORE_STEP
   const others = projects.filter(p => p.id !== projectId)
   const course = [state.department, state.level && `${state.level} level`].filter(Boolean).join(', ')
 
@@ -153,8 +165,10 @@ export default function Dashboard() {
             <div className="hm-meter" role="img" aria-label={`${doneCount} of ${STEPS.length} steps done`}>
               {STEPS.map((s, i) => <i key={s.key} className={stepsCompleted[i] ? 'is-done' : undefined} />)}
             </div>
-            <p>{doneCount === STEPS.length ? 'All five steps done. Keep practising.' : `Next: ${STEPS[next].todo.toLowerCase()}`}</p>
-            <button type="button" className="fy-btn fy-btn--white fy-btn--large" onClick={() => openStep(next)}>{STEPS[next].action}</button>
+            <p>{doneCount === STEPS.length ? 'All five steps done. Keep practising.' : writing ? (words ? `${words.toLocaleString()} words written so far` : 'Next: write your first chapter') : `Next: ${STEPS[next].todo.toLowerCase()}`}</p>
+            {writing
+              ? <Link to="/write" className="fy-btn fy-btn--white fy-btn--large">{words ? 'Continue writing' : 'Write my chapters'}</Link>
+              : <button type="button" className="fy-btn fy-btn--white fy-btn--large" onClick={() => openStep(next)}>{STEPS[next].action}</button>}
           </div>
         </section>
 
@@ -166,13 +180,24 @@ export default function Dashboard() {
                 const done = stepsCompleted[i]
                 const open = canOpenStep(stepsCompleted, i)
                 return (
-                  <li key={step.key}>
-                    <button type="button" disabled={!open} onClick={() => openStep(i)} className={`hm-step${done ? ' is-done' : i === next ? ' is-next' : ''}`}>
+                  <Fragment key={step.key}>
+                  {i === WRITE_BEFORE_STEP && (
+                    <li>
+                      <Link to="/write" className={`hm-step hm-step--write${writing ? ' is-next' : ''}`}>
+                        <span className="hm-step__mark"><Pen /></span>
+                        <span className="hm-step__text"><b>Write your chapters</b>Type or import from Word, with an AI Supervisor beside you</span>
+                        <span className="hm-step__state">{words ? `${words.toLocaleString()} words` : 'Open'}</span>
+                      </Link>
+                    </li>
+                  )}
+                  <li>
+                    <button type="button" disabled={!open} onClick={() => openStep(i)} className={`hm-step${done ? ' is-done' : i === next && !writing ? ' is-next' : ''}`}>
                       <span className="hm-step__mark">{done ? <Tick /> : i + 1}</span>
                       <span className="hm-step__text"><b>{step.name}</b>{step.todo}</span>
                       <span className="hm-step__state">{done ? 'Done' : open ? 'Open' : `After step ${i}`}</span>
                     </button>
                   </li>
+                  </Fragment>
                 )
               })}
             </ol>

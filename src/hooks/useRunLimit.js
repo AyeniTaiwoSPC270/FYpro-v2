@@ -6,13 +6,15 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCachedEntitlements, invalidateCachedEntitlements } from '../lib/entitlements-cache'
 import { useUser } from './useUser'
-import { FREE_STEP_LIMITS } from '../../api/_lib/free-limits.js'
+import { FREE_STEP_LIMITS, WORKSPACE_LIMITS } from '../../api/_lib/free-limits.js'
 
 // Server-enforced free limits (shared source of truth) plus red_flag_detector,
 // which is gated client-side only. This drives the "X runs left" UI; the server
 // is the authoritative gate.
 const FREE_LIMITS = {
   ...FREE_STEP_LIMITS,
+  chapter_check:       WORKSPACE_LIMITS.chapter_check.free,
+  chapter_draft:       WORKSPACE_LIMITS.chapter_draft.free,
   red_flag_detector:   3,
 }
 
@@ -22,6 +24,8 @@ const STUDENT_LIMITS = {
   methodology_advisor: 10,
   literature_map:      10,
   project_reviewer:    10,
+  chapter_check:       WORKSPACE_LIMITS.chapter_check.student_pack,
+  chapter_draft:       WORKSPACE_LIMITS.chapter_draft.student_pack,
 }
 
 const DEFENSE_LIMITS = {
@@ -156,6 +160,16 @@ export function recordStepRun(stepKey) {
   syncRunCountsToSupabase(counts).catch(err => {
     console.error('[useRunLimit] recordStepRun sync failed:', err?.message)
   })
+}
+
+// For tools the server counts by itself (the editor's AI). It answers with how many
+// runs are used, so this only updates the number on screen.
+export function noteRunsUsed(stepKey, used) {
+  if (typeof used !== 'number') return
+  let counts = {}
+  try { counts = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {} } catch { /* start again */ }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...counts, [stepKey]: used })) // keeps _reset_at
+  window.dispatchEvent(new Event('fypro_run_counts_updated'))
 }
 
 // Reverses a checkAndRecord() call when the attempt it guarded never produced

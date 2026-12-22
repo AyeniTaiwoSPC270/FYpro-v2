@@ -5,9 +5,9 @@ import Faq from '../components/Faq'
 import { PLANS } from '../data/plans'
 
 const STAGES = [
-  { title: 'You upload the draft',         text: 'One chapter or the whole project, as a PDF, Word or text file.' },
+  { title: 'You write or bring your draft', text: 'Type it in FYPro, or import the Word file you already have.' },
   { title: 'The weak lines get marked',    text: 'Each comment says what is wrong and why your supervisor will care.' },
-  { title: 'You fix them',                 text: 'You know what to change, so the next version is stronger and still yours.' },
+  { title: 'You fix them',                 text: 'Change it right there, or ask for a first draft to work from.' },
   { title: 'Then the panel asks about it', text: 'The Defence Simulator turns the same weak spots into questions.' },
 ]
 
@@ -23,6 +23,7 @@ const QUESTIONS = [
   { q: 'Which universities does it work for?',       a: 'Any Nigerian university. The setup form lists faculties and departments for the most common ones, and you can type yours if it is missing.' },
   { q: 'How do I pay?',                              a: 'By card, bank transfer or USSD through Paystack. You pay once. There is no subscription.' },
   { q: 'Can I use it on my phone?',                  a: 'Yes. Every step works on a phone. Long writing is easier on a laptop.' },
+  { q: 'I already started in Word. Do I start again?', a: 'No. Import the Word file and each chapter goes to its place. You can download everything as Word again at any time, free.' },
   { q: 'What if my topic changes?',                  a: 'Start a new project for free. The old one stays in your account.' },
 ]
 
@@ -101,11 +102,11 @@ function DraftStory() {
             </div>
             <div className="lp-stage__chip lp-stage__chip--file">
               <svg width="28" height="34" viewBox="0 0 28 34" aria-hidden="true"><path d="M4 0h14l10 10v20a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="var(--mark-blue)" /><path d="M18 0l10 10H20a2 2 0 0 1-2-2z" fill="var(--blue)" /></svg>
-              <span>chapter-three.docx<small>Uploaded, being read now</small></span>
+              <span>chapter-three.docx<small>Imported, being read now</small></span>
             </div>
             <div className="lp-stage__chip lp-stage__chip--done">
               <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--green)" /><path d="M9 16.5l5 5 9-10" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              <span>Both comments fixed<small>Upload it again to check</small></span>
+              <span>Both comments fixed<small>Check it again any time</small></span>
             </div>
             <ul className="lp-notes lp-stage__notes">
               <li className="is-amber"><b>Too vague</b>Which traders? Name the group you can count.</li>
@@ -130,7 +131,7 @@ export default function LandingPage() {
           <div className="lp-hero__head">
             <div>
               <h1 className="fy-h1">Write your final year project properly.</h1>
-              <p className="fy-lead">Check your topic, plan each chapter, and get comments on your draft the way a good supervisor would give them.</p>
+              <p className="fy-lead">Check your topic, plan each chapter, then write it with an AI Supervisor that comments on the exact lines to fix.</p>
             </div>
             <div className="lp-hero__start">
               <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Start free</a>

@@ -194,7 +194,7 @@ Return only the JSON. Nothing else.
 // ── Red Flag Detector ────────────────────────────────────────────────────────
 // System prompt resolved server-side (api/_lib/ai-prompts.js, promptType 'red-flag')
 
-export function buildRedFlagPrompt(student, chapters, methodologyJustification, uploadedReview) {
+export function buildRedFlagPrompt(student, chapters, methodologyJustification, uploadedReview, writing) {
   let reviewBlock = '';
   if (uploadedReview && typeof uploadedReview === 'object') {
     const weaknesses = Array.isArray(uploadedReview.weaknesses)
@@ -224,7 +224,10 @@ Ground your 3 flags in the above review findings. Do NOT flag any weakness that 
 ${buildStudentContext(student)}
 Chapter Titles: ${chapters.map(c => c.title).join(', ')}
 Methodology Justification: ${methodologyJustification}
-${reviewBlock}
+${reviewBlock}${writing?.length ? `
+
+THE STUDENT'S CURRENT DRAFT (their own writing, shortened. Newer than any review above, so trust it over the review. Quote it in your flags):
+${writing.map(s => `## ${s.title}\n${s.text}`).join('\n\n')}` : ''}
 
 Identify exactly 3 weaknesses in this specific project. No generic flags.
 Order: Critical first, then Serious, then Minor.

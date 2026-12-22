@@ -15,7 +15,7 @@ const SECTIONS = [
     list: [
       'Full name and email address (provided at signup)',
       'University, faculty, department, and academic level (provided during onboarding)',
-      'Research topic and project content (entered during your FYP workflow)',
+      'Research topic and project content, including the chapters you write or import',
       'Payment information (processed by Paystack — we do not store card details)',
       'Usage data (pages visited, features used, session duration)',
       'Device and browser information for security purposes',

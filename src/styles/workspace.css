@@ -11,11 +11,13 @@
 .ws-side__project { margin: 28px 8px 20px; font-weight: 600; font-size: 0.9375rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ws-side__project span { display: block; font-weight: 400; font-size: 0.8125rem; color: var(--ink-3); }
 .ws-steps { display: grid; gap: 4px; }
-.ws-steps button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 12px; background: none; text-align: left; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); cursor: pointer; }
+.ws-steps :is(button, .ws-steps__write) { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 12px; background: none; text-align: left; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); cursor: pointer; }
 .ws-steps b { display: block; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
-.ws-steps button:hover:not(:disabled) { background: var(--ground); }
+.ws-steps :is(button:not(:disabled), .ws-steps__write):hover { background: var(--ground); }
 .ws-steps button:disabled { cursor: not-allowed; }
 .ws-steps button:disabled b { color: var(--ink-3); }
+.ws-steps__write { text-decoration: none; }
+.ws-steps__write .ws-steps__mark { background: var(--blue-wash); color: var(--blue); }
 .ws-steps button[aria-current] { background: var(--blue-wash); color: var(--ink-2); }
 .ws-steps__mark { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ground-deep); color: var(--ink-2); font-weight: 700; font-size: 0.8125rem; }
 .ws-steps .is-done .ws-steps__mark { background: var(--green); color: #fff; }

@@ -126,7 +126,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
   return (
     <>
       {children}
-      <WhatsAppButton />
+      {location.pathname !== '/write' && <WhatsAppButton />}
     </>
   )
 }

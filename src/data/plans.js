@@ -6,14 +6,14 @@ export const PLANS = [
     name: 'Free',
     price: '₦0',
     note: 'No card needed',
-    includes: ['Topic Validator, 3 runs', 'Chapter Architect, 3 runs', 'Methodology Advisor, 3 runs', 'One practice defence'],
+    includes: ['Writing editor with Word import and download', '3 AI Supervisor checks and 3 section drafts', 'Topic Validator, Chapter Architect and Methodology Advisor, 3 runs each', 'One practice defence'],
   },
   {
     id: 'student_pack',
     name: 'Student Plan',
     price: '₦2,000',
     note: 'One payment, no subscription',
-    includes: ['Topic Validator, 20 runs', 'Chapter Architect and Methodology Advisor, 10 runs each', 'Literature Map, 10 runs', 'Project Reviewer, 10 reviews', 'One practice defence'],
+    includes: ['40 AI Supervisor checks and 40 section drafts', 'Topic Validator, 20 runs', 'Chapter Architect and Methodology Advisor, 10 runs each', 'Literature Map, 10 runs', 'Project Reviewer, 10 reviews', 'One practice defence'],
   },
   {
     id: 'defense_pack',

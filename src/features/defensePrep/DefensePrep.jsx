@@ -16,6 +16,8 @@ import ApiErrorBox from '../../components/ApiErrorBox'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import PaidFeatureGate from '../../components/PaidFeatureGate'
 import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { shareOut } from '../write/reading'
+import { useWritten } from '../write/useWritten'
 import { useExaminerVoice } from './useExaminerVoice'
 import DefenceRoom from './DefenceRoom'
 import DefenceResults from './DefenceResults'
@@ -23,6 +25,7 @@ import PastSessions from './PastSessions'
 
 const SCANNING = ['Reading your project', 'Looking for what a panel would attack', 'Almost done']
 const NEXT_QUESTION_DELAY = 700
+const READING_CHARS = 24000   // sent again with every answer, so it stays short
 
 const asScore = value => Number.isFinite(Number(value)) ? Math.round(Number(value)) : null
 
@@ -36,6 +39,7 @@ export default function DefensePrep() {
 
   const isFree = !features.includes('defense_pack') && !features.includes('express_defense')
   const review = state.uploadedProject?.reviewData
+  const { written } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
   const { redFlags, defenseSummary: summary } = state
 
   const [view, setView]             = useState('now')     // now | past
@@ -75,6 +79,9 @@ export default function DefensePrep() {
   const here = finished.filter(s => s.project_id === projectId)
   const freeTryUsed = isFree && (trialUsed || finished.length > 0)
 
+  // The examiners read what is in the editor now, so their questions fit the latest version.
+  const reading = () => (written?.length ? shareOut(written, READING_CHARS) : null)
+
   function toTop() {
     document.getElementById('main-content')?.scrollTo({ top: 0 })
   }
@@ -94,7 +101,7 @@ export default function DefensePrep() {
     }, 30000)
     try {
       const { flags } = await detectRedFlags(
-        studentContext, state.validatedTopic || '', state.methodology?.defense_answer_template || '', state.chapterStructure?.chapters || [], review || null
+        studentContext, state.validatedTopic || '', state.methodology?.defense_answer_template || '', state.chapterStructure?.chapters || [], review || null, reading()
       )
       if (scanRef.current !== run) return
       set({ redFlags: flags })
@@ -169,7 +176,7 @@ export default function DefensePrep() {
     try {
       const [sessionId, { parsed, rawText, defenseContext }] = await Promise.all([
         createSession(),
-        panelFirstQuestion(studentContext, redFlags || [], review),
+        panelFirstQuestion(studentContext, redFlags || [], review, reading()),
       ])
       if (visitRef.current !== visit) return
       talk.current = {

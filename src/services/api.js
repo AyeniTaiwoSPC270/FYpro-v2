@@ -558,10 +558,10 @@ export async function reviewProjectPDFStream(studentCtx, pdfStoragePath, previou
 }
 
 // ── Step 6: Red Flag Detector ────────────────────────────────────────────────
-export async function detectRedFlags(studentCtx, validatedTopic, methodology, chapterStructure, uploadedReview) {
+export async function detectRedFlags(studentCtx, validatedTopic, methodology, chapterStructure, uploadedReview, writing) {
   return callClaudeAuth(
     DEFENSE_ENDPOINT,
-    [{ role: 'user', content: buildRedFlagPrompt(studentCtx, chapterStructure, methodology, uploadedReview) }],
+    [{ role: 'user', content: buildRedFlagPrompt(studentCtx, chapterStructure, methodology, uploadedReview, writing) }],
     2000,
     { promptType: 'red-flag' }
   );
@@ -570,8 +570,8 @@ export async function detectRedFlags(studentCtx, validatedTopic, methodology, ch
 // ── Step 6: Three-Examiner Panel — first question ────────────────────────────
 // The server rebuilds the panel system prompt from defenseContext on every turn;
 // the client only holds the structured context, never the prompt text.
-export async function panelFirstQuestion(studentCtx, redFlags, uploadedReview) {
-  const defenseContext = { studentCtx, redFlags, uploadedReview };
+export async function panelFirstQuestion(studentCtx, redFlags, uploadedReview, writing) {
+  const defenseContext = { studentCtx, redFlags, uploadedReview, writing };
   const { parsed, rawText } = await callClaudeAuthRaw(
     DEFENSE_ENDPOINT,
     [{ role: 'user', content: THREE_EXAMINER_FIRST_QUESTION_PROMPT }],

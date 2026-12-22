@@ -5,6 +5,8 @@ const ROWS = [
   ['chapter_architect',   'Chapter Architect'],
   ['methodology_advisor', 'Methodology Advisor'],
   ['literature_map',      'Literature Map'],
+  ['chapter_check',       'Chapter checks'],
+  ['chapter_draft',       'Section drafts'],
   ['project_reviewer',    'Project Reviewer'],
 ]
 

@@ -5,13 +5,14 @@ FYPro uses one-time payments (no subscriptions). All prices are in Nigerian Nair
 ## Free
 
 - Price: ₦0
+- Writing editor with Word import and download, 3 AI Supervisor chapter checks and 3 AI section drafts
 - Topic Validator, Chapter Architect and Methodology Advisor (3 runs each)
 - One Defence Simulator trial
 
 ## Student Plan
 
 - Price: ₦2,000 one-time
-- Everything in Free with higher limits, plus the Literature Map and Project Reviewer (10 reviews)
+- Everything in Free with higher limits, plus 40 AI Supervisor chapter checks, 40 AI section drafts, the Literature Map and Project Reviewer (10 reviews)
 - Upgrade to the Defence Plan later for ₦1,500
 
 ## Defence Plan

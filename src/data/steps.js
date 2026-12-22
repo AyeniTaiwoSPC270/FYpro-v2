@@ -11,6 +11,10 @@ export const STEPS = [
 // students arrive with a finished draft, and each one runs its own trial or paywall check.
 const FIRST_OPEN_STEP = 3
 
+// Writing happens in the editor (/write), between planning and review. It isn't a
+// numbered step because it is never "done", so it has no place in stepsCompleted.
+export const WRITE_BEFORE_STEP = 3
+
 export function canOpenStep(stepsCompleted, index) {
   return index <= stepsCompleted.lastIndexOf(true) + 1 || index >= FIRST_OPEN_STEP
 }

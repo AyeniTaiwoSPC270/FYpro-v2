@@ -13,6 +13,18 @@ registerRoute(
   })
 )
 
+// Code that isn't in the precache list, such as the editor. Kept after the first
+// visit so writing opens without a connection. File names carry a content hash.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+  new CacheFirst({
+    cacheName: 'app-code',
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 60 }),
+    ],
+  })
+)
+
 // Google Fonts stylesheet — stale-while-revalidate (fast + stays fresh)
 registerRoute(
   /^https:\/\/fonts\.googleapis\.com\/.*/i,

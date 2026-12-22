@@ -10,7 +10,7 @@ const SECTIONS = [
   {
     heading: '2. What FYPro Does',
     blocks: [
-      { type: 'p', text: 'FYPro is an AI-powered academic guidance tool. It helps you think through your final year project — it does not write your project for you. All outputs are suggestions and starting points. You are responsible for the academic integrity of your own work.' },
+      { type: 'p', text: 'FYPro is an AI-powered academic guidance tool. It helps you plan, write and check your final year project. It can draft a section for you to work from, but it does not do your project for you. Every output is a suggestion that you must check and make your own. You are responsible for the academic integrity of your own work.' },
     ],
   },
   {

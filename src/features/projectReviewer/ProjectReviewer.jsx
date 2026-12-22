@@ -11,6 +11,7 @@ import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
+import { useWritten } from '../write/useWritten'
 import { notifyStepCompleted } from '../../lib/notifications'
 
 const LOADING_MESSAGES = [
@@ -79,6 +80,8 @@ export default function ProjectReviewer() {
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
+
+  const { written, text: writtenText } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
 
   const { isOverLimit, getRemainingRuns } = useRunLimit(features, featuresLoading)
   const overLimit = isOverLimit('project_reviewer')
@@ -466,6 +469,11 @@ export default function ProjectReviewer() {
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 26V8m-8 8l8-8 8 8M6 26v4a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-4" /></svg>
             <b>Choose your file</b>
             <span>Word, PDF or text, up to 4 MB. Word works best for long projects.</span>
+          </button>
+        )}
+        {!selectedFile && written?.length > 0 && (
+          <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={() => handleFileSelect(new File([writtenText()], 'What I wrote in FYPro.txt', { type: 'text/plain' }))}>
+            Use what I wrote in FYPro ({written.length} {written.length === 1 ? 'section' : 'sections'})
           </button>
         )}
         <input
