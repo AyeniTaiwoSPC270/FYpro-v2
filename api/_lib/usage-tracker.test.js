@@ -180,6 +180,14 @@ describe('model-aware pricing', () => {
     expect(amount).toBeCloseTo(1 + 0.5)
   })
 
+  it('prices Haiku 5.5 on the higher rate card once a prompt passes 100K tokens', async () => {
+    await trackUserUsage('user-1', 100_000, 10_000, 'claude-haiku-5-5')
+    await trackUserUsage('user-1', 200_000, 10_000, 'claude-haiku-5-5')
+    const [[, short], [, long]] = h.redis.incrbyfloat.mock.calls
+    expect(short).toBeCloseTo(0.01 + 0.005, 6)
+    expect(long).toBeCloseTo(0.10 + 0.025, 6)
+  })
+
   it('falls back to Sonnet rates for an unknown model ID', async () => {
     await trackUserUsage('user-1', 1000, 1000, 'claude-nonexistent-9')
     const [, amount] = h.redis.incrbyfloat.mock.calls[0]

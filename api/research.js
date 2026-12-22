@@ -2,6 +2,7 @@
 // ?action=validate → Topic Validator (5 papers, augments system prompt)
 // ?action=lit-map  → Literature Map  (20 papers, clusters into themes)
 
+import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }                 from './_lib/cors.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
@@ -122,7 +123,7 @@ async function handleValidate(req, res) {
     if (cacheInsertErr) {
       traceLog(traceId, 'error', '[research/validate] response_times insert failed (cache-hit):', cacheInsertErr?.message, cacheInsertErr?.code, cacheInsertErr?.details, cacheInsertErr?.hint, JSON.stringify(cacheInsertErr));
     }
-    await logAiCall({ userId: user.id, feature: 'topic-validator', model: 'claude-sonnet-4-6', cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: 'topic-validator', model: CLAUDE_MODEL, cacheHit: true, traceId });
     res.setHeader('X-Cache', 'HIT');
     return res.status(200).json(claudeCached);
   }
@@ -216,15 +217,20 @@ async function handleValidate(req, res) {
         'x-api-key':         apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body:   JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens, system: augmentedSystem, messages, temperature: 0 }),
+      body:   JSON.stringify(buildClaudeBody({ max_tokens, system: augmentedSystem, messages })),
       signal: AbortSignal.timeout(50000),
     });
 
-    const data = await response.json();
+    const data = keepTextBlocks(await response.json());
     if (data.usage) {
-      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await logAiCall({ userId: user.id, feature: 'topic-validator', model: 'claude-sonnet-4-6', tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await logAiCall({ userId: user.id, feature: 'topic-validator', model: CLAUDE_MODEL, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+    }
+
+    if (isRefusal(data)) {
+      refundRun();
+      return res.status(422).json({ error: REFUSAL_MESSAGE });
     }
 
     if (!response.ok) {
@@ -346,7 +352,7 @@ async function handleLitMap(req, res) {
     if (cacheInsertErr) {
       traceLog(traceId, 'error', '[research/lit-map] response_times insert failed (cache-hit):', cacheInsertErr?.message, cacheInsertErr?.code, cacheInsertErr?.details, cacheInsertErr?.hint, JSON.stringify(cacheInsertErr));
     }
-    await logAiCall({ userId: user.id, feature: 'lit-map', model: 'claude-sonnet-4-6', cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: 'lit-map', model: CLAUDE_MODEL, cacheHit: true, traceId });
     res.setHeader('X-Cache', 'HIT');
     return res.status(200).json(claudeCached);
   }
@@ -396,16 +402,18 @@ async function handleLitMap(req, res) {
         'x-api-key':         apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body:   JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens, system: augmentedSystem, messages, temperature: 0 }),
+      body:   JSON.stringify(buildClaudeBody({ max_tokens, system: augmentedSystem, messages })),
       signal: AbortSignal.timeout(50000),
     });
 
-    const data = await response.json();
+    const data = keepTextBlocks(await response.json());
     if (data.usage) {
-      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await logAiCall({ userId: user.id, feature: 'lit-map', model: 'claude-sonnet-4-6', tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await logAiCall({ userId: user.id, feature: 'lit-map', model: CLAUDE_MODEL, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
     }
+
+    if (isRefusal(data)) return res.status(422).json({ error: REFUSAL_MESSAGE });
 
     if (response.ok && data.content?.[0]?.text) {
       try {

@@ -6,6 +6,7 @@ import { supabaseAdmin }    from './supabase-admin.js';
 import { trackUsage, trackUserUsage } from './usage-tracker.js';
 import { sendTelegramAlert } from './telegram.js';
 import { logAiCall } from './ai-cost-log.js';
+import { CLAUDE_MODEL, buildClaudeBody, keepTextBlocks, isRefusal } from './claude-model.js';
 
 const ANTHROPIC_API_URL  = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION  = '2023-06-01';
@@ -18,21 +19,20 @@ const DEFAULT_TIMEOUT_MS = 50000;
  * @param {object} options
  * @param {string}   options.feature      - Label for response_times and logs (e.g. 'topic-validator')
  * @param {string}   options.userId       - Verified Supabase user ID for response_times
- * @param {string}   options.model        - Anthropic model ID (already validated by caller)
  * @param {number}   options.max_tokens   - Already capped by caller
  * @param {string}   options.system       - Resolved system prompt
  * @param {Array}    options.messages     - Message array
- * @param {number}   [options.temperature=0]
- * @returns {Promise<{ response: Response, data: object, durationMs: number }>}
+ * @param {'low'|'medium'|'high'} [options.effort='low'] - How much the model thinks first
+ * @returns {Promise<{ response: { ok: boolean, status: number }, data: object, durationMs: number }>}
+ *   A safety refusal comes back as ok:false, status 422 so callers refund and never cache it.
  */
 export async function callAnthropic({
   feature,
   userId,
-  model,
   max_tokens,
   system,
   messages,
-  temperature = 0,
+  effort,
   traceId,
 }) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -47,16 +47,16 @@ export async function callAnthropic({
       'anthropic-version': ANTHROPIC_VERSION,
       'anthropic-beta':    'pdfs-2024-09-25',
     },
-    body:   JSON.stringify({ model, max_tokens, system, messages, temperature }),
+    body:   JSON.stringify(buildClaudeBody({ max_tokens, system, messages, effort })),
     signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   });
 
-  const data       = await response.json();
+  const data       = keepTextBlocks(await response.json());
   const durationMs = Date.now() - start;
 
   if (data.usage) {
-    await trackUsage(data.usage.input_tokens, data.usage.output_tokens, model);
-    await trackUserUsage(userId, data.usage.input_tokens, data.usage.output_tokens, model);
+    await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+    await trackUserUsage(userId, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
   }
 
   if (response.ok) {
@@ -69,7 +69,7 @@ export async function callAnthropic({
     );
     const costLogWrite = data.usage
       ? logAiCall({
-          userId, feature, model,
+          userId, feature, model: CLAUDE_MODEL,
           tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens,
           traceId, durationMs,
         })
@@ -80,6 +80,10 @@ export async function callAnthropic({
     await Promise.all([responseTimesWrite, costLogWrite]);
   } else {
     sendTelegramAlert(`🔴 Generation failed: ${feature} for user:${userId.slice(0, 8)} — Anthropic ${response.status}: ${String(data?.error?.message || data?.type || '').slice(0, 120)}`);
+  }
+
+  if (response.ok && isRefusal(data)) {
+    return { response: { ok: false, status: 422 }, data, durationMs };
   }
 
   return { response, data, durationMs };

@@ -2,6 +2,7 @@
 // ?action=defense → Defense Simulator (JWT + defense_pack required, no cache)
 // default         → General Claude proxy (cached, no auth required)
 
+import { CLAUDE_MODEL, REFUSAL_MESSAGE, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, extractUserId, redis, freeRunKey } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap } from './_lib/usage-tracker.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
@@ -24,7 +25,6 @@ import { logServerGenerationFailure } from './_lib/generation-failure.js';
 
 export const config = { maxDuration: 60 };
 
-const ALLOWED_MODELS   = new Set(['claude-sonnet-4-6', 'claude-haiku-4-5-20251001']);
 const MAX_TOKENS_LIMIT = 4096;
 
 const TTL_BY_STEP = {
@@ -46,7 +46,7 @@ function userCapMessage(isPaid) {
  * General Claude proxy for all six workflow steps (topic-validator, chapter-architect, etc.).
  * Validates the JWT, checks rate limits and daily spend cap, resolves the system prompt
  * server-side, and returns a cached or fresh Anthropic response.
- * @param {object} req - Vercel request; expects Authorization header and JSON body with step, messages, model, max_tokens
+ * @param {object} req - Vercel request; expects Authorization header and JSON body with step, messages, max_tokens
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  */
@@ -61,7 +61,6 @@ async function handleGeneral(req, res) {
   const {
     messages,
     max_tokens: rawMaxTokens = 2000,
-    model: rawModel = 'claude-sonnet-4-6',
     step,
     previousSteps,
   } = req.body || {};
@@ -75,7 +74,6 @@ async function handleGeneral(req, res) {
     return res.status(400).json({ error: 'Invalid or missing step.' });
   }
 
-  const model      = ALLOWED_MODELS.has(rawModel) ? rawModel : 'claude-sonnet-4-6';
   const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
   const userContent = messages?.find(m => m.role === 'user')?.content ?? '';
   const userPrompt  = typeof userContent === 'string' ? userContent : JSON.stringify(userContent);
@@ -153,7 +151,7 @@ async function handleGeneral(req, res) {
 
   if (cached) {
     res.setHeader('X-Cache', 'HIT');
-    await logAiCall({ userId: user.id, feature: step, model, cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: step, model: CLAUDE_MODEL, cacheHit: true, traceId });
     return res.status(200).json(cached);
   }
 
@@ -206,7 +204,6 @@ async function handleGeneral(req, res) {
     const { response, data } = await callAnthropic({
       feature:    step,
       userId:     user.id,
-      model,
       max_tokens,
       system,
       messages,
@@ -258,7 +255,7 @@ async function handleGeneral(req, res) {
     if (!response.ok) {
       // Sanitise Anthropic error responses — never expose raw API messages (org IDs, URLs) to the client
       const status = response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status;
-      const clientErr = response.status === 429
+      const clientErr = isRefusal(data) ? REFUSAL_MESSAGE : response.status === 429
         ? 'FYPro is in high demand right now. Please try again in a moment.'
         : 'AI service error. Please try again.';
       return res.status(status).json({ error: clientErr });
@@ -289,7 +286,7 @@ function sendSanitizedAiError(res, response, data, traceId, feature) {
   traceLog(traceId, 'error', `[ai/${feature}] Anthropic ${response.status}:`,
     String(data?.error?.message || data?.type || '').slice(0, 200));
   const status = response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status;
-  const clientErr = response.status === 429
+  const clientErr = isRefusal(data) ? REFUSAL_MESSAGE : response.status === 429
     ? 'FYPro is in high demand right now. Please try again in a moment.'
     : 'AI service error. Please try again.';
   return res.status(status).json({ error: clientErr });
@@ -481,7 +478,7 @@ async function handleFinalizeDefense(req, res) {
  * Defense Simulator proxy. Requires defense_pack entitlement — enforced server-side.
  * Not cached (each turn is unique). Enforces a 300-word answer limit to prevent token abuse.
  * System prompt is resolved server-side from promptType + defenseContext (never client-supplied).
- * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, defenseContext, messages, model, max_tokens, answerWordCount
+ * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, defenseContext, messages, max_tokens, answerWordCount
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  */
@@ -607,7 +604,6 @@ async function handleDefense(req, res) {
     defenseContext,
     messages,
     max_tokens: rawMaxTokens = 2000,
-    model: rawModel = 'claude-sonnet-4-6',
     answerWordCount,
     persistTurn,
   } = req.body || {};
@@ -623,7 +619,6 @@ async function handleDefense(req, res) {
     return res.status(400).json({ error: 'Invalid or missing promptType.' });
   }
 
-  const model      = ALLOWED_MODELS.has(rawModel) ? rawModel : 'claude-sonnet-4-6';
   const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
 
   if (answerWordCount !== undefined && answerWordCount > 300) {
@@ -634,7 +629,6 @@ async function handleDefense(req, res) {
     const { response, data } = await callAnthropic({
       feature:    'defense-simulator',
       userId:     user.id,
-      model,
       max_tokens,
       system,
       messages,
@@ -728,7 +722,7 @@ async function handleSupervisorPrep(req, res) {
 
   if (cached) {
     res.setHeader('X-Cache', 'HIT');
-    await logAiCall({ userId: user.id, feature: 'supervisor-prep', model: 'claude-sonnet-4-6', cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: 'supervisor-prep', model: CLAUDE_MODEL, cacheHit: true, traceId });
     return res.status(200).json(cached);
   }
 
@@ -737,7 +731,6 @@ async function handleSupervisorPrep(req, res) {
     const { response, data } = await callAnthropic({
       feature:    'supervisor-prep',
       userId:     user.id,
-      model:      'claude-sonnet-4-6',
       max_tokens: 1000,
       system:     SUPERVISOR_PREP_SYSTEM,
       messages:   [{ role: 'user', content: userPrompt }],
@@ -1017,12 +1010,11 @@ async function handleDefenceBrief(req, res) {
     return res.status(429).json({ error: userCapMessage(true) });
   }
 
-  const { messages, max_tokens: rawMaxTokens = 2000, model: rawModel = 'claude-sonnet-4-6' } = req.body || {};
+  const { messages, max_tokens: rawMaxTokens = 2000 } = req.body || {};
   const v = validate(AiMessagesSchema, { messages });
   if (!v.ok) return res.status(400).json({ error: v.error });
 
   const system = getDefenseSystemPrompt('defence-brief', {});
-  const model      = ALLOWED_MODELS.has(rawModel) ? rawModel : 'claude-sonnet-4-6';
   const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
 
   // Lifetime cap for express-only users (one-time unlock — daily caps alone leave
@@ -1051,7 +1043,7 @@ async function handleDefenceBrief(req, res) {
   }
 
   try {
-    const { response, data } = await callAnthropic({ feature: 'defence-brief', userId: user.id, model, max_tokens, system, messages, traceId });
+    const { response, data } = await callAnthropic({ feature: 'defence-brief', userId: user.id, max_tokens, system, messages, traceId });
     if (response.ok) {
       if (expressOnly && reservedCount !== null) {
         await syncRunCount({ userId: user.id, dbKey: 'express_defence_brief', newCount: reservedCount, dbRunCounts });
@@ -1122,16 +1114,15 @@ async function handleDefenceBriefCoach(req, res) {
     return res.status(429).json({ error: userCapMessage(true) });
   }
 
-  const { messages, max_tokens: rawMaxTokens = 500, model: rawModel = 'claude-sonnet-4-6' } = req.body || {};
+  const { messages, max_tokens: rawMaxTokens = 500 } = req.body || {};
   const v = validate(AiMessagesSchema, { messages });
   if (!v.ok) return res.status(400).json({ error: v.error });
 
   const system     = getDefenseSystemPrompt('defence-brief-coach', {});
-  const model      = ALLOWED_MODELS.has(rawModel) ? rawModel : 'claude-sonnet-4-6';
   const max_tokens = Math.min(Number(rawMaxTokens) || 500, MAX_TOKENS_LIMIT);
 
   try {
-    const { response, data } = await callAnthropic({ feature: 'defence-brief-coach', userId: user.id, model, max_tokens, system, messages, traceId });
+    const { response, data } = await callAnthropic({ feature: 'defence-brief-coach', userId: user.id, max_tokens, system, messages, traceId });
     if (!response.ok) return sendSanitizedAiError(res, response, data, traceId, 'defence-brief-coach');
     return res.status(200).json(data);
   } catch (err) {

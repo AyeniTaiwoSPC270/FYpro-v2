@@ -8,6 +8,11 @@ import { guardedCheck } from './failure-policy.js';
 const MODEL_PRICING = {
   'claude-sonnet-4-6':         { in: 3 / 1_000_000, out: 15 / 1_000_000 },
   'claude-haiku-4-5-20251001': { in: 1 / 1_000_000, out: 5  / 1_000_000 },
+  // Prompts over 100K tokens (long PDFs) are billed on a higher rate card.
+  'claude-haiku-5-5': {
+    in: 0.10 / 1_000_000, out: 0.50 / 1_000_000,
+    longPrompt: { over: 100_000, in: 0.50 / 1_000_000, out: 2.50 / 1_000_000 },
+  },
 };
 const DEFAULT_PRICING = MODEL_PRICING['claude-sonnet-4-6'];
 
@@ -37,7 +42,8 @@ function userCostKey(userId) {
 
 /** Estimated USD cost of one Anthropic call from its token usage and model. */
 export function estimateCallCostUsd(tokensIn, tokensOut, model) {
-  const p = pricingFor(model);
+  const base = pricingFor(model);
+  const p = base.longPrompt && (tokensIn || 0) > base.longPrompt.over ? base.longPrompt : base;
   return (tokensIn || 0) * p.in + (tokensOut || 0) * p.out;
 }
 

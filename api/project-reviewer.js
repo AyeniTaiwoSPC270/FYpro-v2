@@ -1,6 +1,7 @@
 // Project Reviewer proxy — requires valid Supabase JWT with defense_pack entitlement.
 // Server-side enforcement: frontend gating alone is not enough.
 
+import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { Sentry }        from './_lib/sentry-server.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
@@ -19,7 +20,6 @@ import { getExpressBetaFree } from './_lib/express-beta.js';
 
 export const config = { maxDuration: 60 };
 
-const ALLOWED_MODELS   = new Set(['claude-sonnet-4-6', 'claude-haiku-4-5-20251001']);
 const MAX_TOKENS_LIMIT = 4096;
 
 /**
@@ -27,7 +27,7 @@ const MAX_TOKENS_LIMIT = 4096;
  * a Claude AI review. Requires a valid JWT with defense_pack entitlement. Validates PDF
  * magic bytes (%PDF) and enforces a 4 MB total file size limit server-side before forwarding.
  * System prompt is resolved server-side from promptType + previousSteps (never client-supplied).
- * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, previousSteps, messages, model, max_tokens
+ * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, previousSteps, messages, max_tokens
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  * @throws {Error} If Anthropic request times out after 50s (returns 504)
@@ -120,7 +120,6 @@ const handler = async (req, res) => {
       previousSteps,
       messages: clientMessages,
       max_tokens: rawMaxTokens = 2000,
-      model: rawModel = 'claude-sonnet-4-6',
       docx_base64,
       student_context,
       pdf_storage_path,
@@ -136,7 +135,6 @@ const handler = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or missing promptType.' });
     }
 
-    const model      = ALLOWED_MODELS.has(rawModel) ? rawModel : 'claude-sonnet-4-6';
     const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
 
     // Server-side file validation: find the PDF source blocks (if any) and check
@@ -274,7 +272,7 @@ const handler = async (req, res) => {
             'anthropic-version': '2023-06-01',
             'anthropic-beta': 'pdfs-2024-09-25',
           },
-          body: JSON.stringify({ model, max_tokens, system, messages, temperature: 0, stream: true }),
+          body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, stream: true, effort: 'medium' })),
           signal: AbortSignal.timeout(55000),
         });
       } catch (err) {
@@ -351,9 +349,17 @@ const handler = async (req, res) => {
       }
 
       if (inputTokens || outputTokens) {
-        await trackUsage(inputTokens, outputTokens, model).catch(() => {});
-        await trackUserUsage(user.id, inputTokens, outputTokens, model).catch(() => {});
-        await logAiCall({ userId: user.id, feature: 'project-reviewer', model, tokensIn: inputTokens, tokensOut: outputTokens, traceId, durationMs: Date.now() - start });
+        await trackUsage(inputTokens, outputTokens, CLAUDE_MODEL).catch(() => {});
+        await trackUserUsage(user.id, inputTokens, outputTokens, CLAUDE_MODEL).catch(() => {});
+        await logAiCall({ userId: user.id, feature: 'project-reviewer', model: CLAUDE_MODEL, tokensIn: inputTokens, tokensOut: outputTokens, traceId, durationMs: Date.now() - start });
+      }
+
+      if (stopReason === 'refusal') {
+        await refundRun();
+        send({ type: 'error', message: REFUSAL_MESSAGE });
+        await deleteReviewerUpload(supabaseAdmin, uploadedPath);
+        res.end();
+        return;
       }
 
       if (stopReason === 'max_tokens') {
@@ -419,16 +425,22 @@ const handler = async (req, res) => {
         'anthropic-version': '2023-06-01',
         'anthropic-beta': 'pdfs-2024-09-25',
       },
-      body: JSON.stringify({ model, max_tokens, system, messages, temperature: 0 }),
+      body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, effort: 'medium' })),
       signal: AbortSignal.timeout(50000),
     });
 
-    const data = await response.json();
+    const data = keepTextBlocks(await response.json());
     console.log('[project-reviewer] Anthropic responded with status:', response.status);
     if (data.usage) {
-      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, model);
-      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, model);
-      await logAiCall({ userId: user.id, feature: 'project-reviewer', model, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId, durationMs: Date.now() - start });
+      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await logAiCall({ userId: user.id, feature: 'project-reviewer', model: CLAUDE_MODEL, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId, durationMs: Date.now() - start });
+    }
+
+    if (response.ok && isRefusal(data)) {
+      await refundRun();
+      await deleteReviewerUpload(supabaseAdmin, uploadedPath);
+      return res.status(422).json({ error: REFUSAL_MESSAGE });
     }
 
     if (response.ok) {
