@@ -13,7 +13,7 @@ const LEVELS = { 2: HeadingLevel.HEADING_2, 3: HeadingLevel.HEADING_3, 4: Headin
 function runs(node, label, extra = {}) {
   return (node.content ?? []).flatMap(child => {
     if (child.type === 'hardBreak') return [new TextRun({ break: 1 })]
-    if (child.type === 'cite') return [new TextRun({ text: label(child.attrs.ids), ...extra })]
+    if (child.type === 'cite') return [new TextRun({ text: label(child.attrs.ids, Boolean(child.attrs.named)), ...extra })]
     if (child.type !== 'text') return []
     const marks = Object.fromEntries((child.marks ?? []).map(m => [m.type, m.attrs ?? {}]))
     const color = /^#([0-9a-f]{6})$/i.exec(marks.textStyle?.color ?? '')?.[1]
@@ -85,8 +85,8 @@ function chapterTop(section) {
 /**
  * @param {object} o
  * @param {Array<{key, number, title, content}>} o.sections - in order, only the ones to include
- * @param {(ids: string) => string} o.label - what a citation says
- * @param {string[]} o.references
+ * @param {(ids: string, named: boolean) => string} o.label - what a citation says
+ * @param {Array} o.references - from citer(): each a list of strings and { i: 'italics' }
  * @param {object} o.page       - { font, size, spacing }
  * @param {object|null} o.cover - { topic, name, department, university } for the whole project
  * @returns {Promise<Blob>}
@@ -108,7 +108,7 @@ export function toWord({ sections, label, references, page = DEFAULT_PAGE, cover
   })
   if (references.length) {
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
-    children.push(...references.map(text => new Paragraph({ indent: { left: 720, hanging: 720 }, children: [new TextRun(text)] })))
+    children.push(...references.map(pieces => new Paragraph({ indent: { left: 720, hanging: 720 }, children: pieces.filter(Boolean).map(p => (typeof p === 'string' ? new TextRun(p) : new TextRun({ text: p.i, italics: true }))) })))
   }
 
   const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line }, keepNext: true, ...extra } })

@@ -22,23 +22,26 @@ export const Cite = Node.create({
   inline: true,
   atom: true,
   addStorage: () => ({ label: () => '', views: new Set() }),
-  addAttributes: () => ({ ids: { default: '', parseHTML: el => el.dataset.cite, renderHTML: a => ({ 'data-cite': a.ids }) } }),
+  addAttributes: () => ({
+    ids: { default: '', parseHTML: el => el.dataset.cite, renderHTML: a => ({ 'data-cite': a.ids }) },
+    named: { default: false, parseHTML: el => el.hasAttribute('data-named'), renderHTML: a => (a.named ? { 'data-named': '' } : {}) }, // Obi (2021), not (Obi, 2021)
+  }),
   parseHTML: () => [{ tag: 'span[data-cite]' }],
   renderHTML({ node, HTMLAttributes }) {
-    return ['span', mergeAttributes({ class: 'wr-cite' }, HTMLAttributes), this.storage.label(node.attrs.ids)]
+    return ['span', mergeAttributes({ class: 'wr-cite' }, HTMLAttributes), this.storage.label(node.attrs.ids, node.attrs.named)]
   },
-  renderText({ node }) { return this.storage.label(node.attrs.ids) },
+  renderText({ node }) { return this.storage.label(node.attrs.ids, node.attrs.named) },
   addNodeView() {
     return ({ node }) => {
       const dom = document.createElement('span')
       dom.className = 'wr-cite'
-      let ids = node.attrs.ids
-      const draw = () => { dom.textContent = this.storage.label(ids) }
+      let { ids, named } = node.attrs
+      const draw = () => { dom.textContent = this.storage.label(ids, named) }
       draw()
       this.storage.views.add(draw)
       return {
         dom,
-        update: next => { if (next.type.name !== 'cite') return false; ids = next.attrs.ids; draw(); return true },
+        update: next => { if (next.type.name !== 'cite') return false; ({ ids, named } = next.attrs); draw(); return true },
         destroy: () => this.storage.views.delete(draw),
       }
     }
@@ -46,15 +49,18 @@ export const Cite = Node.create({
   addCommands: () => ({
     // Next to another citation, join it: "(Obi, 2021; Musa, 2020)".
     addCitation: id => ({ state, chain }) => {
-      const before = state.selection.$from.nodeBefore
+      const { selection } = state
+      const chosen = selection.node?.type.name === 'cite'
+      const before = chosen ? selection.node : selection.$from.nodeBefore
       if (before?.type.name === 'cite') {
         const ids = before.attrs.ids.split(',')
         if (ids.includes(id)) return true
-        const pos = state.selection.from - 1
+        const pos = selection.from - (chosen ? 0 : 1)
         return chain().command(({ tr }) => { tr.setNodeAttribute(pos, 'ids', [...ids, id].join(',')); return true }).run()
       }
       const gap = before?.isText && !/\s$/.test(before.text) ? [{ type: 'text', text: ' ' }] : []
-      return chain().focus().insertContent([...gap, { type: 'cite', attrs: { ids: id } }]).run()
+      const after = /^\w/.test(selection.$to.nodeAfter?.text ?? '') ? [{ type: 'text', text: ' ' }] : []
+      return chain().focus().insertContent([...gap, { type: 'cite', attrs: { ids: id } }, ...after]).run()
     },
   }),
 })
@@ -126,7 +132,7 @@ export function locate(doc, quote, label) {
     const at = []
     node.forEach((child, offset) => {
       const start = pos + 1 + offset
-      const piece = child.isText ? child.text : child.type.name === 'cite' ? label(child.attrs.ids) : '\n'
+      const piece = child.isText ? child.text : child.type.name === 'cite' ? label(child.attrs.ids, child.attrs.named) : '\n'
       for (let i = 0; i < piece.length; i++) at.push(child.isText ? start + i : start)
       text += piece
     })

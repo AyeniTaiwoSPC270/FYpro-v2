@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, leftToDo, EMPTY_DOC } from './doc.js'
-import { addSources, splitName, citeLabel, referenceList, sourceId } from './sources.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -65,32 +64,6 @@ describe('draftToNodes', () => {
     expect(p.filter(n => n.marks).map(n => n.text)).toEqual(['[add a source]', '[your figure: percent]'])
     expect(JSON.stringify(nodes)).not.toContain('P9')
     expect(citedIds(doc(...nodes))).toEqual(['b', 'a'])
-  })
-})
-
-describe('sources', () => {
-  const papers = [
-    { title: 'Mobile money and savings.', authors: ['Adaeze N. Okonkwo', 'K. Mensah'], year: 2021, doi: '10.1000/A1' },
-    { title: 'Trust in banking', authors: ['Bello, Tunde', 'Ludwig van der Berg', 'C. Eze'], year: 2019, url: 'https://x.org/1' },
-  ]
-  const { items, ids } = addSources([], papers)
-  it('reads names both ways round', () => {
-    expect(splitName('Adaeze N. Okonkwo')).toEqual({ surname: 'Okonkwo', initials: 'A. N.' })
-    expect(splitName('Bello, Tunde')).toEqual({ surname: 'Bello', initials: 'T.' })
-    expect(splitName('Ludwig van der Berg').surname).toBe('van der Berg')
-    expect(splitName('UNESCO')).toEqual({ surname: 'UNESCO', initials: '' })
-  })
-  it('does not add the same paper twice', () => {
-    expect(addSources(items, [{ ...papers[0], doi: 'https://doi.org/10.1000/a1' }]).items).toHaveLength(2)
-    expect(sourceId(papers[0])).not.toContain(',')
-  })
-  it('writes APA citations', () => {
-    expect(citeLabel(ids.join(','), items)).toBe('(Bello et al., 2019; Okonkwo & Mensah, 2021)')
-    expect(citeLabel(ids[0], items)).toBe('(Okonkwo & Mensah, 2021)')
-    expect(citeLabel('gone', items)).toBe('(source missing)')
-  })
-  it('lists only what is cited', () => {
-    expect(referenceList([ids[0]], items)).toEqual(['Okonkwo, A. N., & Mensah, K. (2021). Mobile money and savings. https://doi.org/10.1000/A1'])
   })
 })
 

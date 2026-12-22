@@ -60,6 +60,7 @@ export default function Toolbar({ editor, onPage }) {
       bullets: e.isActive('bulletList'), numbers: e.isActive('orderedList'), quote: e.isActive('blockquote'),
       align: ['left', 'center', 'justify'].find(a => e.isActive({ textAlign: a })) ?? 'justify',
       table: e.isActive('table'), colour: e.getAttributes('textStyle').color ?? null,
+      cite: e.isActive('cite') ? { named: e.getAttributes('cite').named } : null,
       canUndo: e.can().undo(), canRedo: e.can().redo(),
     }),
   })
@@ -107,6 +108,13 @@ export default function Toolbar({ editor, onPage }) {
           </>
         )}
       </div>
+      {s.cite && (
+        <div className="wr-tools__cite">
+          <Tool label="In brackets, for the end of a sentence" on={!s.cite.named} onClick={run(c => c.updateAttributes('cite', { named: false }))}>(Name, year)</Tool>
+          <Tool label="As part of the sentence" on={s.cite.named} onClick={run(c => c.updateAttributes('cite', { named: true }))}>Name (year)</Tool>
+          <Tool label="Remove this citation" onClick={run(c => c.deleteSelection())}>Remove</Tool>
+        </div>
+      )}
       <div><button type="button" onClick={onPage}>Page</button></div>
     </div>
   )

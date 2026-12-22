@@ -57,7 +57,7 @@ describe('Word round trip', () => {
   ] }
   const make = cover => toWord({
     sections: [{ key: 'chapter-1', number: 1, title: 'Introduction', content }, { key: 'chapter-2', number: 2, title: 'Literature Review', content }],
-    label: () => '(Obi, 2021)', references: ['Obi, A. (2021). Savings.'], page: DEFAULT_PAGE, cover,
+    label: () => '(Obi, 2021)', references: [['Obi, A. (2021). Savings.']], page: DEFAULT_PAGE, cover,
   })
   it('writes a file Word readers can open, with everything in it', async () => {
     const buffer = Buffer.from(await (await make({ topic: 'Mobile money', name: 'Ada Obi', department: 'Economics', university: 'UNILAG' })).arrayBuffer())

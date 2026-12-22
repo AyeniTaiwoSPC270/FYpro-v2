@@ -15,13 +15,14 @@ import Toolbar from '../features/write/Toolbar'
 import SupervisorPanel from '../features/write/SupervisorPanel'
 import DraftPanel from '../features/write/DraftPanel'
 import PlanPanel from '../features/write/PlanPanel'
+import SourcesPanel from '../features/write/SourcesPanel'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog } from '../features/write/dialogs'
 import { extensions, locate } from '../features/write/extensions'
 import { insertDraft, scrollToPos } from '../features/write/insertDraft'
 import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, isEmpty, leftToDo, sectionList, usualHeadings } from '../features/write/doc'
-import { addSources, citeLabel, referenceList } from '../features/write/sources'
+import { addSources, citer } from '../features/write/sources'
 
-const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['plan', 'Plan']]
+const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
 const STATUS = {
   saved:    'Saved',
   saving:   'Saving',
@@ -73,7 +74,9 @@ export default function Write() {
   // ── Shared across chapters ──
   const sources = docs.sources?.content?.items ?? NO_SOURCES
   const page = { ...DEFAULT_PAGE, ...docs.settings?.content?.page }
-  const label = useCallback(ids => citeLabel(ids, sources), [sources])
+  const style = docs.settings?.content?.citation ?? 'apa'
+  const cited = sections.flatMap(s => citedIds(docs[s.key]?.content)).join()
+  const { label } = useMemo(() => citer(sources, cited.split(','), style), [sources, cited, style])
   const textOf = (s, content) => docText(content, { number: s.number, label })
   const current = () => editor?.getJSON() ?? doc?.content
 
@@ -117,15 +120,32 @@ export default function Write() {
     showToast(`Your draft is ready in ${nameOf(section)}`)
   }
 
+  // ── Sources ──
+  const saveSources = items => store.update('sources', { content: { ...store.docs.sources?.content, items } })
+  function addPaper(paper) {
+    const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], [paper])
+    saveSources(items)
+    return ids[0]
+  }
+  function cite(id) {
+    if (!editor || editor.isDestroyed) return
+    // The cursor starts at the very top, which is never where a citation goes.
+    if (editor.state.selection.to <= 1) { setSheetOpen(false); showToast('First click the place in your chapter where it goes'); return }
+    editor.commands.addCitation(id)
+    setSheetOpen(false)
+    scrollToPos(editor, editor.state.selection.$from.before())
+  }
+
   // ── Word ──
   const fileName = what => `${(what === 'all' ? state.validatedTopic || 'My project' : nameOf(section)).replace(/[^\w\s-]/g, '').trim().slice(0, 80)}.docx`
   async function download(what) {
     handOver.current?.()
     const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))
+    // Numbered and lettered from what is in this file, so one chapter's references start at 1.
+    const words = citer(sources, list.flatMap(s => citedIds(s.content)), style)
     const { toWord } = await import('../features/write/toWord')
     const blob = await toWord({
-      sections: list, label, page,
-      references: referenceList(list.flatMap(s => citedIds(s.content)), sources),
+      sections: list, label: words.label, page, references: words.references,
       cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
     })
     const url = URL.createObjectURL(blob)
@@ -257,6 +277,7 @@ export default function Write() {
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
             <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} features={features} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
+            <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
         </aside>

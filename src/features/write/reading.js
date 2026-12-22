@@ -1,12 +1,14 @@
 // What the student has written in the editor, as text, for the tools that read it.
 import { chapterLabel, citedIds, docText, isEmpty, sectionList } from './doc.js'
-import { citeLabel, referenceList } from './sources.js'
+import { citer, plainReference } from './sources.js'
+
+const cite = (docs, cited) => citer(docs.sources?.content?.items ?? [], cited, docs.settings?.content?.citation)
 
 /** Every section with text in it, as plain text in the project's order, plus the references. */
 export function writtenSections(planned, docs) {
-  const sources = docs.sources?.content?.items ?? []
-  const label = ids => citeLabel(ids, sources)
-  return sectionList(planned, docs).filter(s => !isEmpty(docs[s.key]?.content)).map(s => ({
+  const list = sectionList(planned, docs).filter(s => !isEmpty(docs[s.key]?.content))
+  const { label } = cite(docs, list.flatMap(s => citedIds(docs[s.key].content)))
+  return list.map(s => ({
     key: s.key,
     title: s.number ? `${chapterLabel(s.number)}: ${s.title}` : s.title,
     text: docText(docs[s.key].content, { number: s.number, label }),
@@ -16,7 +18,7 @@ export function writtenSections(planned, docs) {
 
 /** The whole project as one text, for a full review. */
 export function projectText(sections, docs) {
-  const references = referenceList(sections.flatMap(s => s.ids), docs.sources?.content?.items ?? [])
+  const references = cite(docs, sections.flatMap(s => s.ids)).references.map(plainReference)
   return [...sections.map(s => `${s.title.toUpperCase()}\n\n${s.text}`), references.length ? `REFERENCES\n\n${references.join('\n')}` : ''].filter(Boolean).join('\n\n\n')
 }
 

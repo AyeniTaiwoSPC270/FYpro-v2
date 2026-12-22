@@ -59,6 +59,10 @@ export const WorkspaceSchema = z.object({
   }
 });
 
+export const CiteSearchSchema = z.object({
+  q: z.string().trim().min(5, 'Type at least 5 characters.').max(500, 'That is too long to search for. Try the title or the DOI.'),
+});
+
 /**
  * Returns { ok: true } or { ok: false, error: '<first Zod issue message>' }.
  * @param {import('zod').ZodTypeAny} schema

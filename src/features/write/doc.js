@@ -88,7 +88,7 @@ export const citeIds = node => String(node.attrs?.ids ?? '').split(',').filter(B
 export function inlineText(node, label = () => '') {
   if (node.type === 'text') return node.text
   if (node.type === 'hardBreak') return '\n'
-  if (node.type === 'cite') return label(node.attrs?.ids ?? '')
+  if (node.type === 'cite') return label(node.attrs?.ids ?? '', Boolean(node.attrs?.named))
   return (node.content ?? []).map(child => inlineText(child, label)).join('')
 }
 

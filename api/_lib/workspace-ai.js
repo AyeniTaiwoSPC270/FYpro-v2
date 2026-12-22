@@ -118,8 +118,8 @@ export function cleanDraft(parsed, papers) {
   return {
     blocks: blocks.map(b => b.type === 'list' ? { ...b, items: b.items.map(renumber) } : { ...b, text: renumber(b.text) }),
     sources: used.map(i => {
-      const { title, authors, year, doi, url } = papers[i];
-      return { title, authors, year, doi, url };
+      const { abstract: _a, citationCount: _c, source: _s, ...reference } = papers[i];
+      return reference;
     }),
     check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => str(c, 240)).filter(Boolean).slice(0, 4),
   };

@@ -1,6 +1,7 @@
 // FYPro — Research proxy
 // ?action=validate → Topic Validator (5 papers, augments system prompt)
 // ?action=lit-map  → Literature Map  (20 papers, clusters into themes)
+// ?action=cite     → the editor's Sources panel (paper search or DOI lookup, no AI)
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
@@ -9,12 +10,13 @@ import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
 import { generateTraceId, traceLog }      from './_lib/trace.js';
 import { logAiCall }                      from './_lib/ai-cost-log.js';
-import { fetchPapersForValidation, fetchPapersForLitMap } from './_lib/papers.js';
+import { fetchPapersForValidation, fetchPapersForLitMap, fetchPapersToCite } from './_lib/papers.js';
 import { supabaseAdmin }                  from './_lib/supabase-admin.js';
 import { TOPIC_VALIDATOR_SYSTEM, LITERATURE_MAP_SYSTEM } from './_lib/ai-prompts.js';
 import { FREE_STEP_LIMITS }               from './_lib/free-limits.js';
 import { sendTelegramAlert }              from './_lib/telegram.js';
 import { writeSystemLog }                 from './_lib/system-log.js';
+import { validate, CiteSearchSchema }     from './_lib/validate.js';
 import { Sentry }                         from './_lib/sentry-server.js';
 import { extractModelJson }               from './_lib/parse-model-json.js';
 import { logServerGenerationFailure }     from './_lib/generation-failure.js';
@@ -462,6 +464,23 @@ async function handleLitMap(req, res) {
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  */
+async function handleCite(req, res) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!token) return res.status(401).json({ error: 'Please log in again.' });
+  const v = validate(CiteSearchSchema, req.body);
+  if (!v.ok) return res.status(400).json({ error: v.error });
+
+  const [{ data, error }, rl] = await Promise.all([
+    supabaseAdmin.auth.getUser(token),
+    rateLimitCheck(req, { userDay: 100, ipDay: 300, prefix: 'cite' }),
+  ]);
+  if (error || !data?.user) return res.status(401).json({ error: 'Please log in again.' });
+  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
+
+  const papers = await fetchPapersToCite(req.body.q);
+  return res.status(200).json({ papers });
+}
+
 async function handleUserCount(req, res) {
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=3600');
   try {
@@ -493,7 +512,8 @@ export default async function handler(req, res) {
 
     if (action === 'validate') return handleValidate(req, res);
     if (action === 'lit-map')  return handleLitMap(req, res);
-    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, or ?action=user-count' });
+    if (action === 'cite')     return await handleCite(req, res);
+    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, ?action=cite, or ?action=user-count' });
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });
     console.error('[api/research] unhandled error:', err);

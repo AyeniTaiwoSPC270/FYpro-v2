@@ -1,4 +1,4 @@
-// The editor's two AI tools. The server holds the prompts, checks the plan and counts runs.
+// The editor's calls to our server. It holds the prompts, checks the plan and counts runs.
 import { supabase } from '../../lib/supabase'
 import { setTraceId } from '../../lib/sentry'
 import { noteRunsUsed } from '../../hooks/useRunLimit'
@@ -6,15 +6,14 @@ import { noteRunsUsed } from '../../hooks/useRunLimit'
 const RUN_KEYS = { review: 'chapter_check', draft: 'chapter_draft' }
 const WAIT_MS = 65000
 
-/** @returns the server's answer. Throws an Error whose message can be shown as it is. */
-export async function askWorkspace(body) {
+async function post(url, body) {
   if (!navigator.onLine) throw new Error('You are offline. Your writing is safe. Try this again when you are back online.')
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Please log in again, then try once more. Your writing is safe.')
 
   let res
   try {
-    res = await fetch('/api/ai?action=workspace', {
+    res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify(body),
@@ -26,7 +25,11 @@ export async function askWorkspace(body) {
   const traceId = res.headers.get('X-Trace-Id')
   if (traceId) setTraceId(traceId)
   const out = await res.json().catch(() => ({}))
-  noteRunsUsed(RUN_KEYS[body.mode], out.runsUsed)
+  if (body.mode) noteRunsUsed(RUN_KEYS[body.mode], out.runsUsed)
   if (!res.ok) throw new Error(out.error || 'That did not work. Please try again.')
   return out
 }
+
+// Both return the server's answer, or throw an Error whose message can be shown as it is.
+export const askWorkspace = body => post('/api/ai?action=workspace', body)
+export const findSources = q => post('/api/research?action=cite', { q })
