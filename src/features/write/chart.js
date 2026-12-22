@@ -18,6 +18,28 @@ const PAPER = '#FFFFFF'
 
 export const EMPTY_FIGURE = { kind: 'bar', show: 'both', title: '', first: 'Response', series: ['Frequency'], rows: [], percent: true }
 
+const oneOf = (value, list) => (list.includes(value) ? value : list[0])
+const words = (value, max) => String(value ?? '').slice(0, max)
+
+/** A figure in the right shape whatever was pasted or saved, or null when it isn't one. */
+export function cleanFigure(raw) {
+  if (!raw || !Array.isArray(raw.rows) || !Array.isArray(raw.series)) return null
+  const series = raw.series.slice(0, MAX_SERIES).map(s => words(s, 80))
+  if (!series.length) return null
+  return {
+    kind: oneOf(raw.kind, ['bar', 'pie', 'line']), show: oneOf(raw.show, ['both', 'chart', 'table']),
+    title: words(raw.title, 200), first: words(raw.first, 80), series, percent: Boolean(raw.percent),
+    rows: raw.rows.slice(0, MAX_ROWS).map(r => ({ label: words(r?.label, 120), values: series.map((_, s) => (Number.isFinite(r?.values?.[s]) ? r.values[s] : 0)) })),
+  }
+}
+
+/** "Table 4.1" and "Figure 4.2" for each figure in a chapter, in order. */
+export function figureNumbers(figures, chapter) {
+  const count = { table: 0, chart: 0 }
+  const next = what => [chapter, ++count[what]].filter(Boolean).join('.')
+  return figures.map(f => ({ table: f.show === 'chart' ? '' : next('table'), chart: f.show === 'table' ? '' : next('chart') }))
+}
+
 // ── Reading what the student pasted or typed ─────────────────────────────────
 
 /** "1,250", "45%" and "₦2,000" are numbers. Anything else is null. */
@@ -119,10 +141,10 @@ export function figureProblem(figure) {
   if (figure.rows.length < 2) return 'Add at least two rows.'
   if (figure.rows.some(r => !r.label.trim())) return 'Give every row a name.'
   if (!figure.rows.some(r => r.values.some(v => v))) return 'Add your numbers.'
+  if (figure.show !== 'table' && figure.rows.some(r => r.values.some(v => v < 0))) return 'Charts here start at zero, so numbers below zero can only go in a table.'
   if (figure.kind === 'pie' && figure.show !== 'table') {
     if (figure.series.length > 1) return 'A pie shows one group. Use bars for two or more.'
     if (figure.rows.length > MAX_SLICES) return `A pie with more than ${MAX_SLICES} slices is hard to read. Use bars.`
-    if (figure.rows.some(r => r.values[0] < 0)) return 'A pie cannot show numbers below zero. Use bars.'
   }
   return null
 }
@@ -166,10 +188,11 @@ function barPath(x, y, w, h, flat) {
 }
 
 /**
+ * @param {object} figure
+ * @param {number} W - width to draw at. The text stays the same size, so use a small one for a phone.
  * @returns {{ width: number, height: number, shapes: Array<[tag: string, attrs: object, text?: string]> }}
  */
-export function chartShapes(figure) {
-  const W = 640
+export function chartShapes(figure, W = 640) {
   const size = 14
   const { rows, series } = figure
   const shapes = []
@@ -180,7 +203,9 @@ export function chartShapes(figure) {
   if (figure.kind === 'pie') {
     const all = total(figure)
     const H = Math.max(260, rows.length * 34 + 40)
-    const [cx, cy, r] = [170, H / 2, 112]
+    const r = Math.min(112, W * 0.2)
+    const [cx, cy] = [r + W * 0.06, H / 2]
+    const key = cx + r + W * 0.08
     let angle = -Math.PI / 2
     const point = a => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`
     rows.forEach((row, i) => {
@@ -192,8 +217,8 @@ export function chartShapes(figure) {
         angle = next
       }
       const y = cy - ((rows.length - 1) * 34) / 2 + i * 34
-      add('rect', { x: 340, y: y - 8, width: 16, height: 16, rx: 4, fill: SLICES[i] })
-      label(366, y + 5, `${wrap(row.label, 170, size)[0]}`)
+      add('rect', { x: key, y: y - 8, width: 16, height: 16, rx: 4, fill: SLICES[i] })
+      label(key + 26, y + 5, wrap(row.label, W - key - 100, size)[0])
       label(W - 20, y + 5, `${percentOf(row.values[0], all).toFixed(1)}%`, { 'text-anchor': 'end', 'font-weight': 600 })
     })
     return { width: W, height: H, shapes }
@@ -213,10 +238,10 @@ export function chartShapes(figure) {
   const values = rows.flatMap(r => series.map((_, s) => r.values[s] ?? 0))
   const ticks = steps(Math.max(...values, 1))
   const max = ticks.at(-1)
-  const short = rows.length <= 7 && rows.every(r => wrap(r.label, 540 / rows.length - 8, size).every(l => !l.endsWith('…')))
+  const short = rows.length <= 7 && rows.every(r => wrap(r.label, (W - 100) / rows.length - 8, size).every(l => !l.endsWith('…')))
 
   if (figure.kind === 'bar' && !short) {
-    const left = Math.min(230, Math.max(...rows.map(r => textWidth(r.label, size))) + 24)
+    const left = Math.min(W * 0.36, Math.max(...rows.map(r => textWidth(r.label, size))) + 24)
     const right = W - 60
     const thick = series.length === 1 ? 22 : 16
     const band = series.length * (thick + 2) + 18

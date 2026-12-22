@@ -121,6 +121,7 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 /* Dialogs */
 .fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(10, 20, 51, 0.55); }
 .fy-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
+.fy-dialog--wide { max-width: 980px; }
 .fy-dialog p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
 .fy-dialog__row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
 @media (max-width: 480px) { .fy-dialog__row .fy-btn { flex: 1 1 100%; } }

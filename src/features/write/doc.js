@@ -1,3 +1,5 @@
+import { cleanFigure, figureNumbers, figureText } from './chart.js'
+
 // Pure helpers for the editor's documents. A document is TipTap JSON; the chapter
 // title is not part of it. Headings use levels 2 to 4, so the page keeps one h1.
 
@@ -96,11 +98,27 @@ export function docHeadings(doc) {
   return (doc?.content ?? []).filter(n => n.type === 'heading').map(n => ({ level: n.attrs?.level ?? 2, text: inlineText(n) }))
 }
 
+/** The charts and tables of figures in a document, in order. */
+export function docFigures(doc) {
+  const found = []
+  const walk = node => {
+    const figure = node.type === 'figure' && cleanFigure(node.attrs?.figure)
+    if (figure) found.push(figure)
+    node.content?.forEach(walk)
+  }
+  if (doc) walk(doc)
+  return found
+}
+
 /** The whole document as plain text, the way the AI and the reviewer read it. */
 export function docText(doc, { number = null, label } = {}) {
   const numbers = headingNumbers(docHeadings(doc), number)
+  const figures = docFigures(doc)
+  const named = figureNumbers(figures, number)
   let h = 0
+  let f = 0
   const block = (node, indent = '') => {
+    if (node.type === 'figure') return figures[f] ? figureText(figures[f], named[f++]) : ''
     if (node.type === 'heading') {
       const n = numbers[h++]
       return [n, inlineText(node, label)].filter(Boolean).join(' ')
@@ -133,7 +151,7 @@ export function countWords(doc) {
 }
 
 export function isEmpty(doc) {
-  return countWords(doc) === 0 && !docHeadings(doc).some(h => h.text.trim())
+  return countWords(doc) === 0 && docFigures(doc).length === 0 && !docHeadings(doc).some(h => h.text.trim())
 }
 
 export function hasDraft(doc) {

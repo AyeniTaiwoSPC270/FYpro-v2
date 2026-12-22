@@ -1,9 +1,10 @@
 // Turns the student's chapters into a Word file. Loaded only when they download.
 import {
-  AlignmentType, Document, HeadingLevel, LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer,
+  AlignmentType, BorderStyle, Document, HeadingLevel, ImageRun, LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer,
   Paragraph, Table, TableCell, TableOfContents, TableRow, TextRun, WidthType,
 } from 'docx'
-import { chapterLabel, docHeadings, headingNumbers } from './doc.js'
+import { figureNumbers, figureTable } from './chart.js'
+import { chapterLabel, docFigures, docHeadings, headingNumbers } from './doc.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 
@@ -26,8 +27,42 @@ function runs(node, label, extra = {}) {
   })
 }
 
+const caption = (text, extra = {}) => new Paragraph({ alignment: AlignmentType.CENTER, ...extra, children: [new TextRun({ text, bold: true })] })
+const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }
+const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
+
+function figureBlocks(figure, numbers, picture) {
+  const out = []
+  if (numbers.table) {
+    const rows = figureTable(figure)
+    out.push(caption(`Table ${numbers.table}: ${figure.title}`, { keepNext: true }))
+    out.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: { top: line, bottom: line, left: none, right: none, insideHorizontal: none, insideVertical: none },
+      rows: rows.map((cells, r) => new TableRow({
+        cantSplit: true,
+        children: cells.map((text, c) => new TableCell({
+          margins: { top: 50, bottom: 50, left: 100, right: 100 },
+          ...(r === 0 && { borders: { bottom: line } }),
+          children: [new Paragraph({ alignment: c ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { line: 240, after: 0 }, children: [new TextRun({ text, bold: r === 0 })] })],
+        })),
+      })),
+    }), new Paragraph({ children: [] }))
+  }
+  if (numbers.chart && picture) {
+    out.push(new Paragraph({
+      alignment: AlignmentType.CENTER, keepNext: true, spacing: { line: 240, lineRule: LineRuleType.AUTO },
+      children: [new ImageRun({ type: 'png', data: picture.data, transformation: { width: picture.width, height: picture.height }, altText: { name: figure.title, title: figure.title, description: figureTable(figure).map(r => r.join(', ')).join('; ') } })],
+    }), caption(`Figure ${numbers.chart}: ${figure.title}`))
+  }
+  return out
+}
+
 /** Word blocks for one document. `lists` collects a numbering setup for every numbered list, so each starts at 1. */
-export function wordBlocks(doc, { number, label, lists }) {
+export function wordBlocks(doc, { number, label, lists, pictures = new Map() }) {
+  const figures = docFigures(doc)
+  const named = figureNumbers(figures, number)
+  let f = 0
   const numbers = headingNumbers(docHeadings(doc), number)
   let h = 0
   const block = (node, list) => {
@@ -63,6 +98,8 @@ export function wordBlocks(doc, { number, label, lists }) {
             })),
           })),
         }), new Paragraph({ children: [] })]
+      case 'figure':
+        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${number}:${f++}`)) : []
       default:
         return []
     }
@@ -89,11 +126,16 @@ function chapterTop(section) {
  * @param {Array} o.references - from citer(): each a list of strings and { i: 'italics' }
  * @param {object} o.page       - { font, size, spacing }
  * @param {object|null} o.cover - { topic, name, department, university } for the whole project
+ * @param {Function} [o.draw]  - turns a chart into a picture: (figure, font) => { data, width, height }
  * @returns {Promise<Blob>}
  */
-export function toWord({ sections, label, references, page = DEFAULT_PAGE, cover = null }) {
+export async function toWord({ sections, label, references, page = DEFAULT_PAGE, cover = null, draw = null }) {
+  const pictures = new Map()
+  for (const s of draw ? sections : []) {
+    for (const [i, figure] of docFigures(s.content).entries()) if (figure.show !== 'table') pictures.set(`${s.number}:${i}`, await draw(figure, page.font))
+  }
   const lists = []
-  const line = Math.round(240 * page.spacing)
+  const gap = Math.round(240 * page.spacing)
   const children = []
 
   if (cover) {
@@ -104,21 +146,21 @@ export function toWord({ sections, label, references, page = DEFAULT_PAGE, cover
   }
   sections.forEach((section, i) => {
     if (i > 0) children.push(newPage())
-    children.push(chapterTop(section), ...wordBlocks(section.content, { number: section.number, label, lists }))
+    children.push(chapterTop(section), ...wordBlocks(section.content, { number: section.number, label, lists, pictures }))
   })
   if (references.length) {
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
     children.push(...references.map(pieces => new Paragraph({ indent: { left: 720, hanging: 720 }, children: pieces.filter(Boolean).map(p => (typeof p === 'string' ? new TextRun(p) : new TextRun({ text: p.i, italics: true }))) })))
   }
 
-  const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line }, keepNext: true, ...extra } })
+  const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line: gap }, keepNext: true, ...extra } })
   const file = new Document({
     creator: cover?.name || 'FYPro',
     title: cover?.topic || sections[0]?.title,
     features: { updateFields: Boolean(cover) },
     styles: {
       default: {
-        document: { run: { font: page.font, size: page.size * 2 }, paragraph: { spacing: { line, lineRule: LineRuleType.AUTO, after: 120 } } },
+        document: { run: { font: page.font, size: page.size * 2 }, paragraph: { spacing: { line: gap, lineRule: LineRuleType.AUTO, after: 120 } } },
         heading1: head(page.size + 2), heading2: head(page.size), heading3: head(page.size), heading4: head(page.size),
       },
     },

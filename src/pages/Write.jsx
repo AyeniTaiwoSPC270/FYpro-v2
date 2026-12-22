@@ -16,6 +16,8 @@ import SupervisorPanel from '../features/write/SupervisorPanel'
 import DraftPanel from '../features/write/DraftPanel'
 import PlanPanel from '../features/write/PlanPanel'
 import SourcesPanel from '../features/write/SourcesPanel'
+import FigureDialog from '../features/write/FigureDialog'
+import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog } from '../features/write/dialogs'
 import { extensions, locate } from '../features/write/extensions'
 import { insertDraft, scrollToPos } from '../features/write/insertDraft'
@@ -48,12 +50,16 @@ export default function Write() {
   const { store, docs, revs, conflicts, status, ready } = useWriting(projectId, user?.id)
 
   const [editor, setEditor] = useState(null)
+  const [dialog, setDialog] = useState(null) // download | import | page | { figure, pos }
   const handOver = useRef(null) // passes on what was typed in the last moment
-  const editorReady = useCallback((next, flush) => { setEditor(next); handOver.current = flush ?? null }, [])
+  const editorReady = useCallback((next, flush) => {
+    if (next) next.storage.figure.onEdit = (pos, figure) => setDialog({ figure, pos })
+    setEditor(next)
+    handOver.current = flush ?? null
+  }, [])
   const [panel, setPanel] = useState('comments')
   const [sheetOpen, setSheetOpen] = useState(false) // on a phone the panel slides up over the text
   const [activeComment, setActiveComment] = useState(null)
-  const [dialog, setDialog] = useState(null)        // download | import | page
 
   // ── Which chapter ──
   const [params, setParams] = useSearchParams()
@@ -145,7 +151,7 @@ export default function Write() {
     const words = citer(sources, list.flatMap(s => citedIds(s.content)), style)
     const { toWord } = await import('../features/write/toWord')
     const blob = await toWord({
-      sections: list, label: words.label, page, references: words.references,
+      sections: list, label: words.label, page, references: words.references, draw: drawPicture,
       cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
     })
     const url = URL.createObjectURL(blob)
@@ -235,7 +241,7 @@ export default function Write() {
               {sections.map(s => <option key={s.key} value={s.key}>{s.number ? `${s.number}. ${s.title}` : s.title}</option>)}
             </select>
           </div>
-          {editor && !editor.isDestroyed && <Toolbar editor={editor} onPage={() => setDialog('page')} />}
+          {editor && !editor.isDestroyed && <Toolbar editor={editor} onChart={() => setDialog({ figure: null, pos: null })} onPage={() => setDialog('page')} />}
           <div className="wr-scroll">
             {status === 'device' && <p className="fy-note wr-warn wr-bar">Your writing is saved in this browser, not in your account yet. Download a copy before you change device or clear your browser.</p>}
             {hasDraft(doc?.content) && editor && (
@@ -286,6 +292,13 @@ export default function Write() {
       {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s))]))} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
+      {dialog?.figure !== undefined && (
+        <FigureDialog
+          figure={dialog.figure} onClose={() => setDialog(null)}
+          onSave={figure => editor?.commands.putFigure(figure, dialog.pos)}
+          onDelete={() => editor?.commands.deleteRange({ from: dialog.pos, to: dialog.pos + 1 })}
+        />
+      )}
       {clash && <ConflictDialog section={sections.find(s => s.key === clash) ?? { title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
     </div>
   )

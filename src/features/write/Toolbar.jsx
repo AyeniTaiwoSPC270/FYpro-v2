@@ -10,6 +10,7 @@ const ICONS = {
   left:    icon('M2.5 4h13M2.5 7.5h8M2.5 11h13M2.5 14.5h8'),
   center:  icon('M2.5 4h13M5 7.5h8M2.5 11h13M5 14.5h8'),
   justify: icon('M2.5 4h13M2.5 7.5h13M2.5 11h13M2.5 14.5h13'),
+  chart:   icon('M2.5 2.5v13h13M6 12.5V9M9.5 12.5V5M13 12.5V7.5'),
   table:   icon('M2.5 3.5h13v11h-13zM2.5 7.5h13M2.5 11h13M7 3.5v11'),
 }
 const COLOURS = [['Black', null], ['Blue', '#1556FF'], ['Red', '#D0283A'], ['Green', '#0A7A4F']]
@@ -51,7 +52,7 @@ function ColourMenu({ editor, current }) {
   )
 }
 
-export default function Toolbar({ editor, onPage }) {
+export default function Toolbar({ editor, onPage, onChart }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -98,6 +99,7 @@ export default function Toolbar({ editor, onPage }) {
       </div>
       <div>
         <Tool label="Add a table" disabled={s.table} onClick={run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))}>{ICONS.table}</Tool>
+        <Tool label="Add a chart from your data" onClick={onChart}>{ICONS.chart}Chart</Tool>
         {s.table && (
           <>
             <Tool label="Add a row" onClick={run(c => c.addRowAfter())}>+ Row</Tool>

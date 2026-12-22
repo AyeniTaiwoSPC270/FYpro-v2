@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chartShapes, countAnswers, EMPTY_FIGURE, figureProblem, figureTable, figureText, parseTable, toNumber } from './chart.js'
+import { chartShapes, cleanFigure, countAnswers, EMPTY_FIGURE, figureNumbers, figureProblem, figureTable, figureText, parseTable, toNumber } from './chart.js'
 
 const fig = (rows, extra = {}) => ({ ...EMPTY_FIGURE, title: 'Age of respondents', rows: rows.map(([label, ...values]) => ({ label, values })), ...extra })
 const five = fig([['Strongly agree', 40], ['Agree', 60], ['Undecided', 10], ['Disagree', 30], ['Strongly disagree', 10]])
@@ -52,6 +52,17 @@ it('figureProblem explains what is missing', () => {
   expect(figureProblem(fig(Array.from({ length: 8 }, (_, i) => [`r${i}`, 1]), { kind: 'pie' }))).toMatch(/hard to read/)
 })
 
+it('numbers tables and figures apart', () => {
+  expect(figureNumbers([{ show: 'both' }, { show: 'table' }, { show: 'chart' }], 4)).toEqual([{ table: '4.1', chart: '4.1' }, { table: '4.2', chart: '' }, { table: '', chart: '4.2' }])
+  expect(figureNumbers([{ show: 'both' }], null)).toEqual([{ table: '1', chart: '1' }])
+})
+
+it('cleanFigure repairs what it can and refuses the rest', () => {
+  expect(cleanFigure(five)).toEqual(five)
+  expect(cleanFigure({ rows: 'x' })).toBeNull()
+  expect(cleanFigure({ kind: 'evil', series: ['a'], rows: [{ label: 5, values: ['7'] }, null] })).toMatchObject({ kind: 'bar', rows: [{ label: '5', values: [0] }, { label: '', values: [0] }] })
+})
+
 describe('chartShapes', () => {
   const cases = {
     columns: five,
@@ -64,8 +75,8 @@ describe('chartShapes', () => {
     'many points': fig(Array.from({ length: 20 }, (_, i) => [`${2000 + i}`, i * 1000]), { kind: 'line' }),
   }
   for (const [name, figure] of Object.entries(cases)) {
-    it(`draws ${name} inside its frame`, () => {
-      const { width, height, shapes } = chartShapes(figure)
+    it.each([640, 380])(`draws ${name} inside its frame, %i wide`, W => {
+      const { width, height, shapes } = chartShapes(figure, W)
       expect(JSON.stringify(shapes)).not.toMatch(/NaN|null|Infinity|undefined/)
       for (const [tag, a] of shapes) {
         if (tag !== 'text') continue

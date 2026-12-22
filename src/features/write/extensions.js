@@ -10,7 +10,9 @@ import { TextStyle, Color } from '@tiptap/extension-text-style'
 import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import { findQuote } from '../../../api/_lib/quote.js'
+import { cleanFigure, EMPTY_FIGURE, figureNumbers } from './chart.js'
 import { headingNumbers } from './doc.js'
+import { figureElement } from './drawFigure.js'
 
 // ── Citations ────────────────────────────────────────────────────────────────
 // Only the paper ids are stored. The words come from the source list, so changing
@@ -69,6 +71,66 @@ export function setCiteLabel(editor, label) {
   editor.storage.cite.label = label
   editor.storage.cite.views.forEach(draw => draw())
 }
+
+// ── Charts and tables of figures ──────────────────────────────────────────────
+// Only the student's numbers are stored. The drawing, percentages and "Table 4.1" are worked out.
+
+const readFigure = el => { try { return cleanFigure(JSON.parse(el.dataset.figure)) ?? EMPTY_FIGURE } catch { return EMPTY_FIGURE } }
+
+export const Figure = Node.create({
+  name: 'figure',
+  group: 'block',
+  atom: true,
+  addOptions: () => ({ chapter: null }),
+  addStorage: () => ({ onEdit: () => {} }),
+  addAttributes: () => ({ figure: { default: EMPTY_FIGURE, parseHTML: readFigure, renderHTML: a => ({ 'data-figure': JSON.stringify(a.figure) }) } }),
+  parseHTML: () => [{ tag: 'div[data-figure]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', HTMLAttributes],
+  addNodeView() {
+    return ({ node, decorations, getPos }) => {
+      const dom = document.createElement('div')
+      dom.className = 'wr-figure'
+      const edit = Object.assign(document.createElement('button'), { type: 'button', className: 'fy-btn fy-btn--line fy-btn--small', textContent: 'Edit' })
+      let figure = null
+      let shown = ''
+      const draw = (next, decos) => {
+        figure = cleanFigure(next.attrs.figure) ?? EMPTY_FIGURE
+        const { table, chart } = decos.find(d => d.spec.figure)?.spec ?? {}
+        // Drawing again while the button is pressed would lose the click.
+        const now = JSON.stringify([figure, table, chart])
+        if (now === shown) return
+        shown = now
+        dom.replaceChildren(figureElement(figure, { table, chart, width: innerWidth < 860 ? 400 : undefined }), edit)
+      }
+      edit.onclick = () => this.storage.onEdit(getPos(), figure)
+      draw(node, decorations)
+      return { dom, stopEvent: e => e.target === edit, ignoreMutation: () => true, update: (next, decos) => { if (next.type.name !== 'figure') return false; draw(next, decos); return true } }
+    }
+  },
+  addProseMirrorPlugins() {
+    const number = doc => {
+      const found = []
+      doc.descendants((node, pos) => { if (node.type.name === 'figure') found.push({ pos, show: node.attrs.figure?.show }) })
+      const numbers = figureNumbers(found, this.options.chapter)
+      return DecorationSet.create(doc, found.map(({ pos }, i) => Decoration.node(pos, pos + 1, {}, { figure: true, ...numbers[i] })))
+    }
+    const key = new PluginKey('figureNumbers')
+    return [new Plugin({
+      key,
+      state: { init: (_, state) => number(state.doc), apply: (tr, old) => (tr.docChanged ? number(tr.doc) : old) },
+      props: { decorations: state => key.getState(state) },
+    })]
+  },
+  addCommands: () => ({
+    // A new one goes after the paragraph the cursor is in, or at the end if they haven't clicked anywhere.
+    putFigure: (figure, pos = null) => ({ state, tr, chain }) => {
+      if (pos !== null) { tr.setNodeAttribute(pos, 'figure', figure); return true }
+      const { $to, to } = state.selection
+      const at = to <= 1 ? state.doc.content.size : $to.depth ? $to.after(1) : to
+      return chain().insertContentAt(at, { type: 'figure', attrs: { figure } }).run()
+    },
+  }),
+})
 
 // ── AI drafts ────────────────────────────────────────────────────────────────
 // Drafted blocks carry a mark until the student says they have checked them.
@@ -180,6 +242,7 @@ export function extensions(chapter = null) {
     Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }),
     Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write here') }),
     Cite, DraftMark,
+    Figure.configure({ chapter }),
     SectionNumbers.configure({ chapter }),
     SupervisorComments,
   ]
