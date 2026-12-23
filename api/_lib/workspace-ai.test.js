@@ -14,7 +14,7 @@ vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async ()
 vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -446,5 +446,14 @@ describe('cleanCorrections', () => {
   it('moves one to the chapter its line is really in, and uses the open chapter when nobody can tell', () => {
     const out = cleanCorrections({ corrections: [one({ chapter: 'chapter-2' }), one({ chapter: 'chapter-9', quote: '' })] }, 'Cite this claim about traders', chapters, 'chapter-2')
     expect(out.corrections.map(c => c.chapter)).toEqual(['chapter-1', 'chapter-2'])
+  })
+})
+
+describe('whole', () => {
+  it('drops the last sentence rather than stopping inside a word', () => {
+    expect(whole('I changed the range. The other citation is a steel recycling paper.', 40)).toBe('I changed the range.')
+    expect(whole('one very long sentence with no end', 12)).toBe('one very…')
+    expect(whole(' Short. ', 40)).toBe('Short.')
+    expect(whole(undefined, 40)).toBe('')
   })
 })

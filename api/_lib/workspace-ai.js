@@ -66,6 +66,14 @@ const within = (promise, ms, instead) => {
 };
 
 const str = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+/** Like str, but a long answer loses its last sentence rather than stopping in the middle of a word. */
+export function whole(value, max) {
+  const text = str(value, Infinity);
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = Math.max(...['. ', '? ', '! '].map(m => cut.lastIndexOf(m)));
+  return end > 0 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+}
 
 /** Highest number of runs this plan allows, or null when there is no lifetime limit. */
 export function workspaceLimit(runKey, paidFeatures) {
@@ -155,15 +163,15 @@ export function cleanCorrections(parsed, pasted, chapters, openKey) {
   const list = (Array.isArray(parsed?.corrections) ? parsed.corrections : []).flatMap(c => {
     const original = str(c?.original, 800);
     const title = str(c?.title, 80);
-    const meaning = str(c?.meaning, 600);
+    const meaning = whole(c?.meaning, 600);
     if (!findQuote(pasted, original) || !title || !meaning) return [];
     const quote = str(c?.quote, 400);
     const named = chapters.find(ch => ch.key === c?.chapter);
     const holding = [named, ...chapters].find(ch => ch && findQuote(ch.text, quote));
     return [{
       chapter: holding?.key ?? named?.key ?? fallback, quote: holding ? quote : '', kind: 'supervisor',
-      original, title, body: meaning, fix: str(c?.todo, 400),
-      cannot: c?.tool === 'draft' || (c?.tool === 'reword' && holding) ? '' : str(c?.yours, 300), draft: c?.tool === 'draft',
+      original, title, body: meaning, fix: whole(c?.todo, 400),
+      cannot: c?.tool === 'draft' || (c?.tool === 'reword' && holding) ? '' : whole(c?.yours, 300), draft: c?.tool === 'draft',
     }];
   }).slice(0, MAX_CORRECTIONS);
   const ignored = (Array.isArray(parsed?.not_corrections) ? parsed.not_corrections : []).map(t => str(t, 400)).filter(t => findQuote(pasted, t));
@@ -643,7 +651,7 @@ export function cleanFix(parsed, papers, body) {
   const cited = (body.cited ?? []).length;
   const draft = cleanDraft({ blocks: [{ type: 'paragraph', text: parsed?.text }] }, papers, studentWork(body), `${body.text}\n${body.passage}`);
   const text = (draft.blocks[0]?.text ?? '').replace(/\s*\[S(\d+)\]/g, (found, n) => (n >= 1 && n <= cited ? found : '')).replace(/\s+/g, ' ').trim();
-  const note = str(parsed?.note, 300);
+  const note = whole(parsed?.note, 400);
   if (GAP.test(text)) return { text: '', sources: [], note: 'We searched and found no paper that backs this up. Find a source yourself, or take the claim out.' };
   if (!text || text === body.passage.replace(/\s+/g, ' ').trim()) return { text: '', sources: [], note: note || 'This one needs you. Rewording the line will not fix it.' };
   return { text, sources: draft.sources, note };
