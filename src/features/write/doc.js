@@ -1,4 +1,5 @@
 import { cleanFigure, figureNumbers, figureText } from './chart.js'
+import { GAP, countGaps } from './gaps.js'
 import { nearCopies } from '../../../api/_lib/repeats.js'
 
 // Pure helpers for the editor's documents. A document is TipTap JSON; the chapter
@@ -189,17 +190,19 @@ export function citedIds(doc) {
 
 // ── AI drafts ────────────────────────────────────────────────────────────────
 
+const INLINE = new RegExp(`((?:\\[P\\d+\\]\\s*)+|\\[S\\d+\\]|\\[add a source[^\\]]*\\]|${GAP.source})`, 'i')
+
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.
 // In new wording for a passage, "[S1]" is a source it already cited.
 export function draftInline(text, ids, cites = []) {
-  return text.split(/((?:\[P\d+\]\s*)+|\[S\d+\]|\[(?:add a source|your )[^\]]{0,200}\])/i).flatMap(part => {
+  return text.split(INLINE).flatMap(part => {
     if (!part) return []
     const old = /^\[S(\d+)\]$/.exec(part)
     if (old) return cites[old[1] - 1] ? [{ type: 'cite', attrs: cites[old[1] - 1] }] : []
     const cited = [...part.matchAll(/\[P(\d+)\]/g)].map(m => ids[Number(m[1]) - 1]).filter(Boolean)
     if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(',') } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
     if (/^\[P\d/.test(part)) return []
-    return [textNode(part, /^\[(add a source|your )/i.test(part) ? [{ type: 'highlight' }] : undefined)]
+    return [textNode(part, part.startsWith('[') && INLINE.test(part) ? [{ type: 'highlight' }] : undefined)]
   })
 }
 
@@ -309,7 +312,7 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
   const count = pattern => (text.match(pattern) ?? []).length
   // "(P13)" is a paper number an older draft left behind.
   const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
-  const gaps = count(/\[your [^\]]+\]/gi)
+  const gaps = countGaps(text)
   const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
   const repeats = repeatedBlocks(doc).length + reworded
   return [
@@ -318,6 +321,6 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
     hasDraft(doc) && `${name}: an AI draft you have not checked yet`,
     repeats > 0 && `${name}: ${repeats} ${repeats === 1 ? 'paragraph says' : 'paragraphs say'} something you have already said`,
     sources > 0 && `${name}: ${sources} ${sources === 1 ? 'place needs' : 'places need'} a source`,
-    gaps > 0 && `${name}: ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill with your own figures`,
+    gaps > 0 && `${name}: ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill in yourself`,
   ].filter(Boolean)
 }
