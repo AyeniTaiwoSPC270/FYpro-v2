@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import PublicLayout from '../components/PublicLayout'
 import TopicStart from '../components/TopicStart'
 import Faq from '../components/Faq'
+import { saveReviewFirst } from '../lib/draftTopic'
 import { PLANS } from '../data/plans'
 
 const STAGES = [
@@ -155,7 +156,7 @@ export default function LandingPage() {
             <p>Upload what you have. You get a likely grade, what to fix first and five questions your panel could ask.</p>
           </div>
           <div className="lp-try__start">
-            <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Review my chapter free</a>
+            <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large" onClick={saveReviewFirst}>Review my chapter free</a>
             <span>One free review, no card needed</span>
           </div>
         </div>
