@@ -422,6 +422,7 @@ export default function ProjectReviewer() {
           <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>Practise these questions</button>
           {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review another draft</button>}
         </div>
+        {overLimit && <LimitNote stepKey="project_reviewer" features={features} />}
         <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
       </div>
     )
