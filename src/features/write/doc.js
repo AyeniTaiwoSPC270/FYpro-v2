@@ -301,8 +301,9 @@ export function repeatedBlocks(doc, label) {
 /**
  * What the student still has to do before handing this chapter in.
  * @param {number} [reworded] - repeats the Supervisor found that they haven't dealt with
+ * @param {number} [corrections] - their supervisor's corrections that aren't done
  */
-export function leftToDo(doc, name, title = '', reworded = 0) {
+export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
   if (!doc) return []
   const text = docText(doc)
   const count = pattern => (text.match(pattern) ?? []).length
@@ -312,6 +313,7 @@ export function leftToDo(doc, name, title = '', reworded = 0) {
   const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
   const repeats = repeatedBlocks(doc).length + reworded
   return [
+    corrections > 0 && `${name}: ${corrections} ${corrections === 1 ? 'correction' : 'corrections'} from your supervisor not done yet`,
     missing.length > 0 && `${name}: nothing yet for ${missing.join(', ')}`,
     hasDraft(doc) && `${name}: an AI draft you have not checked yet`,
     repeats > 0 && `${name}: ${repeats} ${repeats === 1 ? 'paragraph says' : 'paragraphs say'} something you have already said`,

@@ -3,6 +3,7 @@
 //   mode 'draft'  → a first draft of one section, citing only papers we looked up
 //   mode 'fix'    → new wording for the passage behind one comment
 //   mode 'slides' → defence slides made from the chapters (/slides)
+//   mode 'corrections' → the student's own supervisor's comments, sorted into a checklist
 // Prompts are resolved here from ai-prompts.js; the browser only sends the student's work.
 
 import { supabaseAdmin } from './supabase-admin.js';
@@ -28,12 +29,14 @@ const MODES = {
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
   fix:    { runKey: 'comment_fix',   feature: 'comment-fix',   maxTokens: 1500, effort: 'medium' },
   slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 7000, effort: 'low' },
+  corrections: { runKey: 'supervisor_corrections', feature: 'supervisor-corrections', maxTokens: 7000, effort: 'low' },
 };
 
 const KINDS = ['problem', 'source', 'panel', 'good'];
 const MAX_COMMENTS = 8;
 const MAX_REPEATS = 5;
 const MAX_REASONING = 3;
+const MAX_CORRECTIONS = 40;
 const MAX_PROBLEMS = 8;
 const MAX_DOUBTS = 4;
 const OTHER_CHAPTERS_CHARS = 120000; // about 30k tokens, which keeps us in the cheaper price band
@@ -107,6 +110,68 @@ export function cleanReview(parsed, text, reasoning = null) {
     return [{ quote, other, kind: 'repeat', title: 'Says the same thing twice', body: str(r?.why, 300) || 'Another paragraph in this chapter makes the same points.', fix: '' }];
   }).slice(0, MAX_REPEATS);
   return { summary: str(parsed?.summary, 600), comments: [...comments, ...repeats] };
+}
+
+const hasWords = text => /[a-z]{3}/i.test(text);
+const CHAPTER_LINE = /^\W*(?:chapter|section|page|abstract)\b[^.!?]{0,40}$|:\s*$/i;
+
+/** Parts of what the supervisor wrote that no entry covers, so nothing they asked for is lost. */
+function uncovered(pasted, covered) {
+  const taken = new Uint8Array(pasted.length);
+  for (const words of covered) {
+    const at = findQuote(pasted, words);
+    if (at) taken.fill(1, at.from, at.to);
+  }
+  const left = [];
+  let start = 0;
+  for (const line of pasted.split('\n')) {
+    let from = null;
+    for (let i = 0; i <= line.length; i++) {
+      const free = i < line.length && !taken[start + i];
+      if (free && from === null) from = i;
+      if (!free && from !== null) {
+        const piece = line.slice(from, i).replace(/^[\s*•.,;:)\d(-]+|[\s,;:(-]+$/g, '');
+        const whole = from === 0 && i === line.length;
+        // Two or three loose words beside a covered correction are only its trimmings.
+        if (hasWords(piece) && (whole ? !CHAPTER_LINE.test(line.trim()) : wordCount(piece) > 3)) left.push(piece);
+        from = null;
+      }
+    }
+    start += line.length + 1;
+  }
+  return left;
+}
+
+/**
+ * The supervisor's corrections as a checklist. Each keeps the supervisor's own words, sits in the chapter it is about,
+ * and points at a line only when that line is really there.
+ * @param {Array<{ key: string, text: string }>} chapters
+ * @param {string} openKey - where a correction goes when nobody can tell which chapter it is about
+ * @returns {{ corrections: object[], ignored: string[] }}
+ */
+export function cleanCorrections(parsed, pasted, chapters, openKey) {
+  const keys = chapters.map(c => c.key);
+  const fallback = keys.includes(openKey) ? openKey : keys[0];
+  const list = (Array.isArray(parsed?.corrections) ? parsed.corrections : []).flatMap(c => {
+    const original = str(c?.original, 800);
+    const title = str(c?.title, 80);
+    const meaning = str(c?.meaning, 600);
+    if (!findQuote(pasted, original) || !title || !meaning) return [];
+    const quote = str(c?.quote, 400);
+    const named = chapters.find(ch => ch.key === c?.chapter);
+    const holding = [named, ...chapters].find(ch => ch && findQuote(ch.text, quote));
+    return [{
+      chapter: holding?.key ?? named?.key ?? fallback, quote: holding ? quote : '', kind: 'supervisor',
+      original, title, body: meaning, fix: str(c?.todo, 400),
+      cannot: c?.tool === 'draft' || (c?.tool === 'reword' && holding) ? '' : str(c?.yours, 300), draft: c?.tool === 'draft',
+    }];
+  }).slice(0, MAX_CORRECTIONS);
+  const ignored = (Array.isArray(parsed?.not_corrections) ? parsed.not_corrections : []).map(t => str(t, 400)).filter(t => findQuote(pasted, t));
+  const missed = uncovered(pasted, [...list.map(c => c.original), ...ignored]).map(original => ({
+    chapter: fallback, quote: '', kind: 'supervisor', original: original.slice(0, 800), title: 'Read this one yourself',
+    body: 'FYPro could not work out what this is asking for, so here it is as your supervisor wrote it.', fix: '', draft: false, cannot: 'If it is not clear to you either, ask your supervisor what they meant.',
+  }));
+  return { corrections: [...list, ...missed], ignored };
 }
 
 // "(Adeyemi & Musa, 2019)" or "(World Bank, 2020; Bello, 2018)": the model is told to
@@ -255,6 +320,22 @@ ${body.text}
 </this_chapter>
 
 Leave your comments as JSON.`;
+}
+
+function correctionsMessage(body) {
+  const written = body.chapters.filter(c => str(c.text, 1));
+  const each = Math.floor(OTHER_CHAPTERS_CHARS / written.length);
+  return `PROJECT\n${projectBlock(body)}
+
+THE STUDENT'S CHAPTERS
+${written.map(c => `<chapter key="${c.key}" title="${str(c.title, 200).replace(/["<>]/g, '')}">\n${str(c.text, each)}\n</chapter>`).join('\n\n')}
+
+WHAT THE SUPERVISOR WROTE
+<corrections>
+${body.corrections}
+</corrections>
+
+Return the checklist as JSON.`;
 }
 
 const SLIDE_COUNT = { 5: 6, 10: 10, 15: 13 }; // besides the title slide and the last one
@@ -573,7 +654,7 @@ export function cleanFix(parsed, papers, body) {
 /**
  * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan; for drafts heading, notes,
  *   length, replacing; for fixes comment, passage, cited)
- * @param {object} res - 200: { summary, comments }, { blocks, sources, readInside, check, leftOut, corrected } or { text, sources, note },
+ * @param {object} res - 200: { summary, comments }, { blocks, sources, readInside, check, leftOut, corrected } or { text, sources, note } or { corrections, ignored },
  *   with runsUsed
  */
 export async function handleWorkspace(req, res) {
@@ -655,7 +736,7 @@ export async function handleWorkspace(req, res) {
     const { response, data } = await callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
-      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
+      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
       ...(writes && { timeoutMs: DRAFT_WAIT_MS }),
     });
 
@@ -671,9 +752,10 @@ export async function handleWorkspace(req, res) {
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
     const result = !json.ok ? null
       : body.mode === 'review' ? cleanReview(json.parsed, body.text, await reasoning)
+      : body.mode === 'corrections' ? cleanCorrections(json.parsed, body.corrections, body.chapters, body.section)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
       : await finish(body, json.parsed, papers, kind, { ask, askAgain, timeLeft });
-    const usable = result && (result.blocks?.length || result.note || result.text || result.slides?.length >= 3 || result.summary || result.comments?.length);
+    const usable = result && (result.blocks?.length || result.note || result.text || result.slides?.length >= 3 || result.summary || result.comments?.length || result.corrections?.length || result.ignored?.length);
     if (!usable) {
       await run.refund();
       await logServerGenerationFailure({ userId: user.id, feature: runKey, errorMessage: `unusable output (${json.reason ?? 'empty'})` });
@@ -681,7 +763,7 @@ export async function handleWorkspace(req, res) {
     }
 
     // Nothing to use, so it doesn't count.
-    if (body.mode === 'fix' && !result.text) {
+    if ((body.mode === 'fix' && !result.text) || (body.mode === 'corrections' && !result.corrections.length)) {
       await run.refund();
       return res.status(200).json({ ...result, runsUsed: run.reservedCount - 1 });
     }
