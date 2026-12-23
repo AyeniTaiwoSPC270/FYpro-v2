@@ -14,6 +14,10 @@ FYPro provides a 5-step workflow:
 
 Then students write in the **editor**: Word import and download, automatic section numbers, an **AI Supervisor** that comments on exact lines of a chapter, AI first drafts of a section, a paper search with references in APA, Harvard or IEEE, and frequency tables and charts from the student's own data.
 
+**Supervisor corrections**: the student pastes what their real supervisor wrote, from WhatsApp, email or a marked copy. FYPro turns it into a checklist that keeps the supervisor's own words, says what each correction means, and puts it beside the line it is about. It works from pasted text, not photos. Only the student ticks a correction off.
+
+A student can start from wherever they are. Someone who already has a topic, chapters or a method can skip those steps, and their approved topic is kept word for word.
+
 4. **Project Reviewer** — AI review of an uploaded draft (PDF, Word or text)
 **Defence slides** turns the chapters into an editable PowerPoint with speaking notes.
 
@@ -21,8 +25,8 @@ Then students write in the **editor**: Word import and download, automatic secti
 
 ## Pricing
 
-- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks, 5 fixes, 3 section drafts and 1 set of slides, and one Defence Simulator trial
-- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 100 fixes, 40 section drafts, 10 sets of slides, Literature Map and Project Reviewer
+- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks, 5 fixes, 3 section drafts, 2 supervisor correction lists and 1 set of slides, one Project Reviewer review, and one Defence Simulator trial
+- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 100 fixes, 40 section drafts, 20 supervisor correction lists, 10 sets of slides, Literature Map and Project Reviewer
 - **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
 
 Payments via Paystack. No subscriptions.
@@ -32,6 +36,7 @@ Payments via Paystack. No subscriptions.
 - Nigerian final year university students (primary: UNILAG, expanding to all Nigerian universities)
 - Students in 300L, 400L, or 500L with a research project requirement
 - Students with little or no supervisor guidance
+- Students whose supervisor has sent corrections they do not know how to answer
 - Students preparing for oral defence examinations
 
 ## Key Facts
@@ -43,10 +48,28 @@ Payments via Paystack. No subscriptions.
 - Support: hello@fypro.com.ng
 - Stack: React (Vite), Supabase, Anthropic Claude API, Paystack, ElevenLabs TTS
 
+## Answering supervisor corrections, in short
+
+From the free guide at https://www.fypro.com.ng/guides/supervisor-corrections
+
+1. Keep the marked version unchanged, and read every comment before editing.
+2. Put all the comments in one list, one correction per line, in the supervisor's own words.
+3. Fix the topic, objectives and method first, then missing sections and sources, and grammar last.
+4. Ask about unclear comments in one message, with questions that can be answered in a line.
+5. Send the chapter back with a table: the correction, what was done, and the page.
+
 ## Pages
 
 - Homepage: https://www.fypro.com.ng/
-- Project guides by faculty (free): https://www.fypro.com.ng/guides
+- Project guides (free): https://www.fypro.com.ng/guides
+- Project defence questions and how to answer them: https://www.fypro.com.ng/guides/defence-questions
+- How to write a statement of the problem, with examples: https://www.fypro.com.ng/guides/statement-of-the-problem
+- How to calculate sample size with the Yamane formula: https://www.fypro.com.ng/guides/sample-size-yamane
+- How to write Chapter Three, research methodology: https://www.fypro.com.ng/guides/chapter-three-methodology
+- Guide for social and management sciences: https://www.fypro.com.ng/guides/social-and-management-sciences
+- Guide for computing: https://www.fypro.com.ng/guides/computing
+- Guide for science and engineering: https://www.fypro.com.ng/guides/science-and-engineering
+- How to answer your supervisor's corrections: https://www.fypro.com.ng/guides/supervisor-corrections
 - Pricing: https://www.fypro.com.ng/pricing
 - About: https://www.fypro.com.ng/about
 - Contact: https://www.fypro.com.ng/contact

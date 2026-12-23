@@ -1,13 +1,19 @@
 // The research guides. Plain advice that is true in most departments. Where
 // departments differ, say so and send the student to their handbook.
+// `next` replaces the line beside the sign-up button. `related` is a list of slugs to read next.
 // A part is { id, title, text?, points?, table?: [head, ...rows], example?: { title, lines } }.
+
+import { QUESTION_GUIDES } from './questions.js'
+
+export { QUESTION_GUIDES }
 
 const CHECK_HANDBOOK = 'Departments differ on chapter names, length and referencing. If your handbook or supervisor says something else, follow them.'
 
-export const GUIDES = [
+export const FACULTY_GUIDES = [
   {
     slug: 'social-and-management-sciences',
-    name: 'Social and management sciences',
+    name: 'How to write a final year project in social and management sciences',
+    related: ['chapter-three-methodology', 'sample-size-yamane', 'defence-questions'],
     who: 'Economics, accounting, business administration, mass communication, sociology, political science, psychology and education.',
     summary: 'Questionnaires, interviews and published figures: how to choose, how many people you need and which test to run.',
     note: CHECK_HANDBOOK,
@@ -101,7 +107,8 @@ export const GUIDES = [
   },
   {
     slug: 'computing',
-    name: 'Computing',
+    name: 'How to write a computer science final year project',
+    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
     who: 'Computer science, software engineering, information technology, cyber security and computer engineering.',
     summary: 'Building a system or training a model: what to document, which diagrams to draw and how to show that it works.',
     note: CHECK_HANDBOOK,
@@ -193,7 +200,8 @@ export const GUIDES = [
   },
   {
     slug: 'science-and-engineering',
-    name: 'Science and engineering',
+    name: 'How to write a science or engineering final year project',
+    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
     who: 'Engineering, chemistry, physics, biology, microbiology, geology and agriculture.',
     summary: 'Laboratory work, field samples and designs: planning the experiment, keeping records and reporting results honestly.',
     note: CHECK_HANDBOOK,
@@ -277,3 +285,5 @@ export const GUIDES = [
     ],
   },
 ]
+
+export const GUIDES = [...QUESTION_GUIDES, ...FACULTY_GUIDES]
