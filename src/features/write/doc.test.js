@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
+import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -125,6 +125,14 @@ it('counts and highlights a gap that says what the source is for', () => {
   const nodes = draftToNodes([{ type: 'paragraph', text: 'It rusts [add a source on corrosion of alloys].' }], [])
   expect(nodes[0].content[1]).toEqual({ type: 'text', text: '[add a source on corrosion of alloys]', marks: [{ type: 'highlight' }] })
   expect(leftToDo(doc(nodes[0]), 'X')).toContain('X: 1 place needs a source')
+})
+
+it('finds a paragraph that is there twice, and says so before download', () => {
+  const twice = paragraph('Scrap engines are a cheap source of aluminium for local foundries, but the mix that goes into the furnace changes from day to day and nobody checks what is in it.')
+  const d = doc(heading('Background'), twice, paragraph('Something else.'), twice)
+  expect(repeatedBlocks(d)).toEqual([{ first: 1, second: 3 }])
+  expect(leftToDo(d, 'X')).toEqual(['X: 1 paragraph says something you have already said'])
+  expect(leftToDo(d, 'X', '', 2)).toEqual(['X: 3 paragraphs say something you have already said'])
 })
 
 it('counts a paper number an older draft left behind', () => {

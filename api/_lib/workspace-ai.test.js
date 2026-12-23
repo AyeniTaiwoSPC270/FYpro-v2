@@ -14,7 +14,7 @@ vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async ()
 vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, dropNotStudied, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -163,7 +163,7 @@ describe('claims without a source', () => {
     expect(out.blocks[0].text).toBe('Hardness rises with ageing [P1]. Scrap costs 40% less than new metal [P2]. Fuel use falls when cars are lighter [P1]. The alloy is cast in sand.')
     expect(out.sources.map(s => s.title)).toEqual(['Paper 1', 'Scrap prices'])
     expect(out.leftOut).toEqual(['Cast engines crack early.'])
-    expect(h.claude).toHaveBeenCalledTimes(2)
+    expect(h.claude).toHaveBeenCalledTimes(3) // the draft, the claims, the second read
   })
 
   it('does not trust a quote that is not in the paper, or a paper from another claim', async () => {
@@ -202,6 +202,74 @@ describe('claims without a source', () => {
     await call({ ...draft, text: 'It softened (P13).', replacing: 'Old text with 14 samples.' })
     expect(h.claude.mock.calls[0][0].messages[0].content).not.toContain('P13')
     expect(h.claude.mock.calls[0][0].messages[0].content).toContain('Old text with 14 samples.')
+  })
+})
+
+describe('the second read', () => {
+  const papers = [paper(1, { abstract: 'Blistering was seen at 490 °C. Hardness rose.' }), paper(2)]
+  const lines = ['Blistering was seen at 490 °C [P1].', 'The safe range therefore starts at 490 °C.', 'Savings rose in every town [P2].', 'Engines are made of aluminium.', 'More work follows in the next section of this study.']
+  const blocks = [{ type: 'heading', text: 'Limits' }, { type: 'paragraph', text: lines.join(' ') }]
+  const read = (problems, timeLeft = 30000) => secondRead(blocks, papers, 'Topic: engines', { ask: async m => { read.asked = m; return problems }, timeLeft: () => timeLeft })
+
+  it('corrects a sure mistake, cuts one that cannot be saved, and passes on a doubt', async () => {
+    const out = await read([
+      { n: 2, why: 'Something went wrong at 490 °C.', sure: true, text: 'The safe range therefore lies below 490 °C.' },
+      { n: 3, why: 'The paper does not name towns.', sure: true, text: '' },
+      { n: 4, why: 'Some are cast iron.', sure: false, text: 'Some engines are aluminium.' },
+    ])
+    expect(out.blocks[1].text).toBe(`${lines[0]} The safe range therefore lies below 490 °C. ${lines[3]} ${lines[4]}`)
+    expect(out.corrected).toEqual(['Something went wrong at 490 °C.', 'The paper does not name towns.'])
+    expect(out.doubts).toEqual(['“Engines are made of aluminium.” Some are cast iron.'])
+    expect(read.asked).toContain('2. The safe range therefore starts at 490 °C.')
+  })
+  it('never lets a correction bring in a number, a paper or a gap of its own', async () => {
+    for (const text of ['The safe range ends at 455 °C.', 'The safe range is lower [P9].', 'The safe range is lower (Bello, 2019).']) {
+      const out = await read([{ n: 2, why: 'Wrong.', sure: true, text }])
+      expect(out.blocks).toEqual(blocks)
+      expect(out.doubts).toHaveLength(1)
+    }
+  })
+  it('leaves the draft alone when it runs out of time, fails, or would lose most of it', async () => {
+    expect(await read([], 2000)).toMatchObject({ blocks, read: false })
+    expect(await read(null)).toMatchObject({ blocks, read: false })
+    const out = await read([1, 2, 3, 5].map(n => ({ n, why: `Wrong ${n}.`, sure: true, text: '' })))
+    expect(out).toMatchObject({ blocks, corrected: [] })
+    expect(out.doubts).toHaveLength(4)
+  })
+  it('is part of every draft, and says so when it could not happen', async () => {
+    h.papers = papers
+    h.claude = vi.fn(async ({ feature }) => (feature === 'second-read' ? reply({ problems: [{ n: 1, why: 'P1 says otherwise.', sure: true, text: 'Hardness rose [P1].' }] }) : reply({ blocks: [{ type: 'paragraph', text: 'Hardness fell [P1]. It was measured twice.' }], check: [] })))
+    const res = await call(draft)
+    expect(res.out.blocks[0].text).toBe('Hardness rose [P1]. It was measured twice.')
+    expect(res.out.corrected).toEqual(['Obi (2021) says otherwise.'])
+    expect(res.out.check).toEqual([])
+    h.claude = vi.fn(async ({ feature }) => { if (feature === 'second-read') throw new Error('slow'); return reply({ blocks: [{ type: 'paragraph', text: 'Hardness fell [P1].' }] }) })
+    expect((await call(draft)).out.check[0]).toMatch(/second time/)
+  })
+  it('puts notes in the student\'s terms', () => {
+    const used = [{ type: 'paragraph', text: 'Hardness rose [P1].' }]
+    expect(plainNotes(['The paper P1 is old.', 'P2 was left out.', 'Replace each [add a source] gap.', 'Sentence 3 clashes.'], papers, used)).toEqual(['Obi (2021) is old.', 'An earlier line clashes.'])
+  })
+})
+
+describe('reasoning and repeats', () => {
+  const text = 'Blistering began at 490 °C in the first test. The safe range therefore starts at 490 °C.\n\nScrap engines are cheap and easy to find.\n\nOld engines cost little and are found everywhere.'
+  it('puts a wrong conclusion first and drops another comment on the same line', () => {
+    const c = q => ({ quote: q, kind: 'source', title: `On ${q.slice(0, 5)}`, body: 'b', fix: 'f' })
+    const out = cleanReview({ comments: [c('starts at 490 °C'), c('Scrap engines are cheap')] }, text, [{ ...c('The safe range therefore starts'), title: 'Wrong range' }])
+    expect(out.comments.map(x => [x.kind, x.title])).toEqual([['problem', 'Wrong range'], ['source', 'On Scrap']])
+  })
+  it('keeps a repeat only when both quotes are there, in different paragraphs', () => {
+    const repeats = [
+      { first: 'Scrap engines are cheap', second: 'Old engines cost little', why: 'Both say scrap is cheap.' },
+      { first: 'Blistering began at 490 °C', second: 'The safe range therefore starts', why: 'Same paragraph.' },
+      { first: 'Not in the chapter', second: 'found everywhere', why: 'Made up.' },
+    ]
+    expect(cleanReview({ comments: [], repeats }, text).comments).toEqual([{ quote: 'Old engines cost little', other: 'Scrap engines are cheap', kind: 'repeat', title: 'Says the same thing twice', body: 'Both say scrap is cheap.', fix: '' }])
+  })
+  it('still returns the comments when the reasoning check fails', async () => {
+    h.claude = vi.fn(async ({ feature }) => { if (feature === 'reasoning-check') throw new Error('slow'); return reply({ summary: 'Fine.', comments: [] }) })
+    expect((await call(review)).out.summary).toBe('Fine.')
   })
 })
 

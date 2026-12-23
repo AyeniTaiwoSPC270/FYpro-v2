@@ -6,8 +6,8 @@ import { trackEvent } from '../../lib/analytics'
 import { askWorkspace } from './ai.js'
 
 const MIN_WORDS = 50
-const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point' }
-const READING = ['Reading your chapter', 'Checking it against your other chapters', 'Writing comments']
+const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point', repeat: 'Said twice' }
+const READING = ['Reading your chapter', 'Checking it against your other chapters', 'Checking your conclusions', 'Looking for repeats', 'Writing comments']
 
 // New wording for one comment, next to the old. Nothing in the chapter changes until they choose it.
 function Proposal({ comment, preview, onAccept, onKeep }) {
@@ -28,7 +28,7 @@ function Proposal({ comment, preview, onAccept, onKeep }) {
   )
 }
 
-export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept }) {
+export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fixing, setFixing] = useState([]) // ids of comments being fixed
@@ -97,6 +97,19 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
         </>
       )}
 
+      {copies.length > 0 && (
+        <ul className="wr-comments" aria-label="Paragraphs that are nearly the same">
+          {copies.map(c => (
+            <li key={c.id} className="is-repeat">
+              <small>{KINDS.repeat}</small>
+              <b>Nearly the same paragraph twice</b>
+              <p>{c.start}</p>
+              <div className="wr-comments__row"><button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => onCompare(c)}>Compare them</button></div>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {comments.length > 0 && (
         <ul className="wr-comments">
           {comments.map(c => (
@@ -114,7 +127,8 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
                 ? <Proposal comment={c} preview={previewFix} onAccept={() => onAccept(c)} onKeep={() => onComment(c.id, { proposal: undefined })} />
                 : (
                   <div className="wr-comments__row">
-                    {c.kind !== 'good' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
+                    {c.kind === 'repeat' && !stale.has(c.id) && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => onCompare(c)}>Compare them</button>}
+                    {c.kind !== 'good' && c.kind !== 'repeat' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
                       <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => fix(c)} disabled={fixing.includes(c.id)} aria-label={`Fix this: ${c.title}`}>{fixing.includes(c.id) ? 'Rewriting it…' : 'Fix this'}</button>
                     )}
                     <button type="button" className="fy-link fy-small" onClick={() => remove(c.id)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>

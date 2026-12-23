@@ -141,6 +141,7 @@
 .wr-comments li { --dot: #F08A00; padding: 15px 17px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
 .wr-comments .is-panel { --dot: var(--blue); }
 .wr-comments .is-good { --dot: #0BA36A; }
+.wr-comments .is-repeat { --dot: var(--ink-3); }
 .wr-comments .is-active { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 .wr-comments__pick { width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .wr-comments small { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--ink-3); }
@@ -163,6 +164,11 @@
 .wr-fix ul { margin-top: 4px; font-size: 0.875rem; }
 .wr-comments .wr-fix li { padding: 0; border: 0; background: none; }
 .wr-fix a { color: var(--blue-dark); }
+.wr-twice { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.wr-twice section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: 14px; background: var(--ground); }
+.wr-twice h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink-3); }
+.wr-twice p { flex: 1; margin: 0; color: var(--ink); }
+@media (max-width: 720px) { .wr-twice { grid-template-columns: 1fr; } }
 .wr-missing { padding: 14px 17px 6px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
 .wr-missing h3 { margin: 0 0 4px; }
 .wr-missing li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-top: 1px solid var(--rule); color: var(--ink); }

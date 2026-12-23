@@ -4,6 +4,8 @@
 import { createHash } from 'crypto';
 import { getCached, setCached } from './cache.js';
 
+// The findings come at the end of an abstract, so a short limit cuts off the part that matters.
+const ABSTRACT_MAX = 2500;
 const TTL_VALIDATOR = 7 * 24 * 3600;  // 7 days
 const TTL_LITMAP    = 3 * 24 * 3600;  // 3 days
 const TTL_CITE      = 7 * 24 * 3600;  // 7 days
@@ -183,7 +185,7 @@ async function trySemanticScholar(topic, count) {
         title:         sanitizeString(p.title, 300),
         authors:       (p.authors || []).map(a => sanitizeString(a.name, 100)).filter(Boolean),
         year:          typeof p.year === 'number' ? p.year : null,
-        abstract:      sanitizeString(p.abstract || p.tldr?.text || null, 1000),
+        abstract:      sanitizeString(p.abstract || p.tldr?.text || null, ABSTRACT_MAX),
         doi:           p.externalIds?.DOI || null,
         url:           sanitizeUrl(`https://www.semanticscholar.org/paper/${p.paperId}`),
         citationCount: typeof p.citationCount === 'number' ? p.citationCount : 0,
@@ -288,7 +290,7 @@ function fromOpenAlex(w) {
     title,
     authors:       (w.authorships || []).map(a => sanitizeString(a.author?.display_name, 100)).filter(Boolean),
     year:          typeof w.publication_year === 'number' ? w.publication_year : null,
-    abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), 1000),
+    abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), ABSTRACT_MAX),
     doi:           w.doi ? w.doi.replace('https://doi.org/', '') : null,
     url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
@@ -310,7 +312,7 @@ function fromCrossref(item) {
       .map(a => sanitizeString([a.given, a.family].filter(Boolean).join(' ') || a.name, 100))
       .filter(Boolean),
     year:          typeof year === 'number' ? year : null,
-    abstract:      sanitizeString(item.abstract?.replace(/^\s*<jats:title>[^<]*<\/jats:title>/, ''), 1000),
+    abstract:      sanitizeString(item.abstract?.replace(/^\s*<jats:title>[^<]*<\/jats:title>/, ''), ABSTRACT_MAX),
     doi:           item.DOI || null,
     url:           sanitizeUrl(item.URL || null),
     citationCount: 0,
