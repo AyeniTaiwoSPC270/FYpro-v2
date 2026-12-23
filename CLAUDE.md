@@ -175,7 +175,7 @@ fypro-v2/
 │   ├── staging-schema.sql         # Schema dump for the staging Supabase project
 │   ├── load-env.js
 │   ├── generate-pwa-icons.mjs / generate-pwa-screenshots.mjs
-│   └── screenshot-*.mjs           # OG image / flyer screenshot scripts
+│   └── screenshot-og.mjs          # OG image screenshot script
 ├── supabase/
 │   ├── config.toml                # Local dev config — additional_redirect_urls set to www.fypro.com.ng
 │   ├── functions/                 # Supabase Edge Functions
