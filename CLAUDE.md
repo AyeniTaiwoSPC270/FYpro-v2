@@ -178,7 +178,7 @@ fypro-v2/
 │   ├── staging-schema.sql         # Schema dump for the staging Supabase project
 │   ├── load-env.js
 │   ├── generate-pwa-icons.mjs / generate-pwa-screenshots.mjs
-│   └── screenshot-og.mjs          # OG image screenshot script
+│   └── make-share-images.mjs
 ├── supabase/
 │   ├── config.toml                # Local dev config — additional_redirect_urls set to www.fypro.com.ng
 │   ├── functions/                 # Supabase Edge Functions
@@ -188,7 +188,8 @@ fypro-v2/
 │   ├── email-logo.png             # Logo in emails
 │   ├── fypro-logo.png             # Logo for search engines
 │   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
-│   ├── fypro-og-image.png         # Picture shown when a link is shared
+│   ├── og/                        # Picture shown when a link is shared, one per public page. Drawn by
+│   │                              #   `npm run share-images`. A new guide needs one or the build stops
 │   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
 │   └── fypro/

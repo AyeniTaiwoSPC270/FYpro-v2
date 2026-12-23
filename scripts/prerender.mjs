@@ -1,6 +1,6 @@
 import { preview } from 'vite'
-import { copyFileSync, mkdirSync, writeFileSync } from 'fs'
-import { dirname, join } from 'path'
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'fs'
+import { basename, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { GUIDES } from '../src/features/guides/guides.js'
 
@@ -70,6 +70,13 @@ const ROUTES = [
   })),
 ]
 
+// Each page has its own share picture, drawn by scripts/make-share-images.mjs.
+function shareImage(path) {
+  const file = `og/${basename(path)}.png`
+  if (!existsSync(join(distDir, file))) throw new Error(`No share picture for ${path}. Add it to scripts/make-share-images.mjs and run npm run share-images.`)
+  return `https://www.fypro.com.ng/${file}`
+}
+
 async function overrideMeta(page, route) {
   if (!route.title && !route.fromPage) return
   const { title, description } = route.fromPage
@@ -87,7 +94,10 @@ async function overrideMeta(page, route) {
     setMeta('meta[property="og:url"]', meta.ogUrl)
     setMeta('meta[name="twitter:title"]', meta.title)
     setMeta('meta[name="twitter:description"]', meta.description)
-  }, { title, description, ogUrl: route.ogUrl })
+    setMeta('meta[property="og:image"]', meta.image)
+    setMeta('meta[property="og:image:alt"]', meta.title)
+    setMeta('meta[name="twitter:image"]', meta.image)
+  }, { title, description, ogUrl: route.ogUrl, image: shareImage(route.path) })
 }
 
 async function closeHttpServer(server) {
