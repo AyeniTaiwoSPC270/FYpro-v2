@@ -23,6 +23,18 @@ export function putFix(editor, { quote, passage, text }, ids, label) {
   return true
 }
 
+/** Takes one top-level paragraph out. False if it no longer reads the way the student saw it. */
+export function removeParagraph(editor, index, text) {
+  const { doc } = editor.state
+  const node = index < doc.childCount ? doc.child(index) : null
+  if (node?.type.name !== 'paragraph' || node.textContent !== text) return false
+  let from = 0
+  for (let i = 0; i < index; i++) from += doc.child(i).nodeSize
+  editor.chain().deleteRange({ from, to: from + node.nodeSize }).run()
+  scrollToPos(editor, Math.min(from, editor.state.doc.content.size - 1))
+  return true
+}
+
 export function scrollToPos(editor, pos) {
   const at = editor.view.domAtPos(Math.min(pos + 1, editor.state.doc.content.size))
   const el = at.node.nodeType === 1 ? at.node : at.node.parentElement

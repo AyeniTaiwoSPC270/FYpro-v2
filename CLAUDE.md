@@ -148,6 +148,7 @@ fypro-v2/
 │   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
+│   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
@@ -537,11 +538,17 @@ Actions handled by /api/ai:
   A claim with no source is searched for after the draft is written (fillGaps). It is cited only when a paper's own words,
   checked in code, back it up. Otherwise it is cut and listed under "Left out". If the search was refused, the gap stays.
   Claims that something "has not been studied" are cut too (dropNotStudied). Redrafting a section replaces it by default.
+  Every draft is then read a second time only to find mistakes (secondRead): claims their paper doesn't make and
+  conclusions that don't follow. Sure ones are corrected or cut, and code rejects a correction that adds a number or a
+  paper. Doubts go to the student under "Before you use it". If there was no time, the student is told.
+  The Supervisor runs a separate reasoning check beside the main one (REASONING_SYSTEM). In one prompt it was missed.
+  Repeated paragraphs: near copies are found in the browser without AI (repeats.js), reworded ones by the Supervisor
+  (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
   mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
   there is nothing to offer.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
-  Time budget: 14 s to find and read papers, 41 s to write, and gaps are filled with whatever is left of 55 s (Vercel stops at 60).
+  Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.

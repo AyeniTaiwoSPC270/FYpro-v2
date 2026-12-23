@@ -7,7 +7,7 @@ import { askWorkspace } from './ai.js'
 
 const OTHER = '__other'
 const LENGTHS = [[250, 'Short'], [500, 'Medium'], [900, 'Long']]
-const WRITING = ['Finding papers on your topic', 'Reading the papers', 'Reading your other chapters', 'Writing the draft', 'Looking for a source for each claim', 'Checking the sources']
+const WRITING = ['Finding papers on your topic', 'Reading the papers', 'Reading your other chapters', 'Writing the draft', 'Looking for a source for each claim', 'Checking the sources', 'Reading it again for mistakes']
 
 const NOTES_MAX = 6000 // same as api/_lib/validate.js
 
@@ -44,7 +44,7 @@ export default function DraftPanel({ headings, missing = [], inSection, results 
       const out = await askWorkspace({ mode: 'draft', ...request(replace ? heading : null), heading, sections: headings.filter(h => h !== heading).map(h => h.slice(0, 300)).slice(0, 60), notes, length })
       onDraft(heading, out, replace)
       setPlace('replace')
-      setResult({ heading, replace, leftOut: out.leftOut ?? [], check: out.check, sources: out.sources, readInside: out.readInside ?? [] })
+      setResult({ heading, replace, leftOut: out.leftOut ?? [], corrected: out.corrected ?? [], check: out.check, sources: out.sources, readInside: out.readInside ?? [] })
       setNotes('')
       trackEvent('section_drafted', { length, replace })
     } catch (err) {
@@ -65,6 +65,7 @@ export default function DraftPanel({ headings, missing = [], inSection, results 
         <div className="fy-note fy-note--good" role="status">
           <b>{result.replace ? `“${result.heading}” has been replaced` : `Added under “${result.heading}”`}</b>
           {result.replace && <p>Undo brings the old version back.</p>}
+          {result.corrected.length > 0 && <><p>FYPro read it again and corrected {result.corrected.length === 1 ? 'one line' : `${result.corrected.length} lines`}:</p><ul>{result.corrected.map(c => <li key={c}>{c}</li>)}</ul></>}
           {result.leftOut.length > 0 && <><p>Left out, because we found no paper that says it:</p><ul>{result.leftOut.map(c => <li key={c}>{c}</li>)}</ul></>}
           {result.check.length > 0 && <><p>Before you use it:</p><ul>{result.check.map(c => <li key={c}>{c}</li>)}</ul></>}
           {result.sources.length > 0 && (

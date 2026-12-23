@@ -205,6 +205,14 @@ function findBlock(doc, quote, label) {
   return found
 }
 
+/** The top-level paragraph holding a quote, by its index. Null when it isn't a plain paragraph. */
+export function paragraphOf(doc, quote, label) {
+  const found = findBlock(doc, quote, label)
+  if (!found) return null
+  const place = doc.resolve(found.pos)
+  return place.depth === 0 && found.node.type.name === 'paragraph' ? place.index() : null
+}
+
 /** Where a comment's quote sits in the document, or null once that passage has been changed. */
 export function locate(doc, quote, label) {
   const found = findBlock(doc, quote, label)

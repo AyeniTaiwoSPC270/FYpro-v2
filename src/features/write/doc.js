@@ -1,4 +1,5 @@
 import { cleanFigure, figureNumbers, figureText } from './chart.js'
+import { nearCopies } from '../../../api/_lib/repeats.js'
 
 // Pure helpers for the editor's documents. A document is TipTap JSON; the chapter
 // title is not part of it. Headings use levels 2 to 4, so the page keeps one h1.
@@ -289,8 +290,19 @@ export function addDraft(doc, title, blocks, ids, options) {
   return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
 }
 
-/** What the student still has to do before handing this chapter in. */
-export function leftToDo(doc, name, title = '') {
+/** Paragraphs that are near copies of each other, as pairs of top-level block indexes. Needs no AI. */
+export function repeatedBlocks(doc, label) {
+  const at = []
+  const texts = []
+  doc?.content?.forEach((node, i) => { if (node.type === 'paragraph') { at.push(i); texts.push(inlineText(node, label)) } })
+  return nearCopies(texts).map(({ first, second }) => ({ first: at[first], second: at[second] }))
+}
+
+/**
+ * What the student still has to do before handing this chapter in.
+ * @param {number} [reworded] - repeats the Supervisor found that they haven't dealt with
+ */
+export function leftToDo(doc, name, title = '', reworded = 0) {
   if (!doc) return []
   const text = docText(doc)
   const count = pattern => (text.match(pattern) ?? []).length
@@ -298,9 +310,11 @@ export function leftToDo(doc, name, title = '') {
   const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
   const gaps = count(/\[your [^\]]+\]/gi)
   const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
+  const repeats = repeatedBlocks(doc).length + reworded
   return [
     missing.length > 0 && `${name}: nothing yet for ${missing.join(', ')}`,
     hasDraft(doc) && `${name}: an AI draft you have not checked yet`,
+    repeats > 0 && `${name}: ${repeats} ${repeats === 1 ? 'paragraph says' : 'paragraphs say'} something you have already said`,
     sources > 0 && `${name}: ${sources} ${sources === 1 ? 'place needs' : 'places need'} a source`,
     gaps > 0 && `${name}: ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill with your own figures`,
   ].filter(Boolean)

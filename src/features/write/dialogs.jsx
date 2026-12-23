@@ -5,6 +5,29 @@ import { chapterLabel, countWords } from './doc.js'
 
 const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
 
+/** Two paragraphs that say the same thing. The student keeps one, or both. */
+export function RepeatDialog({ first, second, why, onKeep, onBoth, onClose }) {
+  const sides = [['Earlier in the chapter', first, 'first'], ['Later in the chapter', second, 'second']]
+  return (
+    <Dialog title="Which one do you want to keep?" onClose={onClose} wide>
+      <p>{why || 'These two paragraphs use nearly the same words.'} If the one you remove has a point or a source the other lacks, copy it across first.</p>
+      <div className="wr-twice">
+        {sides.map(([name, text, side]) => (
+          <section key={side}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+            <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => onKeep(side)} aria-label={`Keep the ${side === 'first' ? 'earlier' : 'later'} one`}>Keep this one</button>
+          </section>
+        ))}
+      </div>
+      <div className="fy-dialog__row">
+        <button type="button" className="fy-btn fy-btn--line" onClick={onBoth}>Keep both</button>
+        <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Decide later</button>
+      </div>
+    </Dialog>
+  )
+}
+
 export function DownloadDialog({ section, sections, warnings, onDownload, onClose }) {
   const [what, setWhat] = useState('chapter')
   const [state, setState] = useState(null) // null | 'busy' | 'failed'

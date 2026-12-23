@@ -19,10 +19,10 @@ import PlanPanel from '../features/write/PlanPanel'
 import SourcesPanel from '../features/write/SourcesPanel'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
-import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog } from '../features/write/dialogs'
-import { extensions, locate, passageAt } from '../features/write/extensions'
-import { insertDraft, putFix, scrollToPos } from '../features/write/insertDraft'
-import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, isEmpty, leftToDo, missingSections, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
+import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
+import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
+import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -31,6 +31,11 @@ const NO_SOURCES = []
 const NO_REVIEW = {}
 
 const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
+// The two paragraphs a repeat is about, earlier one first. Null once either has gone.
+function twoParagraphs(doc, { other, quote }, label) {
+  const [a, b] = [paragraphOf(doc, other, label), paragraphOf(doc, quote, label)]
+  return a === null || b === null || a === b ? null : { first: Math.min(a, b), second: Math.max(a, b) }
+}
 const lastKey = projectId => `fypro_write_last:${projectId}`
 
 export default function Write() {
@@ -82,10 +87,42 @@ export default function Write() {
   // ── AI Supervisor ──
   const review = doc?.comments?.summary ? doc.comments : NO_REVIEW
   const comments = review.items ?? NO_SOURCES
+  const [keptBoth, setKeptBoth] = useState([]) // pairs they have looked at and want
   const stale = useMemo(
-    () => new Set(editor && !editor.isDestroyed ? comments.filter(c => !locate(editor.state.doc, c.quote, label)).map(c => c.id) : []),
+    () => new Set(editor && !editor.isDestroyed ? comments.filter(c => !locate(editor.state.doc, c.quote, label) || (c.kind === 'repeat' && !twoParagraphs(editor.state.doc, c, label))).map(c => c.id) : []),
     [editor, comments, label, doc?.content], // eslint-disable-line react-hooks/exhaustive-deps -- content stands in for editor.state
   )
+  const written = doc?.content
+  const copies = useMemo(() => {
+    const read = i => inlineText(written.content[i], label)
+    return repeatedBlocks(written, label).map(({ first, second }) => ({ id: `${read(first)}\n${read(second)}`, first, second, start: `“${read(second).split(/\s+/).slice(0, 14).join(' ')}…”` })).filter(c => !keptBoth.includes(c.id))
+  }, [written, label, keptBoth])
+
+  // Both paragraphs are read from the page as it is now, and checked again before one is removed.
+  function compare(c) {
+    if (!editor || editor.isDestroyed) return
+    handOver.current?.()
+    const now = editor.state.doc
+    const pair = c.kind === 'repeat' ? twoParagraphs(now, c, label) : { first: c.first, second: c.second }
+    const side = i => { const node = i < now.childCount ? now.child(i) : null; return node && { index: i, raw: node.textContent, text: inlineText(node.toJSON(), label) } }
+    const [first, second] = pair ? [side(pair.first), side(pair.second)] : []
+    if (!first || !second) return
+    setDialog({ twice: { first, second, why: c.kind === 'repeat' ? c.body : '', comment: c.kind === 'repeat' ? c.id : null, copy: c.kind === 'repeat' ? null : c.id } })
+  }
+  function keepOne({ first, second, comment }, side) {
+    const gone = side === 'first' ? second : first
+    setDialog(null)
+    if (!removeParagraph(editor, gone.index, gone.raw)) { showToast('That paragraph has changed since, so nothing was removed'); return }
+    if (comment) setComment(comment, null)
+    setSheetOpen(false)
+    showToast('Removed. Undo brings it back')
+  }
+  function keepBoth({ comment, copy }) {
+    if (comment) setComment(comment, null)
+    if (copy) setKeptBoth(all => [...all, copy])
+    setDialog(null)
+  }
+
   const request = (replacing = null) => ({
     section: key,
     title: section.title,
@@ -303,13 +340,13 @@ export default function Write() {
           <div className="wr-tabs" role="group" aria-label="Help">
             {PANELS.map(([id, name]) => (
               <button key={id} type="button" aria-pressed={panel === id} onClick={() => { setSheetOpen(!(sheetOpen && panel === id)); setPanel(id) }}>
-                {name}{id === 'comments' && comments.length > 0 && <span>{comments.length}</span>}
+                {name}{id === 'comments' && comments.length + copies.length > 0 && <span>{comments.length + copies.length}</span>}
               </button>
             ))}
           </div>
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
-            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} /></div>
+            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
@@ -317,8 +354,9 @@ export default function Write() {
         </aside>
       </div>
 
-      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title)]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={() => setDialog(null)} />}
+      {dialog?.twice && <RepeatDialog first={dialog.twice.first.text} second={dialog.twice.second.text} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
       {dialog?.figure !== undefined && (
         <FigureDialog
