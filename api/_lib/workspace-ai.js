@@ -90,6 +90,9 @@ const NAMED_CITATION = /\(\s*(?:see\s+|e\.g\.,?\s*)?[A-Z][^()]{1,120}?,?\s+(?:19
 // "Adeyemi and Musa (2019) found": same problem, written into the sentence.
 const NARRATIVE_CITATION = /\b[A-Z][\w'’-]+(?:\s+(?:and|&)\s+[A-Z][\w'’-]+|\s+et al\.?)?\s+\((?:19|20)\d{2}[a-z]?\)/g;
 
+// How the model cites a paper from the list: [P1], [P1, P3], and sometimes (P1) or (see P1 and P3).
+const PAPER_CITATION = /[[(]\s*(?:see\s+)?P\s*\d{1,2}(?:\s*(?:[,;]|and|&)\s*P?\s*\d{1,2})*\s*[\])]/gi;
+
 // Dates and laws look the same but are not citations.
 const MONTH = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/;
 const LAW = /\b(Act|Law|Policy|Decree|Constitution|Regulations?|Bill)\s+\(/;
@@ -109,7 +112,8 @@ export function cleanCitations(text, paperCount, own = '') {
       const startsSentence = /(^|[.!?]\s+)$/.test(whole.slice(0, at));
       return `${startsSentence ? 'One' : 'one'} study ${ADD_SOURCE}`;
     })
-    .replace(/\[\s*P\s*\d+(?:\s*[,;]\s*P?\s*\d+)*\s*\]/gi, group => {
+    .replace(PAPER_CITATION, group => {
+      if (group[0] === '(' && own.includes(group)) return group;
       const valid = [...new Set((group.match(/\d+/g) ?? []).map(Number))].filter(n => n >= 1 && n <= paperCount);
       if (!valid.length) return ADD_SOURCE;
       valid.forEach(n => { if (!used.includes(n - 1)) used.push(n - 1); });
@@ -265,6 +269,9 @@ const paperBlock = p => `${p.title} (${p.year})${p.type === 'thesis' ? ' (thesis
 // Everything of the student's that a figure may be copied from.
 const studentWork = body => [projectBlock(body), body.text, body.replacing, body.passage, body.notes, body.heading, ...(body.others ?? []).map(o => o.text)].join('\n');
 
+// Paper numbers left in a chapter belong to an older list, and would point at the wrong paper in this one.
+const noNumbers = text => String(text ?? '').replace(PAPER_CITATION, '');
+
 function draftMessage(body, papers) {
   const list = papers.length
     ? papers.map((p, i) => `[P${i + 1}] ${paperBlock(p)}`).join('\n\n')
@@ -272,11 +279,11 @@ function draftMessage(body, papers) {
   return `PROJECT\n${projectBlock(body)}
 
 OTHER CHAPTERS
-${otherChapters(body.others, 60000)}
+${noNumbers(otherChapters(body.others, 60000))}
 
 THIS CHAPTER SO FAR: ${str(body.title, 200)}
 <this_chapter>
-${body.text || 'Empty.'}
+${noNumbers(body.text) || 'Empty.'}
 </this_chapter>
 
 PAPERS
@@ -287,7 +294,7 @@ ${(body.sections ?? []).map(s => `- ${str(s, 200)}`).join('\n') || 'Not listed.'
 
 ${body.replacing ? `THE SECTION AS IT STANDS. Your draft takes its place:
 <old_section>
-${str(body.replacing, 20000)}
+${noNumbers(str(body.replacing, 20000))}
 </old_section>
 
 ` : ''}THE STUDENT'S NOTES FOR THIS SECTION
@@ -389,7 +396,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft }) {
     const paper = choices[i].includes(n) ? all[n - 1] : null;
     const proven = paper && str(a.quote, 400).split(/\s+/).length >= 4 && findQuote([paper.abstract, ...(paper.passages ?? [])].join('\n'), a.quote);
     if (!proven) return [claim, ''];
-    const text = str(a.text, 1500).replace(/\s+/g, ' ');
+    const text = cleanCitations(str(a.text, 1500).replace(/\s+/g, ' '), all.length).text;
     if (text.includes(`[P${n}]`) && !GAP.test(text)) return [claim, `${text} `];
     return [claim, claim.match(GAPS).length === 1 ? claim.replace(GAP, `[P${n}]`) : ''];
   }));
