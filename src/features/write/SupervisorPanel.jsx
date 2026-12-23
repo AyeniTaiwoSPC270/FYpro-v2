@@ -6,12 +6,33 @@ import { trackEvent } from '../../lib/analytics'
 import { askWorkspace } from './ai.js'
 
 const MIN_WORDS = 50
-const KINDS = { problem: 'Fix this', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point' }
+const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point' }
 const READING = ['Reading your chapter', 'Checking it against your other chapters', 'Writing comments']
 
-export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, features }) {
+// New wording for one comment, next to the old. Nothing in the chapter changes until they choose it.
+function Proposal({ comment, preview, onAccept, onKeep }) {
+  const { text, papers } = preview(comment.proposal)
+  return (
+    <div className="wr-fix">
+      <h3>Yours</h3>
+      <p className="is-old">{comment.proposal.shown}</p>
+      <h3>New wording</h3>
+      <p className="is-new">{text}</p>
+      {papers.length > 0 && <><h3>It cites</h3><ul>{papers.map(p => <li key={p.title}>{p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.reference}</a> : p.reference}</li>)}</ul></>}
+      {comment.proposal.note && <p>{comment.proposal.note}</p>}
+      <div className="wr-fix__row">
+        <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={onAccept}>Use this</button>
+        <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={onKeep}>Keep mine</button>
+      </div>
+    </div>
+  )
+}
+
+export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [fixing, setFixing] = useState([]) // ids of comments being fixed
+  const [fixErrors, setFixErrors] = useState({})
   const comments = review.items ?? []
 
   async function check() {
@@ -26,6 +47,23 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
       setError(err.message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function fix(c) {
+    const found = passageFor(c)
+    if (!found || fixing.includes(c.id)) return
+    const { passage, shown, cites, cited } = found
+    setFixing(ids => [...ids, c.id])
+    setFixErrors(all => ({ ...all, [c.id]: null }))
+    try {
+      const out = await askWorkspace({ mode: 'fix', ...request(), passage, cited, comment: { kind: c.kind, title: c.title, body: c.body, fix: c.fix } })
+      onComment(c.id, out.text ? { proposal: { passage, shown, cites, text: out.text, sources: out.sources, note: out.note }, cannot: undefined } : { cannot: out.note })
+      trackEvent('comment_fixed', { kind: c.kind, offered: Boolean(out.text) })
+    } catch (err) {
+      setFixErrors(all => ({ ...all, [c.id]: err.message }))
+    } finally {
+      setFixing(ids => ids.filter(id => id !== c.id))
     }
   }
 
@@ -69,12 +107,25 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
                 {stale.has(c.id) && <em>You have changed this line</em>}
               </button>
               <p>{c.body}</p>
-              {c.fix && <p className="wr-comments__fix">{c.fix}</p>}
-              <button type="button" className="fy-link fy-small" onClick={() => remove(c.id)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>
+              {c.fix && !c.proposal && <p className="wr-comments__fix">{c.fix}</p>}
+              {c.cannot && <p className="wr-comments__left"><strong>Left for you.</strong> {c.cannot}</p>}
+              {fixErrors[c.id] && <p className="fy-note fy-note--bad" role="alert">{fixErrors[c.id]}</p>}
+              {c.proposal && !stale.has(c.id)
+                ? <Proposal comment={c} preview={previewFix} onAccept={() => onAccept(c)} onKeep={() => onComment(c.id, { proposal: undefined })} />
+                : (
+                  <div className="wr-comments__row">
+                    {c.kind !== 'good' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
+                      <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => fix(c)} disabled={fixing.includes(c.id)} aria-label={`Fix this: ${c.title}`}>{fixing.includes(c.id) ? 'Rewriting it…' : 'Fix this'}</button>
+                    )}
+                    <button type="button" className="fy-link fy-small" onClick={() => remove(c.id)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>
+                  </div>
+                )}
             </li>
           ))}
         </ul>
       )}
+      {comments.length > 0 && fixRuns.over && <LimitNote stepKey="comment_fix" features={features} />}
+      {comments.length > 0 && !fixRuns.over && fixRuns.left !== null && <p className="wr-hint">{fixRuns.left} of {fixRuns.limit} fixes left. You see the new wording before anything changes.</p>}
       {review.summary && <p className="wr-hint">AI can be wrong. Your real supervisor has the last word.</p>}
     </div>
   )

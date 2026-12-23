@@ -21,8 +21,8 @@ Then students write in the **editor**: Word import and download, automatic secti
 
 ## Pricing
 
-- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks 3 section drafts and 1 set of slides, and one Defence Simulator trial
-- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 40 section drafts, 10 sets of slides, Literature Map and Project Reviewer
+- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks, 5 fixes, 3 section drafts and 1 set of slides, and one Defence Simulator trial
+- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 100 fixes, 40 section drafts, 10 sets of slides, Literature Map and Project Reviewer
 - **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
 
 Payments via Paystack. No subscriptions.

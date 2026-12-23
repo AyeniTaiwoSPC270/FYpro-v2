@@ -232,6 +232,8 @@ fypro-v2/
 - TELEGRAM_BOT_TOKEN               ← @fypro_admin_bot token
 - TELEGRAM_CHAT_ID                 ← Taiwo's personal Telegram chat ID
 - TELEGRAM_WEBHOOK_SECRET          ← bot rejects ALL inbound updates if unset (fails closed)
+- OPENALEX_API_KEY, SEMANTIC_SCHOLAR_API_KEY ← free, optional. Without the first, OpenAlex allows about 100 searches a
+  day and refuses several at once, so drafts find fewer papers
 - GMAIL_USER                       ← unused, kept for future use
 - GMAIL_APP_PASSWORD               ← unused, kept for future use
 
@@ -532,9 +534,14 @@ Actions handled by /api/ai:
   A draft reads inside the papers that have a free copy (paper-text.js, up to 8, about 5 usually open) and
   falls back to the summary for the rest. The panel says which. Links come from outside: only open them through
   paper-text.js, which refuses private addresses and checks every redirect.
+  A claim with no source is searched for after the draft is written (fillGaps). It is cited only when a paper's own words,
+  checked in code, back it up. Otherwise it is cut and listed under "Left out". If the search was refused, the gap stays.
+  Claims that something "has not been studied" are cut too (dropNotStudied). Redrafting a section replaces it by default.
+  mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
+  there is nothing to offer.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
-  Time budget: 14 s to find and read papers, 41 s to write, inside Vercel's 60.
+  Time budget: 14 s to find and read papers, 41 s to write, and gaps are filled with whatever is left of 55 s (Vercel stops at 60).
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.
@@ -552,7 +559,7 @@ Rate limits (enforced via Upstash Redis):
 - Defense: 5 sessions/user/day
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
 - Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
-- Editor: 3 free chapter checks, 3 free section drafts and 1 free set of slides; 40, 40 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
+- Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes and 1 free set of slides; 40, 40, 100 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
@@ -573,12 +580,13 @@ Cache key = SHA-256 hash of (system prompt + user prompt + parameters).
 APIs used (all free, no key required):
 - Semantic Scholar: api.semanticscholar.org (primary)
 - OpenAlex: api.openalex.org (fallback when <3 results from Semantic Scholar)
-- Crossref: api.crossref.org (metadata enrichment)
+- Crossref: api.crossref.org (metadata enrichment, and the backup when OpenAlex refuses; slow, 4 to 20 s)
 
 Shared module: /api/_lib/papers.js
 
 Long titles: OpenAlex needs every word to match, so searchQueries() cuts a long title to key words before
 searching. The Sources panel still searches for exactly what was typed.
+A title that studies several things ("... on the hardness, strength and corrosion of ...") gets one search each (topicParts).
 
 Nigerian research quirk: Strip geographic modifiers like "in Nigeria" before OpenAlex
 fallback — broadens search and returns more results. Sparse local literature is framed

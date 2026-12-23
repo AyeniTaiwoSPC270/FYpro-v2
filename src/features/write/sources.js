@@ -32,6 +32,10 @@ export function addSources(library, papers) {
 const PARTICLE = /^(van|von|de|der|den|da|dos|del|la|le|el|al|bin|ibn)$/i
 const ORGANISATION = /\b(of|for|and|the|bank|organi[sz]ation|ministry|bureau|commission|university|department|government|association|institute|agency|council|union|nations|group|company|limited|ltd|plc|inc|federal|foundation|board|committee|unicef|unesco|who|cbn|nbs)\b/i
 
+// Some databases shout: "\u015E\u0130M\u015EEK" becomes "\u015Eim\u015Fek". Only a full name is changed, so short forms such as NAFDAC stay.
+const calm = word => (/^\p{Lu}[\p{Lu}'\u2019-]+$/u.test(word) ? word.replace(/\u0130/g, 'I').toLowerCase().replace(/(^|[-'\u2019])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase()) : word)
+const calmName = name => name.split(' ').map(calm).join(' ')
+
 /** Splits "Adaeze N. Okonkwo" or "Okonkwo, A. N." into a surname and initials. An organisation stays whole. */
 export function splitName(name) {
   const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
@@ -48,7 +52,7 @@ export function splitName(name) {
   }
   const initials = given.split(/[\s.]+/).filter(Boolean)
     .map(part => part.split('-').filter(Boolean).map(p => `${p[0].toUpperCase()}.`).join('-')).join(' ')
-  return { surname, initials }
+  return { surname: initials ? calmName(surname) : surname, initials }
 }
 
 const surnames = s => (s.authors ?? []).map(a => splitName(a).surname)

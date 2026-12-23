@@ -87,3 +87,10 @@ describe('awkward sources', () => {
     expect(items[0].venue).toBe('Journal of African Finance')
   })
 })
+
+it('calms names written in capitals, but not short forms', () => {
+  expect(splitName('Ahmet ŞİMŞEK').surname).toBe('Şimşek')
+  expect(splitName("Ada O'BRIEN-OKORO").surname).toBe("O'Brien-Okoro")
+  expect(splitName('NAFDAC').surname).toBe('NAFDAC')
+  expect(splitName('John McDonald').surname).toBe('McDonald')
+})

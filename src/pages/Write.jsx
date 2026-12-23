@@ -20,10 +20,10 @@ import SourcesPanel from '../features/write/SourcesPanel'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog } from '../features/write/dialogs'
-import { extensions, locate } from '../features/write/extensions'
-import { insertDraft, scrollToPos } from '../features/write/insertDraft'
-import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, isEmpty, leftToDo, sectionList, usualHeadings } from '../features/write/doc'
-import { addSources, citer } from '../features/write/sources'
+import { extensions, locate, passageAt } from '../features/write/extensions'
+import { insertDraft, putFix, scrollToPos } from '../features/write/insertDraft'
+import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, isEmpty, leftToDo, missingSections, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
 const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
@@ -86,15 +86,48 @@ export default function Write() {
     () => new Set(editor && !editor.isDestroyed ? comments.filter(c => !locate(editor.state.doc, c.quote, label)).map(c => c.id) : []),
     [editor, comments, label, doc?.content], // eslint-disable-line react-hooks/exhaustive-deps -- content stands in for editor.state
   )
-  const request = () => ({
+  const request = (replacing = null) => ({
     section: key,
     title: section.title,
-    text: textOf(section, current()),
+    text: textOf(section, replacing ? withoutSection(current(), replacing) : current()),
+    ...(replacing && { replacing: textOf({}, sectionOf(current(), replacing).doc) }),
     others: sections.filter(s => s.key !== key && docs[s.key]?.content).map(s => ({ title: [s.number && nameOf(s), s.title].filter(Boolean).join(': '), text: textOf(s, docs[s.key].content) })).filter(o => o.text),
     student: { topic: state.validatedTopic || state.roughTopic, department: state.department, faculty: state.faculty, level: String(state.level ?? '') },
     plan: { method: state.chosenMethodology, question: section.question, points: section.points },
   })
   const setReview = next => store.update(key, { title: section.title, comments: next })
+  // Reads the latest, because several fixes can be on their way at once.
+  const setComment = (id, change) => {
+    const now = store.docs[key]?.comments
+    if (now?.items) setReview({ ...now, items: now.items.flatMap(c => (c.id !== id ? [c] : change ? [{ ...c, ...change }] : [])) })
+  }
+  const passageFor = c => {
+    const found = editor && !editor.isDestroyed ? passageAt(editor.state.doc, c.quote, label) : null
+    return found && { passage: found.text, shown: found.shown, cites: found.cites, cited: found.cites.map(a => label(a.ids, a.named)) }
+  }
+  // The new wording as it will read on the page, and the papers it would add.
+  function previewFix({ text, sources: papers, cites }) {
+    const { items, ids } = addSources(sources, papers)
+    const next = citer(items, [...cited.split(',').filter(Boolean), ...ids], style)
+    return {
+      text: text.replace(/(?:\[P\d+\]\s*)+/g, group => `${next.label([...group.matchAll(/\d+/g)].map(m => ids[m[0] - 1]).join(','))}${/\s$/.test(group) ? ' ' : ''}`)
+        .replace(/\[S(\d+)\]/g, (_, n) => (cites[n - 1] ? next.label(cites[n - 1].ids, cites[n - 1].named) : '')),
+      papers: papers.map(p => ({ title: p.title, reference: plainReference(citer(items, [addSources([], [p]).ids[0]], style).references[0]), url: p.doi ? `https://doi.org/${p.doi}` : p.url })),
+    }
+  }
+  function acceptFix(c) {
+    if (!editor || editor.isDestroyed) return
+    const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], c.proposal.sources)
+    if (!putFix(editor, { quote: c.quote, ...c.proposal }, ids, label)) {
+      setComment(c.id, { proposal: undefined })
+      showToast('You have changed that line since, so nothing was replaced')
+      return
+    }
+    if (c.proposal.sources.length) saveSources(items)
+    setComment(c.id, null)
+    setSheetOpen(false)
+    showToast('Changed. Undo brings your wording back')
+  }
   function pickComment(id) {
     setActiveComment(id)
     setPanel('comments')
@@ -110,12 +143,13 @@ export default function Write() {
   }
 
   // ── Drafts ──
-  function putDraft(heading, { blocks, sources: papers }) {
+  function putDraft(heading, { blocks, sources: papers }, replace) {
+    const options = { replace, order: usualHeadings(section.title) }
     const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], papers)
     if (papers.length) store.update('sources', { content: { ...store.docs.sources?.content, items } })
-    if (editor && !editor.isDestroyed) { insertDraft(editor, { heading, blocks, ids }); return }
+    if (editor && !editor.isDestroyed) { insertDraft(editor, { heading, blocks, ids, ...options }); return }
     // They moved to another chapter while it was being written.
-    store.update(key, { title: section.title, content: addDraft(store.docs[key]?.content, heading, blocks, ids) }, { outside: true })
+    store.update(key, { title: section.title, content: addDraft(store.docs[key]?.content, heading, blocks, ids, options) }, { outside: true })
     showToast(`Your draft is ready in ${nameOf(section)}`)
   }
 
@@ -185,6 +219,7 @@ export default function Write() {
   const headings = docHeadings(doc?.content)
   const numbers = headingNumbers(headings, section.number)
   const sectionNames = [...new Set([...headings.map(h => h.text.trim()), ...usualHeadings(section.title)])].filter(Boolean)
+  const missing = missingSections(doc?.content, section.title)
   const clash = Object.keys(conflicts)[0]
 
   const goToHeading = index => {
@@ -274,15 +309,15 @@ export default function Write() {
           </div>
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
-            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} features={features} /></div>
-            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
+            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} /></div>
+            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
         </aside>
       </div>
 
-      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s))]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title)]))} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
       {dialog?.figure !== undefined && (

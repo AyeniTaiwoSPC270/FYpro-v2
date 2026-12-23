@@ -9,7 +9,7 @@ import Highlight from '@tiptap/extension-highlight'
 import { TextStyle, Color } from '@tiptap/extension-text-style'
 import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
-import { findQuote } from '../../../api/_lib/quote.js'
+import { findQuote, sentenceRange } from '../../../api/_lib/quote.js'
 import { cleanFigure, EMPTY_FIGURE, figureNumbers } from './chart.js'
 import { headingNumbers } from './doc.js'
 import { figureElement } from './drawFigure.js'
@@ -184,8 +184,8 @@ export const SectionNumbers = Extension.create({
 
 // ── Supervisor comments ──────────────────────────────────────────────────────
 
-/** Where a comment's quote sits in the document, or null once that passage has been changed. */
-export function locate(doc, quote, label) {
+// Finds the paragraph holding a quote. `at` says where each character of its text sits in the document.
+function findBlock(doc, quote, label) {
   let found = null
   doc.descendants((node, pos) => {
     if (found) return false
@@ -199,10 +199,41 @@ export function locate(doc, quote, label) {
       text += piece
     })
     const range = findQuote(text, quote)
-    if (range) found = { from: at[range.from], to: Math.max(at[range.to - 1], at[range.from]) + 1 }
+    if (range) found = { node, pos, text, at, range }
     return false
   })
   return found
+}
+
+/** Where a comment's quote sits in the document, or null once that passage has been changed. */
+export function locate(doc, quote, label) {
+  const found = findBlock(doc, quote, label)
+  if (!found) return null
+  const { at, range } = found
+  return { from: at[range.from], to: Math.max(at[range.to - 1], at[range.from]) + 1 }
+}
+
+/**
+ * The whole sentences around a comment's quote, for rewriting. Citations become [S1], [S2] so they can be put back.
+ * @returns {{ from: number, to: number, text: string, shown: string, cites: object[] } | null}
+ */
+export function passageAt(doc, quote, label) {
+  const found = findBlock(doc, quote, label)
+  if (!found) return null
+  const { node, pos, at } = found
+  const range = sentenceRange(found.text, found.range)
+  const from = at[range.from]
+  const to = at[range.to - 1] + 1
+  const cites = []
+  let text = ''
+  node.forEach((child, offset) => {
+    const start = pos + 1 + offset
+    if (start >= to || start + child.nodeSize <= from) return
+    if (child.isText) text += child.text.slice(Math.max(0, from - start), to - start)
+    else if (child.type.name === 'cite') text += `[S${cites.push(child.attrs)}]`
+    else text += ' '
+  })
+  return { from, to, text, shown: found.text.slice(range.from, range.to), cites }
 }
 
 const commentsKey = new PluginKey('supervisorComments')

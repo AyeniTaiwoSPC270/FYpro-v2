@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, leftToDo, EMPTY_DOC } from './doc.js'
+import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -89,4 +89,44 @@ it('leftToDo names drafts, missing sources and gaps', () => {
   const d = doc(...draftToNodes([{ type: 'paragraph', text: 'A [add a source] and [add a source] and [your figure: x].' }], []))
   expect(leftToDo(d, 'Chapter One')).toEqual(['Chapter One: an AI draft you have not checked yet', 'Chapter One: 2 places need a source', 'Chapter One: 1 gap to fill with your own figures'])
   expect(leftToDo(doc(paragraph('Fine.')), 'x')).toEqual([])
+})
+
+describe('drafting a section that has writing', () => {
+  const d = doc(heading('Background'), paragraph('Old words here.'), heading('Alloys', 3), paragraph('More.'), { type: 'figure', attrs: { figure: {} } }, heading('Scope of the Study'), paragraph('Lagos only.'))
+  const text = x => x.content.map(n => n.content?.[0]?.text ?? n.type)
+  const draft = [{ type: 'paragraph', text: 'New.' }]
+
+  it('replaces it, sub-sections and all, but keeps their chart', () => {
+    expect(text(addDraft(d, 'background', draft, [], { replace: true }))).toEqual(['Background', 'New.', 'figure', 'Scope of the Study', 'Lagos only.'])
+  })
+  it('adds below it when asked', () => {
+    expect(text(addDraft(d, 'Background', draft, [], { replace: false }))).toEqual(['Background', 'Old words here.', 'Alloys', 'More.', 'figure', 'New.', 'Scope of the Study', 'Lagos only.'])
+  })
+  it('puts a new part where it usually goes', () => {
+    const order = ['Background to the Study', 'Statement of the Problem', 'Scope of the Study']
+    expect(text(addDraft(d, 'Statement of the Problem', draft, [], { order })).slice(5)).toEqual(['Statement of the Problem', 'New.', 'Scope of the Study', 'Lagos only.'])
+    expect(text(addDraft(d, 'Ethics', draft, [], { order })).slice(-2)).toEqual(['Ethics', 'New.'])
+  })
+  it('says how much is there, and can leave it out', () => {
+    expect(sectionOf(d, 'Background')).toMatchObject({ words: 4, parts: 1 })
+    expect(sectionOf(d, 'Nothing').words).toBe(0)
+    expect(text(withoutSection(d, 'Background'))).toEqual(['Background', 'Scope of the Study', 'Lagos only.'])
+  })
+})
+
+it('missingSections knows other names and empty headings', () => {
+  const d = doc(heading('1.1 Background'), paragraph('Words.'), heading('Problem Statement'), paragraph('Words.'), heading('Scope of the Study'), paragraph(''))
+  expect(missingSections(d, 'Introduction')).toEqual(['Aim and Objectives', 'Significance of the Study', 'Scope of the Study'])
+  expect(missingSections(d, 'My own chapter')).toEqual([])
+  expect(leftToDo(d, 'Chapter One', 'Introduction')).toEqual(['Chapter One: nothing yet for Aim and Objectives, Significance of the Study, Scope of the Study'])
+})
+
+it('counts and highlights a gap that says what the source is for', () => {
+  const nodes = draftToNodes([{ type: 'paragraph', text: 'It rusts [add a source on corrosion of alloys].' }], [])
+  expect(nodes[0].content[1]).toEqual({ type: 'text', text: '[add a source on corrosion of alloys]', marks: [{ type: 'highlight' }] })
+  expect(leftToDo(doc(nodes[0]), 'X')).toContain('X: 1 place needs a source')
+})
+
+it('new wording puts their own citations back', () => {
+  expect(draftInline('Rose [S1] and [P1].', ['new'], [{ ids: 'old', named: true }]).filter(n => n.type === 'cite').map(n => n.attrs)).toEqual([{ ids: 'old', named: true }, { ids: 'new' }])
 })

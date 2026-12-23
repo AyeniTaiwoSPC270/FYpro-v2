@@ -132,6 +132,7 @@
 .wr-panel .fy-note a { color: var(--blue-dark); }
 .wr-panel .st-limit { padding: 16px; }
 .wr-hint { font-size: 0.875rem; color: var(--ink-3) !important; text-align: center; }
+.wr-hint.is-left { margin-top: 8px; text-align: left; }
 .fy-btn + .wr-hint { margin-top: 8px; }
 .fy-input + .wr-hint { margin-top: 6px; text-align: left; }
 .wr-summary p { margin-top: 6px; }
@@ -148,6 +149,25 @@
 .wr-comments em { display: block; font-style: normal; font-size: 0.8125rem; color: var(--green); }
 .wr-comments p { margin-top: 5px; }
 .wr-comments .wr-comments__fix { margin: 10px 0; padding: 10px 13px; border-radius: 10px; background: var(--ground); color: var(--ink); }
+
+.wr-comments__row, .wr-fix__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.wr-comments .wr-comments__left { margin-top: 10px; color: var(--ink); }
+.wr-comments strong { font-weight: 600; }
+.wr-comments .fy-note { margin-top: 10px; }
+.wr-fix { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.wr-fix h3 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
+.wr-fix > * + h3 { margin-top: 12px; }
+.wr-fix .is-old, .wr-fix .is-new { margin-top: 4px; padding: 10px 13px; border-radius: 10px; }
+.wr-fix .is-old { background: var(--ground); color: var(--ink-2); }
+.wr-fix .is-new { background: var(--blue-wash); color: var(--ink); }
+.wr-fix ul { margin-top: 4px; font-size: 0.875rem; }
+.wr-comments .wr-fix li { padding: 0; border: 0; background: none; }
+.wr-fix a { color: var(--blue-dark); }
+.wr-missing { padding: 14px 17px 6px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
+.wr-missing h3 { margin: 0 0 4px; }
+.wr-missing li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-top: 1px solid var(--rule); color: var(--ink); }
+.wr-missing li:first-child { border-top: 0; }
+.wr-missing .fy-link { flex: none; min-height: 44px; font-size: 0.9375rem; }
 
 .wr-search { display: flex; gap: 8px; }
 .wr-search .fy-input { flex: 1; min-width: 0; }
