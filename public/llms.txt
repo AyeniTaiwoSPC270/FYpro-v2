@@ -62,6 +62,10 @@ From the free guide at https://www.fypro.com.ng/guides/supervisor-corrections
 
 - Homepage: https://www.fypro.com.ng/
 - Project guides (free): https://www.fypro.com.ng/guides
+- Project defence questions and how to answer them: https://www.fypro.com.ng/guides/defence-questions
+- How to write a statement of the problem, with examples: https://www.fypro.com.ng/guides/statement-of-the-problem
+- How to calculate sample size with the Yamane formula: https://www.fypro.com.ng/guides/sample-size-yamane
+- How to write Chapter Three, research methodology: https://www.fypro.com.ng/guides/chapter-three-methodology
 - Guide for social and management sciences: https://www.fypro.com.ng/guides/social-and-management-sciences
 - Guide for computing: https://www.fypro.com.ng/guides/computing
 - Guide for science and engineering: https://www.fypro.com.ng/guides/science-and-engineering
