@@ -27,11 +27,6 @@
       "count": 2
     }
   },
-  "public/brain.js": {
-    "no-unused-vars": {
-      "count": 4
-    }
-  },
   "src/components/ApiErrorBox.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1

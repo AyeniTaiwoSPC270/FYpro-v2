@@ -188,7 +188,7 @@ fypro-v2/
 │   ├── fypro-logo.png             # Logo for search engines
 │   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
 │   ├── fypro-og-image.png         # Picture shown when a link is shared
-│   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
+│   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
 │   └── fypro/
 │       └── MASTER.md              # Design system — ALWAYS read before any UI work
@@ -847,7 +847,7 @@ v3 target:        December 2026
 
 ### ESLint suppression baseline (added 2026-08-01)
 
-`eslint-suppressions.json` freezes **74 pre-existing lint errors across 26 files** (December 2026) as a
+`eslint-suppressions.json` freezes **70 pre-existing lint errors across 25 files** (December 2026) as a
 baseline via ESLint 9's bulk-suppressions feature, so `npm run lint` is a real CI/deploy
 gate against *new* violations without blocking on an unbounded cleanup. The largest share
 is in `src/pages/admin/Health.jsx`.
