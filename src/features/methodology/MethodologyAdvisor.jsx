@@ -1,17 +1,18 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { adviseMethodology, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
+import { METHODS } from '../../data/stages'
 import { notifyStepCompleted } from '../../lib/notifications'
 
 const FITS = {
@@ -28,7 +29,8 @@ const MA_LOADING_MESSAGES = [
 
 export default function MethodologyAdvisor() {
   const { state, studentContext, set } = useApp()
-  const { saveStep, projectId } = useProjectState()
+  const { saveStep, haveAlready, projectId } = useProjectState()
+  const navigate = useNavigate()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
@@ -117,6 +119,18 @@ export default function MethodologyAdvisor() {
       })
   }
 
+  async function handleHaveMethod(method) {
+    setMaError(null)
+    setMaBtnDisabled(true)
+    try {
+      await haveAlready({ method })
+      navigate('/write')
+    } catch {
+      setMaError('Your method was not saved. Check your connection and try again.')
+      setMaBtnDisabled(false)
+    }
+  }
+
   async function handleConfirm() {
     if (!maData || !selectedMethodology) return
     const isFirstMethodologyCompletion = !state.stepsCompleted[2]
@@ -126,6 +140,7 @@ export default function MethodologyAdvisor() {
       methodology: maData,
       chosenMethodology: selectedMethodology,
       stepsCompleted: updatedStepsCompleted,
+      stepsSkipped: state.stepsSkipped.map((was, i) => was && i !== 2),
     })
     await saveStep('methodology_advisor', { ...maData, chosen_methodology: selectedMethodology })
     markStepComplete('methodology_advisor')
@@ -212,6 +227,9 @@ export default function MethodologyAdvisor() {
         {maOverLimit
           ? <LimitNote stepKey="methodology_advisor" features={features} />
           : <button type="button" id="btn-analyse" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleAnalyse} disabled={maBtnDisabled}>Compare methods</button>}
+        <HaveThis title={state.stepsSkipped[2] ? `You are using ${state.chosenMethodology}. Change it to:` : 'Already have a method?'}>
+          {METHODS.filter(m => !(state.stepsSkipped[2] && m === state.chosenMethodology)).map(m => <button key={m} type="button" className="fy-btn fy-btn--line" onClick={() => handleHaveMethod(m)} disabled={maBtnDisabled}>{m}</button>)}
+        </HaveThis>
       </div>
     </div>
   )

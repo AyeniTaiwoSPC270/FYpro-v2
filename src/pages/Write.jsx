@@ -17,6 +17,10 @@ import SupervisorPanel from '../features/write/SupervisorPanel'
 import DraftPanel from '../features/write/DraftPanel'
 import PlanPanel from '../features/write/PlanPanel'
 import SourcesPanel from '../features/write/SourcesPanel'
+import { CorrectionsDialog } from '../features/write/Corrections'
+import { isCorrection, keepCorrections, placeCorrections } from '../features/write/corrections'
+import { askWorkspace } from '../features/write/ai'
+import { trackEvent } from '../lib/analytics'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
@@ -48,7 +52,10 @@ export default function Write() {
   const { store, docs, revs, conflicts, status, ready } = useWriting(projectId, user?.id)
 
   const [editor, setEditor] = useState(null)
-  const [dialog, setDialog] = useState(null) // download | import | page | { figure, pos }
+  const [params, setParams] = useSearchParams()
+  // Setup sends students here with ?start=writing or ?start=corrections. Both begin with their Word file.
+  const [dialog, setDialog] = useState(params.has('start') ? 'import' : null) // download | import | corrections | page | { figure, pos }
+  const [correctNext, setCorrectNext] = useState(params.get('start') === 'corrections') // paste them once the file is in
   const handOver = useRef(null) // passes on what was typed in the last moment
   const editorReady = useCallback((next, flush) => {
     if (next) next.storage.figure.onEdit = (pos, figure) => setDialog({ figure, pos })
@@ -60,7 +67,6 @@ export default function Write() {
   const [activeComment, setActiveComment] = useState(null)
 
   // ── Which chapter ──
-  const [params, setParams] = useSearchParams()
   const planned = state.chapterStructure?.chapters
   const sections = useMemo(() => sectionList(planned, docs), [planned, docs])
   const wanted = params.get('section') ?? localStorage.getItem(lastKey(projectId))
@@ -85,11 +91,12 @@ export default function Write() {
   const current = () => editor?.getJSON() ?? doc?.content
 
   // ── AI Supervisor ──
-  const review = doc?.comments?.summary ? doc.comments : NO_REVIEW
+  const review = doc?.comments?.summary || doc?.comments?.items?.length ? doc.comments : NO_REVIEW
   const comments = review.items ?? NO_SOURCES
+  const openComments = useMemo(() => comments.filter(c => !c.done), [comments])
   const [keptBoth, setKeptBoth] = useState([]) // pairs they have looked at and want
   const stale = useMemo(
-    () => new Set(editor && !editor.isDestroyed ? comments.filter(c => !locate(editor.state.doc, c.quote, label) || (c.kind === 'repeat' && !twoParagraphs(editor.state.doc, c, label))).map(c => c.id) : []),
+    () => new Set(editor && !editor.isDestroyed ? comments.filter(c => (!locate(editor.state.doc, c.quote, label) && !(isCorrection(c) && !c.quote)) || (c.kind === 'repeat' && !twoParagraphs(editor.state.doc, c, label))).map(c => c.id) : []),
     [editor, comments, label, doc?.content], // eslint-disable-line react-hooks/exhaustive-deps -- content stands in for editor.state
   )
   const written = doc?.content
@@ -133,6 +140,8 @@ export default function Write() {
     plan: { method: state.chosenMethodology, question: section.question, points: section.points },
   })
   const setReview = next => store.update(key, { title: section.title, comments: next })
+  // A check can take half a minute, so what is there now is read when it lands.
+  const newReview = next => setReview(keepCorrections(store.docs[key]?.comments, next))
   // Reads the latest, because several fixes can be on their way at once.
   const setComment = (id, change) => {
     const now = store.docs[key]?.comments
@@ -161,7 +170,7 @@ export default function Write() {
       return
     }
     if (c.proposal.sources.length) saveSources(items)
-    setComment(c.id, null)
+    setComment(c.id, isCorrection(c) ? { proposal: undefined, done: true } : null)
     setSheetOpen(false)
     showToast('Changed. Undo brings your wording back')
   }
@@ -177,6 +186,30 @@ export default function Write() {
     setPanel('comments')
     setSheetOpen(true)
     requestAnimationFrame(() => document.getElementById(`comment-${id}`)?.scrollIntoView({ block: 'nearest' }))
+  }
+
+  // ── Corrections from their own supervisor ──
+  async function sendCorrections(text) {
+    handOver.current?.()
+    const chapters = sections.map(s => ({ key: s.key, title: [s.number && nameOf(s), s.title].filter(Boolean).join(': '), text: textOf(s, store.docs[s.key]?.content) })).filter(c => c.text)
+    const { student, plan } = request()
+    const out = await askWorkspace({ mode: 'corrections', section: key, title: section.title, text: '', chapters, corrections: text, student, plan: { method: plan.method } })
+    const placed = placeCorrections(out.corrections, k => store.docs[k]?.comments)
+    const at = k => sections.find(s => s.key === k)
+    placed.forEach(p => store.update(p.key, { title: at(p.key)?.title ?? '', comments: p.comments }))
+    const total = placed.reduce((sum, p) => sum + p.added, 0)
+    trackEvent('corrections_added', { corrections: total })
+    if (total) showToast(total === 1 ? 'One correction added' : `${total} corrections added`)
+    const order = sections.map(s => s.key)
+    return { total, ignored: out.ignored, places: placed.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map(p => [nameOf(at(p.key)), p.added]) }
+  }
+  function showCorrections() {
+    const has = k => (store.docs[k]?.comments?.items ?? []).some(c => isCorrection(c) && !c.done)
+    const first = has(key) ? key : sections.find(s => has(s.key))?.key
+    if (first) open(first)
+    setDialog(null)
+    setPanel('comments')
+    setSheetOpen(true)
   }
 
   // ── Drafts ──
@@ -227,7 +260,7 @@ export default function Write() {
     return fromWord(file, html => generateJSON(html, extensions()))
   }
   function importParts(parts) {
-    parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: {} }, { outside: true }))
+    parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: keepCorrections(store.docs[p.key]?.comments) }, { outside: true }))
     if (!parts.some(p => p.key === key)) open(parts[0].key)
     showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
   }
@@ -250,6 +283,11 @@ export default function Write() {
     sessionStorage.setItem('intentional_app_entry', 'true')
     navigateStep(index)
     navigate('/app')
+  }
+  function closeImport(imported) {
+    setDialog(imported && correctNext ? 'corrections' : null)
+    setCorrectNext(false)
+    if (params.has('start')) setParams({}, { replace: true })
   }
   const runs = stepKey => ({ over: isOverLimit(stepKey), left: getRemainingRuns(stepKey), limit: resolveLimit(stepKey, features) })
   const words = countWords(doc?.content)
@@ -327,7 +365,7 @@ export default function Write() {
               <ChapterEditor
                 key={`${key}:${revs[key] ?? 0}`}
                 section={section} content={doc?.content} label={label}
-                comments={comments} activeComment={activeComment} onPickComment={pickFromText}
+                comments={openComments} activeComment={activeComment} onPickComment={pickFromText}
                 onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
               />
             </article>
@@ -340,13 +378,13 @@ export default function Write() {
           <div className="wr-tabs" role="group" aria-label="Help">
             {PANELS.map(([id, name]) => (
               <button key={id} type="button" aria-pressed={panel === id} onClick={() => { setSheetOpen(!(sheetOpen && panel === id)); setPanel(id) }}>
-                {name}{id === 'comments' && comments.length + copies.length > 0 && <span>{comments.length + copies.length}</span>}
+                {name}{id === 'comments' && openComments.length + copies.length > 0 && <span>{openComments.length + copies.length}</span>}
               </button>
             ))}
           </div>
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
-            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={setReview} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} /></div>
+            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
@@ -354,8 +392,9 @@ export default function Write() {
         </aside>
       </div>
 
-      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
-      {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={() => setDialog(null)} />}
+      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
+      {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
       {dialog?.twice && <RepeatDialog first={dialog.twice.first.text} second={dialog.twice.second.text} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
       {dialog?.figure !== undefined && (

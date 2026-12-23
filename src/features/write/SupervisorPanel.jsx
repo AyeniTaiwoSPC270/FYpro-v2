@@ -4,9 +4,10 @@ import LoadingMessages from '../../components/LoadingMessages'
 import Spinner from '../../components/Spinner'
 import { trackEvent } from '../../lib/analytics'
 import { askWorkspace } from './ai.js'
+import { isCorrection } from './corrections.js'
 
 const MIN_WORDS = 50
-const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point', repeat: 'Said twice' }
+const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point', repeat: 'Said twice', supervisor: 'Your supervisor wrote' }
 const READING = ['Reading your chapter', 'Checking it against your other chapters', 'Checking your conclusions', 'Looking for repeats', 'Writing comments']
 
 // New wording for one comment, next to the old. Nothing in the chapter changes until they choose it.
@@ -28,12 +29,15 @@ function Proposal({ comment, preview, onAccept, onKeep }) {
   )
 }
 
-export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare }) {
+export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare, onPaste, onDraft }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fixing, setFixing] = useState([]) // ids of comments being fixed
   const [fixErrors, setFixErrors] = useState({})
-  const comments = review.items ?? []
+  const all = review.items ?? []
+  const corrections = all.filter(isCorrection)
+  const comments = all.filter(c => !isCorrection(c))
+  const settled = corrections.filter(c => c.done).length
 
   async function check() {
     if (busy) return
@@ -57,7 +61,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
     setFixing(ids => [...ids, c.id])
     setFixErrors(all => ({ ...all, [c.id]: null }))
     try {
-      const out = await askWorkspace({ mode: 'fix', ...request(), passage, cited, comment: { kind: c.kind, title: c.title, body: c.body, fix: c.fix } })
+      const out = await askWorkspace({ mode: 'fix', ...request(), passage, cited, comment: { kind: c.kind, title: c.title, body: isCorrection(c) ? `The student's supervisor wrote: "${c.original.slice(0, 280)}". ${c.body}`.slice(0, 600) : c.body, fix: c.fix } })
       onComment(c.id, out.text ? { proposal: { passage, shown, cites, text: out.text, sources: out.sources, note: out.note }, cannot: undefined } : { cannot: out.note })
       trackEvent('comment_fixed', { kind: c.kind, offered: Boolean(out.text) })
     } catch (err) {
@@ -67,10 +71,49 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
     }
   }
 
-  const remove = id => onReview({ ...review, items: comments.filter(c => c.id !== id) })
+  const comment = c => (c.done ? (
+    <li key={c.id} id={`comment-${c.id}`} className="is-done">
+      <b>{c.title}</b>
+      <button type="button" className="fy-link fy-small" onClick={() => onComment(c.id, { done: undefined })} aria-label={`Not done yet: ${c.title}`}>Not done yet</button>
+    </li>
+  ) : (
+    <li key={c.id} id={`comment-${c.id}`} className={`is-${c.kind}${c.id === active ? ' is-active' : ''}`}>
+      {isCorrection(c) && <><small>{KINDS.supervisor}</small><q>{c.original}</q></>}
+      {c.quote ? (
+        <button type="button" className="wr-comments__pick" onClick={() => onPick(c.id)} aria-label={`Show in the text: ${c.title}`}>
+          {!isCorrection(c) && <small>{KINDS[c.kind]}</small>}
+          <b>{c.title}</b>
+          {stale.has(c.id) && <em>You have changed this line</em>}
+        </button>
+      ) : <b>{c.title}</b>}
+      <p>{c.body}</p>
+      {c.fix && !c.proposal && <p className="wr-comments__fix">{c.fix}</p>}
+      {c.cannot && <p className="wr-comments__left"><strong>Left for you.</strong> {c.cannot}</p>}
+      {fixErrors[c.id] && <p className="fy-note fy-note--bad" role="alert">{fixErrors[c.id]}</p>}
+      {c.proposal && !stale.has(c.id)
+        ? <Proposal comment={c} preview={previewFix} onAccept={() => onAccept(c)} onKeep={() => onComment(c.id, { proposal: undefined })} />
+        : (
+          <div className="wr-comments__row">
+            {c.kind === 'repeat' && !stale.has(c.id) && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => onCompare(c)}>Compare them</button>}
+            {c.draft && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={onDraft} aria-label={`Draft it: ${c.title}`}>Draft it</button>}
+            {c.quote && !c.draft && c.kind !== 'good' && c.kind !== 'repeat' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
+              <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => fix(c)} disabled={fixing.includes(c.id)} aria-label={`Fix this: ${c.title}`}>{fixing.includes(c.id) ? 'Rewriting it…' : 'Fix this'}</button>
+            )}
+            <button type="button" className="fy-link fy-small" onClick={() => onComment(c.id, isCorrection(c) ? { done: true, proposal: undefined } : null)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>
+          </div>
+        )}
+    </li>
+  ))
 
   return (
     <div className="wr-panel">
+      <section className="wr-theirs">
+        <h2>{corrections.length ? `${settled} of ${corrections.length} corrections done` : 'Did your supervisor send it back?'}</h2>
+        {!corrections.length && <p>Paste their corrections. You get a checklist that says what each one means and where it goes.</p>}
+        {corrections.length > 0 && <ul className="wr-comments" aria-label="Corrections from your supervisor">{[...corrections.filter(c => !c.done), ...corrections.filter(c => c.done)].map(comment)}</ul>}
+        <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={onPaste}>{corrections.length ? 'Paste more corrections' : 'Paste their corrections'}</button>
+      </section>
+
       {!review.summary && !busy && (
         <>
           <h2>Have this chapter checked</h2>
@@ -112,34 +155,11 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
 
       {comments.length > 0 && (
         <ul className="wr-comments">
-          {comments.map(c => (
-            <li key={c.id} id={`comment-${c.id}`} className={`is-${c.kind}${c.id === active ? ' is-active' : ''}`}>
-              <button type="button" className="wr-comments__pick" onClick={() => onPick(c.id)} aria-label={`Show in the text: ${c.title}`}>
-                <small>{KINDS[c.kind]}</small>
-                <b>{c.title}</b>
-                {stale.has(c.id) && <em>You have changed this line</em>}
-              </button>
-              <p>{c.body}</p>
-              {c.fix && !c.proposal && <p className="wr-comments__fix">{c.fix}</p>}
-              {c.cannot && <p className="wr-comments__left"><strong>Left for you.</strong> {c.cannot}</p>}
-              {fixErrors[c.id] && <p className="fy-note fy-note--bad" role="alert">{fixErrors[c.id]}</p>}
-              {c.proposal && !stale.has(c.id)
-                ? <Proposal comment={c} preview={previewFix} onAccept={() => onAccept(c)} onKeep={() => onComment(c.id, { proposal: undefined })} />
-                : (
-                  <div className="wr-comments__row">
-                    {c.kind === 'repeat' && !stale.has(c.id) && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => onCompare(c)}>Compare them</button>}
-                    {c.kind !== 'good' && c.kind !== 'repeat' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
-                      <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => fix(c)} disabled={fixing.includes(c.id)} aria-label={`Fix this: ${c.title}`}>{fixing.includes(c.id) ? 'Rewriting it…' : 'Fix this'}</button>
-                    )}
-                    <button type="button" className="fy-link fy-small" onClick={() => remove(c.id)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>
-                  </div>
-                )}
-            </li>
-          ))}
+          {comments.map(comment)}
         </ul>
       )}
-      {comments.length > 0 && fixRuns.over && <LimitNote stepKey="comment_fix" features={features} />}
-      {comments.length > 0 && !fixRuns.over && fixRuns.left !== null && <p className="wr-hint">{fixRuns.left} of {fixRuns.limit} fixes left. You see the new wording before anything changes.</p>}
+      {all.length > 0 && fixRuns.over && <LimitNote stepKey="comment_fix" features={features} />}
+      {all.length > 0 && !fixRuns.over && fixRuns.left !== null && <p className="wr-hint">{fixRuns.left} of {fixRuns.limit} fixes left. You see the new wording before anything changes.</p>}
       {review.summary && <p className="wr-hint">AI can be wrong. Your real supervisor has the last word.</p>}
     </div>
   )

@@ -82,7 +82,7 @@ fypro-v2/
 │   ├── pages/                     # One file per route
 │   │   ├── LandingPage, Pricing, About, Contact, Privacy, Terms, CookiePolicy
 │   │   ├── Login, Signup, ForgotPassword, ResetPassword, VerifyEmail, auth/AuthConfirm
-│   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, rough topic
+│   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, and where the student is now (WhereNow)
 │   │   ├── Dashboard.jsx          # Current project first, older projects below
 │   │   ├── Profile, Settings, account/MyCertificates
 │   │   ├── Write.jsx              # /write: chapters, page, AI Supervisor / Draft / Plan panels
@@ -97,15 +97,16 @@ fypro-v2/
 │   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
 │   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
 │   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
+│   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
 │   │   ├── guides/                # guides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
 │   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
 │   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
 │   │   ├── dashboard/             # DashTopBar, DashModals
 │   │   └── account/               # AccountLayout, EmailSettings, DeleteCards
-│   ├── components/                # Shared: Dialog, AuthLayout, PublicLayout, SchoolFields, PaidFeatureGate,
+│   ├── components/                # Shared: Dialog, AuthLayout, PublicLayout, SchoolFields, WhereNow, PaidFeatureGate,
 │   │                              #   NotificationPanel, ReportButton, Toast, FyproLogo, skeletons/, icons/ ...
-│   ├── data/                      # steps.js, plans.js, planUsage.js, defence.js, universities.js, support.js
+│   ├── data/                      # steps.js, stages.js (where the student starts), plans.js, planUsage.js, defence.js, universities.js, support.js
 │   ├── hooks/                     # useProjectState (project loading), usePaidFeatures, usePaystackCheckout, useRunLimit ...
 │   ├── context/                   # AppContext (project state), AuthContext
 │   ├── lib/                       # supabase, analytics, sentry, certificate, generateReport, db, offline-snapshot ...
@@ -546,6 +547,9 @@ Actions handled by /api/ai:
   (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
   mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
   there is nothing to offer.
+  mode 'corrections' = what a real supervisor wrote, pasted in, turned into a checklist (comment kind 'supervisor').
+  cleanCorrections() drops any correction that is not in the pasted words and adds any the AI missed. The list is kept
+  with the chapter's comments and survives a new check and a new import (keepCorrections). Paste only, no photos.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
   Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
@@ -566,7 +570,7 @@ Rate limits (enforced via Upstash Redis):
 - Defense: 5 sessions/user/day
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
 - Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
-- Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes and 1 free set of slides; 40, 40, 100 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
+- Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes, 1 free set of slides and 2 free correction lists; 40, 40, 100, 10 and 20 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
@@ -660,7 +664,10 @@ Old /express*, /supervisor-prep, /changelog and /roadmap URLs redirect.
 
 Dashboard flow:
 - The current project is at the top with its next step. Older projects are listed below.
-- "New project" is free. It archives the current project and starts another.
+- Steps 1 to 3 can be skipped by a student who already has a topic, chapters or a method. The project_steps row then has
+  result_json { skipped: true, ... }, the step says "You already have this" (state.stepsSkipped), it uses no run and it
+  does not count as done. Their topic is kept word for word, and checking it later never changes it.
+- "New project" is free. It asks where the student is now. It archives the current project and starts another.
 - /account/email-preferences redirects to /settings#emails (old emails link to it).
 
 Defence flow: paid students can run the weak-spot scan first. Free students go straight in,

@@ -8,6 +8,7 @@ const ROWS = [
   ['chapter_check',       'Chapter checks'],
   ['chapter_draft',       'Section drafts'],
   ['comment_fix',         'Fixes for comments'],
+  ['supervisor_corrections', 'Supervisor corrections'],
   ['project_slides',      'Defence slides'],
   ['project_reviewer',    'Project Reviewer'],
 ]

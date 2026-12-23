@@ -86,7 +86,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
   const label = key => (key === 'abstract' ? 'Abstract' : chapterLabel(Number(key.slice(8))))
 
   return (
-    <Dialog title="Bring in a Word file" onClose={onClose}>
+    <Dialog title="Bring in a Word file" onClose={() => onClose(false)}>
       {!found && (
         <>
           <p>One chapter or the whole project. If the file has lines like “Chapter Two”, each chapter goes to its own place.</p>
@@ -112,8 +112,8 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
       )}
       {error && <p className="fy-note fy-note--bad wr-gap" role="alert">{error}</p>}
       <div className="fy-dialog__row">
-        <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
-        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts); onClose() }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
+        <button type="button" className="fy-btn fy-btn--line" onClick={() => onClose(false)}>Cancel</button>
+        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts); onClose(true) }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
       </div>
     </Dialog>
   )

@@ -14,7 +14,7 @@ vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async ()
 vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -416,3 +416,44 @@ describe('cleanSlides', () => {
     expect(cleanSlides(null, 5, 0).slides).toEqual([]);
   });
 });
+
+describe('cleanCorrections', () => {
+  const chapters = [
+    { key: 'chapter-1', text: '1.1 Background\n\nMany traders save with mobile money every single day.' },
+    { key: 'chapter-2', text: '2.1 Theory\n\nThe model explains why people accept a new tool.' },
+  ]
+  const one = over => ({ original: 'Cite this claim about traders', chapter: 'chapter-1', quote: 'traders save with mobile money', title: 'Add a source', meaning: 'It needs evidence.', todo: 'Find a paper.', yours: '', ...over })
+  const pasted = 'Good effort.\nCite this claim about traders\nChapter 2:\nDefine your theory properly before you use it'
+
+  it('keeps the supervisor’s words and the line it is about', () => {
+    const out = cleanCorrections({ corrections: [one(), one({ original: 'Define your theory properly before you use it', chapter: 'chapter-2', quote: '' })], not_corrections: ['Good effort.'] }, pasted, chapters, 'chapter-1')
+    expect(out.corrections.map(c => [c.chapter, c.quote])).toEqual([['chapter-1', 'traders save with mobile money'], ['chapter-2', '']])
+    expect(out.ignored).toEqual(['Good effort.'])
+  })
+
+  it('never loses one the model left out', () => {
+    const out = cleanCorrections({ corrections: [one()], not_corrections: ['Good effort.'] }, pasted, chapters, 'chapter-1')
+    expect(out.corrections.at(-1)).toMatchObject({ original: 'Define your theory properly before you use it', quote: '' })
+    expect(out.corrections).toHaveLength(2)
+  })
+
+  it('drops one the supervisor never made, and a line that is not in the chapter', () => {
+    const out = cleanCorrections({ corrections: [one({ original: 'Add ten more pages' }), one({ quote: 'words that are not there' })] }, 'Cite this claim about traders', chapters, 'chapter-1')
+    expect(out.corrections).toHaveLength(1)
+    expect(out.corrections[0].quote).toBe('')
+  })
+
+  it('moves one to the chapter its line is really in, and uses the open chapter when nobody can tell', () => {
+    const out = cleanCorrections({ corrections: [one({ chapter: 'chapter-2' }), one({ chapter: 'chapter-9', quote: '' })] }, 'Cite this claim about traders', chapters, 'chapter-2')
+    expect(out.corrections.map(c => c.chapter)).toEqual(['chapter-1', 'chapter-2'])
+  })
+})
+
+describe('whole', () => {
+  it('drops the last sentence rather than stopping inside a word', () => {
+    expect(whole('I changed the range. The other citation is a steel recycling paper.', 40)).toBe('I changed the range.')
+    expect(whole('one very long sentence with no end', 12)).toBe('one very…')
+    expect(whole(' Short. ', 40)).toBe('Short.')
+    expect(whole(undefined, 40)).toBe('')
+  })
+})

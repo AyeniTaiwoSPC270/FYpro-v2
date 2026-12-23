@@ -8,23 +8,27 @@ import { readDraftTopic, clearDraftTopic, takeReviewFirst } from '../lib/draftTo
 import { STEPS } from '../data/steps'
 import AuthLayout from '../components/AuthLayout'
 import SchoolFields from '../components/SchoolFields'
+import WhereNow from '../components/WhereNow'
+import { useProjectState } from '../hooks/useProjectState'
+import { stageReady, startFrom } from '../data/stages'
 
 const SOURCES = ['Friend or colleague', 'WhatsApp', 'Lecturer', 'Google Search', 'TikTok', 'Instagram', 'Twitter / X', 'Other']
 
 export default function SplashOnboarding() {
   const navigate = useNavigate()
   const { set, state, isOnboarded, navigateStep } = useApp()
+  const { haveAlready } = useProjectState()
 
   const [school, setSchool] = useState({
     university: state.university || '', faculty: state.faculty || '', department: state.department || '', level: state.level || '',
   })
   const { university, faculty, department, level } = school
-  const [topic, setTopic]           = useState(() => state.roughTopic || readDraftTopic())
+  const [now, setNow]               = useState(() => ({ stage: 'topic', topic: state.roughTopic || readDraftTopic(), method: '' }))
   const [source, setSource]         = useState('')
   const [submitError, setSubmitError]   = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const canSubmit = university.trim() && faculty.trim() && department.trim() && level && !isSubmitting
+  const canSubmit = university.trim() && faculty.trim() && department.trim() && level && stageReady(now) && !isSubmitting
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -33,10 +37,12 @@ export default function SplashOnboarding() {
     setIsSubmitting(true)
 
     const profile = { university: university.trim(), faculty: faculty.trim(), department: department.trim(), level }
+    const start = startFrom(now)
     try {
       await updateUserProfile(profile)
+      if (start.have.topic) await haveAlready(start.have, profile)
     } catch (err) {
-      console.error('[onboarding] profile update failed:', err)
+      console.error('[onboarding] saving the details failed:', err)
       setSubmitError('Your details were not saved. Check your connection and try again.')
       setIsSubmitting(false)
       return
@@ -59,10 +65,12 @@ export default function SplashOnboarding() {
     }
 
     sessionStorage.setItem('intentional_app_entry', 'true')
-    set({ ...profile, roughTopic: topic.trim() })
+    set({ ...profile, roughTopic: now.topic.trim() })
     clearDraftTopic()
-    if (takeReviewFirst()) navigateStep(STEPS.findIndex(step => step.key === 'project_reviewer'))
-    navigate('/app')
+    // They asked for the review on the landing page. Pasted corrections still go to the editor.
+    const reviewFirst = takeReviewFirst() && now.stage !== 'corrections'
+    navigateStep(reviewFirst ? STEPS.findIndex(step => step.key === 'project_reviewer') : start.step)
+    navigate(reviewFirst ? '/app' : start.path)
   }
 
   if (isOnboarded && !isSubmitting) return <Navigate to="/dashboard" replace />
@@ -71,15 +79,7 @@ export default function SplashOnboarding() {
     <AuthLayout wide title="Set up your project" intro="Every step uses these details, so you only enter them once.">
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 18 }}>
         <SchoolFields value={school} onChange={setSchool} />
-        <div className="fy-field">
-          <label htmlFor="setup-topic">Your topic so far <span className="fy-muted" style={{ fontWeight: 400 }}>(optional)</span></label>
-          <textarea
-            id="setup-topic" className="fy-input" style={{ minHeight: 84 }} maxLength={400}
-            placeholder="For example: mobile banking and small traders in Lagos"
-            value={topic} onChange={(e) => setTopic(e.target.value)}
-          />
-          <span className="fy-small fy-muted">A rough idea is enough. Leave it empty if you have none yet.</span>
-        </div>
+        <WhereNow value={now} onChange={setNow} />
         <div className="fy-field">
           <label htmlFor="setup-source">How did you hear about FYPro? <span className="fy-muted" style={{ fontWeight: 400 }}>(optional)</span></label>
           <select id="setup-source" className="fy-input" value={source} onChange={(e) => setSource(e.target.value)}>
