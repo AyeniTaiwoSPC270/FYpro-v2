@@ -96,8 +96,8 @@
 .st-notes { display: grid; gap: 12px; margin-top: 18px; }
 .st-note { border: 1px solid var(--rule); border-radius: 16px; padding: 18px 20px; }
 .st-note b { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; }
-.st-note b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #0E9F6E; }
-.st-note--bad b::before { background: #F08A00; }
+.st-note b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dot-green); }
+.st-note--bad b::before { background: var(--dot-amber); }
 .st-note p { margin-top: 6px; }
 .st-note .st-fix { margin-top: 12px; border-radius: 10px; background: var(--ground); padding: 11px 14px; color: var(--ink); }
 .st-asks { counter-reset: ask; margin-top: 12px; }

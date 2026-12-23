@@ -1,26 +1,13 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, memo } from 'react'
+import { Link } from 'react-router-dom'
 import { useUser } from '../../hooks/useUser'
-import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts'
 import FyproLogo from '../../components/FyproLogo'
+import Dialog from '../../components/Dialog'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
+import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
+import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
-
-// ── Design tokens (dark admin theme) ────────────────────────────────
-const BG      = '#060E18'
-const SURFACE = '#0D1B2A'
-const CARD    = '#0F2235'
-const BORDER  = 'rgba(255,255,255,0.08)'
-const BLUE    = '#0066FF'
-const GREEN   = '#16A34A'
-const AMBER   = '#F59E0B'
-const RED     = '#DC2626'
-const WHITE   = '#FFFFFF'
-const DIM     = 'rgba(255,255,255,0.7)'
-const MUTED   = 'rgba(255,255,255,0.4)'
-const PIE_COLORS = ['#0066FF', '#16A34A', '#F59E0B', '#DC2626', '#8B5CF6', '#06B6D4']
+import '../../styles/admin.css'
 
 const BROWSER_TABLES = [
   'admin_users', 'ai_call_log', 'app_config', 'auth_attempts', 'daily_usage',
@@ -33,515 +20,103 @@ const BROWSER_TABLES = [
   'workspace_documents',
 ]
 
-const FEATURE_LABELS = {
-  topic_validator:     'Topic Validator',
-  chapter_architect:   'Chapter Architect',
-  methodology_advisor: 'Methodology Advisor',
-  writing_planner:     'Writing Planner',
-  literature_map:      'Literature Map',
-  abstract_generator:  'Abstract Generator',
-  instrument_builder:  'Instrument Builder',
-  project_reviewer:    'Project Reviewer',
-  defense_simulator:   'Defence Simulator',
-  red_flag_detector:   'Defence Brief (legacy)',
-  defence_brief:       'Defence Brief',
-  meeting_prep:        'Meeting Prep',
-}
-
-const FUNNEL_LABELS = {
-  topic_validator:     'Topic Validator',
-  chapter_architect:   'Chapter Architect',
-  methodology_advisor: 'Methodology Advisor',
-  writing_planner:     'Writing Planner',
-  defense_simulator:   'Defence Simulator',
-}
-
 const PAGE_SIZE = 20
 
-// ── Helpers ──────────────────────────────────────────────────────────
-function fmtDate(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+const USER_COLUMNS = [['email', 'Email'], ['plan', 'Plan'], ['status', 'Status'], ['signup_date', 'Joined'], ['last_active', 'Last active']]
+
+const STATUS = {
+  active:     { tone: 'good', label: 'Active' },
+  inactive:   { tone: 'warn', label: 'Not active' },
+  churned:    { tone: null,   label: 'Left' },
+  never_used: { tone: null,   label: 'Never used' },
+  banned:     { tone: 'bad',  label: 'Banned' },
 }
 
-function fmtChartDate(iso) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+const LEVELS = {
+  error:   { tone: 'bad',  label: 'Error' },
+  warning: { tone: 'warn', label: 'Warning' },
+  info:    { tone: 'blue', label: 'Info' },
 }
 
-function timeAgo(iso) {
-  if (!iso) return '—'
-  const ms = Date.now() - new Date(iso).getTime()
-  const s  = Math.floor(ms / 1000)
-  if (s < 60)  return `${s}s ago`
-  const m  = Math.floor(s / 60)
-  if (m < 60)  return `${m} min${m !== 1 ? 's' : ''} ago`
-  const h  = Math.floor(m / 60)
-  if (h < 24)  return `${h} hr${h !== 1 ? 's' : ''} ago`
-  const d  = Math.floor(h / 24)
-  return `${d} day${d !== 1 ? 's' : ''} ago`
+const REPORT_FILTERS = [['open', 'Open'], ['acknowledged', 'Seen'], ['resolved', 'Sorted'], ['all', 'All']]
+const REPORT_STATUS = {
+  open:         { tone: 'bad',  label: 'Open' },
+  acknowledged: { tone: 'warn', label: 'Seen' },
+  resolved:     { tone: 'good', label: 'Sorted' },
 }
 
-function VitalCard({ label, value, dotColor, pulse }) {
-  return (
-    <div style={{
-      background: 'rgba(13,27,42,0.8)',
-      border: '1px solid rgba(255,255,255,0.08)',
-      borderRadius: 10,
-      padding: 16,
-      flex: '1 1 0',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <div style={{
-          width: 12, height: 12, borderRadius: '50%',
-          background: dotColor, flexShrink: 0,
-          animation: pulse ? 'vitalPulse 1.5s ease-in-out infinite' : 'none',
-        }} />
-        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          {label}
-        </span>
-      </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 20, fontWeight: 700, color: WHITE }}>
-        {value}
-      </div>
-    </div>
-  )
+const QUIET = { level: 0, label: 'Quiet' }
+
+// Healthy: answers under 3 seconds and no failures. Slow: 3 to 8 seconds, or 1 to 5 failures.
+// Down: over 8 seconds, or 6 or more failures. Nothing in the last 30 minutes: nothing to judge.
+function aiHealth(v) {
+  if (!v?.last_call_at || Date.now() - new Date(v.last_call_at).getTime() > 30 * 60 * 1000) return null
+  const ms = v.avg_response_ms
+  const failed = v.failures_today ?? 0
+  if ((ms !== null && ms > 8000) || failed >= 6) return { level: 2, label: 'Down', tone: 'bad' }
+  if ((ms !== null && ms > 3000) || failed >= 1) return { level: 1, label: 'Having trouble', tone: 'warn' }
+  return { level: 0, label: 'Healthy', tone: 'good' }
 }
 
-// ── Small components ─────────────────────────────────────────────────
-function StatusBadge({ status }) {
-  const map = {
-    active:     { color: GREEN, label: 'Active' },
-    inactive:   { color: AMBER, label: 'Inactive' },
-    churned:    { color: RED,   label: 'Churned' },
-    never_used: { color: null,  label: 'Never used' },
-    banned:     { color: RED,   label: 'Banned' },
+function cellText(value) {
+  if (value === null || value === undefined) return { text: '' }
+  if (typeof value === 'boolean') return { text: value ? 'Yes' : 'No' }
+  const full = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(full)) return { text: `${full.slice(0, 8)}…`, full }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(full)) {
+    return { text: `${fmtDate(full)}, ${new Date(full).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, full }
   }
-  const { color, label } = map[status] || map.never_used
-  return (
-    <span style={{
-      fontFamily: "'Onest', sans-serif",
-      fontSize: 11, fontWeight: 600,
-      color:      color ? WHITE : MUTED,
-      background: color ? `${color}22` : 'rgba(255,255,255,0.07)',
-      border:     `1px solid ${color ? color + '55' : 'rgba(255,255,255,0.1)'}`,
-      borderRadius: 999, padding: '2px 10px',
-    }}>{label}</span>
-  )
+  return full.length > 60 ? { text: `${full.slice(0, 60)}…`, full } : { text: full }
 }
 
-function PlanBadge({ plan }) {
-  const colors = { Free: null, Student: BLUE, Defense: GREEN }
-  const color  = colors[plan] ?? null
+function Gate({ title, children, onRetry }) {
   return (
-    <span style={{
-      fontFamily: "'Onest', sans-serif",
-      fontSize: 11, fontWeight: 600,
-      color:      color ? WHITE : MUTED,
-      background: color ? `${color}33` : 'rgba(255,255,255,0.07)',
-      border:     `1px solid ${color ? color + '66' : 'rgba(255,255,255,0.1)'}`,
-      borderRadius: 999, padding: '2px 10px',
-    }}>{plan}</span>
-  )
-}
-
-function FailedBadge({ label, error }) {
-  return (
-    <div style={{
-      background: 'rgba(220,38,38,0.1)',
-      border: '1px solid rgba(220,38,38,0.25)',
-      borderRadius: 10,
-      padding: '12px 16px',
-      fontFamily: "'Onest', sans-serif",
-      fontSize: 12,
-      color: '#F87171',
-    }}>
-      {label} — {error}
+    <div className="ad-page ad-gate" role="status">
+      <FyproLogo height={32} />
+      {title && <h1 className="fy-h3">{title}</h1>}
+      <p>{children}</p>
+      {onRetry && <button className="fy-btn fy-btn--blue" onClick={onRetry}>Try again</button>}
     </div>
   )
 }
 
-function OverviewCard({ label, value, sub, accent = BLUE }) {
+function Result({ toast }) {
+  return <div className={`fy-note ${toast.type === 'success' ? 'fy-note--good' : 'fy-note--bad'} ad-gap`} role="status">{toast.message}</div>
+}
+
+function ChartBox({ title, children }) {
+  return <div className="fy-card ad-box"><h3>{title}</h3>{children}</div>
+}
+
+// One log, failure, payment problem or report, with its buttons on the right.
+function Item({ tag, title, text, note, time, more, children }) {
   return (
-    <div style={{
-      background: CARD,
-      border: `1px solid ${BORDER}`,
-      borderTop: `3px solid ${accent}`,
-      borderRadius: 12,
-      padding: '20px 24px',
-      flex: '1 1 160px',
-      minWidth: 0,
-    }}>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-        {label}
+    <article className="fy-card ad-item">
+      <div className="ad-item__row">
+        {tag && <Tag tone={tag.tone}>{tag.label}</Tag>}
+        <div className="ad-item__text">
+          {title && <b>{title}</b>}
+          {text && <p>{text}</p>}
+          <small>{[note, timeAgo(time)].filter(Boolean).join(' · ')}</small>
+        </div>
+        <div className="ad-row">{children}</div>
       </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
-        {value}
-      </div>
-      {sub && (
-        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
-          {sub}
+      {more}
+    </article>
+  )
+}
+
+function Pages({ page, pages, total, size, noun, onPage }) {
+  return (
+    <div className="ad-pages">
+      <span>{pages > 1 ? `${(page - 1) * size + 1} to ${Math.min(page * size, total)} of ${plural(total, noun)}` : plural(total, noun)}</span>
+      {pages > 1 && (
+        <div className="ad-row">
+          <button className="fy-btn fy-btn--line fy-btn--small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+          <span>Page {page} of {pages}</span>
+          <button className="fy-btn fy-btn--line fy-btn--small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
         </div>
       )}
-    </div>
-  )
-}
-
-function SpendCard({ spend }) {
-  if (!spend) return null
-  const pct      = spend.cap_usd > 0 ? (spend.spent_usd / spend.cap_usd) * 100 : 0
-  const barColor = pct >= 80 ? RED : pct >= 50 ? AMBER : GREEN
-  return (
-    <div style={{
-      background: CARD, border: `1px solid ${BORDER}`, borderTop: `3px solid ${barColor}`,
-      borderRadius: 12, padding: '20px 24px', flex: '1 1 200px', minWidth: 0,
-    }}>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-        API Spend Today
-      </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
-        ${spend.spent_usd.toFixed(2)}
-      </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 4, marginBottom: 10 }}>
-        cap ${spend.cap_usd.toFixed(2)} · ${spend.remaining_usd.toFixed(2)} left
-      </div>
-      <div style={{ height: 5, background: 'rgba(255,255,255,0.08)', borderRadius: 999 }}>
-        <div style={{
-          height: 5, background: barColor, borderRadius: 999,
-          width: `${Math.min(100, pct)}%`, transition: 'width 0.5s ease',
-        }} />
-      </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 5 }}>
-        {pct.toFixed(1)}% · {spend.request_count.toLocaleString()} req
-      </div>
-    </div>
-  )
-}
-
-function SignupsCompareCard({ today, yesterday }) {
-  const diff       = (today ?? 0) - (yesterday ?? 0)
-  const arrow      = diff > 0 ? '↑' : diff < 0 ? '↓' : '→'
-  const arrowColor = diff > 0 ? GREEN : diff < 0 ? RED : MUTED
-  return (
-    <div style={{
-      background: CARD, border: `1px solid ${BORDER}`, borderTop: `3px solid ${BLUE}`,
-      borderRadius: 12, padding: '20px 24px', flex: '1 1 160px', minWidth: 0,
-    }}>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-        Signups
-      </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
-          {today ?? 0}
-        </span>
-        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 20, fontWeight: 700, color: arrowColor }}>
-          {arrow}
-        </span>
-      </div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
-        Today {today ?? 0} · Yesterday {yesterday ?? 0}
-      </div>
-    </div>
-  )
-}
-
-function SectionHeading({ title }) {
-  return (
-    <h2 style={{
-      fontFamily: "'Onest', sans-serif",
-      fontSize: 22, fontWeight: 600,
-      color: WHITE,
-      margin: '40px 0 16px',
-      paddingBottom: 12,
-      borderBottom: `1px solid ${BORDER}`,
-    }}>{title}</h2>
-  )
-}
-
-function ChartCard({ title, children }) {
-  return (
-    <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 24 }}>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: MUTED, marginBottom: 16, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-        {title}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-const tooltipStyle = {
-  contentStyle: {
-    background: SURFACE,
-    border: `1px solid ${BORDER}`,
-    borderRadius: 8,
-    fontFamily: "'Onest', sans-serif",
-    fontSize: 12,
-    color: WHITE,
-  },
-  labelStyle: { color: DIM },
-}
-
-// ── Sortable column header ────────────────────────────────────────────
-function Th({ children, sortKey, active, dir, onSort }) {
-  return (
-    <th
-      onClick={() => onSort(sortKey)}
-      style={{
-        fontFamily: "'Onest', sans-serif",
-        fontSize: 11, fontWeight: 600,
-        color: active ? WHITE : MUTED,
-        textTransform: 'uppercase',
-        letterSpacing: '0.06em',
-        padding: '10px 12px',
-        textAlign: 'left',
-        whiteSpace: 'nowrap',
-        cursor: 'pointer',
-        userSelect: 'none',
-        background: SURFACE,
-      }}
-    >
-      {children}{active ? (dir === 'asc' ? ' ↑' : ' ↓') : ''}
-    </th>
-  )
-}
-
-// ── KPI counter card ─────────────────────────────────────────────────
-function KpiCounterCard({ label, target, prefix = '', suffix = '', decimals = 0, glow, shadow, delay, sub }) {
-  const [display, setDisplay] = useState(0)
-  useEffect(() => {
-    const duration = 1400
-    let raf
-    let start
-    function step(ts) {
-      if (start === undefined) start = ts
-      const pct  = Math.min((ts - start) / duration, 1)
-      const ease = 1 - Math.pow(1 - pct, 3)
-      setDisplay(target * ease)
-      if (pct < 1) raf = requestAnimationFrame(step)
-    }
-    const tid = setTimeout(() => { raf = requestAnimationFrame(step) }, delay * 1000)
-    return () => { clearTimeout(tid); cancelAnimationFrame(raf) }
-  }, [target, delay])
-
-  const formatted = decimals > 0
-    ? display.toFixed(decimals)
-    : Math.floor(display).toLocaleString()
-
-  return (
-    <div className="mc-card mc-card-enter" style={{ padding: '20px 22px', animationDelay: `${delay}s`, position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(0,102,255,0.04) 0%, transparent 60%)', pointerEvents: 'none' }} />
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 8 }}>{label}</div>
-      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 32, fontWeight: 800, lineHeight: 1, color: glow, textShadow: shadow !== 'none' ? `0 0 24px ${shadow}` : 'none' }}>
-        {prefix}{formatted}{suffix}
-      </div>
-      {sub && <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>{sub}</div>}
-    </div>
-  )
-}
-
-// ── Weekly signups bar chart ─────────────────────────────────────────
-function SignupsBarChart({ data }) {
-  if (!data || data.length === 0) return (
-    <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.2)', fontSize: 12 }}>No data yet</div>
-  )
-  const recent = data.slice(-14)
-  const maxVal = Math.max(...recent.map(d => d.count), 1)
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 120 }}>
-      {recent.map((d, i) => (
-        <div key={d.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div
-            className="mc-bar"
-            style={{
-              width: '100%',
-              height: `${Math.max((d.count / maxVal) * 100, d.count > 0 ? 6 : 0)}px`,
-              borderRadius: '3px 3px 0 0',
-              background: 'linear-gradient(to top, #0066FF, rgba(0,102,255,0.2))',
-              animationDelay: `${0.35 + i * 0.04}s`,
-            }}
-          />
-          <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>
-            {new Date(d.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).slice(0, 5)}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// ── Live activity feed ───────────────────────────────────────────────
-const FEED_COLORS = {
-  signup:  '#4ade80',
-  payment: '#fbbf24',
-  feature: '#60a5fa',
-  failure: '#f87171',
-}
-const FEED_TAGS = {
-  signup:  'SIGNUP',
-  payment: 'PAY',
-  feature: 'STEP',
-  failure: 'AI FAIL',
-}
-
-function LiveFeed({ events }) {
-  const [newKeys,   setNewKeys]   = useState(new Set())
-  const prevKeysRef = useRef(new Set())
-
-  useEffect(() => {
-    if (!events?.length) return
-    const incoming = new Set(events.map(e => `${e.type}:${e.user_prefix}:${e.time}`))
-    const fresh    = [...incoming].filter(k => !prevKeysRef.current.has(k))
-    prevKeysRef.current = incoming
-    if (fresh.length > 0) {
-      setNewKeys(new Set(fresh))
-      const t = setTimeout(() => setNewKeys(new Set()), 1800)
-      return () => clearTimeout(t)
-    }
-  }, [events])
-
-  function timeAgoShort(iso) {
-    if (!iso) return '—'
-    const ms = Date.now() - new Date(iso).getTime()
-    const m  = Math.floor(ms / 60000)
-    if (m < 1)  return 'just now'
-    if (m < 60) return `${m}m ago`
-    return `${Math.floor(m / 60)}h ago`
-  }
-
-  if (!events || events.length === 0) {
-    return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:100, color:'rgba(255,255,255,0.2)', fontSize:12, fontFamily:"'Onest',sans-serif" }}>No recent activity</div>
-  }
-
-  return (
-    <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-      {events.slice(0, 20).map((e, i) => {
-        const color = FEED_COLORS[e.type] || '#60a5fa'
-        const tag   = FEED_TAGS[e.type]   || e.type.toUpperCase()
-        const key   = `${e.type}:${e.user_prefix}:${e.time}`
-        const isNew = newKeys.has(key)
-        return (
-          <div
-            key={key}
-            className="mc-feed-item"
-            style={{
-              display:'flex', alignItems:'center', gap:10,
-              padding:'7px 12px', borderRadius:8,
-              background: isNew ? `${color}10` : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${isNew ? color + '30' : 'rgba(255,255,255,0.05)'}`,
-              animationDelay:`${0.5 + i * 0.04}s`,
-              transition:'background 1s ease, border-color 1s ease',
-            }}
-          >
-            <div style={{ width:7, height:7, borderRadius:'50%', background:color, flexShrink:0 }} />
-            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color, background:`${color}18`, border:`1px solid ${color}33`, borderRadius:999, padding:'1px 7px', flexShrink:0 }}>{tag}</span>
-            <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:'rgba(255,255,255,0.7)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.user_prefix} — {e.label}</span>
-            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, color:'rgba(255,255,255,0.25)', flexShrink:0 }}>{timeAgoShort(e.time)}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-// ── DiagnoseResult — structured display for diagnose-user response ──────
-const RL_FEATURE_LABELS = {
-  claude: 'Claude API', defense: 'Defense Sim', supervisor: 'Supervisor',
-  'supervisor-prep': 'Supervisor', reviewer: 'Project Reviewer',
-  research: 'Research', auth: 'Auth', admin: 'Admin',
-}
-
-function parseRlKey(key) {
-  const parts = key.split(':')
-  const featureRaw = parts[2] || 'unknown'
-  const featureLabel = RL_FEATURE_LABELS[featureRaw] || featureRaw
-  const dateMatch = key.match(/(\d{4}-\d{2}-\d{2})/)
-  return { feature: featureLabel, expiry: dateMatch ? dateMatch[1] : 'today' }
-}
-
-function DiagnoseResult({ result }) {
-  const { user_rl_keys = [], ip_rl_keys = [], last_ip, cap_hit, cap_pct, spent_usd, cap_usd, is_blocked, block_reasons = [] } = result
-  const allRlKeys = [...user_rl_keys, ...ip_rl_keys]
-
-  const sectionTitle = {
-    fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700,
-    color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.12em',
-    marginBottom: 10, paddingBottom: 6, borderBottom: '1px solid rgba(255,255,255,0.06)',
-  }
-  const row = {
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,0.04)',
-  }
-  const lbl = { fontFamily: "'Onest',sans-serif", fontSize: 12, color: MUTED }
-  const val = { fontFamily: "'Onest', sans-serif", fontSize: 12, color: WHITE }
-
-  function KeyRow({ keyStr }) {
-    const { feature, expiry } = parseRlKey(keyStr)
-    return (
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'5px 0 5px 8px', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:AMBER }}>{feature}</span>
-        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:MUTED }}>{expiry}</span>
-      </div>
-    )
-  }
-
-  return (
-    <div>
-      {/* Rate Limit Keys */}
-      <div style={{ marginBottom:20 }}>
-        <div style={sectionTitle}>Rate Limit Keys</div>
-        {allRlKeys.length === 0 ? (
-          <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>No active rate limit keys</div>
-        ) : allRlKeys.map((k, i) => <KeyRow key={i} keyStr={k} />)}
-      </div>
-
-      {/* User Status */}
-      <div style={{ marginBottom:20 }}>
-        <div style={sectionTitle}>User Status</div>
-        <div style={row}>
-          <span style={lbl}>Is Blocked</span>
-          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, fontWeight:700, color:is_blocked?RED:GREEN, background:is_blocked?'rgba(220,38,38,0.12)':'rgba(22,163,74,0.12)', border:`1px solid ${is_blocked?'rgba(220,38,38,0.3)':'rgba(22,163,74,0.3)'}`, borderRadius:999, padding:'2px 10px' }}>
-            {is_blocked ? 'YES' : 'NO'}
-          </span>
-        </div>
-        {block_reasons.length > 0 && (
-          <div style={{ padding:'8px 0 8px 8px', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-            <div style={{ ...lbl, marginBottom:6 }}>Block Reasons</div>
-            {block_reasons.map((r, i) => (
-              <div key={i} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:'#F87171', padding:'2px 0' }}>· {r}</div>
-            ))}
-          </div>
-        )}
-        <div style={row}>
-          <span style={lbl}>Cap Hit</span>
-          <span style={{ ...val, color: cap_hit ? RED : GREEN }}>{cap_hit ? 'YES' : 'NO'}</span>
-        </div>
-        <div style={row}>
-          <span style={lbl}>Cap Percentage</span>
-          <span style={{ ...val, color: (cap_pct||0) >= 80 ? RED : (cap_pct||0) >= 50 ? AMBER : WHITE }}>{cap_pct ?? 0}%</span>
-        </div>
-        <div style={row}>
-          <span style={lbl}>Spent USD</span>
-          <span style={val}>${(spent_usd || 0).toFixed(2)}</span>
-        </div>
-        <div style={row}>
-          <span style={lbl}>Cap USD</span>
-          <span style={val}>${(cap_usd || 0).toFixed(2)}</span>
-        </div>
-      </div>
-
-      {/* IP Info */}
-      <div style={{ marginBottom:8 }}>
-        <div style={sectionTitle}>IP Info</div>
-        <div style={row}>
-          <span style={lbl}>Last IP</span>
-          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:12, color: last_ip ? WHITE : MUTED }}>{last_ip || 'None'}</span>
-        </div>
-        <div style={{ padding:'8px 0 0' }}>
-          <div style={{ ...lbl, marginBottom:6 }}>IP RL Keys</div>
-          {ip_rl_keys.length === 0 ? (
-            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>None</div>
-          ) : ip_rl_keys.map((k, i) => <KeyRow key={i} keyStr={k} />)}
-        </div>
-      </div>
     </div>
   )
 }
@@ -558,7 +133,7 @@ function AdminHealth() {
   const { user, session, loading } = useUser()
   const [data, setData]           = useState(null)
   const [error, setError]         = useState(null)
-  const [fetching, setFetching]   = useState(false)
+  const [, setFetching]   = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(null)
   const [secondsAgo, setSecondsAgo]   = useState(null)
@@ -609,7 +184,7 @@ function AdminHealth() {
   // Direct Supabase real-time metrics (bypass /api/admin for live fields)
   const [rtMetrics, setRtMetrics]               = useState(null)
   const [rtMetricsLoading, setRtMetricsLoading] = useState(true)
-  const [rtMetricsError, setRtMetricsError]     = useState(null)
+  const [, setRtMetricsError]     = useState(null)
   const isFetchingRtRef                         = useRef(false)
 
   // User table state
@@ -622,6 +197,7 @@ function AdminHealth() {
   const userActionToastTimer                    = useRef(null)
   const [diagnoseModal,    setDiagnoseModal]    = useState(null)  // { email, loading, result, error }
   const [diagnoseBusy,     setDiagnoseBusy]     = useState({})
+  const [manageId,         setManageId]         = useState(null)
 
   const [testAlertsBusy,   setTestAlertsBusy]   = useState(false)
   const [testAlertsResult, setTestAlertsResult] = useState(null)
@@ -641,7 +217,6 @@ function AdminHealth() {
   const [confirmModal, setConfirmModal] = useState(null) // { title, body, onConfirm, danger }
 
   const [activeTab, setActiveTab] = useState('overview')
-  const counterKeyRef = useRef(0)
 
   const [reports, setReports]               = useState([])
   const [reportsLoading, setReportsLoading] = useState(false)
@@ -651,7 +226,7 @@ function AdminHealth() {
 
 
   const [dataTabData,    setDataTabData]    = useState(null)
-  const [dataTabLoading, setDataTabLoading] = useState(false)
+  const [, setDataTabLoading] = useState(false)
   const [dataTabError,   setDataTabError]   = useState(null)
   const dataTabTimerRef                     = useRef(null)
 
@@ -677,6 +252,8 @@ function AdminHealth() {
   const [photoError,         setPhotoError]          = useState(null)
   const [photoSuccess,       setPhotoSuccess]        = useState(false)
   const photoSuccessTimerRef                         = useRef(null)
+  const photoPreview = useMemo(() => (photoFile ? URL.createObjectURL(photoFile) : null), [photoFile])
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
 
   // Load founder photo from app_config
   useEffect(() => {
@@ -935,7 +512,7 @@ function AdminHealth() {
           try {
             const { data: userRows } = await supabase.from('users').select('id, email').in('id', uids)
             if (userRows) userRows.forEach(u => { paymentEmailMap[u.id] = u.email })
-          } catch (_) {}
+          } catch { /* the feed still works without the email */ }
         }
       }
 
@@ -952,8 +529,9 @@ function AdminHealth() {
           const email = paymentEmailMap[p.user_id]
           feedEvents.push({
             type: 'payment',
-            label: `${p.tier || 'payment'} — ₦${Math.round((p.amount_kobo || 0) / 100).toLocaleString()}`,
-            user_prefix: email ? email.split('@')[0] : (p.user_id || '—').slice(0, 8),
+            label: p.tier || 'payment',
+            amount: Math.round((p.amount_kobo || 0) / 100),
+            user_prefix: email ? email.split('@')[0] : (p.user_id || '').slice(0, 8),
             time: p.created_at,
           })
         })
@@ -962,7 +540,7 @@ function AdminHealth() {
         failFeedRes.value.data.forEach(f => feedEvents.push({
           type: 'failure',
           label: (f.feature || 'unknown').replace(/_/g, ' '),
-          user_prefix: '—', time: f.created_at,
+          user_prefix: '', time: f.created_at,
         }))
       }
       feedEvents.sort((a, b) => new Date(b.time) - new Date(a.time))
@@ -1235,34 +813,12 @@ function AdminHealth() {
         .forEach(r => evts.push({
           type: 'failure',
           label: (r.feature || 'unknown').replace(/_/g, ' '),
-          user_prefix: '—',
+          user_prefix: '',
           time: r.created_at,
         }))
     }
     return evts.sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 20)
   }, [rtMetrics, data, failures])
-
-  // ── Table browser cell formatter ─────────────────────────────────────
-  function fmtCell(value) {
-    if (value === null || value === undefined) return <span style={{ color: MUTED }}>—</span>
-    if (typeof value === 'boolean') return value ? '✓' : '✗'
-    if (typeof value === 'object') {
-      const s = JSON.stringify(value)
-      return <span style={{fontFamily:'monospace',fontSize:11}}>{s.length > 60 ? s.slice(0,60) + '…' : s}</span>
-    }
-    const str = String(value)
-    // UUID pattern: 8-4-4-4-12
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)) {
-      return <span style={{ color: MUTED, fontFamily: 'Onest, sans-serif', fontSize: 10 }}>{str.slice(0, 8)}…</span>
-    }
-    // ISO timestamp pattern
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
-      return <span style={{ color: MUTED, fontSize: 11 }}>{fmtDate(str)} {new Date(str).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
-    }
-    // Long strings
-    if (str.length > 60) return <span title={str}>{str.slice(0, 60)}…</span>
-    return str
-  }
 
   // Filtered + sorted user rows
   const filteredUsers = useMemo(() => {
@@ -1337,8 +893,9 @@ function AdminHealth() {
 
   async function handleDeleteUser(userId, email) {
     askConfirm(
-      'Delete User',
-      `Permanently delete ${email}? This cannot be undone.`,
+      'Delete this account?',
+      'Delete for good',
+      `${email} and all their work will be deleted. This cannot be undone.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1351,10 +908,10 @@ function AdminHealth() {
           if (!res.ok) throw new Error(json.error)
           setData(prev => prev ? { ...prev, users: prev.users.filter(u => u.id !== userId) } : prev)
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('success', `${email} deleted`)
+          showUserToast('success', `${email} was deleted.`)
         } catch (err) {
           setActionState(s => ({ ...s, [userId]: 'error' }))
-          showUserToast('error', 'Delete failed: ' + err.message)
+          showUserToast('error', `The account was not deleted. ${err.message}`)
         }
       },
       true
@@ -1363,8 +920,9 @@ function AdminHealth() {
 
   async function handleBanUser(userId, email) {
     askConfirm(
-      'Ban User',
-      `Ban ${email}? They will be denied access until 2099.`,
+      'Ban this student?',
+      'Ban them',
+      `${email} will not be able to sign in until you let them back in.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1380,10 +938,10 @@ function AdminHealth() {
             ...prev,
             users: prev.users.map(u => u.id === userId ? { ...u, status: 'banned' } : u),
           }))
-          showUserToast('success', `${email} banned`)
+          showUserToast('success', `${email} was banned.`)
         } catch (err) {
           setActionState(s => ({ ...s, [userId]: 'error' }))
-          showUserToast('error', 'Ban failed: ' + err.message)
+          showUserToast('error', `They were not banned. ${err.message}`)
         }
       },
       true
@@ -1392,8 +950,9 @@ function AdminHealth() {
 
   async function handleUnbanUser(userId, email) {
     askConfirm(
-      'Unban User',
-      `Unban ${email}? They will regain access immediately.`,
+      'Let them back in?',
+      'Let them in',
+      `${email} will be able to sign in again straight away.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1406,11 +965,11 @@ function AdminHealth() {
           if (!res.ok) throw new Error(json.error)
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
           setData(prev => prev ? { ...prev, users: prev.users.map(u => u.id === userId ? { ...u, status: u.project_count > 0 ? 'inactive' : 'never_used' } : u) } : prev)
-          showUserToast('success', `${email} unbanned`)
+          showUserToast('success', `${email} can sign in again.`)
           loadData()
         } catch (err) {
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('error', 'Unban failed: ' + err.message)
+          showUserToast('error', `They were not let back in. ${err.message}`)
         }
       }
     )
@@ -1422,14 +981,15 @@ function AdminHealth() {
     userActionToastTimer.current = setTimeout(() => setUserActionToast(null), 4000)
   }
 
-  function askConfirm(title, body, onConfirm, danger = false) {
-    setConfirmModal({ title, body, onConfirm, danger })
+  function askConfirm(title, button, body, onConfirm, danger = false) {
+    setConfirmModal({ title, button, body, onConfirm, danger })
   }
 
   async function handleResetRunCounts(userId, email) {
     askConfirm(
-      'Reset Run Counts',
-      `Reset all feature usage counts for ${email}? They will start from zero.`,
+      'Give back their free tries?',
+      'Give them back',
+      `Every feature will count from zero again for ${email}.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1441,10 +1001,10 @@ function AdminHealth() {
           const json = await res.json()
           if (!res.ok) throw new Error(json.error)
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('success', `Run counts reset for ${email}`)
+          showUserToast('success', `${email} has their free tries back.`)
         } catch (err) {
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('error', 'Reset failed: ' + err.message)
+          showUserToast('error', `Nothing was changed. ${err.message}`)
         }
       }
     )
@@ -1452,8 +1012,9 @@ function AdminHealth() {
 
   async function handleResetUsage(userId, email) {
     askConfirm(
-      'Reset Usage Limits',
-      `Reset usage limits for ${email}? They will be able to use rate-limited features again.`,
+      'Clear their limits?',
+      'Clear limits',
+      `${email} will be able to use everything again without waiting.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1465,10 +1026,10 @@ function AdminHealth() {
           const json = await res.json()
           if (!res.ok) throw new Error(json.error)
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('success', `Usage limits reset for ${email}`)
+          showUserToast('success', `Limits cleared for ${email}.`)
         } catch (err) {
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('error', 'Reset failed: ' + err.message)
+          showUserToast('error', `Nothing was changed. ${err.message}`)
         }
       }
     )
@@ -1477,8 +1038,9 @@ function AdminHealth() {
   async function handleGrantPlan(userId, email, plan) {
     const label = plan === 'student' ? 'Student Plan' : plan === 'express' ? 'Express Defence' : 'Defence Plan'
     askConfirm(
-      `Grant ${label}`,
-      `Grant ${label} to ${email}? This gives them paid access at no charge.`,
+      `Give the ${label}?`,
+      'Give it',
+      `${email} will get paid access without paying.`,
       async () => {
         setActionState(s => ({ ...s, [userId]: 'pending' }))
         try {
@@ -1491,11 +1053,11 @@ function AdminHealth() {
           if (!res.ok) throw new Error(json.error)
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
           setData(prev => prev ? { ...prev, users: prev.users.map(u => u.id === userId ? { ...u, plan: plan === 'defense' ? 'Defense' : plan === 'express' ? 'Express' : 'Student' } : u) } : prev)
-          showUserToast('success', `${label} granted to ${email}`)
+          showUserToast('success', `${email} now has the ${label}.`)
           loadData()
         } catch (err) {
           setActionState(s => { const n = { ...s }; delete n[userId]; return n })
-          showUserToast('error', `Grant failed: ${err.message}`)
+          showUserToast('error', `The plan was not given. ${err.message}`)
         }
       }
     )
@@ -1604,7 +1166,7 @@ function AdminHealth() {
         rows: prev.rows.map(r => r.id === id ? { ...r, resolved: true } : r),
       }))
     } catch (err) {
-      showUserToast('error', 'Resolve failed: ' + err.message)
+      showUserToast('error', `That was not marked as sorted. ${err.message}`)
     } finally {
       setResolvingId(null)
     }
@@ -1616,8 +1178,9 @@ function AdminHealth() {
     if (maintenanceBusy) return
     if (next) {
       askConfirm(
-        'Enable Maintenance Mode',
-        'This will lock out all users immediately. Only do this for planned downtime.',
+        'Close the site?',
+        'Close the site',
+        'Every student will be locked out straight away until you open it again.',
         () => _doToggleMaintenance(next),
         true
       )
@@ -1639,7 +1202,7 @@ function AdminHealth() {
       if (!res.ok) throw new Error(data.error)
       setMaintenanceMode(next)
       setMaintenanceUpdatedAt(new Date().toISOString())
-      setMaintenanceToast({ type: 'success', message: `Maintenance mode ${next ? 'enabled' : 'disabled'} ✓` })
+      setMaintenanceToast({ type: 'success', message: next ? 'The site is closed.' : 'The site is open again.' })
     } catch (err) {
       setMaintenanceToast({ type: 'error', message: err.message })
     } finally {
@@ -1661,7 +1224,7 @@ function AdminHealth() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setMaintenanceUpdatedAt(new Date().toISOString())
-      setMaintenanceToast({ type: 'success', message: 'Message saved ✓' })
+      setMaintenanceToast({ type: 'success', message: 'Message saved.' })
     } catch (err) {
       setMaintenanceToast({ type: 'error', message: err.message })
     } finally {
@@ -1670,55 +1233,13 @@ function AdminHealth() {
     }
   }
 
-  // ── Guard states ────────────────────────────────────────────────
-  const shell = { minHeight: '100vh', background: BG, fontFamily: "'Onest', sans-serif", color: WHITE }
-  const spinnerSvg = (color) => (
-    <svg style={{ animation: 'adminSpin 0.8s linear infinite', flexShrink: 0 }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round">
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-      <style>{`@keyframes adminSpin { to { transform: rotate(360deg); } }`}</style>
-    </svg>
-  )
-  if (loading) return (
-    <div style={shell}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: 12 }}>
-        {spinnerSvg('rgba(255,255,255,0.4)')}
-        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Loading…</span>
-      </div>
-    </div>
-  )
-  if (isAdmin === null) return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#060E18' }}>
-      <div style={{ color: '#fff', fontFamily: 'Onest, sans-serif', fontSize: '1rem', opacity: 0.6 }}>
-        Verifying access…
-      </div>
-    </div>
-  )
-
-  if (!isAdmin) return (
-    <div style={{ ...shell, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-      <div style={{ textAlign: 'center' }}>
-        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 48, color: RED, marginBottom: 12 }}>403</div>
-        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>Access denied. Admin only.</div>
-      </div>
-    </div>
-  )
-  if (initialLoading && !data) return (
-    <div style={shell}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: 12 }}>
-        {spinnerSvg(BLUE)}
-        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Fetching dashboard data…</span>
-      </div>
-    </div>
-  )
-  if (error && !data) return (
-    <div style={{ ...shell, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
-      <div style={{ textAlign: 'center', maxWidth: 400 }}>
-        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 14, color: RED, marginBottom: 8 }}>Error loading dashboard</div>
-        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 16 }}>{error}</div>
-        <button onClick={handleRefresh} style={{ background: BLUE, color: WHITE, border: 'none', borderRadius: 8, padding: '8px 20px', fontFamily: "'Onest', sans-serif", fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
-      </div>
-    </div>
-  )
+  // ── Before the page can show ─────────────────────────────────────
+  if (loading) return <Gate>Loading</Gate>
+  if (isAdmin === null && error) return <Gate title="The dashboard did not load" onRetry={handleRefresh}>{error}</Gate>
+  if (isAdmin === null) return <Gate>Checking your access</Gate>
+  if (!isAdmin) return <Gate title="Admin only">This page is only for the owner of FYPro.</Gate>
+  if (initialLoading && !data) return <Gate>Loading the dashboard</Gate>
+  if (error && !data) return <Gate title="The dashboard did not load" onRetry={handleRefresh}>{error}</Gate>
   if (!data) return null
 
   const { overview, revenue_chart, signups_chart, feature_usage, funnel, never_converted,
@@ -1726,33 +1247,7 @@ function AdminHealth() {
           revenue_today_ngn, paying_users_today, ngn_per_usd } = data
   // Direct Supabase revenue preferred; falls back to API aggregate
   const displayRevenueTodayNgn = rtMetrics?.revenue_today_ngn ?? revenue_today_ngn
-  const maxFeature = feature_usage?.[0]?.count || 1
-
-  // ── Shared inline styles ─────────────────────────────────────────
-  const td = {
-    fontFamily: "'Onest', sans-serif",
-    fontSize: 13, color: DIM,
-    padding: '10px 12px',
-    borderTop: `1px solid ${BORDER}`,
-  }
-  const tdMono = {
-    fontFamily: "'Onest', sans-serif",
-    fontSize: 12, color: WHITE,
-    padding: '10px 12px',
-    borderTop: `1px solid ${BORDER}`,
-  }
-
   const openReportCount = reports.filter(r => r.status === 'open').length
-
-  const TAB_ITEMS = [
-    { id: 'overview',  label: 'Overview' },
-    { id: 'users',     label: 'Users' },
-    { id: 'payments',  label: 'Payments' },
-    { id: 'vitals',    label: 'Vitals' },
-    { id: 'logs',      label: 'Logs' },
-    { id: 'reports',   label: openReportCount > 0 ? `Reports (${openReportCount})` : 'Reports' },
-    { id: 'data',      label: '📊 Data' },
-  ]
 
   async function updateReportStatus(reportId, status) {
     if (!session?.access_token) return
@@ -1772,28 +1267,20 @@ function AdminHealth() {
     }
   }
 
-  // Status thresholds (match vitals tab rendering below):
-  //   HEALTHY  — latency < 3000ms, 0 failures
-  //   DEGRADED — latency 3000–8000ms OR 1–5 failures  → badge shows 1
-  //   DOWN     — latency > 8000ms OR 6+ failures       → badge shows 2
-  const degradedVitals = displayVitals
-    ? (() => {
-        const avgMs             = displayVitals.avg_response_ms
-        const failures          = displayVitals.failures_today ?? 0
-        const hasRecentActivity = displayVitals.last_call_at
-          ? (Date.now() - new Date(displayVitals.last_call_at).getTime()) < 30 * 60 * 1000
-          : false
-        if (!hasRecentActivity) return 0
-        if ((avgMs !== null && avgMs > 8000) || failures >= 6) return 2
-        if ((avgMs !== null && avgMs > 3000) || failures >= 1) return 1
-        return 0
-      })()
-    : 0
-
+  const health = aiHealth(displayVitals)
   const unreadLogs = (systemLogs?.length ?? 0) + (sentryIssues?.length ?? 0)
 
+  const TAB_ITEMS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'users',    label: 'Students' },
+    { id: 'payments', label: 'Payments' },
+    { id: 'vitals',   label: 'Health', count: health?.level ?? 0, bad: true },
+    { id: 'logs',     label: 'Logs', count: unreadLogs },
+    { id: 'reports',  label: 'Reports', count: openReportCount },
+    { id: 'data',     label: 'Data' },
+  ]
+
   function switchTab(id) {
-    if (id === 'overview') counterKeyRef.current += 1
     setActiveTab(id)
     // Immediately fetch the newly-active tab's data instead of waiting for next poll tick
     if (id === 'overview' || id === 'users') loadData()
@@ -1866,1380 +1353,563 @@ function AdminHealth() {
       setPhotoUploading(false)
     }
   }
+  const tabTitle = TAB_ITEMS.find(t => t.id === activeTab)?.label
+  const shownReports = reports.filter(r => reportFilter === 'all' || r.status === reportFilter)
+  const openFailures = (failures?.rows || []).filter(r => !r.resolved)
+  const charts = dataTabData?.charts
+  const kpis = dataTabData?.kpis
+  const managed = manageId ? data.users.find(u => u.id === manageId) : null
+  const manage = (run) => { setManageId(null); run(managed.id, managed.email) }
+
+  const revenueToday = (
+    <Stat label="Revenue today" value={displayRevenueTodayNgn != null ? naira(displayRevenueTodayNgn) : 'Not known'} sub={plural(paying_users_today, 'payment')} />
+  )
+  const failedPayments = (
+    <Stat label="Failed payments today" value={failed_payments_today ?? 0} tone={failed_payments_today > 0 ? 'bad' : 'good'} />
+  )
+  const revenueTrend = (
+    <div className="fy-card ad-box">
+      <h3>Revenue by day, last 30 days</h3>
+      <Trend data={revenue_chart} field="amount" name="Revenue" money empty="No revenue yet" />
+    </div>
+  )
 
   return (
-    <div style={{ minHeight: '100vh', background: BG, fontFamily: "'Onest', sans-serif", color: WHITE }}>
-      <style>{`
-        @keyframes vitalPulse  { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.3);opacity:0.6} }
-        @keyframes adminSpin   { to{transform:rotate(360deg)} }
-        @keyframes mcSlideUp   { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes mcSlideRight{ from{opacity:0;transform:translateX(12px)} to{opacity:1;transform:translateX(0)} }
-        @keyframes mcGrowUp    { from{transform:scaleY(0);opacity:0} to{transform:scaleY(1);opacity:1} }
-        @keyframes mcFadeIn    { from{opacity:0} to{opacity:1} }
-        @keyframes mcSkeleton  { 0%,100%{opacity:0.5} 50%{opacity:1} }
-        .mc-card { background:rgba(15,34,53,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:14px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
-        .mc-card-enter   { animation:mcSlideUp 0.4s ease both; }
-        .mc-tab-content  { animation:mcFadeIn 0.2s ease both; }
-        .mc-skeleton     { background:rgba(255,255,255,0.06); border-radius:8px; animation:mcSkeleton 1.4s ease-in-out infinite; }
-        .mc-bar          { transform-origin:bottom; animation:mcGrowUp 0.7s ease both; }
-        .mc-feed-item    { animation:mcSlideRight 0.35s ease both; }
-        .mc-topbar       { position:sticky; top:0; z-index:50; background:#0D1B2A; border-bottom:1px solid rgba(255,255,255,0.07); }
-        .mc-tabs         { background:#060E18; border-bottom:1px solid rgba(255,255,255,0.07); }
-        .mc-main         { padding:28px 28px 80px; max-width:1400px; margin:0 auto; }
-        .mc-kpi-grid     { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
-        .mc-row2         { display:grid; grid-template-columns:1fr 340px; gap:16px; }
-        .mc-vitals-grid  { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-        .mc-live-pulse   { width:7px; height:7px; border-radius:50%; background:#4ade80; animation:vitalPulse 1.4s ease-in-out infinite; flex-shrink:0; }
-        .mc-section-divider { font-size:10px; font-weight:700; color:rgba(255,255,255,0.2); letter-spacing:1.5px; text-transform:uppercase; margin:24px 0 12px; display:flex; align-items:center; gap:8px; }
-        .mc-section-divider::after { content:''; flex:1; height:1px; background:rgba(255,255,255,0.06); }
-        .mc-action-btn   { font-family:'Onest',sans-serif; font-size:11px; font-weight:600; border-radius:6px; padding:4px 10px; cursor:pointer; transition:all 0.15s; border:1px solid rgba(255,255,255,0.15); background:transparent; color:rgba(255,255,255,0.55); }
-        .mc-action-btn:hover    { background:rgba(255,255,255,0.08); color:#fff; }
-        .mc-action-btn:disabled { opacity:0.4; cursor:not-allowed; }
-        .mc-desktop-tabs { display:flex; }
-        .mc-mobile-tabs  { display:none; padding:12px 16px; }
-        .mc-mobile-tab-select { width:100%; background:rgba(13,27,42,0.9); border:1px solid rgba(255,255,255,0.1); color:#fff; border-radius:10px; padding:10px 14px; font-size:13px; font-family:'Onest',sans-serif; }
-        @media(max-width:1100px){.mc-row2{grid-template-columns:1fr}}
-        @media(max-width:900px) {.mc-kpi-grid{grid-template-columns:repeat(2,1fr)}.mc-vitals-grid{grid-template-columns:repeat(2,1fr)}}
-        @media(max-width:700px) {.mc-vitals-grid{grid-template-columns:1fr}}
-        @media(max-width:600px) {
-          .mc-main{padding:16px 16px 80px}
-          .mc-kpi-grid{grid-template-columns:1fr}
-          .mc-topbar-date{display:none}
-          .mc-topbar-center{display:none!important}
-          .mc-topbar-utility{display:none!important}
-          .mc-desktop-tabs{display:none!important}
-          .mc-mobile-tabs{display:block!important}
-        }
-        @media(max-width:480px){
-          .mc-main{padding:12px 12px 80px}
-          .mc-topbar-inner{padding:0 12px!important}
-        }
-      `}</style>
-
-      {/* ── Sticky top bar ── */}
-      <div className="mc-topbar">
-        <div className="mc-topbar-inner" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 24px', height:56, maxWidth:1400, margin:'0 auto' }}>
-          <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            <FyproLogo height={28} style={{ '--logo-ink': WHITE, flexShrink: 0 }} />
-          </div>
-          <div className="mc-topbar-center" style={{ display:'flex', alignItems:'center', gap:16 }}>
-            <div style={{ display:'flex', alignItems:'center', gap:6, background:'rgba(22,163,74,0.12)', border:'1px solid rgba(22,163,74,0.25)', borderRadius:999, padding:'4px 10px' }}>
-              <div className="mc-live-pulse" />
-              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:'#4ade80', letterSpacing:'1.5px' }}>LIVE</span>
-            </div>
+    <div className="ad-page">
+      <header className="ad-head">
+        <div className="ad-wrap">
+          <div className="ad-head__row">
+            <Link to="/dashboard" className="ad-head__logo" aria-label="Back to FYPro"><FyproLogo height={28} /></Link>
+            <Tag>Admin</Tag>
             {secondsAgo !== null && (
-              <span className="mc-topbar-date" style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:'rgba(255,255,255,0.25)' }}>
-                {secondsAgo === 0 ? 'just now' : secondsAgo < 60 ? `${secondsAgo}s ago` : `${Math.floor(secondsAgo / 60)}m ago`}
+              <span className="ad-head__time">
+                {secondsAgo < 5 ? 'Updated just now' : secondsAgo < 60 ? `Updated ${secondsAgo}s ago` : `Updated ${Math.floor(secondsAgo / 60)}m ago`}
               </span>
             )}
-          </div>
-          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-            <button onClick={handleRefresh} disabled={refreshing} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:refreshing?MUTED:WHITE, background:refreshing?'rgba(255,255,255,0.05)':BLUE, border:'none', borderRadius:8, padding:'7px 16px', cursor:refreshing?'not-allowed':'pointer', transition:'background 0.15s' }}>
-              {refreshing ? '…' : '↻ Refresh'}
-            </button>
-            <button className="mc-topbar-utility" onClick={handleTestAlerts} disabled={testAlertsBusy} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:testAlertsBusy?MUTED:WHITE, background:testAlertsBusy?'rgba(255,255,255,0.05)':testAlertsResult?.all_ok===true?GREEN:testAlertsResult?.all_ok===false?RED:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'7px 14px', cursor:testAlertsBusy?'not-allowed':'pointer' }}>
-              {testAlertsBusy ? 'Sending…' : testAlertsResult ? testAlertsResult.all_ok ? `✓ ${testAlertsResult.sent}/10` : `⚠ ${testAlertsResult.failures} failed` : '🔔 Alerts'}
-            </button>
-            <button className="mc-topbar-utility" onClick={handleSentryTest} disabled={sentrySending} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:sentrySending?MUTED:WHITE, background:sentrySending?'rgba(255,255,255,0.05)':sentryResult==='ok'?'rgba(22,163,74,0.25)':sentryResult==='fail'?'rgba(220,38,38,0.25)':'rgba(124,58,237,0.2)', border:`1px solid ${sentryResult==='ok'?'rgba(22,163,74,0.5)':sentryResult==='fail'?'rgba(220,38,38,0.5)':'rgba(124,58,237,0.3)'}`, borderRadius:8, padding:'7px 12px', cursor:sentrySending?'not-allowed':'pointer', transition:'background 0.2s, border-color 0.2s' }}>
-              {sentrySending ? 'Sending…' : sentryResult === 'ok' ? '✓ Sent' : sentryResult === 'fail' ? '⚠ Failed' : 'Sentry'}
-            </button>
+            <button className="fy-btn fy-btn--line fy-btn--small" onClick={handleRefresh} disabled={refreshing}>{refreshing ? 'Refreshing' : 'Refresh'}</button>
             <button
+              className="ad-photo" aria-label="Change the founder photo"
               onClick={() => { setShowPhotoModal(true); setPhotoFile(null); setPhotoError(null); setPhotoSuccess(false) }}
-              title="Update founder photo"
-              style={{ position:'relative', width:32, height:32, borderRadius:'50%', overflow:'hidden', border:`2px solid ${founderPhotoUrl ? GREEN : BLUE}`, background:'linear-gradient(135deg,#0066FF,#3B82F6)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, cursor:'pointer', padding:0 }}
             >
-              {founderPhotoUrl
-                ? <img src={founderPhotoUrl} alt="Founder" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                : <span style={{ fontFamily:"'Onest', sans-serif", fontSize:12, fontWeight:700, color:WHITE }}>{userInitials}</span>
-              }
-              {founderPhotoUrl && (
-                <div style={{ position:'absolute', bottom:0, right:0, width:9, height:9, background:GREEN, borderRadius:'50%', border:`1px solid ${BG}` }} />
-              )}
+              {founderPhotoUrl ? <img src={founderPhotoUrl} alt="" /> : userInitials}
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* ── Tab nav ── */}
-      <div className="mc-tabs">
-        <div className="mc-desktop-tabs" style={{ maxWidth:1400, margin:'0 auto', padding:'0 24px' }}>
-          {TAB_ITEMS.map(t => (
-            <button key={t.id} onClick={() => switchTab(t.id)} style={{ fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:activeTab===t.id?600:400, color:activeTab===t.id?WHITE:'rgba(255,255,255,0.45)', background:'none', border:'none', padding:'14px 18px', cursor:'pointer', borderBottom:activeTab===t.id?`2px solid ${BLUE}`:'2px solid transparent', transition:'all 0.15s', display:'flex', alignItems:'center', gap:6 }}>
-              {t.label}
-              {t.id==='vitals' && degradedVitals>0 && (
-                <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{degradedVitals}</span>
-              )}
-              {t.id==='logs' && unreadLogs>0 && (
-                <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:AMBER, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{unreadLogs}</span>
-              )}
-            </button>
-          ))}
-        </div>
-        <div className="mc-mobile-tabs">
-          <select className="mc-mobile-tab-select" value={activeTab} onChange={e => switchTab(e.target.value)}>
+          <nav className="ad-tabs" aria-label="Admin sections">
             {TAB_ITEMS.map(t => (
-              <option key={t.id} value={t.id}>{t.label}{t.id==='vitals'&&degradedVitals>0?` (${degradedVitals})`:''}{t.id==='logs'&&unreadLogs>0?` (${unreadLogs})`:''}</option>
+              <button key={t.id} onClick={() => switchTab(t.id)} aria-current={activeTab === t.id ? 'page' : undefined}>
+                {t.label}
+                {t.count > 0 && <span className={`ad-count${t.bad ? ' ad-count--bad' : ''}`}>{t.count}</span>}
+              </button>
             ))}
-          </select>
-        </div>
-      </div>
-
-      {/* ── Test alerts result panel ── */}
-      {testAlertsResult && (
-        <div style={{ maxWidth:1400, margin:'12px auto 0', padding:'0 28px' }}>
-          <div style={{ padding:'12px 16px', background:testAlertsResult.all_ok?'rgba(22,163,74,0.1)':'rgba(220,38,38,0.1)', border:`1px solid ${testAlertsResult.all_ok?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:10 }}>
-            {testAlertsResult.error ? (
-              <p style={{ margin:0, fontSize:13, color:RED, fontFamily:"'Onest',sans-serif" }}>Network error: {testAlertsResult.error}</p>
-            ) : (
-              <div style={{ display:'flex', flexWrap:'wrap', gap:'6px 16px' }}>
-                {(testAlertsResult.results||[]).map(r => (
-                  <span key={r.key} style={{ fontSize:12, fontFamily:"'Onest', sans-serif", color:r.ok?'#4ade80':RED }}>{r.ok?'✓':'✗'} {r.key}</span>
-                ))}
-              </div>
-            )}
+          </nav>
+          <div className="ad-tabselect">
+            <select className="fy-input" aria-label="Admin section" value={activeTab} onChange={e => switchTab(e.target.value)}>
+              {TAB_ITEMS.map(t => <option key={t.id} value={t.id}>{t.label}{t.count > 0 ? ` (${t.count})` : ''}</option>)}
+            </select>
           </div>
         </div>
-      )}
+      </header>
 
-      {/* ── Main tab content ── */}
-      <div className="mc-main mc-tab-content" key={activeTab}>
+      <main className="ad-wrap ad-main">
+        <h1 className="fy-h2">{tabTitle}</h1>
 
-        {/* ═══════════ OVERVIEW TAB ═══════════ */}
+        {/* ═══════════ OVERVIEW ═══════════ */}
         {activeTab === 'overview' && (
           <>
-            {/* KPI cards */}
-            <div className="mc-kpi-grid" style={{ marginBottom:16 }}>
-              <KpiCounterCard key={counterKeyRef.current + '-u'} label="Total Users" target={overview?.total_users||0} glow="#60A5FA" shadow="rgba(0,102,255,0.6)" delay={0} sub={`+${overview?.signups_today||0} today`} />
-              <KpiCounterCard key={counterKeyRef.current + '-r'} label="Revenue (NGN)" target={overview?.total_revenue_ngn||0} prefix="₦" glow="#4ade80" shadow="rgba(22,163,74,0.5)" delay={0.05} sub={`${overview?.total_paid||0} paying users`} />
-              <KpiCounterCard key={counterKeyRef.current + '-s'} label="AI Spend Today" target={daily_spend?.spent_usd||0} prefix="$" decimals={2} glow="#fbbf24" shadow="rgba(245,158,11,0.5)" delay={0.1} sub={`cap $${daily_spend?.cap_usd?.toFixed(2)||'10.00'}`} />
-              <KpiCounterCard key={counterKeyRef.current + '-d'} label="Defence Simulator" target={funnel?.find(f=>f.step==='defense_simulator')?.count||0} glow={WHITE} shadow="none" delay={0.15} sub={`${overview?.conversion_rate||0}% converted`} />
-            </div>
-
-            {/* Signups chart + live feed */}
-            <div className="mc-row2" style={{ marginBottom:16 }}>
-              <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.2s' }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Signups — Last 14 Days</div>
-                <SignupsBarChart data={signups_chart} />
+            <Section title="So far">
+              <div className="ad-stats">
+                <Stat label="Students" value={(overview?.total_users || 0).toLocaleString()} sub={`${overview?.signups_today || 0} joined today`} />
+                <Stat label="Paying students" value={(overview?.total_paid || 0).toLocaleString()} sub={`${overview?.conversion_rate || 0}% of all students`} />
+                <Stat label="Revenue" value={naira(overview?.total_revenue_ngn)} sub={overview?.total_users > 0 ? `${naira(Math.round((overview.total_revenue_ngn || 0) / overview.total_users))} for each student` : undefined} />
+                <Stat label="Used the Defence Simulator" value={(funnel?.find(f => f.step === 'defense_simulator')?.count || 0).toLocaleString()} />
               </div>
-              <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.25s' }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Live Activity</div>
-                <LiveFeed events={liveEvents} />
+            </Section>
+
+            <Section title="Today">
+              <div className="ad-stats">
+                <Stat label="Sign-ups today" value={overview?.signups_today ?? 0} sub={`${signups_yesterday ?? 0} yesterday`} />
+                {revenueToday}
+                {failedPayments}
+                <SpendStat spend={daily_spend} />
               </div>
-            </div>
+            </Section>
 
-            {/* Revenue chart */}
-            <div className="mc-section-divider">Revenue — 30 Day</div>
-            <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.28s', marginBottom:16 }}>
-              {!revenue_chart || revenue_chart.length === 0 ? (
-                <div style={{ height:180, display:'flex', alignItems:'center', justifyContent:'center', color:MUTED, fontSize:12, fontFamily:"'Onest',sans-serif" }}>No revenue data yet</div>
-              ) : (
-                <ResponsiveContainer width="100%" height={180}>
-                  <LineChart data={revenue_chart.map(d => ({ ...d, date: fmtChartDate(d.date) }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} />
-                    <YAxis tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
-                    <Tooltip {...tooltipStyle} formatter={v => [`₦${Number(v).toLocaleString()}`, 'Revenue']} />
-                    <Line type="monotone" dataKey="amount" stroke={GREEN} strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-
-            {/* Today's snapshot cards */}
-            <div className="mc-section-divider">Today's Snapshot</div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:12, marginBottom:16 }}>
-              <SignupsCompareCard today={overview?.signups_today} yesterday={signups_yesterday} />
-              <OverviewCard label="Revenue Today" value={displayRevenueTodayNgn != null ? `₦${Number(displayRevenueTodayNgn).toLocaleString()}` : '—'} sub={`${paying_users_today??0} payments today`} accent={GREEN} />
-              <OverviewCard label="Failed Payments" value={failed_payments_today??0} sub="today" accent={failed_payments_today>0?RED:MUTED} />
-              <SpendCard spend={daily_spend} />
-            </div>
-
-            {/* Unit economics */}
-            <div className="mc-section-divider">Unit Economics</div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:12, marginBottom:16 }}>
-              <OverviewCard label="Avg Rev / User" value={overview?.total_users>0&&overview?.total_revenue_ngn>0?`₦${Math.round(overview.total_revenue_ngn/overview.total_users).toLocaleString()}`:'—'} sub="total lifetime" accent={BLUE} />
-              <OverviewCard label="Conversion Rate" value={overview?.conversion_rate!=null?`${Number(overview.conversion_rate).toFixed(1)}%`:'—'} sub="free → paid" accent={GREEN} />
-              <OverviewCard label="Cache Hit Rate" value={cache_hit_rate?.hit_rate_pct!=null?`${Number(cache_hit_rate.hit_rate_pct).toFixed(1)}%`:'—'} sub={`${cache_hit_rate?.hits_total||0} hits`} accent={AMBER} />
-              {ngn_per_usd && <OverviewCard label="₦ / USD Rate" value={`₦${ngn_per_usd?.toLocaleString()}`} sub="configured rate" accent={MUTED} />}
-            </div>
-
-            {/* Feature usage */}
-            {feature_usage && feature_usage.length > 0 && (
-              <>
-                <div className="mc-section-divider">Feature Usage</div>
-                <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.35s', marginBottom:16 }}>
-                  <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-                    {feature_usage.slice(0,8).map(f => (
-                      <div key={f.feature} style={{ display:'flex', alignItems:'center', gap:10 }}>
-                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:DIM, width:160, flexShrink:0 }}>{FEATURE_LABELS[f.feature]||f.feature}</div>
-                        <div style={{ flex:1, height:6, background:'rgba(255,255,255,0.06)', borderRadius:999 }}>
-                          <div style={{ height:6, background:BLUE, borderRadius:999, width:`${Math.round((f.count/maxFeature)*100)}%`, transition:'width 0.5s ease' }} />
-                        </div>
-                        <div style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:WHITE, width:40, textAlign:'right' }}>{f.count}</div>
-                      </div>
-                    ))}
-                  </div>
+            <Section title="What is happening">
+              <div className="ad-two ad-two--wide">
+                <div className="fy-card ad-box">
+                  <h3>Sign-ups by day, last 14 days</h3>
+                  <Trend data={signups_chart?.slice(-14)} name="Sign-ups" bars height={280} empty="No sign-ups yet" />
                 </div>
-              </>
-            )}
-
-            {/* Funnel */}
-            {funnel && funnel.length > 0 && (
-              <>
-                <div className="mc-section-divider">Completion Funnel</div>
-                <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.4s', marginBottom:16 }}>
-                  <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                    {funnel.map((f, fi) => {
-                      const pct      = funnel[0]?.count>0 ? Math.round((f.count/funnel[0].count)*100) : 0
-                      const prevCount = fi > 0 ? funnel[fi-1].count : null
-                      const dropPct  = prevCount > 0 ? Math.round(((prevCount - f.count) / prevCount) * 100) : null
-                      return (
-                        <div key={f.step}>
-                          <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:4 }}>
-                            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:DIM, width:180, flexShrink:0 }}>{FUNNEL_LABELS[f.step]||f.step}</div>
-                            <div style={{ flex:1, height:6, background:'rgba(255,255,255,0.06)', borderRadius:999 }}>
-                              <div style={{ height:6, background:`linear-gradient(90deg,${BLUE},${GREEN})`, borderRadius:999, width:`${pct}%`, transition:'width 0.5s ease' }} />
-                            </div>
-                            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:WHITE, width:50, textAlign:'right' }}>{f.count}</div>
-                            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED, width:38, textAlign:'right' }}>{pct}%</div>
-                          </div>
-                          {dropPct !== null && dropPct > 0 && (
-                            <div style={{ paddingLeft:190, fontFamily:"'Onest', sans-serif", fontSize:9, color:dropPct>50?RED:dropPct>25?AMBER:MUTED }}>
-                              ↓ {dropPct}% drop from previous
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
+                <div className="fy-card ad-box">
+                  <h3>Latest activity</h3>
+                  <LiveFeed events={liveEvents} />
                 </div>
-              </>
-            )}
+              </div>
+              <div className="ad-gap">{revenueTrend}</div>
+            </Section>
 
-            {/* System controls */}
-            <div className="mc-section-divider">System Controls</div>
-            <div className="mc-card mc-card-enter" style={{ padding:'20px 24px', animationDelay:'0.45s', marginBottom:16 }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12, marginBottom:18 }}>
-                <div>
-                  <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Maintenance Mode</div>
-                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                    <div style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background:maintenanceLoading?MUTED:maintenanceMode?AMBER:GREEN, animation:!maintenanceLoading&&maintenanceMode?'vitalPulse 1.5s ease-in-out infinite':'none' }} />
-                    <span style={{ fontFamily:"'Onest', sans-serif", fontSize:14, fontWeight:700, color:maintenanceLoading?MUTED:maintenanceMode?AMBER:GREEN }}>
-                      {maintenanceLoading?'…':maintenanceMode?'MAINTENANCE':'LIVE'}
-                    </span>
-                    {maintenanceUpdatedAt && <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED }}>· Updated {timeAgo(maintenanceUpdatedAt)}</span>}
-                  </div>
+            <Section title="How students use it">
+              <div className="ad-two">
+                <div className="fy-card ad-box">
+                  <h3>Most used features</h3>
+                  <Bars rows={feature_usage?.slice(0, 8).map(f => ({ name: featureName(f.feature), value: f.count }))} />
                 </div>
-                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM }}>Toggle</span>
-                  <button onClick={handleToggleMaintenance} disabled={maintenanceBusy||maintenanceLoading} aria-label={maintenanceMode?'Disable maintenance mode':'Enable maintenance mode'} style={{ width:48, height:26, borderRadius:13, border:'none', background:maintenanceMode?AMBER:'rgba(255,255,255,0.12)', cursor:maintenanceBusy||maintenanceLoading?'not-allowed':'pointer', position:'relative', transition:'background 0.2s ease', opacity:maintenanceBusy?0.6:1, flexShrink:0 }}>
-                    <div style={{ width:20, height:20, borderRadius:'50%', background:WHITE, position:'absolute', top:3, left:maintenanceMode?25:3, transition:'left 0.2s ease', boxShadow:'0 1px 4px rgba(0,0,0,0.3)' }} />
+                <div className="fy-card ad-box">
+                  <h3>How far students get</h3>
+                  <Bars rows={funnel?.map((f, i) => {
+                    const first = funnel[0]?.count || 0
+                    const before = i > 0 ? funnel[i - 1].count : 0
+                    const lost = before > 0 ? Math.round(((before - f.count) / before) * 100) : 0
+                    return {
+                      name: featureName(f.step), value: f.count,
+                      text: `${f.count.toLocaleString()} (${first > 0 ? Math.round((f.count / first) * 100) : 0}%)`,
+                      note: lost > 0 ? `${lost}% fewer than the step before` : null,
+                    }
+                  })} />
+                </div>
+              </div>
+            </Section>
+
+            <Section title="Running costs">
+              <div className="ad-stats">
+                <Stat label="Answers reused, not paid for again" value={cache_hit_rate?.hit_rate_pct != null ? `${Number(cache_hit_rate.hit_rate_pct).toFixed(1)}%` : 'Not known'} sub={plural(cache_hit_rate?.hits_total, 'answer')} />
+                {ngn_per_usd && <Stat label="Exchange rate used" value={`${naira(ngn_per_usd)} to $1`} />}
+              </div>
+            </Section>
+
+            <Section title="Controls">
+              <div className="ad-two">
+                <div className="fy-card ad-box">
+                  <h3>Maintenance mode</h3>
+                  <div className="ad-row">
+                    <Tag tone={maintenanceLoading ? null : maintenanceMode ? 'warn' : 'good'}>{maintenanceLoading ? 'Checking' : maintenanceMode ? 'Site is closed' : 'Site is open'}</Tag>
+                    {maintenanceUpdatedAt && <span className="fy-small fy-muted">Changed {timeAgo(maintenanceUpdatedAt).toLowerCase()}</span>}
+                  </div>
+                  <div className="fy-field ad-gap">
+                    <label htmlFor="ad-message">Message students see while it is closed</label>
+                    <div className="ad-row">
+                      <input id="ad-message" className="fy-input" value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} />
+                      <button className="fy-btn fy-btn--line" onClick={handleSaveMaintenanceMessage} disabled={maintenanceBusy}>Save message</button>
+                    </div>
+                  </div>
+                  <button className={`fy-btn ${maintenanceMode ? 'fy-btn--blue' : 'fy-btn--line'} ad-gap`} onClick={handleToggleMaintenance} disabled={maintenanceBusy || maintenanceLoading}>
+                    {maintenanceMode ? 'Open the site again' : 'Close the site'}
                   </button>
+                  {maintenanceToast && <Result toast={maintenanceToast} />}
+                </div>
+                <div className="fy-card ad-box">
+                  <h3>Test the alerts</h3>
+                  <p className="fy-muted">Sends one of every Telegram alert, marked as a test, or one test error to Sentry.</p>
+                  <div className="ad-row ad-gap">
+                    <button className="fy-btn fy-btn--line" onClick={handleTestAlerts} disabled={testAlertsBusy}>{testAlertsBusy ? 'Sending' : 'Test Telegram alerts'}</button>
+                    <button className="fy-btn fy-btn--line" onClick={handleSentryTest} disabled={sentrySending}>{sentrySending ? 'Sending' : 'Test Sentry'}</button>
+                  </div>
+                  {sentryResult && <Result toast={sentryResult === 'ok' ? { type: 'success', message: 'Test error sent to Sentry.' } : { type: 'error', message: 'The test error was not sent.' }} />}
+                  {testAlertsResult && (
+                    <div className={`fy-note ${testAlertsResult.all_ok ? 'fy-note--good' : 'fy-note--bad'} ad-gap`} role="status">
+                      {testAlertsResult.error ? `The alerts were not sent. ${testAlertsResult.error}`
+                        : testAlertsResult.all_ok ? `All ${testAlertsResult.sent} alerts sent.`
+                        : `${plural(testAlertsResult.failures, 'alert')} failed: ${(testAlertsResult.results || []).filter(r => !r.ok).map(r => words(r.key)).join(', ')}`}
+                    </div>
+                  )}
                 </div>
               </div>
-              <div style={{ display:'flex', gap:8 }}>
-                <input value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} placeholder="Maintenance message shown to users…" style={{ flex:1, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'8px 12px', color:WHITE, fontFamily:"'Onest',sans-serif", fontSize:13 }} />
-                <button onClick={handleSaveMaintenanceMessage} disabled={maintenanceBusy} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:WHITE, background:BLUE, border:'none', borderRadius:8, padding:'8px 16px', cursor:maintenanceBusy?'not-allowed':'pointer', flexShrink:0 }}>Save</button>
-              </div>
-              {maintenanceToast && (
-                <div style={{ marginTop:10, fontFamily:"'Onest',sans-serif", fontSize:12, color:maintenanceToast.type==='success'?'#4ade80':RED }}>{maintenanceToast.message}</div>
-              )}
-            </div>
-
+            </Section>
           </>
         )}
 
-        {/* ═══════════ USERS TAB ═══════════ */}
+        {/* ═══════════ STUDENTS ═══════════ */}
         {activeTab === 'users' && (
           <>
-            {userActionToast && (
-              <div style={{ marginBottom:16, padding:'10px 16px', background:userActionToast.type==='success'?'rgba(22,163,74,0.1)':'rgba(220,38,38,0.1)', border:`1px solid ${userActionToast.type==='success'?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:10, fontFamily:"'Onest',sans-serif", fontSize:13, color:userActionToast.type==='success'?'#4ade80':RED }}>
-                {userActionToast.message}
+            {userActionToast && <Result toast={userActionToast} />}
+            <Section title="Everyone">
+              <div className="ad-row">
+                <input type="search" className="fy-input" aria-label="Search students by email" value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search by email" />
               </div>
-            )}
-
-            <div style={{ marginBottom:16 }}>
-              <input value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search users by email…" style={{ width:'100%', maxWidth:400, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'10px 14px', color:WHITE, fontFamily:"'Onest',sans-serif", fontSize:13, boxSizing:'border-box' }} />
-            </div>
-
-            <div className="mc-card mc-card-enter" style={{ padding:0, marginBottom:20, overflow:'hidden', animationDelay:'0.05s' }}>
-              {!data ? (
-                <div style={{ padding:24, display:'flex', flexDirection:'column', gap:10 }}>
-                  {[...Array(5)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:40, animationDelay:`${i*0.1}s` }} />)}
-                </div>
-              ) : data.users.length === 0 ? (
-                <div style={{ padding:48, textAlign:'center', color:MUTED, fontFamily:"'Onest',sans-serif", fontSize:14 }}>No users yet</div>
-              ) : (
-                <div style={{ overflowX:'auto' }}>
-                  <table style={{ borderCollapse:'collapse', width:'100%' }}>
-                    <thead>
-                      <tr>
-                        <Th sortKey="email"       active={sortKey==='email'}       dir={sortDir} onSort={handleSort}>Email</Th>
-                        <Th sortKey="plan"        active={sortKey==='plan'}        dir={sortDir} onSort={handleSort}>Plan</Th>
-                        <Th sortKey="status"      active={sortKey==='status'}      dir={sortDir} onSort={handleSort}>Status</Th>
-                        <Th sortKey="signup_date" active={sortKey==='signup_date'} dir={sortDir} onSort={handleSort}>Signed Up</Th>
-                        <Th sortKey="last_active" active={sortKey==='last_active'} dir={sortDir} onSort={handleSort}>Last Active</Th>
-                        <th style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE, whiteSpace:'nowrap' }}>Actions</th>
+              <div className="ad-gap">
+                {filteredUsers.length === 0 ? <Empty>{data.users.length === 0 ? 'No students yet' : 'Nobody matches that search'}</Empty> : (
+                  <Table head={(
+                    <>
+                      {USER_COLUMNS.map(([key, label]) => <SortHead key={key} active={sortKey === key} dir={sortDir} onSort={() => handleSort(key)}>{label}</SortHead>)}
+                      <th><span className="sr-only">Actions</span></th>
+                    </>
+                  )}>
+                    {pageRows.map(u => (
+                      <tr key={u.id}>
+                        <td className="is-main">{u.email}</td>
+                        <td><Tag tone={u.plan === 'Free' ? null : 'blue'}>{u.plan === 'Defense' ? 'Defence' : u.plan}</Tag></td>
+                        <td><Tag tone={STATUS[u.status]?.tone}>{STATUS[u.status]?.label || 'Never used'}</Tag></td>
+                        <td>{fmtDate(u.signup_date)}</td>
+                        <td>{fmtDate(u.last_active)}</td>
+                        <td className="is-action">
+                          <button className="fy-btn fy-btn--line fy-btn--small" aria-label={`Manage ${u.email}`} disabled={actionState[u.id] === 'pending' || diagnoseBusy[u.id]} onClick={() => setManageId(u.id)}>
+                            {actionState[u.id] === 'pending' ? 'Working' : 'Manage'}
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {pageRows.map((u, i) => {
-                        const busy = actionState[u.id] === 'pending'
-                        return (
-                          <tr key={u.id} style={{ background:i%2===0?'transparent':'rgba(255,255,255,0.015)' }}>
-                            <td style={{ ...td, color:WHITE, fontWeight:500, maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{u.email}</td>
-                            <td style={td}><PlanBadge plan={u.plan} /></td>
-                            <td style={td}><StatusBadge status={u.status} /></td>
-                            <td style={td}>{fmtDate(u.signup_date)}</td>
-                            <td style={td}>{fmtDate(u.last_active)}</td>
-                            <td style={{ ...td, whiteSpace:'nowrap' }}>
-                              <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
-                                {u.status === 'banned'
-                                  ? <button className="mc-action-btn" disabled={busy} onClick={() => handleUnbanUser(u.id, u.email)} style={{ color:'rgba(251,191,36,0.8)', borderColor:'rgba(245,158,11,0.3)' }}>{busy?'…':'Unban'}</button>
-                                  : <button className="mc-action-btn" disabled={busy} onClick={() => handleBanUser(u.id, u.email)}>{busy?'…':'Ban'}</button>
-                                }
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleDeleteUser(u.id, u.email)} style={{ color:'rgba(248,113,113,0.7)', borderColor:'rgba(220,38,38,0.2)' }}>{busy?'…':'Del'}</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'student')}>+Stu</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'defense')}>+Def</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleResetUsage(u.id, u.email)}>Reset</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleResetRunCounts(u.id, u.email)}>Runs</button>
-                                <button className="mc-action-btn" disabled={diagnoseBusy[u.id]} onClick={() => handleDiagnose(u.id, u.email)}>{diagnoseBusy[u.id]?'…':'Diag'}</button>
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </Table>
+                )}
+              </div>
+              {filteredUsers.length > 0 && (
+                <Pages page={page + 1} pages={totalPages} total={filteredUsers.length} size={PAGE_SIZE} noun="student" onPage={p => setPage(p - 1)} />
               )}
-            </div>
+            </Section>
 
-            <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:24 }}>
-              {totalPages > 1 && (
-                <button className="mc-action-btn" disabled={page===0} onClick={() => setPage(p => p-1)}>← Prev</button>
-              )}
-              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:MUTED, flex:1 }}>
-                {filteredUsers.length === 0
-                  ? 'No users match'
-                  : `Showing ${page * PAGE_SIZE + 1}–${Math.min((page+1)*PAGE_SIZE, filteredUsers.length)} of ${filteredUsers.length} user${filteredUsers.length !== 1 ? 's' : ''}`}
-              </span>
-              {totalPages > 1 && (
-                <button className="mc-action-btn" disabled={page>=totalPages-1} onClick={() => setPage(p => p+1)}>Next →</button>
-              )}
-            </div>
-
-            {top_active_users && top_active_users.length > 0 && (
-              <>
-                <div className="mc-section-divider">Most Active Users</div>
-                <div className="mc-card mc-card-enter" style={{ padding:0, marginBottom:20, overflow:'hidden', animationDelay:'0.15s' }}>
-                  <div style={{ overflowX:'auto' }}>
-                    <table style={{ borderCollapse:'collapse', width:'100%' }}>
-                      <thead>
-                        <tr>
-                          {['Email','Total Runs','Top Feature'].map(h => (
-                            <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {top_active_users.map((u,i) => (
-                          <tr key={u.email||i} style={{ background:i%2===0?'transparent':'rgba(255,255,255,0.015)' }}>
-                            <td style={{ ...td, color:WHITE, fontWeight:500 }}>{u.email}</td>
-                            <td style={tdMono}>{u.total_runs}</td>
-                            <td style={td}>{u.top_feature || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </>
+            {top_active_users?.length > 0 && (
+              <Section title="Most active">
+                <Table head={['Email', 'Times used', 'Uses most'].map(h => <th key={h}>{h}</th>)}>
+                  {top_active_users.map((u, i) => (
+                    <tr key={u.email || i}>
+                      <td className="is-main">{u.email}</td>
+                      <td>{u.total_runs}</td>
+                      <td>{u.top_feature ? featureName(u.top_feature) : 'Nothing yet'}</td>
+                    </tr>
+                  ))}
+                </Table>
+              </Section>
             )}
 
             {never_converted && (
-              <>
-                <div className="mc-section-divider">Never Converted ({never_converted.length})</div>
-                <div className="mc-card mc-card-enter" style={{ padding:0, overflow:'hidden', animationDelay:'0.2s' }}>
-                  <div style={{ padding:'12px 20px', fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED }}>Signed up 3+ days ago · Free plan · Has at least one project.</div>
-                  <div style={{ overflowX:'auto' }}>
-                    <table style={{ borderCollapse:'collapse', width:'100%' }}>
-                      <thead>
-                        <tr>
-                          {['Email','Signed Up','Last Active','Steps Used'].map(h => (
-                            <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {never_converted.length===0 ? (
-                          <tr><td colSpan={4} style={{ ...td, textAlign:'center', color:MUTED }}>No users match this criteria yet.</td></tr>
-                        ) : never_converted.map((u,i) => (
-                          <tr key={u.id} style={{ background:i%2===0?'transparent':'rgba(255,255,255,0.015)' }}>
-                            <td style={{ ...td, color:WHITE, fontWeight:500 }}>{u.email}</td>
-                            <td style={td}>{fmtDate(u.signup_date)}</td>
-                            <td style={td}>{fmtDate(u.last_active)}</td>
-                            <td style={tdMono}>{u.steps_completed} / 11</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </>
+              <Section title={`Started but never paid (${never_converted.length})`} note="On the free plan, joined 3 or more days ago, with at least one project.">
+                {never_converted.length === 0 ? <Empty>Nobody yet</Empty> : (
+                  <Table head={['Email', 'Joined', 'Last active', 'Features used'].map(h => <th key={h}>{h}</th>)}>
+                    {never_converted.map(u => (
+                      <tr key={u.id}>
+                        <td className="is-main">{u.email}</td>
+                        <td>{fmtDate(u.signup_date)}</td>
+                        <td>{fmtDate(u.last_active)}</td>
+                        <td>{u.steps_completed}</td>
+                      </tr>
+                    ))}
+                  </Table>
+                )}
+              </Section>
             )}
           </>
         )}
 
-        {/* ═══════════ PAYMENTS TAB ═══════════ */}
+        {/* ═══════════ PAYMENTS ═══════════ */}
         {activeTab === 'payments' && (
           <>
-            {/* Revenue snapshot */}
-            <div className="mc-section-divider">Revenue Overview</div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:12, marginBottom:16 }}>
-              <OverviewCard label="Total Revenue" value={`₦${Number(overview?.total_revenue_ngn||0).toLocaleString()}`} sub={`${overview?.total_paid||0} paying users`} accent={GREEN} />
-              <OverviewCard label="Revenue Today" value={displayRevenueTodayNgn != null ? `₦${Number(displayRevenueTodayNgn).toLocaleString()}` : '₦0'} sub={`${paying_users_today??0} payments`} accent={GREEN} />
-              <OverviewCard label="Failed Payments" value={failed_payments_today??0} sub="today" accent={(failed_payments_today??0)>0?RED:MUTED} />
-              <SpendCard spend={daily_spend} />
-            </div>
-            {revenue_chart && revenue_chart.length > 0 && (
-              <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.1s', marginBottom:20 }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Revenue — Last 30 Days</div>
-                <ResponsiveContainer width="100%" height={160}>
-                  <LineChart data={revenue_chart.map(d => ({ ...d, date: fmtChartDate(d.date) }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} />
-                    <YAxis tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
-                    <Tooltip {...tooltipStyle} formatter={v => [`₦${Number(v).toLocaleString()}`, 'Revenue']} />
-                    <Line type="monotone" dataKey="amount" stroke={GREEN} strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
+            <Section title="Revenue">
+              <div className="ad-stats">
+                <Stat label="Revenue so far" value={naira(overview?.total_revenue_ngn)} sub={plural(overview?.total_paid, 'paying student')} />
+                {revenueToday}
+                {failedPayments}
+                <SpendStat spend={daily_spend} />
               </div>
-            )}
+              <div className="ad-gap">{revenueTrend}</div>
+            </Section>
 
-            <div className="mc-section-divider">Payment Issues</div>
-            {paymentIssuesLoading ? (
-              <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:20 }}>
-                {[...Array(3)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:60, animationDelay:`${i*0.1}s` }} />)}
-              </div>
-            ) : paymentIssuesError ? (
-              <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{paymentIssuesError}</div>
-                <button className="mc-action-btn" onClick={loadPaymentIssues}>Retry</button>
-              </div>
-            ) : !paymentIssues || paymentIssues.length === 0 ? (
-              <div className="mc-card mc-card-enter" style={{ padding:'32px 24px', textAlign:'center', marginBottom:20, display:'flex', flexDirection:'column', alignItems:'center', gap:8 }}>
-                <div style={{ fontSize:28 }}>✓</div>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:14, color:MUTED }}>No payment issues reported</div>
-              </div>
-            ) : (
-              <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:20 }}>
-                {paymentIssues.map(issue => (
-                  <div key={issue.id} className="mc-card mc-card-enter" style={{ padding:'16px 20px', borderLeft:`3px solid ${AMBER}` }}>
-                    <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
-                      <div>
-                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:WHITE, fontWeight:500, marginBottom:4 }}>{issue.user_email}</div>
-                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED }}>{issue.description || issue.transaction_ref}</div>
-                        <div style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:'rgba(255,255,255,0.2)', marginTop:4 }}>{timeAgo(issue.created_at)}</div>
-                      </div>
-                      <button className="mc-action-btn" disabled={resolvingIssueId===issue.id} onClick={() => handleResolvePaymentIssue(issue.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)', flexShrink:0 }}>
-                        {resolvingIssueId===issue.id?'…':'Resolve'}
-                      </button>
-                    </div>
+            <Section title="Payment problems">
+              {paymentIssuesLoading ? <Waiting />
+                : paymentIssuesError ? <Failed what="Payment problems" error={paymentIssuesError} onRetry={loadPaymentIssues} />
+                : !paymentIssues?.length ? <Empty>No payment problems reported</Empty>
+                : (
+                  <div className="ad-list">
+                    {paymentIssues.map(issue => (
+                      <Item key={issue.id} title={issue.user_email} text={issue.description || issue.transaction_ref} time={issue.created_at}>
+                        <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingIssueId === issue.id} onClick={() => handleResolvePaymentIssue(issue.id)}>Mark as sorted</button>
+                      </Item>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                )}
+            </Section>
 
-            <div className="mc-section-divider">Feature Feedback</div>
-            <FeatureFeedbackWidget data={feedbackData} loading={feedbackLoading} error={feedbackError} />
+            <FeatureFeedbackWidget data={feedbackData} loading={feedbackLoading} error={feedbackError} onRetry={loadFeedbackSummary} />
           </>
         )}
 
-        {/* ═══════════ VITALS TAB ═══════════ */}
+        {/* ═══════════ HEALTH ═══════════ */}
         {activeTab === 'vitals' && (
           <>
-            <div className="mc-section-divider">System Health</div>
-            {(vitalsLoading && rtMetricsLoading) ? (
-              <div className="mc-vitals-grid" style={{ marginBottom:20 }}>
-                {[...Array(6)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:80, animationDelay:`${i*0.08}s` }} />)}
-              </div>
-            ) : vitalsError && !displayVitals ? (
-              <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{vitalsError}</div>
-                <button className="mc-action-btn" onClick={loadVitals}>Retry</button>
-              </div>
-            ) : displayVitals ? (
-              <div className="mc-vitals-grid mc-card-enter" style={{ animationDelay:'0.05s', marginBottom:20 }}>
-                {(() => {
-                  const avgMs             = displayVitals.avg_response_ms
-                  const hasActivity       = (displayVitals.requests_today ?? 0) > 0
-                  const failures          = displayVitals.failures_today ?? 0
-                  const hasRecentActivity = displayVitals.last_call_at
-                    ? (Date.now() - new Date(displayVitals.last_call_at).getTime()) < 30 * 60 * 1000
-                    : false
-                  const lastCallRecent = displayVitals.last_call_at
-                    ? (Date.now() - new Date(displayVitals.last_call_at).getTime()) < 5 * 60 * 1000
-                    : false
-
-                  // Latency color: only meaningful if there are recent calls
-                  const latColor = avgMs === null
-                    ? MUTED
-                    : avgMs <= 3000 ? GREEN : avgMs <= 8000 ? AMBER : RED
-
-                  // Status rules:
-                  //   HEALTHY           — latency < 3000ms, 0 failures
-                  //   DEGRADED          — latency 3000–8000ms OR 1–5 failures
-                  //   DOWN              — latency > 8000ms OR 6+ failures
-                  //   No Recent Activity— no call in last 30 minutes (but has historical data)
-                  //   No Data           — never had any calls today
-                  const statusResult = (() => {
-                    if (!hasActivity && !hasRecentActivity) return { label: 'No Data', color: MUTED, pulse: false }
-                    if (!hasRecentActivity) return { label: 'No Recent Activity', color: MUTED, pulse: false }
-                    if ((avgMs !== null && avgMs > 8000) || failures >= 6) return { label: 'Down', color: RED, pulse: false }
-                    if ((avgMs !== null && avgMs > 3000) || failures >= 1) return { label: 'Degraded', color: AMBER, pulse: false }
-                    return { label: 'Healthy', color: GREEN, pulse: true }
-                  })()
-
+            <Section title="The AI right now">
+              {(vitalsLoading && rtMetricsLoading) ? <Waiting />
+                : vitalsError && !displayVitals ? <Failed what="Health" error={vitalsError} onRetry={loadVitals} />
+                : displayVitals ? (() => {
+                  const avgMs    = displayVitals.avg_response_ms
+                  const failed   = displayVitals.failures_today ?? 0
+                  const requests = displayVitals.requests_today ?? 0
+                  const status   = health || (requests > 0 ? QUIET : { label: 'No data yet' })
                   return (
-                    <>
-                      <VitalCard
-                        label="API Latency"
-                        value={avgMs !== null ? `${Math.round(avgMs).toLocaleString()} ms` : '—'}
-                        dotColor={latColor}
-                        pulse={avgMs !== null && avgMs <= 3000}
-                      />
-                      <VitalCard
-                        label="Last API Call"
-                        value={displayVitals.last_call_at ? timeAgo(displayVitals.last_call_at) : 'No calls today'}
-                        dotColor={!hasActivity ? MUTED : lastCallRecent ? GREEN : AMBER}
-                        pulse={lastCallRecent}
-                      />
-                      <VitalCard
-                        label="Failures Today"
-                        value={failures}
-                        dotColor={failures === 0 ? GREEN : failures < 6 ? AMBER : RED}
-                        pulse={failures === 0}
-                      />
-                      <VitalCard
-                        label="Requests Today"
-                        value={(displayVitals.requests_today ?? 0).toLocaleString()}
-                        dotColor={BLUE}
-                        pulse={false}
-                      />
-                      <VitalCard
-                        label="Active Sessions"
-                        value={displayVitals.active_sessions ?? 0}
-                        dotColor={(displayVitals.active_sessions ?? 0) > 0 ? GREEN : MUTED}
-                        pulse={(displayVitals.active_sessions ?? 0) > 0}
-                      />
-                      <VitalCard
-                        label="Overall Status"
-                        value={statusResult.label}
-                        dotColor={statusResult.color}
-                        pulse={statusResult.pulse}
-                      />
-                    </>
+                    <div className="ad-stats ad-stats--three">
+                      <Stat label="Overall" value={status.label} tone={status.tone || 'none'} />
+                      <Stat label="Average answer time" value={avgMs !== null ? `${(avgMs / 1000).toFixed(1)} s` : 'Not known'} tone={avgMs === null ? 'none' : avgMs <= 3000 ? 'good' : avgMs <= 8000 ? 'warn' : 'bad'} />
+                      <Stat label="Failed today" value={failed} tone={failed === 0 ? 'good' : failed < 6 ? 'warn' : 'bad'} />
+                      <Stat label="Requests today" value={requests.toLocaleString()} />
+                      <Stat label="Last request" value={displayVitals.last_call_at ? timeAgo(displayVitals.last_call_at) : 'None today'} />
+                      <Stat label="Active in the last 30 minutes" value={displayVitals.active_sessions ?? 0} />
+                    </div>
                   )
-                })()}
-              </div>
-            ) : null}
+                })() : null}
+            </Section>
 
-            <div className="mc-section-divider">Auth Attempts</div>
-            {authAttemptsLoading ? (
-              <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
-                {[...Array(3)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:48, animationDelay:`${i*0.1}s` }} />)}
-              </div>
-            ) : authAttemptsError ? (
-              <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}` }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{authAttemptsError}</div>
-                <button className="mc-action-btn" onClick={loadAuthAttempts}>Retry</button>
-              </div>
-            ) : !authAttempts || !authAttempts.attempts?.length ? (
-              <div className="mc-card" style={{ padding:'20px 24px' }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:MUTED }}>No recent auth attempts</div>
-              </div>
-            ) : (
-              <div className="mc-card mc-card-enter" style={{ padding:0, overflow:'hidden', animationDelay:'0.1s' }}>
-                <div style={{ overflowX:'auto' }}>
-                  <table style={{ borderCollapse:'collapse', width:'100%' }}>
-                    <thead>
-                      <tr>
-                        {['Email','Type','Status','IP','Time'].map(h => (
-                          <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
-                        ))}
+            <Section title="Sign-in attempts">
+              {authAttemptsLoading ? <Waiting />
+                : authAttemptsError ? <Failed what="Sign-in attempts" error={authAttemptsError} onRetry={loadAuthAttempts} />
+                : !authAttempts?.attempts?.length ? <Empty>No recent attempts</Empty>
+                : (
+                  <Table head={['Email', 'Type', 'Result', 'IP address', 'When'].map(h => <th key={h}>{h}</th>)}>
+                    {authAttempts.attempts.slice(0, 50).map((a, i) => (
+                      <tr key={a.id || i}>
+                        <td className="is-main">{a.email}</td>
+                        <td>{words(a.action)}</td>
+                        <td><Tag tone={a.success ? 'good' : 'bad'}>{a.success ? 'Worked' : 'Failed'}</Tag></td>
+                        <td>{a.ip || 'Not known'}</td>
+                        <td>{timeAgo(a.created_at)}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {(authAttempts.attempts || []).slice(0,50).map((a,i) => (
-                        <tr key={a.id||i} style={{ background:i%2===0?'transparent':'rgba(255,255,255,0.015)' }}>
-                          <td style={{ ...td, color:WHITE }}>{a.email}</td>
-                          <td style={tdMono}>{a.action}</td>
-                          <td style={td}>
-                            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:a.success?'#4ade80':RED, background:a.success?'rgba(22,163,74,0.12)':'rgba(220,38,38,0.12)', border:`1px solid ${a.success?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:999, padding:'2px 8px' }}>
-                              {a.success?'OK':'FAIL'}
-                            </span>
-                          </td>
-                          <td style={tdMono}>{a.ip||'—'}</td>
-                          <td style={td}>{timeAgo(a.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+                    ))}
+                  </Table>
+                )}
+            </Section>
           </>
         )}
 
-        {/* ═══════════ LOGS TAB ═══════════ */}
+        {/* ═══════════ LOGS ═══════════ */}
         {activeTab === 'logs' && (
           <>
-            <div className="mc-section-divider">System Logs</div>
-            {systemLogsLoading ? (
-              <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:20 }}>
-                {[...Array(4)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:56, animationDelay:`${i*0.1}s` }} />)}
-              </div>
-            ) : systemLogsError ? (
-              <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{systemLogsError}</div>
-                <button className="mc-action-btn" onClick={loadSystemLogs}>Retry</button>
-              </div>
-            ) : !systemLogs || systemLogs.length === 0 ? (
-              <div className="mc-card mc-card-enter" style={{ padding:'32px 24px', textAlign:'center', marginBottom:20 }}>
-                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:14, color:MUTED }}>No system logs</div>
-              </div>
-            ) : (
-              <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20 }}>
-                {systemLogs.map((log, i) => {
-                  const isExpanded = expandedLogIds.has(log.id)
-                  const sev = log.severity || 'info'
-                  const levelColor = sev==='error'?RED:sev==='warning'?AMBER:BLUE
-                  return (
-                    <div key={log.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${levelColor}`, animationDelay:`${i*0.04}s` }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:4 }}>
-                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:WHITE, background:`${levelColor}33`, border:`1px solid ${levelColor}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{sev}</span>
-                        <span style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:DIM, flex:1 }}>{log.plain_message}</span>
-                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED }}>{timeAgo(log.created_at)}</span>
-                        <button className="mc-action-btn" disabled={resolvingLogId===log.id} onClick={() => handleResolveLog(log.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)' }}>
-                          {resolvingLogId===log.id?'…':'Resolve'}
-                        </button>
-                        {log.raw_detail && (
-                          <button className="mc-action-btn" onClick={() => toggleLogExpanded(log.id)}>{isExpanded?'Hide':'Detail'}</button>
-                        )}
-                      </div>
-                      {isExpanded && log.raw_detail && (
-                        <pre style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:DIM, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:8, padding:16, marginTop:10, overflowX:'auto', whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
-                          {JSON.stringify(log.raw_detail, null, 2)}
-                        </pre>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+            <Section title="System logs">
+              {systemLogsLoading ? <Waiting rows={4} />
+                : systemLogsError ? <Failed what="System logs" error={systemLogsError} onRetry={loadSystemLogs} />
+                : !systemLogs?.length ? <Empty>No system logs</Empty>
+                : (
+                  <div className="ad-list">
+                    {systemLogs.map(log => {
+                      const isExpanded = expandedLogIds.has(log.id)
+                      return (
+                        <Item
+                          key={log.id} tag={LEVELS[log.severity] || LEVELS.info} text={log.plain_message} time={log.created_at}
+                          more={isExpanded && log.raw_detail && <pre className="ad-code">{JSON.stringify(log.raw_detail, null, 2)}</pre>}
+                        >
+                          {log.raw_detail && <button className="fy-btn fy-btn--quiet fy-btn--small" aria-expanded={isExpanded} onClick={() => toggleLogExpanded(log.id)}>{isExpanded ? 'Hide details' : 'Details'}</button>}
+                          <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingLogId === log.id} onClick={() => handleResolveLog(log.id)}>Mark as sorted</button>
+                        </Item>
+                      )
+                    })}
+                  </div>
+                )}
+            </Section>
 
+            {sentryResolveError && <div className="fy-note fy-note--bad ad-gap" role="alert">The Sentry errors were not marked as sorted. {sentryResolveError}</div>}
             {!systemLogsLoading && sentryIssues.length > 0 && (
-              <>
-                <div className="mc-section-divider" style={{ marginTop:8 }}>
-                  Sentry Issues
-                  <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 7px' }}>{sentryIssues.length}</span>
-                  <button onClick={handleResolveAllSentryIssues} disabled={resolvingAllSentry} style={{ marginLeft:'auto', fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:resolvingAllSentry?'rgba(22,163,74,0.4)':GREEN, border:'none', borderRadius:8, padding:'4px 14px', cursor:resolvingAllSentry?'not-allowed':'pointer' }}>
-                    {resolvingAllSentry?'Resolving…':'Resolve All'}
-                  </button>
-                </div>
-                {sentryResolveError && <p style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:RED, margin:'0 0 12px 0' }}>Failed: {sentryResolveError}</p>}
-                <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20 }}>
-                  {sentryIssues.map(issue => {
-                    const lc = issue.level==='error'?RED:issue.level==='warning'?AMBER:BLUE
-                    return (
-                      <div key={issue.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${lc}` }}>
-                        <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:6 }}>
-                          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:WHITE, background:`${lc}33`, border:`1px solid ${lc}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{issue.level}</span>
-                          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:600, color:MUTED }}>×{issue.count}</span>
-                          <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED, marginLeft:'auto' }}>{timeAgo(issue.last_seen)}</span>
-                          <a href={issue.permalink} target="_blank" rel="noreferrer" style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:'rgba(255,255,255,0.08)', border:`1px solid ${BORDER}`, borderRadius:6, padding:'4px 12px', textDecoration:'none', flexShrink:0 }}>View ↗</a>
-                        </div>
-                        <p style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM, margin:0 }}>{issue.title}</p>
-                      </div>
-                    )
-                  })}
-                </div>
-              </>
-            )}
-
-            {!failuresLoading && failures?.rows && failures.rows.some(r => !r.resolved) && (
-              <>
-                <div className="mc-section-divider">Failed Generations</div>
-                <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-                  {failures.rows.filter(r => !r.resolved).map((r, i) => (
-                    <div key={r.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${RED}`, animationDelay:`${i*0.04}s` }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:RED }}>{r.feature}</span>
-                        <span style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:DIM, flex:1 }}>{r.error_message||'Unknown error'}</span>
-                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED }}>{timeAgo(r.created_at)}</span>
-                        <button className="mc-action-btn" disabled={resolvingId===r.id} onClick={() => handleResolveFailure(r.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)' }}>
-                          {resolvingId===r.id?'…':'Resolve'}
-                        </button>
-                      </div>
-                    </div>
+              <Section
+                title={`Sentry errors (${sentryIssues.length})`}
+                action={<button className="fy-btn fy-btn--line fy-btn--small" onClick={handleResolveAllSentryIssues} disabled={resolvingAllSentry}>Mark all as sorted</button>}
+              >
+                <div className="ad-list">
+                  {sentryIssues.map(issue => (
+                    <Item key={issue.id} tag={LEVELS[issue.level] || LEVELS.info} text={issue.title} time={issue.last_seen} note={plural(issue.count, 'time')}>
+                      <a href={issue.permalink} target="_blank" rel="noreferrer" className="fy-btn fy-btn--line fy-btn--small">Open in Sentry</a>
+                    </Item>
                   ))}
                 </div>
-              </>
+              </Section>
             )}
+
+            <Section title="AI failures">
+              {failuresLoading ? <Waiting />
+                : failuresError ? <Failed what="AI failures" error={failuresError} onRetry={loadFailures} />
+                : openFailures.length === 0 ? <Empty>No AI failures to look at</Empty>
+                : (
+                  <div className="ad-list">
+                    {openFailures.map(r => (
+                      <Item key={r.id} title={featureName(r.feature)} text={r.error_message || 'Unknown error'} time={r.created_at}>
+                        <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingId === r.id} onClick={() => handleResolveFailure(r.id)}>Mark as sorted</button>
+                      </Item>
+                    ))}
+                  </div>
+                )}
+            </Section>
           </>
         )}
 
+        {/* ═══════════ REPORTS ═══════════ */}
         {activeTab === 'reports' && (
-          <div style={{ padding: '24px 0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <h2 style={{ fontFamily: "'Onest', sans-serif", fontSize: 22, color: WHITE, margin: 0 }}>
-                User Reports
-              </h2>
-              <button
-                onClick={loadReports}
-                style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 8, padding: '6px 14px', color: DIM, fontFamily: "'Onest', sans-serif", fontSize: 12, cursor: 'pointer' }}
-              >
-                Refresh
-              </button>
-            </div>
-
-            {/* Filter row */}
-            <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-              {['all', 'open', 'acknowledged', 'resolved'].map(f => (
-                <button
-                  key={f}
-                  onClick={() => setReportFilter(f)}
-                  style={{
-                    background: reportFilter === f ? BLUE : 'none',
-                    border: `1px solid ${reportFilter === f ? BLUE : BORDER}`,
-                    borderRadius: 999,
-                    padding: '5px 14px',
-                    color: reportFilter === f ? WHITE : MUTED,
-                    fontFamily: "'Onest', sans-serif",
-                    fontSize: 12,
-                    fontWeight: reportFilter === f ? 600 : 400,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {f}
-                </button>
+          <Section title="Problems students sent in">
+            <div className="fy-choices" role="radiogroup" aria-label="Which reports to show">
+              {REPORT_FILTERS.map(([id, label]) => (
+                <label key={id} className="fy-choice">
+                  <input type="radio" name="ad-reports" checked={reportFilter === id} onChange={() => setReportFilter(id)} />
+                  <span>{label}</span>
+                </label>
               ))}
             </div>
-
-            {reportsLoading && reports.length === 0 && (
-              <p style={{ color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 13 }}>Loading reports…</p>
-            )}
-
-            {!reportsLoading && reports.filter(r => reportFilter === 'all' || r.status === reportFilter).length === 0 && (
-              <div style={{ textAlign: 'center', padding: '48px 0', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 14 }}>
-                {reportFilter === 'open' ? '✅ No open reports' : `No ${reportFilter} reports`}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {reports
-                .filter(r => reportFilter === 'all' || r.status === reportFilter)
-                .map(r => {
-                  const isExpanded   = expandedReport === r.id
-                  const statusColor  = r.status === 'open' ? RED : r.status === 'acknowledged' ? AMBER : GREEN
-                  const typeColor    = r.type === 'error' ? RED : BLUE
-
-                  return (
-                    <div key={r.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, overflow: 'hidden' }}>
-                      {/* Summary row */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700, color: WHITE, background: `${statusColor}33`, border: `1px solid ${statusColor}66`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
-                          {r.status}
-                        </span>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 600, color: typeColor, background: `${typeColor}18`, border: `1px solid ${typeColor}44`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
-                          {r.type}
-                        </span>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: DIM, flexShrink: 0 }}>
-                          {(r.email || '—').slice(0, 30)}
-                        </span>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, flexShrink: 0 }}>
-                          {r.context?.step_name || r.context?.url || '—'}
-                        </span>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: DIM, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {(r.description || '').slice(0, 80)}
-                        </span>
-                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, color: MUTED, flexShrink: 0 }}>
-                          {timeAgo(r.created_at)}
-                        </span>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                          {r.status === 'open' && (
-                            <button onClick={() => updateReportStatus(r.id, 'acknowledged')} style={{ background: `${AMBER}22`, border: `1px solid ${AMBER}55`, borderRadius: 6, padding: '4px 10px', color: AMBER, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
-                              Acknowledge
-                            </button>
+            <div className="ad-gap">
+              {reportsLoading && reports.length === 0 ? <Waiting />
+                : shownReports.length === 0 ? <Empty>{reportFilter === 'open' ? 'No open reports' : 'No reports here'}</Empty>
+                : (
+                  <div className="ad-list">
+                    {shownReports.map(r => {
+                      const isExpanded = expandedReport === r.id
+                      const long = (r.description || '').length > 140
+                      return (
+                        <Item
+                          key={r.id} tag={REPORT_STATUS[r.status]} title={r.email || 'No email'} time={r.created_at}
+                          text={`${(r.description || '').slice(0, 140)}${long ? '…' : ''}`}
+                          note={[r.type === 'error' ? 'Error' : 'General', r.context?.step_name || r.context?.url].filter(Boolean).join(', ')}
+                          more={isExpanded && (
+                            <div className="ad-more">
+                              <p>{r.description}</p>
+                              <pre className="ad-code">{JSON.stringify(r.context, null, 2)}</pre>
+                            </div>
                           )}
-                          {r.status !== 'resolved' && (
-                            <button onClick={() => updateReportStatus(r.id, 'resolved')} style={{ background: `${GREEN}22`, border: `1px solid ${GREEN}55`, borderRadius: 6, padding: '4px 10px', color: GREEN, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
-                              Resolve
-                            </button>
-                          )}
-                          <button onClick={() => setExpandedReport(isExpanded ? null : r.id)} style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 6, padding: '4px 10px', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
-                            {isExpanded ? 'Collapse' : 'Expand'}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Expanded detail */}
-                      {isExpanded && (
-                        <div style={{ borderTop: `1px solid ${BORDER}`, padding: '16px', background: BG }}>
-                          <div style={{ marginBottom: 12 }}>
-                            <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Full Description</div>
-                            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: DIM, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{r.description}</p>
-                          </div>
-                          <div>
-                            <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Context</div>
-                            <pre style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: DIM, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '10px 12px', margin: 0, overflowX: 'auto' }}>
-                              {JSON.stringify(r.context, null, 2)}
-                            </pre>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                        >
+                          <button className="fy-btn fy-btn--quiet fy-btn--small" aria-expanded={isExpanded} onClick={() => setExpandedReport(isExpanded ? null : r.id)}>{isExpanded ? 'Hide details' : 'Details'}</button>
+                          {r.status === 'open' && <button className="fy-btn fy-btn--line fy-btn--small" onClick={() => updateReportStatus(r.id, 'acknowledged')}>Mark as seen</button>}
+                          {r.status !== 'resolved' && <button className="fy-btn fy-btn--line fy-btn--small" onClick={() => updateReportStatus(r.id, 'resolved')}>Mark as sorted</button>}
+                        </Item>
+                      )
+                    })}
+                  </div>
+                )}
             </div>
-          </div>
+          </Section>
         )}
 
-        {/* ═══════════ DATA TAB ═══════════ */}
+        {/* ═══════════ DATA ═══════════ */}
         {activeTab === 'data' && (
-          <div className="mc-tab-content">
+          <>
+            <Section title="Main numbers">
+              {dataTabError && <Failed what="The numbers" error={dataTabError} onRetry={loadDataTab} />}
+              {!dataTabData && !dataTabError && <Waiting />}
+              {kpis && (
+                <div className="ad-stats">
+                  <Stat label="Students" value={kpis.total_users ?? 'Not known'} sub={`${kpis.users_today ?? 0} joined today`} />
+                  <Stat label="Revenue" value={naira(kpis.revenue_ngn)} sub={`${naira(kpis.revenue_today_ngn)} today`} />
+                  <Stat label="Defence sessions" value={kpis.defense_sessions ?? 'Not known'} sub={`Average score ${Number(kpis.avg_score ?? 0).toFixed(1)} out of 10`} />
+                  <Stat label="Certificates" value={kpis.certificates ?? 'Not known'} sub={`${Number(kpis.pass_rate ?? 0).toFixed(1)}% pass`} />
+                </div>
+              )}
+            </Section>
 
-            {dataTabError && (
-              <div style={{ color: RED, padding: '16px 0', fontSize: 13, fontFamily: "'Onest', sans-serif" }}>
-                ⚠ {dataTabError}
-              </div>
+            {charts && (
+              <Section title="Charts">
+                <div className="ad-two">
+                  <ChartBox title="Sign-ups, last 7 days"><Trend data={charts.users_by_day} name="Sign-ups" /></ChartBox>
+                  <ChartBox title="Certificates, last 30 days"><Trend data={charts.certs_by_day} name="Certificates" /></ChartBox>
+                  <ChartBox title="Revenue by plan"><Bars rows={charts.payments_by_tier?.map(t => ({ name: tierName(t.name), value: t.value, text: naira(t.value) }))} /></ChartBox>
+                  <ChartBox title="Projects by status">
+                    <Bars rows={charts.projects_by_status?.map(s => ({ name: words(s.name), value: s.value }))} />
+                    {charts.projects_by_mode?.length > 0 && <p className="fy-small fy-muted ad-gap">{charts.projects_by_mode.map(m => `${words(m.name)}: ${m.value}`).join(', ')}</p>}
+                  </ChartBox>
+                  <ChartBox title="Defence scores, 7 and above gets a certificate"><Trend data={charts.defense_score_histogram?.map(d => ({ day: String(d.bucket), count: d.count }))} name="Sessions" bars /></ChartBox>
+                  <ChartBox title="AI failures by feature"><Bars tone="bad" rows={charts.failures_by_feature?.map(f => ({ name: featureName(f.name), value: f.value }))} /></ChartBox>
+                  <ChartBox title="Achievements (removed)"><Bars rows={charts.achievements_by_key?.map(a => ({ name: words(a.name), value: a.value }))} /></ChartBox>
+                  <ChartBox title="Referrals (removed), last 30 days"><Trend data={charts.referrals_by_day} name="Referrals" /></ChartBox>
+                </div>
+              </Section>
             )}
 
-            {dataTabLoading && !dataTabData && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 13 }}>
-                <svg style={{ animation: 'adminSpin 0.8s linear infinite' }} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2.5" strokeLinecap="round">
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                </svg>
-                Loading data…
-              </div>
-            )}
-
-            {/* ── KPI Row ───────────────────────────────────────────────────── */}
-            <div className="mc-section-divider">Key Metrics</div>
-            <div className="mc-kpi-grid" style={{ marginBottom: 20 }}>
-              <OverviewCard
-                label="Total Users"
-                value={dataTabData?.kpis?.total_users ?? '—'}
-                sub={dataTabData ? `+${dataTabData.kpis.users_today} today` : ''}
-                accent={BLUE}
-              />
-              <OverviewCard
-                label="Total Revenue"
-                value={dataTabData ? `₦${(dataTabData?.kpis?.revenue_ngn ?? 0).toLocaleString()}` : '—'}
-                sub={dataTabData ? `+₦${(dataTabData?.kpis?.revenue_today_ngn ?? 0).toLocaleString()} today` : ''}
-                accent={GREEN}
-              />
-              <OverviewCard
-                label="Defense Sessions"
-                value={dataTabData?.kpis?.defense_sessions ?? '—'}
-                sub={dataTabData ? `avg ${Number(dataTabData?.kpis?.avg_score ?? 0).toFixed(1)}/10` : ''}
-                accent={BLUE}
-              />
-              <OverviewCard
-                label="Certificates"
-                value={dataTabData?.kpis?.certificates ?? '—'}
-                sub={dataTabData ? `pass rate ${Number(dataTabData?.kpis?.pass_rate ?? 0).toFixed(1)}%` : ''}
-                accent={GREEN}
-              />
-            </div>
-
-            {/* ── Charts Grid ─────────────────────────────────────────────── */}
-            <div className="mc-section-divider">Charts</div>
-            {dataTabLoading && !dataTabData && (
-              <div style={{ color: MUTED, fontSize: 13, padding: '24px 0', fontFamily: "'Onest', sans-serif" }}>Loading charts…</div>
-            )}
-            {dataTabData && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 24 }}>
-
-                {/* 1. Users — signups last 7 days */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Users — signups last 7 days
-                  </div>
-                  {(!dataTabData.charts.users_by_day || dataTabData.charts.users_by_day.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <LineChart data={dataTabData.charts.users_by_day} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis dataKey="date" tick={{ fontSize: 9, fill: MUTED }} tickFormatter={d => d.slice(5)} />
-                        <YAxis tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Line type="monotone" dataKey="count" stroke={BLUE} strokeWidth={2} dot={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* 2. Payments — revenue by tier (pie) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Payments — revenue by tier (₦)
-                  </div>
-                  {(!dataTabData.charts.payments_by_tier || dataTabData.charts.payments_by_tier.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                      <ResponsiveContainer width={120} height={120}>
-                        <PieChart>
-                          <Pie data={dataTabData.charts.payments_by_tier} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={50}>
-                            {dataTabData.charts.payments_by_tier.map((_, i) => (
-                              <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }}
-                            formatter={(v) => [`₦${v.toLocaleString()}`, '']} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div style={{ fontSize: 11, lineHeight: 2 }}>
-                        {dataTabData.charts.payments_by_tier.map((item, i) => (
-                          <div key={item.name} style={{ fontFamily: "'Onest', sans-serif" }}>
-                            <span style={{ color: PIE_COLORS[i % PIE_COLORS.length] }}>● </span>
-                            <span style={{ color: DIM }}>{item.name}</span>
-                            <span style={{ color: MUTED }}> ₦{item.value.toLocaleString()}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Projects — status breakdown (pie) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Projects — by status
-                  </div>
-                  {(!dataTabData.charts.projects_by_status || dataTabData.charts.projects_by_status.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                      <ResponsiveContainer width={120} height={120}>
-                        <PieChart>
-                          <Pie data={dataTabData.charts.projects_by_status} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={50}>
-                            {dataTabData.charts.projects_by_status.map((_, i) => (
-                              <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div style={{ fontSize: 11, lineHeight: 2 }}>
-                        {dataTabData.charts.projects_by_status.map((item, i) => (
-                          <div key={item.name} style={{ fontFamily: "'Onest', sans-serif" }}>
-                            <span style={{ color: PIE_COLORS[i % PIE_COLORS.length] }}>● </span>
-                            <span style={{ color: DIM }}>{item.name}</span>
-                            <span style={{ color: MUTED }}> {item.value}</span>
-                          </div>
-                        ))}
-                        {dataTabData.charts.projects_by_mode?.length > 0 && (
-                          <div style={{ marginTop: 6, paddingTop: 6, borderTop: `1px solid ${BORDER}`, fontSize: 10, color: MUTED, fontFamily: "'Onest', sans-serif" }}>
-                            {dataTabData.charts.projects_by_mode.map(m => `${m.name}: ${m.value}`).join(' · ')}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 4. Defense Sessions — score distribution (histogram) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Defense Sessions — score distribution
-                  </div>
-                  {(!dataTabData.charts.defense_score_histogram || dataTabData.charts.defense_score_histogram.every(d => d.count === 0)) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <BarChart data={dataTabData.charts.defense_score_histogram} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis dataKey="bucket" tick={{ fontSize: 9, fill: MUTED }} />
-                        <YAxis tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Bar dataKey="count" radius={[3, 3, 0, 0]}>
-                          {dataTabData.charts.defense_score_histogram.map((entry) => (
-                            <Cell key={entry.bucket} fill={entry.bucket >= 7 ? GREEN : entry.bucket >= 4 ? AMBER : RED} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* 5. Certificates — issued last 30 days (line) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Certificates — issued last 30 days
-                  </div>
-                  {(!dataTabData.charts.certs_by_day || dataTabData.charts.certs_by_day.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <LineChart data={dataTabData.charts.certs_by_day} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis dataKey="date" tick={{ fontSize: 9, fill: MUTED }} tickFormatter={d => d.slice(5)} interval={6} />
-                        <YAxis tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Line type="monotone" dataKey="count" stroke={GREEN} strokeWidth={2} dot={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* 6. Achievements — top unlocked (horizontal bar) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Achievements — top unlocked
-                  </div>
-                  {(!dataTabData.charts.achievements_by_key || dataTabData.charts.achievements_by_key.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <BarChart data={dataTabData.charts.achievements_by_key} layout="vertical" margin={{ top: 0, right: 10, left: 10, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis type="number" tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <YAxis dataKey="name" type="category" tick={{ fontSize: 9, fill: MUTED }} width={90} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Bar dataKey="value" fill={AMBER} radius={[0, 3, 3, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* 7. Referrals — last 30 days (line) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Referrals — last 30 days
-                  </div>
-                  {(!dataTabData.charts.referrals_by_day || dataTabData.charts.referrals_by_day.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <LineChart data={dataTabData.charts.referrals_by_day} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis dataKey="date" tick={{ fontSize: 9, fill: MUTED }} tickFormatter={d => d.slice(5)} interval={6} />
-                        <YAxis tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Line type="monotone" dataKey="count" stroke={PIE_COLORS[4]} strokeWidth={2} dot={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                {/* 8. Generation Failures — by feature (horizontal bar) */}
-                <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
-                    Generation Failures — by feature (top 6)
-                  </div>
-                  {(!dataTabData.charts.failures_by_feature || dataTabData.charts.failures_by_feature.length === 0) ? (
-                    <div style={{ height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 13 }}>No data yet</div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={140}>
-                      <BarChart data={dataTabData.charts.failures_by_feature} layout="vertical" margin={{ top: 0, right: 10, left: 10, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
-                        <XAxis type="number" tick={{ fontSize: 9, fill: MUTED }} allowDecimals={false} />
-                        <YAxis dataKey="name" type="category" tick={{ fontSize: 9, fill: MUTED }} width={90} />
-                        <Tooltip contentStyle={{ background: SURFACE, border: `1px solid ${BORDER}`, fontSize: 11, color: WHITE }} />
-                        <Bar dataKey="value" fill={RED} radius={[0, 3, 3, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-              </div>
-            )}
-
-            {/* ── Table Browser ─────────────────────────────────────────────── */}
-            <div className="mc-section-divider" style={{ marginTop: 8 }}>Table Browser</div>
-            <div className="mc-card" style={{ padding: 20, marginBottom: 32 }}>
-
-              {/* Controls row */}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-                <select
-                  value={browserTable}
-                  onChange={e => { setBrowserTable(e.target.value); setBrowserPage(1); setBrowserSearch('') }}
-                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif", cursor: 'pointer' }}
-                >
+            <Section title="Look inside a table">
+              <div className="ad-row">
+                <select className="fy-input" aria-label="Table" value={browserTable} onChange={e => { setBrowserTable(e.target.value); setBrowserPage(1); setBrowserSearch('') }}>
                   {BROWSER_TABLES.map(t => (
-                    <option key={t} value={t}>
-                      {t}{dataTabData?.table_counts?.[t] != null ? ` (${dataTabData.table_counts[t]})` : ''}
-                    </option>
+                    <option key={t} value={t}>{t}{dataTabData?.table_counts?.[t] != null ? ` (${dataTabData.table_counts[t]})` : ''}</option>
                   ))}
                 </select>
-                <input
-                  value={browserSearch}
-                  onChange={e => { setBrowserSearch(e.target.value); setBrowserPage(1) }}
-                  placeholder="🔍 Search rows…"
-                  style={{ flex: 1, minWidth: 160, background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif" }}
-                />
-                <select
-                  value={browserLimit}
-                  onChange={e => { setBrowserLimit(Number(e.target.value)); setBrowserPage(1) }}
-                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif", cursor: 'pointer' }}
-                >
-                  <option value={10}>10 rows</option>
-                  <option value={20}>20 rows</option>
-                  <option value={50}>50 rows</option>
-                  <option value={100}>100 rows</option>
+                <input type="search" className="fy-input" aria-label="Search rows" value={browserSearch} onChange={e => { setBrowserSearch(e.target.value); setBrowserPage(1) }} placeholder="Search rows" />
+                <select className="fy-input" aria-label="Rows on a page" value={browserLimit} onChange={e => { setBrowserLimit(Number(e.target.value)); setBrowserPage(1) }}>
+                  {[10, 20, 50, 100].map(n => <option key={n} value={n}>{n} rows</option>)}
                 </select>
-                <button
-                  onClick={() => loadTableBrowser(browserTable, browserSearch, browserPage, browserLimit, browserSort, browserDir)}
-                  className="mc-action-btn"
-                  style={{ padding: '6px 14px', fontSize: 12 }}
-                >
-                  ↻ Refresh
-                </button>
               </div>
-
-              {browserError && (
-                <div style={{ color: RED, fontSize: 12, marginBottom: 12, padding: '8px 12px', background: 'rgba(220,38,38,0.08)', borderRadius: 8, border: '1px solid rgba(220,38,38,0.2)' }}>
-                  ⚠ {browserError}
-                </div>
-              )}
-
-              {browserLoading && !browserData && (
-                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
-                  Loading…
-                </div>
-              )}
-
-              {!browserData && !browserLoading && (
-                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
-                  Select a table and click Refresh
-                </div>
-              )}
-
-              {/* Table */}
-              {browserData && (
-                <>
-                  {browserLoading && (
-                    <div style={{ color: MUTED, fontSize: 11, marginBottom: 8, fontFamily: "'Onest', sans-serif" }}>Refreshing…</div>
-                  )}
-                  <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                      <thead>
-                        <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
-                          {browserData.columns && browserData.columns.length > 0
-                            ? browserData.columns.map(col => (
-                              <th
-                                key={col}
-                                onClick={() => {
-                                  const newDir = browserSort === col && browserDir === 'desc' ? 'asc' : 'desc'
-                                  setBrowserSort(col)
-                                  setBrowserDir(newDir)
-                                  setBrowserPage(1)
-                                  loadTableBrowser(browserTable, browserSearch, 1, browserLimit, col, newDir)
-                                }}
-                                style={{
-                                  padding: '6px 10px', textAlign: 'left',
-                                  color: browserSort === col ? WHITE : MUTED,
-                                  fontWeight: 600, cursor: 'pointer', userSelect: 'none',
-                                  whiteSpace: 'nowrap', fontFamily: "'Onest', sans-serif",
-                                  fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em',
-                                  background: SURFACE,
-                                }}
-                              >
-                                {col}
-                                {browserSort === col
-                                  ? <span style={{ marginLeft: 4 }}>{browserDir === 'asc' ? '↑' : '↓'}</span>
-                                  : <span style={{ marginLeft: 4, color: 'rgba(255,255,255,0.15)' }}>↕</span>
-                                }
-                              </th>
-                            ))
-                            : <th style={{ color: MUTED, padding: '6px 10px' }}>No columns</th>
-                          }
+              <div className="ad-gap" aria-busy={browserLoading}>
+                {browserError && <Failed what="The table" error={browserError} onRetry={() => loadTableBrowser(browserTable, browserSearch, browserPage, browserLimit, browserSort, browserDir)} />}
+                {!browserData && !browserError && <Waiting />}
+                {browserData && !browserError && (browserData.rows.length === 0 ? <Empty>No rows found</Empty> : (
+                  <>
+                    <Table head={(browserData.columns || []).map(col => (
+                      <SortHead
+                        key={col} active={browserSort === col} dir={browserDir}
+                        onSort={() => { setBrowserSort(col); setBrowserDir(browserSort === col && browserDir === 'desc' ? 'asc' : 'desc'); setBrowserPage(1) }}
+                      >{col}</SortHead>
+                    ))}>
+                      {browserData.rows.map((row, ri) => (
+                        <tr key={row.id || ri}>
+                          {(browserData.columns || Object.keys(row)).map(col => {
+                            const cell = cellText(row[col])
+                            return <td key={col} title={cell.full} className={cell.text.length > 30 ? 'is-wide' : undefined}>{cell.text}</td>
+                          })}
                         </tr>
-                      </thead>
-                      <tbody>
-                        {browserData.rows.length === 0 ? (
-                          <tr>
-                            <td colSpan={99} style={{ padding: '16px 10px', color: MUTED, textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
-                              No rows found
-                            </td>
-                          </tr>
-                        ) : browserData.rows.map((row, ri) => (
-                          <tr key={ri} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', background: ri % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)' }}>
-                            {(browserData.columns || Object.keys(row)).map((col, ci) => (
-                              <td key={ci} style={{ padding: '5px 10px', color: DIM, verticalAlign: 'top', fontFamily: "'Onest', sans-serif" }}>
-                                {fmtCell(row[col])}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Pagination */}
-                  {(() => {
-                    const totalPages = Math.ceil((browserData.total || 0) / browserLimit) || 1
-                    const start = (browserPage - 1) * browserLimit + 1
-                    const end   = Math.min(browserPage * browserLimit, browserData.total || 0)
-                    return (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 14, flexWrap: 'wrap' }}>
-                        <button
-                          disabled={browserPage <= 1}
-                          onClick={() => setBrowserPage(p => p - 1)}
-                          className="mc-action-btn"
-                          style={{ opacity: browserPage <= 1 ? 0.4 : 1 }}
-                        >
-                          ← Prev
-                        </button>
-                        {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-                          const p = browserPage <= 4 ? i + 1
-                            : browserPage >= totalPages - 3 ? totalPages - 6 + i
-                            : browserPage - 3 + i
-                          if (p < 1 || p > totalPages) return null
-                          return (
-                            <button
-                              key={p}
-                              onClick={() => setBrowserPage(p)}
-                              className="mc-action-btn"
-                              style={{ background: p === browserPage ? BLUE : 'transparent', color: p === browserPage ? WHITE : MUTED, minWidth: 32 }}
-                            >
-                              {p}
-                            </button>
-                          )
-                        })}
-                        <button
-                          disabled={browserPage >= totalPages}
-                          onClick={() => setBrowserPage(p => p + 1)}
-                          className="mc-action-btn"
-                          style={{ opacity: browserPage >= totalPages ? 0.4 : 1 }}
-                        >
-                          Next →
-                        </button>
-                        <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED, fontFamily: "'Onest', sans-serif", display: 'flex', gap: 12, alignItems: 'center' }}>
-                          <span style={{color:'rgba(255,255,255,0.5)',fontSize:12}}>
-                            Page {browserPage} of {Math.ceil((browserData?.total || 0) / browserLimit) || 1}
-                          </span>
-                          {(browserData.total || 0) > 0 ? `Showing ${start}–${end} of ${browserData.total}` : 'No results'}
-                        </span>
-                      </div>
-                    )
-                  })()}
-                </>
-              )}
-            </div>
-
-          </div>
-        )}
-
-      </div>
-
-      {/* ── Confirm modal ── */}
-      {confirmModal && (
-        <div style={{ position:'fixed', inset:0, zIndex:300, background:'rgba(0,0,0,0.82)', display:'flex', alignItems:'center', justifyContent:'center', padding:24 }} onClick={() => setConfirmModal(null)}>
-          <div style={{ background:SURFACE, border:`1px solid ${confirmModal.danger?'rgba(220,38,38,0.4)':BORDER}`, borderRadius:16, padding:28, maxWidth:400, width:'100%' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:10 }}>{confirmModal.title}</div>
-            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM, marginBottom:24, lineHeight:1.6 }}>{confirmModal.body}</div>
-            <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
-              <button className="mc-action-btn" onClick={() => setConfirmModal(null)} style={{ padding:'8px 20px', fontSize:13 }}>Cancel</button>
-              <button
-                onClick={() => { confirmModal.onConfirm(); setConfirmModal(null) }}
-                style={{ fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:600, color:WHITE, background:confirmModal.danger?RED:BLUE, border:'none', borderRadius:8, padding:'8px 22px', cursor:'pointer' }}
-              >
-                {confirmModal.danger ? 'Yes, proceed' : 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Diagnose modal ── */}
-      {diagnoseModal && (
-        <div style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.75)', display:'flex', alignItems:'center', justifyContent:'center', padding:24 }} onClick={() => setDiagnoseModal(null)}>
-          <div style={{ background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:16, padding:28, maxWidth:480, width:'100%', maxHeight:'80vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:8 }}>User Diagnosis</div>
-            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:12, color:MUTED, marginBottom:20 }}>{diagnoseModal.email}</div>
-            {diagnoseModal.loading ? (
-              <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                <svg style={{ animation:'adminSpin 0.8s linear infinite' }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
-                <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:MUTED }}>Diagnosing…</span>
+                      ))}
+                    </Table>
+                    <Pages page={browserPage} pages={Math.ceil((browserData.total || 0) / browserLimit) || 1} total={browserData.total || 0} size={browserLimit} noun="row" onPage={setBrowserPage} />
+                  </>
+                ))}
               </div>
-            ) : diagnoseModal.error ? (
-              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED }}>{diagnoseModal.error}</div>
-            ) : diagnoseModal.result ? (
-              <DiagnoseResult result={diagnoseModal.result} />
-            ) : null}
-            <button onClick={() => setDiagnoseModal(null)} className="mc-action-btn" style={{ marginTop:20 }}>Close</button>
+            </Section>
+          </>
+        )}
+      </main>
+
+      {/* ── Everything you can do to one account ── */}
+      {managed && (
+        <Dialog title="Manage this student" onClose={() => setManageId(null)}>
+          <p>{managed.email}</p>
+          <div className="ad-actions">
+            <button className="fy-btn fy-btn--line" onClick={() => manage((id, email) => handleGrantPlan(id, email, 'student'))}>Give the Student Plan</button>
+            <button className="fy-btn fy-btn--line" onClick={() => manage((id, email) => handleGrantPlan(id, email, 'defense'))}>Give the Defence Plan</button>
+            <button className="fy-btn fy-btn--line" onClick={() => manage(handleResetUsage)}>Clear their hourly and daily limits</button>
+            <button className="fy-btn fy-btn--line" onClick={() => manage(handleResetRunCounts)}>Give back their free tries</button>
+            <button className="fy-btn fy-btn--line" onClick={() => manage(handleDiagnose)}>Check why they are stuck</button>
+            {managed.status === 'banned'
+              ? <button className="fy-btn fy-btn--line" onClick={() => manage(handleUnbanUser)}>Let them back in</button>
+              : <button className="fy-btn fy-btn--line ad-remove" onClick={() => manage(handleBanUser)}>Ban them</button>}
+            <button className="fy-btn fy-btn--line ad-remove" onClick={() => manage(handleDeleteUser)}>Delete the account</button>
+            <button className="fy-btn fy-btn--quiet" onClick={() => setManageId(null)}>Close</button>
           </div>
-        </div>
+        </Dialog>
       )}
 
-      {/* ── Founder photo upload modal ── */}
+      {confirmModal && (
+        <Dialog title={confirmModal.title} onClose={() => setConfirmModal(null)}>
+          <p>{confirmModal.body}</p>
+          <div className="fy-dialog__row">
+            <button className="fy-btn fy-btn--line" onClick={() => setConfirmModal(null)}>Cancel</button>
+            <button className={`fy-btn ${confirmModal.danger ? 'fy-btn--danger' : 'fy-btn--blue'}`} onClick={() => { confirmModal.onConfirm(); setConfirmModal(null) }}>{confirmModal.button}</button>
+          </div>
+        </Dialog>
+      )}
+
+      {diagnoseModal && (
+        <Dialog title="Why they are stuck" onClose={() => setDiagnoseModal(null)}>
+          <p>{diagnoseModal.email}</p>
+          <div className="ad-gap">
+            {diagnoseModal.loading ? <Waiting label="Checking" />
+              : diagnoseModal.error ? <div className="fy-note fy-note--bad" role="alert">The check did not work. {diagnoseModal.error}</div>
+              : diagnoseModal.result ? <DiagnoseResult result={diagnoseModal.result} />
+              : null}
+          </div>
+          <div className="fy-dialog__row"><button className="fy-btn fy-btn--line" onClick={() => setDiagnoseModal(null)}>Close</button></div>
+        </Dialog>
+      )}
+
       {showPhotoModal && (
-        <div
-          onClick={e => { if (e.target === e.currentTarget) setShowPhotoModal(false) }}
-          style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.7)', zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', padding:24 }}
-        >
-          <div style={{ background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:16, padding:28, width:'100%', maxWidth:360 }}>
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
-              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:18, color:WHITE }}>Update Founder Photo</span>
-              <button onClick={() => setShowPhotoModal(false)} style={{ background:'none', border:'none', color:MUTED, fontSize:20, cursor:'pointer', lineHeight:1 }}>×</button>
-            </div>
-
-            {/* Current photo preview */}
-            <div style={{ width:80, height:80, borderRadius:'50%', overflow:'hidden', border:`2px solid ${BLUE}`, background:'linear-gradient(135deg,#0066FF,#3B82F6)', margin:'0 auto 20px', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              {(photoFile ? URL.createObjectURL(photoFile) : founderPhotoUrl)
-                ? <img src={photoFile ? URL.createObjectURL(photoFile) : founderPhotoUrl} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                : <span style={{ fontFamily:"'Onest', sans-serif", fontSize:22, fontWeight:700, color:WHITE }}>{userInitials}</span>
-              }
-            </div>
-
-            {/* File input */}
-            <label style={{ display:'block', background:CARD, border:`1px dashed rgba(255,255,255,0.2)`, borderRadius:10, padding:'12px 16px', cursor:'pointer', textAlign:'center', marginBottom:12 }}>
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display:'none' }}
-                onChange={e => {
-                  const f = e.target.files?.[0]
-                  if (!f) return
-                  if (f.size > 2 * 1024 * 1024) {
-                    setPhotoError('Image must be under 2 MB')
-                    return
-                  }
-                  setPhotoError(null)
-                  setPhotoFile(f)
-                }}
-              />
-              <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:photoFile ? WHITE : MUTED }}>
-                {photoFile ? photoFile.name : '📁 Choose an image (max 2 MB)'}
-              </span>
-            </label>
-
-            {photoError && (
-              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:RED, marginBottom:10 }}>{photoError}</div>
-            )}
-
-            {photoSuccess && (
-              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:GREEN, textAlign:'center', marginBottom:10 }}>✓ Photo updated!</div>
-            )}
-
-            <button
-              onClick={handlePhotoUpload}
-              disabled={!photoFile || photoUploading}
-              style={{ width:'100%', background:!photoFile||photoUploading?'rgba(0,102,255,0.3)':BLUE, color:WHITE, border:'none', borderRadius:8, padding:'10px 0', fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:600, cursor:!photoFile||photoUploading?'not-allowed':'pointer', transition:'background 0.15s' }}
-            >
-              {photoUploading ? 'Uploading…' : 'Update Photo'}
-            </button>
+        <Dialog title="Change the founder photo" onClose={() => setShowPhotoModal(false)}>
+          <p>This is the photo on the About page.</p>
+          {(photoPreview || founderPhotoUrl) && <img src={photoPreview || founderPhotoUrl} alt="How it will look" className="ad-dialog-photo" />}
+          <label className="ad-file">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={e => {
+                const f = e.target.files?.[0]
+                if (!f) return
+                if (f.size > 2 * 1024 * 1024) { setPhotoError('Pick a picture under 2 MB.'); return }
+                setPhotoError(null)
+                setPhotoFile(f)
+              }}
+            />
+            {photoFile ? photoFile.name : 'Choose a picture, up to 2 MB'}
+          </label>
+          {photoError && <div className="fy-note fy-note--bad ad-gap" role="alert">{photoError}</div>}
+          {photoSuccess && <div className="fy-note fy-note--good ad-gap" role="status">Photo changed.</div>}
+          <div className="fy-dialog__row">
+            <button className="fy-btn fy-btn--line" onClick={() => setShowPhotoModal(false)}>Cancel</button>
+            <button className="fy-btn fy-btn--blue" onClick={handlePhotoUpload} disabled={!photoFile || photoUploading}>{photoUploading ? 'Uploading' : 'Use this photo'}</button>
           </div>
-        </div>
+        </Dialog>
       )}
-
     </div>
   )
 }

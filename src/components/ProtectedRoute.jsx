@@ -126,7 +126,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
   return (
     <>
       {children}
-      {!['/write', '/slides'].includes(location.pathname) && <WhatsAppButton />}
+      {!adminOnly && !['/write', '/slides'].includes(location.pathname) && <WhatsAppButton />}
     </>
   )
 }

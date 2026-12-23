@@ -151,6 +151,7 @@ function AppRoutes() {
       <Route path="/account/email-preferences" element={<Navigate to="/settings#emails" replace />} />
       <Route path="/account/certificates"      element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><MyCertificates /></S></ProtectedRoute>} />
       <Route path="/payment-success"           element={<ProtectedRoute><S fallback={<PublicPageSkeleton />}><PaymentSuccess /></S></ProtectedRoute>} />
+      <Route path="/admin"                     element={<Navigate to="/admin/health" replace />} />
       <Route path="/admin/health"              element={<ProtectedRoute adminOnly><S fallback={<DashboardPageSkeleton />}><AdminHealth /></S></ProtectedRoute>} />
 
       {/* App shell */}
@@ -186,14 +187,7 @@ export default function App() {
       <BrowserRouter>
         <ProjectStateProvider>
         {import.meta.env.VITE_APP_ENV === 'staging' && (
-          <div style={{
-            position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-            background: '#A35200', color: '#000', textAlign: 'center',
-            padding: '4px 0', fontSize: '12px', fontWeight: 600,
-            fontFamily: 'monospace', letterSpacing: '0.03em',
-          }}>
-            ⚠ STAGING — Paystack test mode · throwaway database
-          </div>
+          <div className="fy-staging">Test site. Payments are not real and the data can be wiped.</div>
         )}
         <RouteProgressBar />
         <ToastProvider />
