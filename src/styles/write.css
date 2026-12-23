@@ -142,6 +142,14 @@
 .wr-comments .is-panel { --dot: var(--blue); }
 .wr-comments .is-good { --dot: #0BA36A; }
 .wr-comments .is-repeat { --dot: var(--ink-3); }
+.wr-comments .is-supervisor { --dot: var(--ink); }
+.wr-comments .is-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; background: var(--ground); }
+.wr-comments .is-done b { margin: 0; font-size: 0.9375rem; font-weight: 500; color: var(--ink-3); text-decoration: line-through; }
+.wr-comments .is-done button { flex: none; }
+.wr-comments q { display: block; margin: 4px 0 10px; color: var(--ink-2); quotes: '“' '”'; white-space: pre-line; overflow-wrap: anywhere; }
+.wr-theirs { display: grid; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.wr-theirs h2 + p { margin-top: -8px; }
+.wr-paste { width: 100%; min-height: 170px; resize: vertical; }
 .wr-comments .is-active { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 .wr-comments__pick { width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .wr-comments small { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--ink-3); }

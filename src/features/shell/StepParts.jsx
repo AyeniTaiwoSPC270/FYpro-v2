@@ -15,6 +15,7 @@ const RUN_NAMES = {
   chapter_draft:       'section drafts',
   comment_fix:         'fixes',
   project_slides:      'sets of slides',
+  supervisor_corrections: 'lists of corrections',
 }
 
 export function StepHead({ title, children }) {
@@ -24,6 +25,11 @@ export function StepHead({ title, children }) {
       {children && <p>{children}</p>}
     </header>
   )
+}
+
+// For students who did this step before they came to FYPro.
+export function HaveThis({ title, children }) {
+  return <div className="st-have"><p>{title}</p>{children}</div>
 }
 
 export function Working({ messages, children }) {

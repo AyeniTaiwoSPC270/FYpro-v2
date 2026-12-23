@@ -17,6 +17,7 @@ const FREE_LIMITS = {
   chapter_draft:       WORKSPACE_LIMITS.chapter_draft.free,
   comment_fix:         WORKSPACE_LIMITS.comment_fix.free,
   project_slides:      WORKSPACE_LIMITS.project_slides.free,
+  supervisor_corrections: WORKSPACE_LIMITS.supervisor_corrections.free,
   project_reviewer:    FREE_REVIEWS,
   red_flag_detector:   3,
 }
@@ -31,6 +32,7 @@ const STUDENT_LIMITS = {
   chapter_draft:       WORKSPACE_LIMITS.chapter_draft.student_pack,
   comment_fix:         WORKSPACE_LIMITS.comment_fix.student_pack,
   project_slides:      WORKSPACE_LIMITS.project_slides.student_pack,
+  supervisor_corrections: WORKSPACE_LIMITS.supervisor_corrections.student_pack,
 }
 
 const DEFENSE_LIMITS = {

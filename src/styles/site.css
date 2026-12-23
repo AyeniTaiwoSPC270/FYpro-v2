@@ -111,6 +111,8 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-auth__sheet--wide { max-width: 620px; }
 @media (max-width: 480px) { .fy-auth__sheet { padding: 24px 20px; } }
 .fy-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.fy-choices--stack { display: grid; }
+.fy-choices--stack .fy-choice span { width: 100%; }
 .fy-choice { cursor: pointer; }
 .fy-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .fy-choice span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1.5px solid var(--rule-strong); border-radius: 12px; background: var(--surface); font-weight: 600; font-size: 0.9375rem; }

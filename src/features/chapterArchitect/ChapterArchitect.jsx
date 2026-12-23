@@ -7,7 +7,7 @@ import { showToast } from '../../components/Toast'
 import { useProjectState } from '../../hooks/useProjectState'
 import LiteratureMap from '../literatureMap/LiteratureMap'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
@@ -68,8 +68,8 @@ function ChapterRow({ chapter, idx, isOpen, isEditing, draft, onToggle, onEdit, 
 }
 
 export default function ChapterArchitect() {
-  const { state, studentContext, completeStep } = useApp()
-  const { saveStep, projectId } = useProjectState()
+  const { state, studentContext, completeStep, navigateStep } = useApp()
+  const { saveStep, haveAlready, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
@@ -247,6 +247,18 @@ export default function ChapterArchitect() {
 
   // ── Confirm ───────────────────────────────────────────────────────────────
 
+  async function handleHaveChapters() {
+    setError(null)
+    setBtnDisabled(true)
+    try {
+      await haveAlready({ plan: true })
+      navigateStep(2)
+    } catch {
+      setError('That was not saved. Check your connection and try again.')
+      setBtnDisabled(false)
+    }
+  }
+
   async function handleConfirm() {
     if (!data) return
     const wc = parseInt(wordCount, 10) || 0
@@ -313,6 +325,11 @@ export default function ChapterArchitect() {
         {overLimit
           ? <LimitNote stepKey="chapter_architect" features={features} />
           : <button type="button" id="btn-generate" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleGenerate} disabled={btnDisabled}>Plan my chapters</button>}
+        {!state.stepsCompleted[1] && (
+          <HaveThis title="Already have your chapters?">
+            <button type="button" className="fy-btn fy-btn--line" onClick={handleHaveChapters} disabled={btnDisabled}>Skip to my method</button>
+          </HaveThis>
+        )}
       </div>
     </div>
   )

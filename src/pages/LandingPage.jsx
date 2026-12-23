@@ -134,8 +134,8 @@ export default function LandingPage() {
         <div className="fy-wrap">
           <div className="lp-hero__head">
             <div>
-              <h1 className="fy-h1">Write your final year project properly.</h1>
-              <p className="fy-lead">Draft each chapter with real sources, see exactly what to fix, and practise your defence before the real one.</p>
+              <h1 className="fy-h1">Stuck on your final year project?</h1>
+              <p className="fy-lead"><b>Get your next section drafted today, with real sources.</b> See what to fix before your supervisor does, and practise your defence before the real one.</p>
             </div>
             <div className="lp-hero__start">
               <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Start free</a>

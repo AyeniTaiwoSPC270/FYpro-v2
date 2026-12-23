@@ -65,11 +65,12 @@ const STEP_TO_STATE: Record<string, string> = {
 // red_flag_detector is saved as { flags: [...] } but state.redFlags is the array.
 // project_reviewer is saved flat but AppContext expects { fileName, reviewData }.
 function resolveStepResult(stepType: string, resultJson: Record<string, unknown>): unknown {
+  // They had this before they came, so there is no result to show.
+  if (resultJson?.skipped) return null
   if (stepType === 'red_flag_detector') {
     return Array.isArray(resultJson?.flags) ? resultJson.flags : null
   }
   if (stepType === 'project_reviewer') {
-    if (resultJson?.skipped) return null
     // Support both the old nested format { reviewData, file_name } and the new flat format { fileName, grade, ... }
     const reviewData = (resultJson?.reviewData as Record<string, unknown>) ?? resultJson
     const fileName = (resultJson?.fileName as string)
@@ -102,16 +103,18 @@ const NEXT_STEP: Record<string, string> = {
 export function hydrateSteps(steps: Pick<ProjectStep, 'step_type' | 'result_json'>[]): Record<string, unknown> {
   const fields: Record<string, unknown> = {}
   const completed = [false, false, false, false, false]
+  const skipped = [false, false, false, false, false]
   for (const step of steps) {
     const key = STEP_TO_STATE[step.step_type]
     if (key) fields[key] = resolveStepResult(step.step_type, step.result_json)
     const idx = STEP_TO_IDX[step.step_type]
-    if (idx !== undefined) completed[idx] = true
+    if (idx !== undefined) { completed[idx] = true; skipped[idx] = Boolean(step.result_json?.skipped) }
     if (step.step_type === 'methodology_advisor' && step.result_json?.chosen_methodology) {
       fields.chosenMethodology = step.result_json.chosen_methodology
     }
   }
   fields.stepsCompleted = completed
+  fields.stepsSkipped = skipped
   fields.currentStep = Math.min(completed.lastIndexOf(true) + 1, 4)
   return fields
 }
@@ -143,6 +146,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
+// What a student had before they came to FYPro.
+interface Have { topic?: string; plan?: boolean; method?: string }
+interface Profile { faculty?: string; department?: string; level?: string }
+
 interface ProjectStateValue {
   projectId: string | null
   isLoading: boolean
@@ -152,8 +159,9 @@ interface ProjectStateValue {
   showMigrationModal: boolean
   dismissMigrationModal: () => void
   confirmMigration: () => void
-  saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string) => Promise<void>
-  ensureProject: () => Promise<string | null>
+  saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string, options?: { keepTitle?: boolean }) => Promise<void>
+  haveAlready: (have: Have, profile?: Profile) => Promise<void>
+  ensureProject: (profile?: Profile) => Promise<string | null>
   resetProject: () => Promise<void>
   selectProject: (projectId: string) => Promise<boolean>
   startProject: () => Promise<boolean>
@@ -166,7 +174,10 @@ export const ProjectStateContext = createContext<ProjectStateValue | null>(null)
 export function ProjectStateProvider({ children }: { children: ReactNode }) {
   const { set, state, clearProjectData, markOnboardingResolved } = useApp()
   const { user, loading: authLoading } = useUser()
-  const [projectId, setProjectId] = useState<string | null>(null)
+  const [projectId, setProjectIdState] = useState<string | null>(null)
+  // Also in a ref: work that starts a project and then saves to it can't wait for a render.
+  const projectIdRef = useRef<string | null>(null)
+  const setProjectId = useCallback((id: string | null) => { projectIdRef.current = id; setProjectIdState(id) }, [])
   const [isLoading, setIsLoading] = useState(true)
   const [showMigrationModal, setShowMigrationModal] = useState(false)
   const [isOfflineMode, setIsOfflineMode] = useState(false)
@@ -346,15 +357,15 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
 
   const retryLoad = useCallback(() => setRetryToken(t => t + 1), [])
 
-  const ensureProject = useCallback(async (): Promise<string | null> => {
-    if (projectId) return projectId
+  const ensureProject = useCallback(async (profile: Profile = {}): Promise<string | null> => {
+    if (projectIdRef.current) return projectIdRef.current
     if (!userRef.current) return null
 
     const current = stateRef.current
     const project: Project | null = await createProject({
-      faculty:    current.faculty    || null,
-      department: current.department || null,
-      level:      current.level      || null,
+      faculty:    profile.faculty    || current.faculty    || null,
+      department: profile.department || current.department || null,
+      level:      profile.level      || current.level      || null,
     })
     if (!project) return null
 
@@ -364,13 +375,14 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     }
     subscribeToProject(project.id)
     return project.id
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribeToProject and set are stable memoized refs; only projectId is a true dependency
-  }, [projectId])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribeToProject and set are stable memoized refs, and the project is read from a ref
+  }, [])
 
   const saveStep = useCallback(async (
     stepType: string,
     resultJson: Record<string, unknown>,
-    inputSummary?: string
+    inputSummary?: string,
+    { keepTitle = false }: { keepTitle?: boolean } = {}
   ): Promise<void> => {
     const pid = projectId ?? await ensureProject()
 
@@ -392,7 +404,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
           const projectUpdates: Partial<Pick<import('../lib/db').Project, 'title' | 'current_step' | 'status'>> = {
             current_step: NEXT_STEP[stepType],
           }
-          if (stepType === 'topic_validator' && resultJson.refined_topic) {
+          if (stepType === 'topic_validator' && resultJson.refined_topic && !keepTitle) {
             projectUpdates.title = resultJson.refined_topic as string
           }
           updateProject(pid, projectUpdates).catch(() => {})
@@ -406,6 +418,31 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
       showToast('Saved locally — will sync when reconnected')
     }
   }, [projectId, ensureProject])
+
+  // Marks planning steps as "you already have this", with the student's own topic and method. Throws when it can't save.
+  const haveAlready = useCallback(async ({ topic, plan, method }: Have, profile?: Profile): Promise<void> => {
+    const pid = await ensureProject(profile)
+    if (!pid) throw new Error('No project to save to')
+    const steps: [string, Record<string, unknown>][] = []
+    if (topic)  steps.push(['topic_validator', { skipped: true, refined_topic: topic }])
+    if (plan)   steps.push(['chapter_architect', { skipped: true }])
+    if (method) steps.push(['methodology_advisor', { skipped: true, chosen_methodology: method }])
+    if (!steps.length) return
+    for (const [stepType, result] of steps) {
+      await withRetry(() => supabaseSaveStep(pid, stepType, result))
+      if (userRef.current?.id) patchSnapshotStep(userRef.current.id, stepType, result)
+    }
+    await updateProject(pid, { ...(topic && { title: topic }), current_step: NEXT_STEP[steps[steps.length - 1][0]] })
+    const now = stateRef.current
+    const mark = (list: boolean[] | undefined) => (list ?? [false, false, false, false, false]).map((was, i) => was || steps.some(([type]) => STEP_TO_IDX[type] === i))
+    set({
+      ...(topic && { validatedTopic: topic, topicValidation: null }),
+      ...(method && { chosenMethodology: method, methodology: null }),
+      stepsCompleted: mark(now.stepsCompleted as boolean[]),
+      stepsSkipped: mark(now.stepsSkipped as boolean[]),
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- set is a stable ref
+  }, [ensureProject])
 
   async function resetProject() {
     if (userRef.current) await deleteAllUserData(userRef.current.id)
@@ -531,6 +568,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     dismissMigrationModal,
     confirmMigration,
     saveStep,
+    haveAlready,
     ensureProject,
     resetProject,
     selectProject,

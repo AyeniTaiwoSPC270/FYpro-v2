@@ -24,6 +24,7 @@ export const WORKSPACE_LIMITS = {
   chapter_draft: { free: 3, student_pack: 40 },
   comment_fix:   { free: 5, student_pack: 100 },
   project_slides: { free: 1, student_pack: 10 },
+  supervisor_corrections: { free: 2, student_pack: 20 },
 };
 
 // One full Project Reviewer review on a free account. Enforced in api/project-reviewer.js.

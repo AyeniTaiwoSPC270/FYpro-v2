@@ -148,7 +148,7 @@ export default function AppShell() {
   if (isLoading) return <AppShellSkeleton />
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="app-shell" />
 
-  const { stepsCompleted, currentStep } = state
+  const { stepsCompleted, stepsSkipped, currentStep } = state
   const goTo = (i) => { setSidebarOpen(false); navigateStep(i) }
 
   return (
@@ -190,7 +190,7 @@ export default function AppShell() {
                       className={done ? 'is-done' : undefined} onClick={() => goTo(i)}
                     >
                       <span className="ws-steps__mark">{done ? <DoneIcon /> : i + 1}</span>
-                      <span><b>{step.name}</b>{done ? 'Done' : open ? 'Not started' : `Opens after step ${i}`}</span>
+                      <span><b>{step.name}</b>{stepsSkipped[i] ? 'You already have this' : done ? 'Done' : open ? 'Not started' : `Opens after step ${i}`}</span>
                     </button>
                   </li>
                   </Fragment>

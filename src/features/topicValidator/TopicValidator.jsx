@@ -5,7 +5,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import { paperLine } from '../../lib/paperLine'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
@@ -30,8 +30,8 @@ const VERDICTS = {
 }
 
 export default function TopicValidator() {
-  const { state, studentContext, completeStep, set } = useApp()
-  const { saveStep, projectId } = useProjectState()
+  const { state, studentContext, completeStep, navigateStep, set } = useApp()
+  const { saveStep, haveAlready, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
@@ -39,7 +39,7 @@ export default function TopicValidator() {
   const restored = Boolean(state.stepsCompleted[0] && state.topicValidation)
 
   const [section, setSection]           = useState(restored ? 'result' : 'input')
-  const [topic, setTopic]               = useState(state.roughTopic || '')
+  const [topic, setTopic]               = useState(state.roughTopic || state.validatedTopic || '')
   const [error, setError]               = useState(null)
   const [btnDisabled, setBtnDisabled]   = useState(false)
   const [data, setData]                 = useState(restored ? state.topicValidation : null)
@@ -125,7 +125,8 @@ export default function TopicValidator() {
         setData(result)
         setSection('result')
         setBtnDisabled(false)
-        saveStep('topic_validator', result, trimmed)
+        // A topic they already have stays theirs until they choose the new one.
+        saveStep('topic_validator', result, trimmed, { keepTitle: Boolean(state.validatedTopic) })
       })
       .catch(err => {
         inflightRef.current = false
@@ -161,6 +162,21 @@ export default function TopicValidator() {
     markStepComplete('topic_validator')
     if (isFirstCompletion) notifyStepCompleted(user?.id, 'topic_validator', 0).catch(() => {})
     showToast('Topic saved')
+  }
+
+  // Their department has already said yes, so there is nothing to check.
+  async function handleApproved() {
+    const mine = topic.trim()
+    if (mine.length < 5) { setError('Type your approved topic first.'); return }
+    setError(null)
+    setBtnDisabled(true)
+    try {
+      await haveAlready({ topic: mine })
+      navigateStep(1)
+    } catch {
+      setError('Your topic was not saved. Check your connection and try again.')
+      setBtnDisabled(false)
+    }
   }
 
   // ── Select alternative ────────────────────────────────────────────────────
@@ -267,6 +283,9 @@ export default function TopicValidator() {
         {overLimit
           ? <LimitNote stepKey="topic_validator" features={features} />
           : <button type="button" id="btn-validate" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleValidate} disabled={btnDisabled}>Check my topic</button>}
+        <HaveThis title="Already approved?">
+          <button type="button" className="fy-btn fy-btn--line" onClick={handleApproved} disabled={btnDisabled}>Use my topic as it is</button>
+        </HaveThis>
       </div>
     </div>
   )
