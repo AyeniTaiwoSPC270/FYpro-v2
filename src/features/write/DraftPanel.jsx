@@ -30,7 +30,7 @@ export default function DraftPanel({ headings, results = false, onDraft, request
     setError(null)
     setResult(null)
     try {
-      const out = await askWorkspace({ mode: 'draft', ...request(), heading, notes, length })
+      const out = await askWorkspace({ mode: 'draft', ...request(), heading, sections: headings.filter(h => h !== heading).map(h => h.slice(0, 300)).slice(0, 60), notes, length })
       onDraft(heading, out)
       setResult({ heading, check: out.check, sources: out.sources, readInside: out.readInside ?? [] })
       setNotes('')

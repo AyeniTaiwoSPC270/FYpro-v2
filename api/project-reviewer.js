@@ -1,5 +1,5 @@
-// Project Reviewer proxy — requires valid Supabase JWT with defense_pack entitlement.
-// Server-side enforcement: frontend gating alone is not enough.
+// Project Reviewer proxy. Needs a login. Free accounts get one review, counted here:
+// frontend gating alone is not enough.
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { supabaseAdmin } from './_lib/supabase-admin.js';
@@ -7,6 +7,8 @@ import { Sentry }        from './_lib/sentry-server.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
+import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
+import { FREE_REVIEWS } from './_lib/free-limits.js';
 import { logAiCall } from './_lib/ai-cost-log.js';
 import { writeSystemLog } from './_lib/system-log.js';
 import { setCorsHeaders } from './_lib/cors.js';
@@ -21,7 +23,7 @@ const MAX_TOKENS_LIMIT = 4096;
 
 /**
  * Project Reviewer — accepts a PDF (base64-encoded in the messages array) and returns
- * a Claude AI review. Requires a valid JWT with defense_pack entitlement. Validates PDF
+ * a Claude AI review. Requires a valid JWT. Validates PDF
  * magic bytes (%PDF) and enforces a 4 MB total file size limit server-side before forwarding.
  * System prompt is resolved server-side from promptType + previousSteps (never client-supplied).
  * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, previousSteps, messages, max_tokens
@@ -70,7 +72,7 @@ const handler = async (req, res) => {
 
   // Phase 2: entitlements + daily cap in parallel (both need user.id or are independent)
   const [entResult, cap] = await Promise.all([
-    supabaseAdmin.from('user_entitlements').select('paid_features').eq('user_id', user.id).maybeSingle(),
+    supabaseAdmin.from('user_entitlements').select('paid_features, run_counts').eq('user_id', user.id).maybeSingle(),
     checkDailyCap().catch(() => ({ allowed: true })),
   ]);
 
@@ -84,21 +86,28 @@ const handler = async (req, res) => {
     : [];
 
   // Student Pack includes the reviewer; express_defense is a past purchase that keeps its access.
-  if (!['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f))) {
-    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Student Pack.' });
-  }
+  const isPaid = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
+  const dbRunCounts = entResult.data?.run_counts && typeof entResult.data.run_counts === 'object' ? entResult.data.run_counts : {};
+  const USED_UP = 'You have used your free review. The Student Plan gives you 10.';
 
   if (!cap.allowed) {
     return res.status(503).json({ error: 'FYPro is at capacity for today. Please try again tomorrow.' });
   }
 
-  // Per-user daily spend ceiling. Reviewer is paid-only, so use the paid tier.
+  // Per-user daily spend ceiling.
   // PDF reviews are the heaviest calls — this stops one account running up the bill.
-  const userCap = await checkUserCap(user.id, true);
+  const userCap = await checkUserCap(user.id, isPaid);
   if (!userCap.allowed) {
     return res.status(429).json({ error: "You've reached today's usage limit. It resets at midnight UTC." });
   }
 
+  let freeRun = null;        // the free review this request holds, given back unless it succeeds
+  const keepFreeRun = async () => {
+    if (!freeRun) return;
+    const { reservedCount } = freeRun;
+    freeRun = null;
+    await syncRunCount({ userId: user.id, dbKey: 'project_reviewer', newCount: reservedCount, dbRunCounts });
+  };
   let uploadedPath = null;   // set if this request used the PDF-via-storage path
 
   try {
@@ -122,7 +131,12 @@ const handler = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or missing promptType.' });
     }
 
-    const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
+    // The quick "is this a project?" check comes before a review, so it needs a free review left but doesn't use it.
+    const isQuickCheck = promptType === 'relevance-check';
+    if (!isPaid && isQuickCheck && (Number(dbRunCounts.project_reviewer) || 0) >= FREE_REVIEWS) {
+      return res.status(403).json({ error: USED_UP });
+    }
+    const max_tokens = Math.min(Number(rawMaxTokens) || 2000, isQuickCheck ? 300 : MAX_TOKENS_LIMIT);
 
     // Server-side file validation: find the PDF source blocks (if any) and check
     // magic bytes + size. The frontend encodes PDFs as base64 and embeds them in
@@ -214,6 +228,15 @@ const handler = async (req, res) => {
           { type: 'text', text: buildPdfReviewerUserTextBlock(student_context) },
         ],
       }];
+    }
+
+    if (!isPaid && !isQuickCheck) {
+      const run = await reserveRun({ dbKey: 'project_reviewer', userId: user.id, limit: FREE_REVIEWS, dbRunCounts });
+      if (!run.allowed) {
+        await deleteReviewerUpload(supabaseAdmin, uploadedPath);
+        return res.status(403).json({ error: USED_UP });
+      }
+      freeRun = run;
     }
 
     const start = Date.now();
@@ -362,6 +385,7 @@ const handler = async (req, res) => {
       const streamDuration = Date.now() - start;
       supabaseAdmin.from('response_times').insert({ feature: 'project-reviewer', duration_ms: streamDuration, user_id: user.id }).then(() => {}, () => {});
 
+      if (!wrongDocument && parsed?.grade) await keepFreeRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
       send({ type: 'done', result: parsed });
       res.end();
@@ -432,6 +456,7 @@ const handler = async (req, res) => {
         traceLog(traceId, 'error', '[project-reviewer] response_times insert failed:', err?.message, err?.code, err?.details, err?.hint, JSON.stringify(err));
       });
 
+      if (!nsWrongDocument && nsParsed?.grade) await keepFreeRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
       return res.status(200).json(data);
     }
@@ -460,7 +485,7 @@ const handler = async (req, res) => {
     }
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
       traceLog(traceId, 'error', '[project-reviewer] Anthropic request timed out after 55s');
-      sendTelegramAlert(`⏱️ Project Reviewer timed out for user:${user.id.slice(0, 8)} (Defense Pack)`).catch(() => null);
+      sendTelegramAlert(`⏱️ Project Reviewer timed out for user:${user.id.slice(0, 8)} `).catch(() => null);
       return res.status(504).json({ error: 'Request timed out. Please try again.' });
     }
     traceLog(traceId, 'error', '[project-reviewer] error:', err.message);
@@ -473,6 +498,8 @@ const handler = async (req, res) => {
       raw_detail: { error: err.message, userId: user.id },
     });
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
+  } finally {
+    await freeRun?.refund();
   }
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });

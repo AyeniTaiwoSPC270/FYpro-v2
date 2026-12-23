@@ -26,7 +26,6 @@ import { useApp } from '../../context/AppContext'
 import { useProjectState } from '../../hooks/useProjectState'
 import OfflineBanner from '../../components/OfflineBanner'
 import AnonymousMigrationModal from '../../components/AnonymousMigrationModal'
-import PaidFeatureGate from '../../components/PaidFeatureGate'
 const TopicValidator     = safeLazy(() => import('../topicValidator/TopicValidator'))
 const ChapterArchitect   = safeLazy(() => import('../chapterArchitect/ChapterArchitect'))
 const MethodologyAdvisor = safeLazy(() => import('../methodology/MethodologyAdvisor'))
@@ -228,18 +227,12 @@ export default function AppShell() {
             >
               {/* Suspense MUST live inside the motion.div. If a lazy step chunk
                   suspends across the AnimatePresence boundary (e.g. after
-                  PaidFeatureGate swaps from spinner to children), framer-motion
+                  a step swaps from spinner to content), framer-motion
                   re-applies the `enter` variant on restore and never animates to
                   `center` — the step renders at opacity 0 (blank screen). */}
               <Suspense fallback={<StepLoadingSkeleton />}>
-                {currentStep === 3 ? (
-                  <PaidFeatureGate requiredPack="student_pack">
-                    <CurrentStep />
-                  </PaidFeatureGate>
-                ) : (
-                  /* No gate on the simulator: DefensePrep runs one free trial, then shows its own paywall. */
-                  <CurrentStep />
-                )}
+                {/* No gate here: the reviewer and the simulator each give one free try, then show their own limit. */}
+                <CurrentStep />
               </Suspense>
             </motion.div>
           </AnimatePresence>

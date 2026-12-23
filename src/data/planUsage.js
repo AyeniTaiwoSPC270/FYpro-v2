@@ -23,7 +23,7 @@ export function planUsage(features, runCounts) {
   const defence = features.includes('defense_pack') || features.includes('express_defense')
   const paid = defence || features.includes('student_pack')
   const rows = ROWS.map(([key, label]) => {
-    if (!paid && (key === 'literature_map' || key === 'project_reviewer')) return { key, label, value: 'Student Plan', locked: true }
+    if (!paid && key === 'literature_map') return { key, label, value: 'Student Plan', locked: true }
     const limit = resolveLimit(key, features)
     if (limit === null) return { key, label, value: 'No limit' }
     const left = Math.max(0, limit - (runCounts[key] ?? 0))

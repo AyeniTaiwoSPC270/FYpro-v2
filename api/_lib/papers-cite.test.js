@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('./cache.js', () => ({ getCached: vi.fn(async () => null), setCached: vi.fn() }));
-const { dedupe, extractDoi, fetchPapersToCite } = await import('./papers.js');
+const { searchQueries, dedupe, extractDoi, fetchPapersToCite } = await import('./papers.js');
 
 describe('extractDoi', () => {
   it('finds a DOI however it is pasted', () => {
@@ -34,5 +34,23 @@ describe('fetchPapersToCite', () => {
     expect((await fetchPapersToCite('10.1000/b'))[0]).toMatchObject({ title: 'A thesis', type: 'thesis' });
     fetch.mockRejectedValue(new Error('down'));
     expect(await fetchPapersToCite('10.1000/c')).toEqual([]);
+  });
+});
+
+describe('searchQueries', () => {
+  it('leaves a short topic alone', () => {
+    expect(searchQueries('mobile money and savings')).toEqual(['mobile money and savings']);
+  });
+  it('cuts a long title to its key words, from both ends', () => {
+    const [first, last] = searchQueries('Finite element analysis of thermal stress in the inner wall of a steel flue-gas stack under progressive ash-fouling thickness using a parametric ANSYS Mechanical model for a 10 TPH industrial boiler');
+    expect(first).toBe('finite element thermal stress wall steel');
+    expect(last).toBe('flue-gas stack ash-fouling thickness industrial boiler');
+  });
+  it('drops the case study and the place', () => {
+    expect(searchQueries('Design and implementation of a hostel allocation system using machine learning: a case study of the University of Lagos')).toEqual(['hostel allocation machine learning']);
+  });
+  it('never returns an empty search', () => {
+    expect(searchQueries('a study of the effect of the design of the system in Lagos')[0]).toBeTruthy();
+    expect(searchQueries(null)).toEqual(['']);
   });
 });

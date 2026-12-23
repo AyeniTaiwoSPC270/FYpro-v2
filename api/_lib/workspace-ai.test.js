@@ -14,7 +14,7 @@ vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async ()
 vi.mock('./papers.js', () => ({ fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -118,6 +118,25 @@ describe('section drafts', () => {
       'This is close to the 71% found in Kano [P1].',
       `Overall ${ADD_FIGURE} agreed.`,
     ])
+  })
+
+  it('keeps to its own section', async () => {
+    h.claude = vi.fn(async () => reply({ blocks: [
+      { type: 'paragraph', text: 'Ash builds up.' },
+      { type: 'heading', text: 'Scope of the Problem' }, { type: 'paragraph', text: 'Only the wall.' },
+      { type: 'heading', text: 'Why it matters' }, { type: 'paragraph', text: 'Walls crack.' },
+      { type: 'heading', text: 'Research Objectives' }, { type: 'list', items: ['Model it'] },
+    ], check: [] }))
+    const res = await call({ ...draft, section: 'chapter-1', title: 'Introduction', heading: 'Statement of the Problem', sections: ['Aim and Objectives', 'Scope and Limitations'] })
+    expect(res.out.blocks.map(b => b.text)).toEqual(['Ash builds up.', 'Why it matters', 'Walls crack.'])
+    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('- Scope and Limitations')
+  })
+
+  it('never drops a whole draft, or a part no other section covers', () => {
+    const scope = [{ type: 'heading', text: 'Scope' }, { type: 'paragraph', text: 'x' }]
+    expect(dropSpill(scope, 'Problem', ['Scope of the Study'])).toEqual(scope)
+    expect(dropSpill([{ type: 'paragraph', text: 'a' }, ...scope], 'Problem', [])).toHaveLength(3)
+    expect(dropSpill([{ type: 'paragraph', text: 'a' }, ...scope], 'Scope and Limitations', ['Scope'])).toHaveLength(3)
   })
 
   it('needs a section name', async () => {

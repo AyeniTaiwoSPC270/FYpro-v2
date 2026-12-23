@@ -6,7 +6,7 @@ export const PLANS = [
     name: 'Free',
     price: '₦0',
     note: 'No card needed',
-    includes: ['Writing editor with references, charts and Word download', '3 AI Supervisor checks, 3 section drafts and 1 set of slides', 'Topic Validator, Chapter Architect and Methodology Advisor, 3 runs each', 'One practice defence'],
+    includes: ['Writing editor with references, charts and Word download', '3 AI Supervisor checks, 3 section drafts and 1 set of slides', 'Topic Validator, Chapter Architect and Methodology Advisor, 3 runs each', 'One Project Reviewer review', 'One practice defence'],
   },
   {
     id: 'student_pack',

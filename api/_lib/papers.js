@@ -67,14 +67,15 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:v2:${feature}:${hash}`;
+  const cacheKey = `papers:v3:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
     return { ...cached, cache_hit: true };
   }
 
-  const result = await fetchPapers(topic, normalized, count);
+  // In the Sources panel people paste whole titles, so search for exactly what they typed.
+  const result = await fetchPapers(topic, normalized, count, feature === 'cite' ? [topic] : searchQueries(topic));
 
   if (result.papers.length > 0) {
     setCached(cacheKey, result, ttl); // fire and forget
@@ -85,17 +86,19 @@ async function fetchWithCache(topic, count, feature, ttl) {
 
 // ── Core fallback chain ───────────────────────────────────────────────────────
 
-async function fetchPapers(rawTopic, normalizedTopic, count) {
+async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
   const outbound = sanitizeOutbound(rawTopic);
   if (!outbound) {
     return { papers: [], status: 'no_papers_found', sparse_literature: false };
   }
 
   // Phase 1: Semantic Scholar + OpenAlex in parallel (handles the vast majority of topics)
-  const [ssPapers, oaPapers] = await Promise.all([
-    trySemanticScholar(outbound, count),
-    tryOpenAlex(outbound, count),
+  const [ssPapers, ...oaLists] = await Promise.all([
+    trySemanticScholar(sanitizeOutbound(queries[0]), count),
+    ...queries.map(q => tryOpenAlex(sanitizeOutbound(q), count)),
   ]);
+  // Take turns, so a long topic's second search isn't cut off by the first.
+  const oaPapers = oaLists[0].flatMap((p, i) => [p, ...oaLists.slice(1).map(l => l[i])]).concat(...oaLists.slice(1).map(l => l.slice(oaLists[0].length))).filter(Boolean);
   let papers = dedupe([...ssPapers, ...oaPapers]);
 
   // Phase 2: still sparse — broadened SS + Crossref in parallel
@@ -273,6 +276,34 @@ function fromCrossref(item) {
     source:        'crossref',
     ...details({ type: item.type, venue: item['container-title']?.[0], volume: item.volume, issue: item.issue, pages: item.page, publisher: kind ? item.publisher : null }),
   };
+}
+
+// ── Search words ──────────────────────────────────────────────────────────────
+
+// Words that say how a project is framed, not what it is about.
+const FRAMING = new Set(('about across after against all among and are based before being between both but during each for from had has have into its level low high new not other over per some such than that the their them there these they this those through toward towards under upon use used uses using via was were what when where which while who with within without '
+  + 'analysis appraisal assessment case comparative construction design determination development effect effects evaluation examination examining exploratory impact implementation influence investigation investigating relationship role study survey towards '
+  + 'area areas attending federal government inner local model progressive selected state system systems university various '
+  + 'ansys matlab mechanical parametric python spss tph '
+  + 'conceptual empirical framework gap gaps literature previous related review studies theoretical works '
+  + 'nigeria nigerian lagos abuja kano ibadan kaduna enugu ogun oyo osun ekiti imo delta rivers anambra borno bauchi sokoto kebbi zamfara kogi kwara benue plateau nasarawa taraba gombe yobe adamawa').split(' '));
+const SHORT_ENOUGH = 7;   // words
+const PER_SEARCH   = 6;
+
+/**
+ * OpenAlex only finds papers that hold every word, so a full project title often finds none.
+ * A short topic is searched as it is. A long one becomes its key words, in two searches when there are many.
+ * @returns {string[]} one or two searches
+ */
+export function searchQueries(topic) {
+  const text = String(topic ?? '').trim();
+  if (text.split(/\s+/).length <= SHORT_ENOUGH) return [text];
+  const beforeCase = text.replace(/[:;,(\-–\s]+(?:an?\s+)?(?:comparative\s+|exploratory\s+)?(?:case\s+)?study of\b.*$/i, '');
+  const source = beforeCase.split(/\s+/).length >= 3 ? beforeCase : text;
+  const words = [...new Set((source.toLowerCase().match(/[\p{L}\d][\p{L}\d-]{2,}/gu) ?? []).filter(w => !FRAMING.has(w) && /\p{L}/u.test(w)))];
+  if (words.length < 2) return [text];
+  if (words.length <= PER_SEARCH + 2) return [words.join(' ')];
+  return [words.slice(0, PER_SEARCH).join(' '), words.slice(-PER_SEARCH).join(' ')];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
