@@ -23,7 +23,8 @@
     { "source": "/account/referrals", "destination": "/dashboard", "permanent": true },
     { "source": "/referrals", "destination": "/", "permanent": true },
     { "source": "/changelog", "destination": "/", "permanent": true },
-    { "source": "/roadmap", "destination": "/", "permanent": true }
+    { "source": "/roadmap", "destination": "/", "permanent": true },
+    { "source": "/fypro-og-image.png", "destination": "/og/home.png", "permanent": true }
   ],
   "rewrites": [
     { "source": "/((?!api/|assets/|.*\\.(?:png|jpe?g|gif|webp|svg|ico|html)$).*)", "destination": "/shell.html" }

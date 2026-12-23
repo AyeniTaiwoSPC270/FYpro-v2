@@ -19,6 +19,7 @@
     "lint:migrations": "node scripts/lint-migrations.js",
     "lint:api": "node scripts/lint-api-functions.js",
     "audit": "audit-ci --config audit-ci.jsonc",
+    "share-images": "node scripts/make-share-images.mjs",
     "build:site": "npm run lint:migrations && npm run lint:api && npm run typecheck && npm run test && vite build && node scripts/prerender.mjs"
   },
   "dependencies": {
