@@ -2,7 +2,8 @@
 
 .gd-list { padding-block: 64px 96px; }
 .gd-list .fy-lead { max-width: 620px; margin-top: 18px; }
-.gd-list ul { margin-top: 48px; border-top: 1px solid var(--rule); }
+.gd-list section { margin-top: 64px; }
+.gd-list ul { margin-top: 28px; border-top: 1px solid var(--rule); }
 .gd-list li { position: relative; display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px 40px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
 .gd-list li p { color: var(--ink-2); line-height: 1.6; }
 .gd-list li .gd-list__who { grid-column: 2; font-size: 0.9375rem; color: var(--ink-3); }
@@ -15,6 +16,7 @@
 .gd-guide nav > a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--blue); }
 .gd-guide nav li a { display: block; padding: 7px 0; color: var(--ink-2); line-height: 1.4; }
 .gd-guide nav li a:hover { color: var(--blue); }
+.gd-guide .fy-h1 { font-size: clamp(2.25rem, 4.4vw, 3.5rem); }
 .gd-guide .fy-lead { margin-top: 18px; }
 .gd-guide .fy-note { margin-top: 24px; }
 .gd-guide section { scroll-margin-top: 80px; }
@@ -30,6 +32,7 @@
 
 @media (max-width: 859px) {
   .gd-list, .gd-guide { padding-block: 36px 64px; }
+  .gd-list section { margin-top: 48px; }
   .gd-list li { grid-template-columns: 1fr; }
   .gd-list li .gd-list__who { grid-column: 1; }
   .gd-guide { grid-template-columns: minmax(0, 1fr); gap: 28px; }

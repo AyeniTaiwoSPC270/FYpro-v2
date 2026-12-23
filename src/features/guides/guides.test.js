@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { guideFor, guidePart } from './guideFor.js'
-import { GUIDES } from './guides.js'
+import { FACULTY_GUIDES, GUIDES } from './guides.js'
+import { yamane } from './questions.js'
 
 describe('guideFor', () => {
   it.each([
@@ -25,9 +26,15 @@ describe('guideFor', () => {
     for (const g of GUIDES) {
       const ids = g.parts.map(p => p.id)
       expect(new Set(ids).size).toBe(ids.length)
-      if (g.slug === 'supervisor-corrections') continue // about corrections, not chapters
+      expect(g.related.filter(slug => !slugs.includes(slug) || slug === g.slug)).toEqual([])
+    }
+    for (const g of FACULTY_GUIDES) {
+      const ids = g.parts.map(p => p.id)
       for (const title of ['Introduction', 'Literature Review', 'Research Methodology', 'Results and Discussion', 'Summary and Conclusion']) expect(ids).toContain(guidePart(title))
     }
+  })
+  it('works out sample sizes as the guide says', () => {
+    expect([yamane(240, 0.05), yamane(800, 0.05), yamane(100, 0.1)]).toEqual([150, 267, 50])
   })
   it('lists every guide in the sitemap and the file for AI assistants', () => {
     for (const file of ['sitemap.xml', 'llms.txt']) {

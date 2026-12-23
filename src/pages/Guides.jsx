@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import PublicLayout from '../components/PublicLayout'
 import NotFound from './NotFound'
-import { GUIDES } from '../features/guides/guides'
+import { FACULTY_GUIDES, GUIDES, QUESTION_GUIDES } from '../features/guides/guides'
 
 function useTitle(title, description) {
   useEffect(() => {
@@ -14,22 +14,30 @@ function useTitle(title, description) {
   }, [title, description])
 }
 
+const List = ({ title, guides }) => (
+  <section>
+    <h2 className="fy-h2">{title}</h2>
+    <ul>
+      {guides.map(g => (
+        <li key={g.slug}>
+          <h3 className="fy-h3"><a href={`/guides/${g.slug}`}>{g.name}</a></h3>
+          <p>{g.summary}</p>
+          <p className="gd-list__who">{g.who}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+)
+
 function GuideList() {
-  useTitle('Project guides | FYPro', 'Free guides to writing a final year project in Nigeria, chapter by chapter, and answering your supervisor’s corrections.')
+  useTitle('Final year project guides for Nigerian students | FYPro', 'Free guides: defence questions, statement of the problem, sample size, Chapter Three, supervisor corrections, and every chapter for your faculty.')
   return (
     <PublicLayout>
       <div className="fy-wrap gd-list">
-        <h1 className="fy-h1">How to write each chapter</h1>
-        <p className="fy-lead">Free guides for the way your faculty does research. Pick the one closest to your department. The last one is for everybody whose supervisor has sent corrections.</p>
-        <ul>
-          {GUIDES.map(g => (
-            <li key={g.slug}>
-              <h2 className="fy-h3"><a href={`/guides/${g.slug}`}>{g.name}</a></h2>
-              <p>{g.summary}</p>
-              <p className="gd-list__who">{g.who}</p>
-            </li>
-          ))}
-        </ul>
+        <h1 className="fy-h1">Final year project guides</h1>
+        <p className="fy-lead">Free, and you do not need an account. Read the one for what you are stuck on, or the full guide for your faculty.</p>
+        <List title="When you are stuck on one thing" guides={QUESTION_GUIDES} />
+        <List title="Every chapter, for your faculty" guides={FACULTY_GUIDES} />
       </div>
     </PublicLayout>
   )
@@ -56,7 +64,7 @@ function Part({ id, title, text, points, table, example }) {
 
 function GuidePage({ guide }) {
   const { hash } = useLocation()
-  useTitle(`${guide.name}: project guide | FYPro`, guide.summary)
+  useTitle(`${guide.name} | FYPro`, guide.summary)
   // The page loads after the browser has already looked for the #part.
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' }) }, [hash])
 
@@ -72,6 +80,12 @@ function GuidePage({ guide }) {
           <p className="fy-lead">{guide.summary}</p>
           <p className="fy-note">{guide.note}</p>
           {guide.parts.map(p => <Part key={p.id} {...p} />)}
+          {guide.related && (
+            <section className="gd-related">
+              <h2>Read next</h2>
+              <ul>{GUIDES.filter(g => guide.related.includes(g.slug)).map(g => <li key={g.slug}><a className="fy-link" href={`/guides/${g.slug}`}>{g.name}</a></li>)}</ul>
+            </section>
+          )}
           <div className="gd-next">
             <p>{guide.next ?? 'FYPro can check your topic and plan these chapters for it.'}</p>
             <a href="/signup" className="fy-btn fy-btn--blue">Start free</a>

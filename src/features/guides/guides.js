@@ -1,14 +1,19 @@
 // The research guides. Plain advice that is true in most departments. Where
 // departments differ, say so and send the student to their handbook.
-// `next` replaces the line beside the sign-up button.
+// `next` replaces the line beside the sign-up button. `related` is a list of slugs to read next.
 // A part is { id, title, text?, points?, table?: [head, ...rows], example?: { title, lines } }.
+
+import { QUESTION_GUIDES } from './questions.js'
+
+export { QUESTION_GUIDES }
 
 const CHECK_HANDBOOK = 'Departments differ on chapter names, length and referencing. If your handbook or supervisor says something else, follow them.'
 
-export const GUIDES = [
+export const FACULTY_GUIDES = [
   {
     slug: 'social-and-management-sciences',
-    name: 'Social and management sciences',
+    name: 'How to write a final year project in social and management sciences',
+    related: ['chapter-three-methodology', 'sample-size-yamane', 'defence-questions'],
     who: 'Economics, accounting, business administration, mass communication, sociology, political science, psychology and education.',
     summary: 'Questionnaires, interviews and published figures: how to choose, how many people you need and which test to run.',
     note: CHECK_HANDBOOK,
@@ -102,7 +107,8 @@ export const GUIDES = [
   },
   {
     slug: 'computing',
-    name: 'Computing',
+    name: 'How to write a computer science final year project',
+    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
     who: 'Computer science, software engineering, information technology, cyber security and computer engineering.',
     summary: 'Building a system or training a model: what to document, which diagrams to draw and how to show that it works.',
     note: CHECK_HANDBOOK,
@@ -194,7 +200,8 @@ export const GUIDES = [
   },
   {
     slug: 'science-and-engineering',
-    name: 'Science and engineering',
+    name: 'How to write a science or engineering final year project',
+    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
     who: 'Engineering, chemistry, physics, biology, microbiology, geology and agriculture.',
     summary: 'Laboratory work, field samples and designs: planning the experiment, keeping records and reporting results honestly.',
     note: CHECK_HANDBOOK,
@@ -277,120 +284,6 @@ export const GUIDES = [
       },
     ],
   },
-  {
-    slug: 'supervisor-corrections',
-    name: 'How to answer your supervisor’s corrections',
-    who: 'Every department, at any chapter.',
-    summary: 'What short comments like “expand this” usually mean, what to fix first, and how to send your chapter back so the same comments do not return.',
-    note: 'Supervisors differ. If yours has told you how to submit corrections, or your department has a form for it, do it that way.',
-    next: 'Paste your supervisor’s comments into FYPro and get a checklist beside your chapter. Your first two lists are free.',
-    parts: [
-      {
-        id: 'start', title: 'Before you change anything',
-        points: [
-          'Save a copy of the version your supervisor marked, and do not edit it. Put the date in the file name. You will need it to show what changed.',
-          'Read every comment once from beginning to end before you start. A comment on page 20 can change how you fix page 3.',
-          'If the corrections were spoken, write them down the same day. Then send your supervisor a short list of what you understood, so mistakes are caught early.',
-          'A long list of comments does not mean your work is bad. It tells you what to do next, which is more useful than silence.',
-        ],
-      },
-      {
-        id: 'list', title: 'Turn the comments into a list',
-        text: 'Comments come from everywhere: pen on paper, WhatsApp, email, notes in Word. Put all of them in one list.',
-        points: [
-          'Give each correction its own line. “Reduce your background and cite recent authors” is two corrections.',
-          'Copy their exact words, then write what you think it means beside them.',
-          'Add the chapter and section. If a comment applies to the whole project, such as “check your tenses”, write “all chapters”.',
-          'Mark the ones you do not understand. Ask about them together, in one message.',
-        ],
-      },
-      {
-        id: 'meaning', title: 'What common corrections usually mean',
-        text: 'Short comments are hard to act on. These are the usual meanings, but the line they are written beside matters more than this table.',
-        table: [
-          ['They wrote', 'It usually means', 'What to do'],
-          ['“Cite this” or “Source?”', 'You stated a fact without saying who found it.', 'Find a paper that says it, read that part and cite it. If you cannot find one, remove the claim or make it smaller.'],
-          ['“Expand this”', 'You named a point and moved on.', 'Explain it, give an example or evidence, then say what it means for your own topic.'],
-          ['“Too wordy” or “Summarise”', 'The point is there, but it is buried.', 'Keep the sentences that carry the argument. Cut repeated ideas and long definitions.'],
-          ['“So what?” or “Relevance?”', 'The paragraph is not connected to your study.', 'Add a sentence that links it to your objectives. If you cannot write that sentence, cut the paragraph.'],
-          ['“Not aligned”', 'Your objectives, questions, hypotheses or findings do not match each other.', 'Put them side by side in a table and make each row about the same thing.'],
-          ['“Be critical”', 'You listed what authors said without comparing them.', 'Say where they agree, where they differ and why, and what they left out.'],
-          ['“Justify”', 'You made a choice without giving a reason.', 'Say why you chose it and why the other option did not fit.'],
-          ['“Recent sources”', 'Many of your papers are old.', 'Ask how many years back is acceptable. Keep the older papers that introduced a theory.'],
-          ['“Recast”', 'The sentence is unclear or badly put together.', 'Say it aloud in simple words, then write that down.'],
-        ],
-      },
-      {
-        id: 'order', title: 'What to fix first',
-        text: 'Start with the corrections that change other parts of the project. If you polish the grammar first, you may later delete the paragraph you polished.',
-        points: [
-          'First: the topic, the aim, the objectives and the research questions. Everything else follows from them.',
-          'Second: the method, the population and the sample. If data collection has started, speak to your supervisor before you change any of these.',
-          'Third: missing sections, weak arguments and claims without a source.',
-          'Last: grammar, numbering, spacing and the reference list.',
-          'After a big change, look for the same thing in other places. An objective may appear in Chapters One, Three, Four and Five, and in the abstract.',
-        ],
-      },
-      {
-        id: 'example', title: 'One correction, answered properly',
-        text: 'The supervisor wrote “Why 150 respondents?” beside the sample size. Changing the number is not an answer. They want to see where it came from.',
-        example: {
-          title: 'Before and after',
-          lines: [
-            'Before: “A total of 150 respondents will be used for this study.”',
-            'After: “The association’s register lists 240 traders. Using the Yamane formula with a 5% margin of error, the sample size is 240 ÷ (1 + 240 × 0.0025) = 150 traders.”',
-            'The number stayed the same. The reason was what was missing. Only write a reason like this if it is really how you got the number. If it is not, work out the sample again.',
-          ],
-        },
-      },
-      {
-        id: 'unclear', title: 'When you do not understand or do not agree',
-        points: [
-          'Do not guess, and do not leave it out quietly. A correction you skipped without saying so will usually come back.',
-          'Ask a question they can answer in one line: “In 2.3, should I remove the second theory or explain how it applies?” is better than “I do not understand”.',
-          'If you think a correction is wrong, show your reason and a source, then ask what they prefer. They may know something about your department that you do not.',
-          'If two people ask for opposite things, such as a supervisor and a co-supervisor, tell both of them and ask which one to follow.',
-          'If something cannot be done, such as data you can no longer collect, say so early and suggest writing it as a limitation.',
-        ],
-      },
-      {
-        id: 'record', title: 'Keep a record of what you changed',
-        text: 'A table like this lets your supervisor check your work quickly. Send it with the chapter, even if nobody asked for it.',
-        table: [
-          ['Correction', 'What I did', 'Where'],
-          ['Problem statement is too long', 'Cut it from two pages to one and kept the figure from the market association', '1.2, page 3'],
-          ['Cite this', 'Added a source for the claim about weekly savings', '2.3, page 14'],
-          ['Why 150 respondents?', 'Added the population and showed the calculation', '3.4, page 27'],
-          ['Add a second theory', 'Not done yet. I have a question about it in my message', '2.2, page 11'],
-        ],
-      },
-      {
-        id: 'send', title: 'Sending it back',
-        points: [
-          'Go through your list once more and find each change in the new file. It is easy to tick something you only planned to do.',
-          'Update the table of contents, page numbers, table numbers and reference list.',
-          'Ask whether they want the changes highlighted or a clean copy.',
-          'Name the file clearly, such as Chapter-Two-corrected-14-January, and not “final final”.',
-          'If you hear nothing, send one polite reminder after the time they normally take.',
-        ],
-        example: {
-          title: 'A message you can adapt',
-          lines: [
-            '“Good morning, ma. I have made the corrections to Chapter Two. The corrected chapter is attached, with a table showing what I changed and the page for each one.',
-            'I have one question. In 2.2, should the second theory replace the first one or be added to it?',
-            'Please let me know if I can go on to Chapter Three. Thank you, ma.”',
-          ],
-        },
-      },
-      {
-        id: 'after-defence', title: 'Corrections after the defence',
-        points: [
-          'Ask a friend to write down what the panel says while you answer. You will not remember all of it.',
-          'Find out the deadline, who has to approve the corrections and whether there is a form to sign, before you leave that day.',
-          'Do exactly what the panel asked for. Do not rewrite parts they did not mention.',
-          'Do not print or bind the final copies until the corrected version is approved.',
-        ],
-      },
-    ],
-  },
 ]
+
+export const GUIDES = [...QUESTION_GUIDES, ...FACULTY_GUIDES]

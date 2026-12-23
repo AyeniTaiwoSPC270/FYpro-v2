@@ -78,7 +78,7 @@ DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng �
 fypro-v2/
 ├── src/
 │   ├── App.jsx                    # Routes. /, /pricing, /about, /contact are imported statically (prerendered)
-│   │                              #   Guides are prerendered too, loaded first by features/guides/ready.js. A new guide needs only guides.js, sitemap.xml and llms.txt
+│   │                              #   Guides are prerendered too, loaded first by features/guides/ready.js. A new guide needs only questions.js (or guides.js), sitemap.xml and llms.txt
 │   ├── main.jsx / index.css       # Entry. index.css only has @imports
 │   ├── pages/                     # One file per route
 │   │   ├── LandingPage, Pricing, About, Contact, Privacy, Terms, CookiePolicy
