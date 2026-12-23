@@ -39,7 +39,7 @@ import {
   AppShellSkeleton,
 } from './components/skeletons/PageSkeletons'
 
-// These four are the only routes scripts/prerender.mjs ships as static HTML
+// These four, and the guides (see loadGuides), are the only routes scripts/prerender.mjs ships as static HTML
 // (see vercel.json's rewrite carve-out). Puppeteer-scraped markup has none of
 // the hydration boundary markers real SSR (renderToString) embeds, so a
 // Suspense boundary that "resolved" in that scrape can't hydrate cleanly
@@ -52,6 +52,7 @@ import LandingPage from './pages/LandingPage'
 import Pricing from './pages/Pricing'
 import About from './pages/About'
 import Contact from './pages/Contact'
+import { guides } from './features/guides/ready'
 
 // Lazy-loaded route components
 const Privacy           = safeLazy(() => import('./pages/Privacy'))
@@ -77,6 +78,8 @@ const Guides            = safeLazy(() => import('./pages/Guides'))
 const Slides            = safeLazy(() => import('./pages/Slides'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
+
+const guidesPage = () => (guides.Page ? <guides.Page /> : <S fallback={<PublicPageSkeleton />}><Guides /></S>)
 
 function S({ fallback, children }) {
   return <Suspense fallback={fallback}>{children}</Suspense>
@@ -156,8 +159,8 @@ function AppRoutes() {
       {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
 
-      <Route path="/guides"          element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
-      <Route path="/guides/:slug"    element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
+      <Route path="/guides"          element={guidesPage()} />
+      <Route path="/guides/:slug"    element={guidesPage()} />
       <Route path="/slides"          element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Slides /></S></ProtectedRoute>} />
       <Route path="/write"           element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Write /></S></ProtectedRoute>} />
 

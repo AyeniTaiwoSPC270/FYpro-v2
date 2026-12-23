@@ -2,6 +2,7 @@ import { preview } from 'vite'
 import { copyFileSync, mkdirSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
+import { GUIDES } from '../src/features/guides/guides.js'
 
 // Vercel's build container is a minimal Linux image that's missing the
 // shared libraries (libnspr4, libnss3, ...) regular desktop Chrome needs —
@@ -60,10 +61,20 @@ const ROUTES = [
     description: 'Stuck, charged wrongly, or found a bug? Send us a message.',
     ogUrl: 'https://www.fypro.com.ng/contact',
   },
+  // The guides set their own title and description, so those are read from the page.
+  ...['/guides', ...GUIDES.map(g => `/guides/${g.slug}`)].map(path => ({
+    path,
+    outFile: join(distDir, ...path.split('/'), 'index.html'),
+    fromPage: true,
+    ogUrl: `https://www.fypro.com.ng${path}`,
+  })),
 ]
 
 async function overrideMeta(page, route) {
-  if (!route.title) return
+  if (!route.title && !route.fromPage) return
+  const { title, description } = route.fromPage
+    ? await page.evaluate(() => ({ title: document.title, description: document.querySelector('meta[name="description"]').content }))
+    : route
   await page.evaluate((meta) => {
     document.title = meta.title
     const setMeta = (selector, value) => {
@@ -76,7 +87,7 @@ async function overrideMeta(page, route) {
     setMeta('meta[property="og:url"]', meta.ogUrl)
     setMeta('meta[name="twitter:title"]', meta.title)
     setMeta('meta[name="twitter:description"]', meta.description)
-  }, { title: route.title, description: route.description, ogUrl: route.ogUrl })
+  }, { title, description, ogUrl: route.ogUrl })
 }
 
 async function closeHttpServer(server) {
@@ -127,7 +138,7 @@ async function main() {
     // time (no toast is showing during an automated prerender), so drop it
     // before serializing.
     await page.evaluate(() => {
-      document.getElementById('fy-toast-container')?.remove()
+      document.querySelector('body > .fy-toasts')?.remove()
     })
     // CookieBanner decides whether to show based on localStorage
     // ('cookie_consent'), which is empty in this fresh headless profile —
@@ -139,7 +150,15 @@ async function main() {
     // the visitor's actual localStorage. Strip it so hydration always
     // starts from "hidden" and the client effect is what decides.
     await page.evaluate(() => {
-      document.querySelector('[aria-label="Cookie consent"]')?.remove()
+      document.querySelector('.fy-cookies')?.remove()
+    })
+    // React keeps `{name} text` as two text nodes. Saved as HTML they become one, which does not match
+    // either, so put a comment between them as React's own server rendering does.
+    await page.evaluate(() => {
+      const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT)
+      const joined = []
+      while (walker.nextNode()) if (walker.currentNode.nextSibling?.nodeType === Node.TEXT_NODE) joined.push(walker.currentNode)
+      for (const node of joined) node.after(document.createComment(' '))
     })
     const html = await page.content()
     captures.push({ outFile: route.outFile, html })
