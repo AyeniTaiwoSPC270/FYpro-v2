@@ -13,8 +13,19 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    { "source": "/express", "destination": "/dashboard", "permanent": true },
+    { "source": "/express/:path*", "destination": "/dashboard", "permanent": true },
+    { "source": "/express-onboarding", "destination": "/dashboard", "permanent": true },
+    { "source": "/supervisor-prep", "destination": "/dashboard", "permanent": true },
+    { "source": "/account/achievements", "destination": "/dashboard", "permanent": true },
+    { "source": "/account/referrals", "destination": "/dashboard", "permanent": true },
+    { "source": "/referrals", "destination": "/", "permanent": true },
+    { "source": "/changelog", "destination": "/", "permanent": true },
+    { "source": "/roadmap", "destination": "/", "permanent": true }
+  ],
   "rewrites": [
-    { "source": "/((?!api/|assets/).*)", "destination": "/shell.html" }
+    { "source": "/((?!api/|assets/|.*\\.(?:png|jpe?g|gif|webp|svg|ico|html)$).*)", "destination": "/shell.html" }
   ],
   "headers": [
     {
@@ -39,6 +50,10 @@
     },
     {
       "source": "/payment-success",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/dashboard",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
