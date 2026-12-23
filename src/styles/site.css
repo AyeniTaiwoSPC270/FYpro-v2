@@ -52,7 +52,7 @@
 }
 .fy-input:hover { border-color: var(--ink-3); }
 .fy-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-wash); }
-.fy-input::placeholder { color: #6B7694; }
+.fy-input::placeholder { color: var(--placeholder); }
 textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-note { border-radius: 12px; background: var(--blue-wash); padding: 13px 16px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
 .fy-note--bad { background: var(--red-wash); }
@@ -122,7 +122,7 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-choice input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* Dialogs */
-.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(10, 20, 51, 0.55); }
+.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: var(--veil); }
 .fy-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
 .fy-dialog--wide { max-width: 980px; }
 .fy-dialog p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
@@ -143,6 +143,7 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-cookies > div, .fy-bar > div { display: flex; gap: 8px; flex: none; }
 .fy-bar b { display: block; color: var(--ink); }
 
+.fy-staging { position: fixed; z-index: 9999; left: 0; right: 0; bottom: 0; padding: 4px 16px; background: var(--amber); color: #fff; font-size: 0.875rem; font-weight: 600; text-align: center; pointer-events: none; }
 .fy-offline .fy-link { white-space: nowrap; }
 .fy-offline { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 20px; background: var(--amber-wash); color: var(--amber); font-weight: 600; font-size: 0.9375rem; text-align: center; }
 

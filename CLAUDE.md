@@ -51,7 +51,7 @@ Related products (same founder, different problems):
 ## 2. TECH STACK
 
 Frontend:    React (Vite) — NOT vanilla HTML/CSS/JS (v1 artifacts were removed from the repo May 2026)
-Styling:     Plain CSS files in src/styles with variables from theme.css (Tailwind stays for the admin page)
+Styling:     Plain CSS files in src/styles with variables from theme.css (Tailwind is still installed for its reset and `sr-only`)
 Routing:     React Router v7 (upgraded from v6 June 2026 to patch a DoS vulnerability)
 Hosting:     Vercel (Hobby plan — 12 serverless function limit, 1 cron job limit)
 Auth:        Supabase (email/password with email confirmation required + Google OAuth)
@@ -91,7 +91,8 @@ fypro-v2/
 │   │   ├── Guides.jsx             # /guides and /guides/:slug, public
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
-│   │   └── admin/Health.jsx       # Mission Control. Keeps its own dark look, only the owner sees it
+│   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates.
+│   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
 │   │   ├── topicValidator/ chapterArchitect/ literatureMap/ methodology/ projectReviewer/
@@ -112,7 +113,7 @@ fypro-v2/
 │   ├── context/                   # AppContext (project state), AuthContext
 │   ├── lib/                       # supabase, analytics, sentry, certificate, generateReport, db, offline-snapshot ...
 │   ├── services/                  # api.js, prompts.js (defense + reviewer prompts live SERVER-side)
-│   └── styles/                    # base, theme (tokens), site, landing, home, workspace, steps, defence-room, account
+│   └── styles/                    # base, theme (tokens), site, landing, home, workspace, steps, defence-room, account, admin (not in index.css)
 ├── api/                           # Vercel serverless functions (12 max on Hobby plan)
 │   ├── admin.js                   # Admin data + Sentry + Telegram commands + ping + error-check + maintenance toggle
 │   │                              #   + data-tab (KPIs, 8 chart datasets, 29 table counts)
@@ -188,7 +189,7 @@ fypro-v2/
 │   ├── fypro-logo.png             # Logo for search engines
 │   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
 │   ├── fypro-og-image.png         # Picture shown when a link is shared
-│   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
+│   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
 │   └── fypro/
 │       └── MASTER.md              # Design system — ALWAYS read before any UI work
@@ -731,7 +732,7 @@ If adding a new third-party service, update vercel.json CSP before deploying.
 Read design-system/fypro/MASTER.md before any UI work. In short:
 - One light theme: white, bright blue (--blue), navy text (--ink). No dark mode.
 - Font: Onest everywhere.
-- Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and the admin page.
+- Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and charts that become pictures.
 - Reuse the fy- classes, Dialog.jsx and the layouts before writing new CSS.
 - Plain words, British spelling, no long dashes, no made-up numbers or reviews.
 
@@ -818,7 +819,7 @@ Session discipline:
 
 CSS naming prefixes (one per file, never mix):
 fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
-wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css
+wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css · ad- admin.css (imported by Health.jsx, so students never download it)
 
 index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
 of the stylesheet).
@@ -850,9 +851,9 @@ v3 target:        December 2026
 
 ### ESLint suppression baseline (added 2026-08-01)
 
-`eslint-suppressions.json` freezes **95 pre-existing lint errors across 28 files** (December 2026) as a
+`eslint-suppressions.json` freezes **70 pre-existing lint errors across 25 files** (December 2026) as a
 baseline via ESLint 9's bulk-suppressions feature, so `npm run lint` is a real CI/deploy
-gate against *new* violations without blocking on an unbounded cleanup. Most of what is left
+gate against *new* violations without blocking on an unbounded cleanup. The largest share
 is in `src/pages/admin/Health.jsx`.
 
 Fixing one: run `npm run lint:prune` after the fix and commit the updated

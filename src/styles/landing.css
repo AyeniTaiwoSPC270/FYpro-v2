@@ -11,8 +11,8 @@
 .lp-notes li { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 14px 18px; font-size: 0.9375rem; line-height: 1.45; box-shadow: 0 10px 24px -14px rgba(10, 20, 51, 0.35); color: var(--ink-2); }
 .lp-notes b { display: flex; align-items: center; gap: 9px; color: var(--ink); margin-bottom: 3px; }
 .lp-notes b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); }
-.lp-notes .is-amber { --dot: #F08A00; }
-.lp-notes .is-green { --dot: #0BA36A; }
+.lp-notes .is-amber { --dot: var(--dot-amber); }
+.lp-notes .is-green { --dot: var(--dot-green); }
 .lp-notes .is-blue { --dot: var(--blue); }
 .lp-notes .is-red { --dot: var(--red); }
 
@@ -199,7 +199,7 @@
 .lp-ask label { display: block; font-weight: 600; margin-bottom: 10px; }
 .lp-ask__row { display: flex; gap: 10px; background: #fff; border-radius: 18px; padding: 9px; box-shadow: 0 30px 60px -30px rgba(4, 16, 63, 0.7); }
 .lp-ask input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.125rem; padding: 0 16px; min-height: 56px; border-radius: 12px; }
-.lp-ask input::placeholder { color: #6B7694; }
+.lp-ask input::placeholder { color: var(--placeholder); }
 .lp-ask .fy-btn { background: var(--navy); }
 .lp-ask .fy-btn:hover { background: var(--navy-2); }
 @media (max-width: 639px) { .lp-ask__row { flex-direction: column; } }

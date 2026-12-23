@@ -84,7 +84,7 @@
 .wr-text th { background: var(--ground); }
 .wr-text :is(td, th) p { text-align: left; }
 .wr-text .selectedCell::after { content: ''; position: absolute; inset: 0; background: var(--blue); opacity: .14; pointer-events: none; }
-.wr-text .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: #6B7694; pointer-events: none; }
+.wr-text .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--placeholder); pointer-events: none; }
 .wr-text [data-draft] { background: var(--blue-wash); box-shadow: -10px 0 0 var(--blue-wash), 10px 0 0 var(--blue-wash), -13px 0 0 var(--blue); }
 .wr-figure { position: relative; padding: 6px 0; }
 .wr-text .wr-figure { padding-top: 44px; border-radius: 8px; cursor: default; }
@@ -138,9 +138,9 @@
 .wr-summary p { margin-top: 6px; }
 .wr-wait { display: grid; justify-items: center; gap: 12px; padding: 40px 10px; text-align: center; color: var(--blue); }
 .wr-comments { display: grid; gap: 12px; }
-.wr-comments li { --dot: #F08A00; padding: 15px 17px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
+.wr-comments li { --dot: var(--dot-amber); padding: 15px 17px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
 .wr-comments .is-panel { --dot: var(--blue); }
-.wr-comments .is-good { --dot: #0BA36A; }
+.wr-comments .is-good { --dot: var(--dot-green); }
 .wr-comments .is-repeat { --dot: var(--ink-3); }
 .wr-comments .is-supervisor { --dot: var(--ink); }
 .wr-comments .is-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; background: var(--ground); }
@@ -272,5 +272,5 @@ textarea.wr-authors.fy-input { min-height: 84px; }
   .wr-side__body { display: none; }
   .wr-side.is-open { height: min(76dvh, 640px); border-radius: 22px 22px 0 0; box-shadow: var(--lift-shadow); overflow: hidden; overflow: clip; }
   .wr-side.is-open .wr-side__body { display: block; }
-  .wr-shade { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(10, 20, 51, 0.45); }
+  .wr-shade { display: block; position: fixed; inset: 0; z-index: 60; background: var(--veil); }
 }

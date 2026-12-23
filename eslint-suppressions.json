@@ -27,11 +27,6 @@
       "count": 2
     }
   },
-  "public/brain.js": {
-    "no-unused-vars": {
-      "count": 4
-    }
-  },
   "src/components/ApiErrorBox.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -141,23 +136,11 @@
     }
   },
   "src/pages/admin/Health.jsx": {
-    "no-empty": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 4
-    },
     "react-hooks/immutability": {
       "count": 1
     },
     "react-hooks/preserve-manual-memoization": {
       "count": 11
-    },
-    "react-hooks/purity": {
-      "count": 4
-    },
-    "react-hooks/refs": {
-      "count": 4
     },
     "react-hooks/set-state-in-effect": {
       "count": 3
