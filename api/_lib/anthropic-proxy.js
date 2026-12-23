@@ -23,6 +23,7 @@ const DEFAULT_TIMEOUT_MS = 50000;
  * @param {string}   options.system       - Resolved system prompt
  * @param {Array}    options.messages     - Message array
  * @param {'low'|'medium'|'high'} [options.effort='low'] - How much the model thinks first
+ * @param {number} [options.timeoutMs]    - For callers that spend part of their 60 seconds first
  * @returns {Promise<{ response: { ok: boolean, status: number }, data: object, durationMs: number }>}
  *   A safety refusal comes back as ok:false, status 422 so callers refund and never cache it.
  */
@@ -34,6 +35,7 @@ export async function callAnthropic({
   messages,
   effort,
   traceId,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 }) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw Object.assign(new Error('ANTHROPIC_API_KEY is not set'), { isConfig: true });
@@ -48,7 +50,7 @@ export async function callAnthropic({
       'anthropic-beta':    'pdfs-2024-09-25',
     },
     body:   JSON.stringify(buildClaudeBody({ max_tokens, system, messages, effort })),
-    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const data       = keepTextBlocks(await response.json());

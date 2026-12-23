@@ -133,6 +133,7 @@
 .wr-panel .st-limit { padding: 16px; }
 .wr-hint { font-size: 0.875rem; color: var(--ink-3) !important; text-align: center; }
 .fy-btn + .wr-hint { margin-top: 8px; }
+.fy-input + .wr-hint { margin-top: 6px; text-align: left; }
 .wr-summary p { margin-top: 6px; }
 .wr-wait { display: grid; justify-items: center; gap: 12px; padding: 40px 10px; text-align: center; color: var(--blue); }
 .wr-comments { display: grid; gap: 12px; }

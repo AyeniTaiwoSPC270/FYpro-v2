@@ -7,9 +7,11 @@ import { askWorkspace } from './ai.js'
 
 const OTHER = '__other'
 const LENGTHS = [[250, 'Short'], [500, 'Medium'], [900, 'Long']]
-const WRITING = ['Finding papers on your topic', 'Reading your other chapters', 'Writing the draft', 'Checking the sources']
+const WRITING = ['Finding papers on your topic', 'Reading the papers', 'Reading your other chapters', 'Writing the draft', 'Checking the sources']
 
-export default function DraftPanel({ headings, onDraft, request, runs, features }) {
+const NOTES_MAX = 6000 // same as api/_lib/validate.js
+
+export default function DraftPanel({ headings, results = false, onDraft, request, runs, features }) {
   const [choice, setChoice] = useState('')
   const [other, setOther] = useState('')
   const [notes, setNotes] = useState('')
@@ -30,7 +32,7 @@ export default function DraftPanel({ headings, onDraft, request, runs, features 
     try {
       const out = await askWorkspace({ mode: 'draft', ...request(), heading, notes, length })
       onDraft(heading, out)
-      setResult({ heading, check: out.check, sources: out.sources })
+      setResult({ heading, check: out.check, sources: out.sources, readInside: out.readInside ?? [] })
       setNotes('')
       trackEvent('section_drafted', { length })
     } catch (err) {
@@ -45,7 +47,7 @@ export default function DraftPanel({ headings, onDraft, request, runs, features 
   return (
     <div className="wr-panel">
       <h2>Get a first draft</h2>
-      <p>It only cites papers it found, and leaves a gap wherever your own figures go. Check it, then put it in your own words.</p>
+      <p>It only cites papers it found, and leaves a gap where a figure of yours is missing. Check it, then put it in your own words.</p>
 
       {result && (
         <div className="fy-note fy-note--good" role="status">
@@ -53,10 +55,10 @@ export default function DraftPanel({ headings, onDraft, request, runs, features 
           {result.check.length > 0 && <><p>Before you use it:</p><ul>{result.check.map(c => <li key={c}>{c}</li>)}</ul></>}
           {result.sources.length > 0 && (
             <>
-              <p>It cites these. Read them first:</p>
-              <ul>{result.sources.map(s => {
+              <p>It cites these. Read them before you hand it in:</p>
+              <ul>{result.sources.map((s, i) => {
                 const link = s.doi ? `https://doi.org/${s.doi}` : s.url
-                return <li key={s.title}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} ({s.year})</li>
+                return <li key={s.title}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} ({s.year}). {result.readInside[i] ? 'FYPro read parts of this one.' : 'FYPro only saw its summary.'}</li>
               })}</ul>
             </>
           )}
@@ -81,7 +83,8 @@ export default function DraftPanel({ headings, onDraft, request, runs, features 
           )}
           <div className="fy-field">
             <label htmlFor="draft-notes">What should it say?</label>
-            <textarea id="draft-notes" className="fy-input" value={notes} maxLength={3000} onChange={e => setNotes(e.target.value)} placeholder="Your own points, facts and dates. The more you give, the less you have to fix." />
+            <textarea id="draft-notes" className="fy-input" value={notes} maxLength={NOTES_MAX} onChange={e => setNotes(e.target.value)} placeholder={results ? 'Paste your results. For example: 120 people answered. 78 (65%) use mobile money every week.' : 'Your own points, facts and dates. The more you give, the less you have to fix.'} aria-describedby={results ? 'draft-notes-hint' : undefined} />
+            {results && <p id="draft-notes-hint" className="wr-hint">FYPro uses your numbers exactly as you give them. Anything missing is left as a gap.</p>}
           </div>
           <fieldset>
             <legend className="fy-label">Length</legend>

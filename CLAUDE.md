@@ -136,6 +136,7 @@ fypro-v2/
 │   │   ├── telegram.js            # sendTelegramAlert(), sendTelegramAlertOnce(), broadcast helpers
 │   │   ├── pricing.js             # Plan definitions and kobo amounts
 │   │   ├── papers.js              # Semantic Scholar + OpenAlex fetch logic
+│   │   ├── paper-text.js          # Reads inside free copies of papers for drafts (PDF or Europe PMC XML)
 │   │   ├── credit-user.js         # Grant entitlements after verified payment
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
@@ -528,6 +529,12 @@ Actions handled by /api/ai:
 - workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft, 'slides' = defence
   slides from the chapters. Drafts cite only
   papers from our own search, and stay marked in the editor until the student says they checked them.
+  A draft reads inside the papers that have a free copy (paper-text.js, up to 8, about 5 usually open) and
+  falls back to the summary for the rest. The panel says which. Links come from outside: only open them through
+  paper-text.js, which refuses private addresses and checks every redirect.
+  Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
+  is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
+  Time budget: 14 s to find and read papers, 41 s to write, inside Vercel's 60.
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.
