@@ -151,12 +151,12 @@ export default function LandingPage() {
       <section className="lp-try">
         <div className="fy-wrap lp-try__row">
           <div>
-            <h2 className="fy-h2">Try it on your own project</h2>
-            <p>Set up your topic, chapters and method, then upload a chapter. You get a likely grade, what to fix first and five questions your panel could ask.</p>
+            <h2 className="fy-h2">Try it on your own chapter</h2>
+            <p>Upload what you have. You get a likely grade, what to fix first and five questions your panel could ask.</p>
           </div>
           <div className="lp-try__start">
-            <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Start free</a>
-            <span>Includes one free draft review</span>
+            <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Review my chapter free</a>
+            <span>One free review, no card needed</span>
           </div>
         </div>
       </section>
