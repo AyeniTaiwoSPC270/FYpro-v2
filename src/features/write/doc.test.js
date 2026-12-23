@@ -127,6 +127,10 @@ it('counts and highlights a gap that says what the source is for', () => {
   expect(leftToDo(doc(nodes[0]), 'X')).toContain('X: 1 place needs a source')
 })
 
+it('counts a paper number an older draft left behind', () => {
+  expect(leftToDo(doc(paragraph('It softened (P13). Hardness fell (P9, P14).')), 'X')).toEqual(['X: 2 places need a source'])
+})
+
 it('new wording puts their own citations back', () => {
   expect(draftInline('Rose [S1] and [P1].', ['new'], [{ ids: 'old', named: true }]).filter(n => n.type === 'cite').map(n => n.attrs)).toEqual([{ ids: 'old', named: true }, { ids: 'new' }])
 })

@@ -197,9 +197,10 @@ describe('claims without a source', () => {
     expect(dropNotStudied(fine, 'Background')).toEqual({ blocks: fine, check: false })
   })
 
-  it('tells the AI what the draft replaces', async () => {
+  it('tells the AI what the draft replaces, without its old paper numbers', async () => {
     h.claude = writer([])
-    await call({ ...draft, replacing: 'Old text with 14 samples.' })
+    await call({ ...draft, text: 'It softened (P13).', replacing: 'Old text with 14 samples.' })
+    expect(h.claude.mock.calls[0][0].messages[0].content).not.toContain('P13')
     expect(h.claude.mock.calls[0][0].messages[0].content).toContain('Old text with 14 samples.')
   })
 })
@@ -276,6 +277,11 @@ describe('cleanCitations', () => {
   })
   it('replaces paper numbers that do not exist', () => {
     expect(clean('Trust matters [P7].')).toBe(`Trust matters ${ADD_SOURCE}.`)
+  })
+  it('reads paper numbers in round brackets too', () => {
+    expect(clean('It softened (P2). It rose (P1, P2), then fell (see P1 and P2).')).toBe('It softened [P2]. It rose [P1][P2], then fell [P1][P2].')
+    expect(clean('It softened (P13).')).toBe(`It softened ${ADD_SOURCE}.`)
+    expect(cleanCitations('It softened (P2).', 2, 'It softened (P2).').text).toBe('It softened (P2).')
   })
   it('leaves dates, laws and gaps alone', () => {
     for (const t of ['Data was collected (January to April 2025).', 'The Pension Reform Act (2004) applies.', '[your figure: number of traders] traders (N = 150).']) expect(clean(t)).toBe(t)

@@ -294,7 +294,8 @@ export function leftToDo(doc, name, title = '') {
   if (!doc) return []
   const text = docText(doc)
   const count = pattern => (text.match(pattern) ?? []).length
-  const sources = count(/\[add a source[^\]]*\]/gi)
+  // "(P13)" is a paper number an older draft left behind.
+  const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
   const gaps = count(/\[your [^\]]+\]/gi)
   const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
   return [

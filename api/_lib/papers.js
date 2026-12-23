@@ -294,7 +294,7 @@ function fromOpenAlex(w) {
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
     source:        'openalex',
     ...freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid),
-    ...details({ type: /\((?:[\w' ]+ )?(?:thesis|dissertation)\)/i.test(title) ? 'dissertation' : w.type, venue: w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first,
+    ...details({ type: /\((?:[\w' ]+ )?(?:thesis|dissertation)\)/i.test(title) ? 'dissertation' : w.type, venue: w.primary_location?.source?.type === 'repository' ? null : w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first,
       publisher: w.type === 'dissertation' ? w.authorships?.[0]?.institutions?.[0]?.display_name : null }),
   };
 }
