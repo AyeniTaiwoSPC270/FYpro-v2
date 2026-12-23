@@ -34,6 +34,7 @@ describe('resolveLimit — existing tiers unchanged', () => {
   it('free users get the free per-step limits', () => {
     expect(resolveLimit('topic_validator', [])).toBe(3)
     expect(resolveLimit('chapter_architect', [])).toBe(3)
+    expect(resolveLimit('project_reviewer', [])).toBe(1)
   })
 
   it('student pack raises the standard limits', () => {

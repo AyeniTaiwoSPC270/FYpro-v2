@@ -35,7 +35,7 @@ export function Working({ messages, children }) {
   )
 }
 
-const ONE_RUN = { project_slides: 'set of slides' }
+const ONE_RUN = { project_slides: 'set of slides', project_reviewer: 'draft review' }
 
 // Shown in place of the main button when the plan's runs are used up.
 export function LimitNote({ stepKey, features }) {

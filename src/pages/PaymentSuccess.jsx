@@ -5,7 +5,7 @@ import AuthLayout from '../components/AuthLayout'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
 
 const TIERS = {
-  student_pack:         { name: 'Student Plan', opens: 'The Project Reviewer and Literature Map are open, with more runs on every step.' },
+  student_pack:         { name: 'Student Plan', opens: 'The Literature Map is open, with more drafts, checks and Project Reviewer reviews.' },
   defense_pack:         { name: 'Defence Plan', opens: 'The Defence Simulator is open, along with everything in the Student Plan.' },
   defense_pack_upgrade: { name: 'Defence Plan', opens: 'The Defence Simulator is open, along with everything in the Student Plan.' },
   express_defense:      { name: 'Defence access', opens: 'The Defence Simulator and Project Reviewer are open.' },

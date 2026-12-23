@@ -8,6 +8,7 @@ FYPro uses one-time payments (no subscriptions). All prices are in Nigerian Nair
 - Writing editor with Word import and download, references in APA, Harvard or IEEE, charts from your own data
 - 3 AI Supervisor chapter checks, 3 AI section drafts and 1 set of defence slides
 - Topic Validator, Chapter Architect and Methodology Advisor (3 runs each)
+- One Project Reviewer review
 - One Defence Simulator trial
 
 ## Student Plan

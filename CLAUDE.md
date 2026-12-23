@@ -125,7 +125,7 @@ fypro-v2/
 │   ├── notify.js                  # Telegram alerts + bot webhook + push subscribe/unsubscribe + send-nudges cron
 │   │                              #   + submit-report handler + /data command (query any of 31 tables)
 │   ├── payments.js                # Paystack initiate/verify/webhook/consume-reset (CAS guard)
-│   ├── project-reviewer.js        # PDF upload + Claude review (Defense Pack only, 4 MB cap)
+│   ├── project-reviewer.js        # PDF upload + Claude review (1 free, 10 on Student, 4 MB cap)
 │   ├── research.js                # Semantic Scholar + OpenAlex + Claude. action=cite: paper search for the editor,
 │   │                              #   no AI, login needed, 100/user/day and 300/IP/day
 │   ├── send-nurture-email.ts      # Welcome + Day 3 + Day 7 email sequences
@@ -551,6 +551,7 @@ Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
 - Defense: 5 sessions/user/day
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
+- Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
 - Editor: 3 free chapter checks, 3 free section drafts and 1 free set of slides; 40, 40 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
