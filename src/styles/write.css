@@ -110,7 +110,7 @@
 /* Help */
 .wr-shade { display: none; }
 .wr-side { min-height: 0; display: flex; flex-direction: column; background: var(--ground); border-left: 1px solid var(--rule); }
-.wr-side__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 40px; }
+.wr-side__body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 40px; }
 .wr-tabs { flex: none; display: flex; gap: 4px; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--rule); }
 .wr-tabs button { flex: 1; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
 .wr-tabs button:hover { background: var(--ground); }
@@ -270,7 +270,7 @@ textarea.wr-authors.fy-input { min-height: 84px; }
   .wr-papers span > * { min-height: 44px; }
   .wr-side:not(.is-open) .wr-tabs button { background: none; color: var(--ink-2); }
   .wr-side__body { display: none; }
-  .wr-side.is-open { height: min(76dvh, 640px); border-radius: 22px 22px 0 0; box-shadow: var(--lift-shadow); overflow: hidden; }
+  .wr-side.is-open { height: min(76dvh, 640px); border-radius: 22px 22px 0 0; box-shadow: var(--lift-shadow); overflow: hidden; overflow: clip; }
   .wr-side.is-open .wr-side__body { display: block; }
   .wr-shade { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(10, 20, 51, 0.45); }
 }

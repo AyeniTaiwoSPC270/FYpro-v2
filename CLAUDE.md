@@ -694,6 +694,9 @@ and the error-spike check.
 UptimeRobot handles uptime pings (/api/admin?action=ping, accepts HEAD).
 
 If adding a new endpoint: must merge an existing one first.
+
+Build script: `build:site`, set as buildCommand in vercel.json. Never name a script `vercel-build`: Vercel runs a script with
+that name again for every function, which made each build take 9 minutes instead of about 2.
 Safe merge candidates: supervisor-prep already merged into ai.js, notify.js handles both outbound alerts and inbound webhook.
 
 ---

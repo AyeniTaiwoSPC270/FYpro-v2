@@ -87,8 +87,16 @@ describe('addDraft', () => {
 
 it('leftToDo names drafts, missing sources and gaps', () => {
   const d = doc(...draftToNodes([{ type: 'paragraph', text: 'A [add a source] and [add a source] and [your figure: x].' }], []))
-  expect(leftToDo(d, 'Chapter One')).toEqual(['Chapter One: an AI draft you have not checked yet', 'Chapter One: 2 places need a source', 'Chapter One: 1 gap to fill with your own figures'])
+  expect(leftToDo(d, 'Chapter One')).toEqual(['Chapter One: an AI draft you have not checked yet', 'Chapter One: 2 places need a source', 'Chapter One: 1 gap to fill in yourself'])
   expect(leftToDo(doc(paragraph('Fine.')), 'x')).toEqual([])
+})
+
+it('counts and highlights every kind of gap, but not citations or words added to a quote', () => {
+  const gaps = ['[your figure: x]', '[state the analysis method you will use, e.g. XRF]', '[confirm the laboratory equipment available]', '[If already measured: Cu __ wt%, Si __ wt%]']
+  const not = 'See [1] and [2, 3]. "[the economy] fell [sic]" in the [state] capital.'
+  expect(leftToDo(doc(paragraph(`${gaps.join(' and ')}. ${not}`)), 'One')).toEqual(['One: 4 gaps to fill in yourself'])
+  const marked = draftInline(`${gaps.join(' and ')} [add a source: cost]. ${not}`, []).filter(n => n.marks).map(n => n.text)
+  expect(marked).toEqual([...gaps, '[add a source: cost]'])
 })
 
 describe('drafting a section that has writing', () => {
