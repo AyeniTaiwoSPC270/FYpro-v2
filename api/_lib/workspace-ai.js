@@ -1,6 +1,7 @@
 // AI tools for the editor (/write), served by /api/ai?action=workspace.
 //   mode 'review' → the AI Supervisor's comments on one chapter
 //   mode 'draft'  → a first draft of one section, citing only papers we looked up
+//   mode 'fix'    → new wording for the passage behind one comment
 //   mode 'slides' → defence slides made from the chapters (/slides)
 // Prompts are resolved here from ai-prompts.js; the browser only sends the student's work.
 
@@ -12,18 +13,19 @@ import { sendTelegramAlert, sendTelegramAlertOnce } from './telegram.js';
 import { callAnthropic } from './anthropic-proxy.js';
 import { extractModelJson } from './parse-model-json.js';
 import { logServerGenerationFailure } from './generation-failure.js';
-import { fetchPapersForValidation, fetchPapersForLitMap } from './papers.js';
+import { completeReference, fetchPapersForClaim, fetchPapersForValidation, fetchPapersForLitMap, topicParts } from './papers.js';
 import { readPapers } from './paper-text.js';
-import { getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
+import { CLAIM_CHECK_SYSTEM, getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
 import { isRefusal, REFUSAL_MESSAGE } from './claude-model.js';
 import { validate, WorkspaceSchema } from './validate.js';
 import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
-import { findQuote } from './quote.js';
+import { findQuote, sentences } from './quote.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
+  fix:    { runKey: 'comment_fix',   feature: 'comment-fix',   maxTokens: 1500, effort: 'medium' },
   slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 7000, effort: 'low' },
 };
 
@@ -34,7 +36,22 @@ const OTHER_CHAPTERS_CHARS = 120000; // about 30k tokens, which keeps us in the 
 const PAPER_WAIT_MS = 9000;
 const PAPERS_AND_READING_MS = 14000;
 const DRAFT_WAIT_MS = 41000;
+// Then, with what is left, look for a source for each claim that has none.
+const ALL_DONE_MS = 55000;
+const FILL_NEEDS_MS = 9000;
+const CLAIM_SEARCH_MS = 5000;
+const CLAIM_CHECK_MS = 16000;
+const REFERENCE_WAIT_MS = 3000;
+const MAX_CLAIMS = 8;
 export const ADD_SOURCE = '[add a source]';
+
+const GAP = /\[add a source[^\]]*\]/i;
+const GAPS = new RegExp(GAP.source, 'gi');
+
+const within = (promise, ms, instead) => {
+  let timer;
+  return Promise.race([promise.catch(() => instead), new Promise(resolve => { timer = setTimeout(() => resolve(instead), Math.max(0, ms)); })]).finally(() => clearTimeout(timer));
+};
 
 const str = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
@@ -80,14 +97,15 @@ const LAW = /\b(Act|Law|Policy|Decree|Constitution|Regulations?|Bill)\s+\(/;
 /**
  * Turns [P1, P3] into one token per paper, drops numbers that aren't in the list and
  * replaces citations written from memory with a visible gap.
+ * @param {string} [own] - the student's text. A citation they typed themselves is left alone.
  * @returns {{ text: string, used: number[] }} used = zero-based paper indexes
  */
-export function cleanCitations(text, paperCount) {
+export function cleanCitations(text, paperCount, own = '') {
   const used = [];
   const cleaned = String(text ?? '')
-    .replace(NAMED_CITATION, found => (MONTH.test(found) ? found : ADD_SOURCE))
+    .replace(NAMED_CITATION, found => (MONTH.test(found) || own.includes(found) ? found : ADD_SOURCE))
     .replace(NARRATIVE_CITATION, (found, at, whole) => {
-      if (LAW.test(found)) return found;
+      if (LAW.test(found) || own.includes(found)) return found;
       const startsSentence = /(^|[.!?]\s+)$/.test(whole.slice(0, at));
       return `${startsSentence ? 'One' : 'one'} study ${ADD_SOURCE}`;
     })
@@ -141,10 +159,10 @@ export function dropSpill(blocks, heading, sections) {
  * @param {string|null} [work] - the student's own work. When given, a number must be in it, or in a paper cited in
  *   the same paragraph.
  */
-export function cleanDraft(parsed, papers, work = null) {
+export function cleanDraft(parsed, papers, work = null, own = '') {
   const used = [];
   const clean = value => {
-    const result = cleanCitations(str(value, 6000), papers.length);
+    const result = cleanCitations(str(value, 6000).replace(GAPS, ADD_SOURCE), papers.length, own);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
     return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
@@ -242,15 +260,15 @@ export function cleanSlides(parsed, minutes, figureCount) {
   return { slides: slides.slice(0, SLIDE_COUNT[minutes]) };
 }
 
-const paperBlock = p => `${p.title} (${p.year})\nSummary: ${str(p.abstract, 900)}${p.passages?.length ? `\nPassages from inside it:\n${p.passages.map(t => `"${t}"`).join('\n')}` : ''}`;
+const paperBlock = p => `${p.title} (${p.year})${p.type === 'thesis' ? ' (thesis)' : ''}\nSummary: ${str(p.abstract, 900)}${p.passages?.length ? `\nPassages from inside it:\n${p.passages.map(t => `"${t}"`).join('\n')}` : ''}`;
 
 // Everything of the student's that a figure may be copied from.
-const studentWork = body => [projectBlock(body), body.text, body.notes, body.heading, ...(body.others ?? []).map(o => o.text)].join('\n');
+const studentWork = body => [projectBlock(body), body.text, body.replacing, body.passage, body.notes, body.heading, ...(body.others ?? []).map(o => o.text)].join('\n');
 
 function draftMessage(body, papers) {
   const list = papers.length
     ? papers.map((p, i) => `[P${i + 1}] ${paperBlock(p)}`).join('\n\n')
-    : 'None found. Do not cite anything: write [add a source] where a source is needed.';
+    : 'None found yet. Do not cite anything.';
   return `PROJECT\n${projectBlock(body)}
 
 OTHER CHAPTERS
@@ -267,7 +285,12 @@ ${list}
 THE CHAPTER'S OTHER SECTIONS, written separately. Do not cover these:
 ${(body.sections ?? []).map(s => `- ${str(s, 200)}`).join('\n') || 'Not listed.'}
 
-THE STUDENT'S NOTES FOR THIS SECTION
+${body.replacing ? `THE SECTION AS IT STANDS. Your draft takes its place:
+<old_section>
+${str(body.replacing, 20000)}
+</old_section>
+
+` : ''}THE STUDENT'S NOTES FOR THIS SECTION
 <notes>
 ${str(body.notes, 6000) || 'None.'}
 </notes>
@@ -275,7 +298,7 @@ ${str(body.notes, 6000) || 'None.'}
 Write the section "${str(body.heading, 200)}" in about ${body.length} words, as JSON.`;
 }
 
-// Only papers we can cite honestly: an abstract to go on, a named author and a year.
+// Only papers we can cite honestly: an abstract to go on, a named author and a year. Theses go last.
 export function citablePapers(...lists) {
   const seen = new Set();
   return lists.flat().filter(p => {
@@ -283,31 +306,180 @@ export function citablePapers(...lists) {
     if (!key || seen.has(key) || !p.abstract || !p.year || !p.authors?.length) return false;
     seen.add(key);
     return true;
-  }).slice(0, 14);
+  }).sort((a, b) => (a.type === 'thesis') - (b.type === 'thesis')).slice(0, 14);
 }
+
+// The first of each list, then the second of each, at most two from any one.
+const takeTurns = lists => [0, 1].flatMap(i => lists.map(l => l?.[i])).filter(Boolean);
+
+function fixMessage(body, papers) {
+  const cited = body.cited ?? [];
+  return `PROJECT\n${projectBlock(body)}
+
+OTHER CHAPTERS
+${otherChapters(body.others, 60000)}
+
+THIS CHAPTER: ${str(body.title, 200)}
+<this_chapter>
+${body.text}
+</this_chapter>
+
+PAPERS
+${papers.map((p, i) => `[P${i + 1}] ${paperBlock(p)}`).join('\n\n') || 'None found yet. Do not cite anything new.'}
+
+YOUR COMMENT
+${str(body.comment.title, 80)}: ${str(body.comment.body, 600)}
+${str(body.comment.fix, 400)}
+
+THE PASSAGE TO REWRITE
+<passage>
+${body.passage}
+</passage>
+${cited.length ? `In it, ${cited.map((c, i) => `[S${i + 1}] is ${str(c, 200)}`).join('; ')}.` : 'It cites nothing.'}
+
+Return the new wording as JSON.`;
+}
+
+// ── Claims without a source ───────────────────────────────────────────────────
+
+const parts = b => (b?.type === 'list' ? (Array.isArray(b.items) ? b.items : []) : [b?.text]).map(t => String(t ?? ''));
+const withParts = (b, texts) => (b.type === 'list' ? { ...b, items: texts } : { ...b, text: texts[0] });
+const wordCount = text => text.replace(/\[[^\]]*\]/g, '').split(/\s+/).filter(Boolean).length;
+
+// Takes sentences out, then anything left with nothing in it, such as a heading over an empty part.
+function rewrite(blocks, change) {
+  const changed = blocks.map(b => (b?.type === 'heading' ? b : withParts(b, parts(b).map(text => sentences(text).map(change).join('').trim()).filter((t, _, all) => t || all.length === 1))));
+  const full = changed.filter(b => parts(b).some(t => t.trim()));
+  return full.filter((b, i) => b.type !== 'heading' || (full[i + 1] && full[i + 1].type !== 'heading'));
+}
+
+/**
+ * Searches for every claim a draft left without a source. A claim is cited when a paper really says it, and
+ * comes out of the draft when none does. If there is no time, or the search is down, the gaps stay for the student.
+ * @returns {Promise<{ blocks: Array, papers: Array, leftOut: string[] }>}
+ */
+export async function fillGaps(blocks, papers, { ask, timeLeft }) {
+  const asItWas = { blocks, papers, leftOut: [] };
+  const claims = [...new Set(blocks.flatMap(b => (b?.type === 'heading' ? [] : parts(b).flatMap(sentences))).filter(s => GAP.test(s)))].slice(0, MAX_CLAIMS);
+  if (!claims.length || timeLeft() < FILL_NEEDS_MS) return asItWas;
+
+  const found = await Promise.all(claims.map(claim => {
+    const words = /\[add a source\s*[:,-]?\s*(?:on|for|about)?\s*([^\]]*)\]/i.exec(claim)[1].trim();
+    return within(fetchPapersForClaim(words.length > 5 ? words : claim.replace(/\[[^\]]*\]/g, ' ')), CLAIM_SEARCH_MS, null);
+  }));
+  if (found.every(list => list === null)) return asItWas;
+
+  const all = [...papers];
+  const choices = found.map(list => citablePapers(list ?? []).slice(0, 3).map(p => {
+    const same = all.findIndex(x => x.title.toLowerCase() === p.title.toLowerCase());
+    return same === -1 ? all.push(p) : same + 1;
+  }));
+  let answers = [];
+  if (choices.some(c => c.length)) {
+    if (timeLeft() < 4000) return asItWas;
+    const listed = claims.map((c, i) => `CLAIM ${i + 1}: ${c.trim()}\n${choices[i].map(n => `[P${n}] ${paperBlock(all[n - 1])}`).join('\n') || 'No papers found.'}`).join('\n\n');
+    answers = await ask(listed, Math.min(CLAIM_CHECK_MS, timeLeft()));
+    if (!answers) return asItWas;
+  }
+
+  const changes = new Map(claims.map((claim, i) => {
+    if (found[i] === null) return [claim, claim]; // we could not look
+    const a = answers.find(x => Number(x?.n) === i + 1);
+    const n = Number(String(a?.paper ?? '').replace(/^P/i, ''));
+    const paper = choices[i].includes(n) ? all[n - 1] : null;
+    const proven = paper && str(a.quote, 400).split(/\s+/).length >= 4 && findQuote([paper.abstract, ...(paper.passages ?? [])].join('\n'), a.quote);
+    if (!proven) return [claim, ''];
+    const text = str(a.text, 1500).replace(/\s+/g, ' ');
+    if (text.includes(`[P${n}]`) && !GAP.test(text)) return [claim, `${text} `];
+    return [claim, claim.match(GAPS).length === 1 ? claim.replace(GAP, `[P${n}]`) : ''];
+  }));
+  const size = list => list.flatMap(parts).reduce((sum, t) => sum + wordCount(t), 0);
+  let out = rewrite(blocks, s => changes.get(s) ?? s);
+  // Better a draft with gaps than half a draft.
+  const tooMuch = size(out) < size(blocks) / 2;
+  if (tooMuch) out = rewrite(blocks, s => changes.get(s) || s);
+  return {
+    blocks: out, papers: all,
+    leftOut: tooMuch ? [] : claims.filter(c => !changes.get(c)).map(c => c.replace(/\s*\[[^\]]*\]/g, '').trim()),
+  };
+}
+
+const NOT_STUDIED = /\b(?:has|have)\s+(?:not|never)\s+(?:yet\s+)?been\s+(?:\w+ly\s+)?(?:documented|reported|studied|investigated|explored|examined|researched)|\b(?:not|never|un)[\s-]?(?:\w+ly\s+)?(?:documented|reported|studied|explored|addressed)\b.*\b(?:literature|studies|research)\b|\bno\s+(?:known\s+|published\s+|previous\s+|prior\s+|existing\s+|available\s+)?(?:study|studies|research|literature)\s+(?:has|have|exists?|is|was|were|on|addresses)\b/i;
+
+/**
+ * "This has not been documented" can't be known from a handful of papers, and a panel will test it. It comes out,
+ * except where the section is about the gap, where the student is told to check it.
+ */
+export function dropNotStudied(blocks, heading) {
+  const needed = /\b(gap|problem|justification|significance)\b/i.test(heading ?? '');
+  let found = false;
+  const out = rewrite(blocks, s => {
+    if (!NOT_STUDIED.test(s) || /\[P\d/.test(s)) return s;
+    found = true;
+    return needed ? s : '';
+  });
+  if (!found || !out.some(b => b.type !== 'heading')) return { blocks, check: found };
+  return { blocks: out, check: needed };
+}
+
+const CITES_NOTHING_NEW = ['abstract', 'conclusion'];
 
 async function findPapers(body) {
   const topic = str(body.student?.topic, 500);
   if (!topic) return [];
   const kind = chapterKind(body.section, body.title);
-  if (kind === 'abstract' || kind === 'conclusion') return [];
+  if (CITES_NOTHING_NEW.includes(kind)) return [];
   const started = Date.now();
   const search = Promise.all([
+    Promise.all(topicParts(topic).map(fetchPapersForClaim)).then(takeTurns),
     kind === 'literature' ? fetchPapersForValidation(`${str(body.heading, 120)} ${topic}`.slice(0, 200)) : { papers: [] },
     fetchPapersForLitMap(topic),
-  ]).then(results => citablePapers(...results.map(r => r.papers)));
-  const giveUp = new Promise(resolve => setTimeout(() => resolve([]), PAPER_WAIT_MS));
-  const papers = await Promise.race([search, giveUp]).catch(() => []);
-  return readPapers(papers, `${body.heading} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
+  ]).then(results => citablePapers(...results.map(r => (Array.isArray(r) ? r : r.papers))));
+  const papers = await within(search, PAPER_WAIT_MS, []);
+  return readPapers(papers, `${body.heading ?? body.passage} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
+}
+
+// From what the model wrote to what the student gets.
+async function finish(body, parsed, papers, kind, tools) {
+  const own = body.mode === 'fix' ? `${body.text}\n${body.passage}` : '';
+  let blocks = body.mode === 'fix' ? [{ type: 'paragraph', text: str(parsed?.text, 3000).replace(/\s+/g, ' ') }]
+    : dropSpill((Array.isArray(parsed?.blocks) ? parsed.blocks : []).filter(b => b && typeof b === 'object'), body.heading, body.sections);
+  // Citations written from memory become gaps first, so they are searched for too.
+  blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
+  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, tools);
+  let result;
+  if (body.mode === 'fix') result = cleanFix({ ...parsed, text: filled.blocks[0]?.text }, filled.papers, body);
+  else {
+    const said = dropNotStudied(filled.blocks, body.heading);
+    result = { ...cleanDraft({ ...parsed, blocks: said.blocks }, filled.papers, ['results', 'conclusion', 'abstract'].includes(kind) ? studentWork(body) : null), leftOut: filled.leftOut };
+    if (said.check) result.check = ['It says something has not been studied. Search for it yourself before you claim that.', ...result.check];
+  }
+  result.sources = await Promise.all(result.sources.map(s => within(completeReference(s), Math.min(REFERENCE_WAIT_MS, tools.timeLeft()), s)));
+  return result;
+}
+
+/** Checks new wording for a passage. `text` is empty when the comment can't be dealt with by rewording. */
+export function cleanFix(parsed, papers, body) {
+  const cited = (body.cited ?? []).length;
+  const draft = cleanDraft({ blocks: [{ type: 'paragraph', text: parsed?.text }] }, papers, studentWork(body), `${body.text}\n${body.passage}`);
+  const text = (draft.blocks[0]?.text ?? '').replace(/\s*\[S(\d+)\]/g, (found, n) => (n >= 1 && n <= cited ? found : '')).replace(/\s+/g, ' ').trim();
+  const note = str(parsed?.note, 300);
+  if (GAP.test(text)) return { text: '', sources: [], note: 'We searched and found no paper that backs this up. Find a source yourself, or take the claim out.' };
+  if (!text || text === body.passage.replace(/\s+/g, ' ').trim()) return { text: '', sources: [], note: note || 'This one needs you. Rewording the line will not fix it.' };
+  return { text, sources: draft.sources, note };
 }
 
 // ── Endpoint ──────────────────────────────────────────────────────────────────
 
 /**
- * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan, and for drafts heading, notes, length)
- * @param {object} res - 200: { summary, comments } or { blocks, sources, readInside, check }, both with runsUsed
+ * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan; for drafts heading, notes,
+ *   length, replacing; for fixes comment, passage, cited)
+ * @param {object} res - 200: { summary, comments }, { blocks, sources, readInside, check, leftOut } or { text, sources, note },
+ *   with runsUsed
  */
 export async function handleWorkspace(req, res) {
+  const started = Date.now();
+  const timeLeft = () => ALL_DONE_MS - (Date.now() - started);
   const traceId = generateTraceId();
   res.setHeader('X-Trace-Id', traceId);
 
@@ -324,7 +496,7 @@ export async function handleWorkspace(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 40, ipDay: 120, prefix: 'workspace' }),
+      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 180, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 120, prefix: 'workspace' }),
       checkDailyCap(),
     ]);
   } catch (err) {
@@ -366,13 +538,14 @@ export async function handleWorkspace(req, res) {
   }
 
   try {
-    const papers = body.mode === 'draft' ? await findPapers(body) : [];
+    const writes = body.mode === 'draft' || body.mode === 'fix';
+    const papers = writes ? await findPapers(body) : [];
     const kind = chapterKind(body.section, body.title);
     const { response, data } = await callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
-      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : draftMessage(body, papers) }],
-      ...(body.mode === 'draft' && { timeoutMs: DRAFT_WAIT_MS }),
+      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
+      ...(writes && { timeoutMs: DRAFT_WAIT_MS }),
     });
 
     if (!response.ok) {
@@ -383,15 +556,31 @@ export async function handleWorkspace(req, res) {
     }
 
     const json = extractModelJson(data);
+    const ask = async (content, timeoutMs) => {
+      try {
+        const reply = await callAnthropic({ feature: 'claim-check', userId: user.id, max_tokens: 2500, effort: 'low', traceId, system: CLAIM_CHECK_SYSTEM, messages: [{ role: 'user', content }], timeoutMs });
+        const found = reply.response.ok ? extractModelJson(reply.data) : { ok: false };
+        return found.ok && Array.isArray(found.parsed?.claims) ? found.parsed.claims : null;
+      } catch (err) {
+        traceLog(traceId, 'warn', '[ai/workspace] claim check failed:', err.message);
+        return null;
+      }
+    };
     const result = !json.ok ? null
       : body.mode === 'review' ? cleanReview(json.parsed, body.text)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
-      : cleanDraft({ ...json.parsed, blocks: dropSpill(Array.isArray(json.parsed?.blocks) ? json.parsed.blocks : [], body.heading, body.sections) }, papers, ['results', 'conclusion', 'abstract'].includes(kind) ? studentWork(body) : null);
-    const usable = result && (result.blocks?.length || result.slides?.length >= 3 || result.summary || result.comments?.length);
+      : await finish(body, json.parsed, papers, kind, { ask, timeLeft });
+    const usable = result && (result.blocks?.length || result.note || result.text || result.slides?.length >= 3 || result.summary || result.comments?.length);
     if (!usable) {
       await run.refund();
       await logServerGenerationFailure({ userId: user.id, feature: runKey, errorMessage: `unusable output (${json.reason ?? 'empty'})` });
       return res.status(422).json({ error: 'That came back unusable, so it did not count as one of your runs. Please try again.' });
+    }
+
+    // Nothing to use, so it doesn't count.
+    if (body.mode === 'fix' && !result.text) {
+      await run.refund();
+      return res.status(200).json({ ...result, runsUsed: run.reservedCount - 1 });
     }
 
     await syncRunCount({ userId: user.id, dbKey: runKey, newCount: run.reservedCount, dbRunCounts });

@@ -22,6 +22,7 @@ export const FREE_STEP_LIMITS = {
 export const WORKSPACE_LIMITS = {
   chapter_check: { free: 3, student_pack: 40 },
   chapter_draft: { free: 3, student_pack: 40 },
+  comment_fix:   { free: 5, student_pack: 100 },
   project_slides: { free: 1, student_pack: 10 },
 };
 

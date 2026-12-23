@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { setTraceId } from '../../lib/sentry'
 import { noteRunsUsed } from '../../hooks/useRunLimit'
 
-const RUN_KEYS = { review: 'chapter_check', draft: 'chapter_draft', slides: 'project_slides' }
+const RUN_KEYS = { review: 'chapter_check', draft: 'chapter_draft', fix: 'comment_fix', slides: 'project_slides' }
 const WAIT_MS = 65000
 
 async function post(url, body) {

@@ -13,6 +13,7 @@ const RUN_NAMES = {
   defense_simulator:   'practice defences',
   chapter_check:       'chapter checks',
   chapter_draft:       'section drafts',
+  comment_fix:         'fixes',
   project_slides:      'sets of slides',
 }
 

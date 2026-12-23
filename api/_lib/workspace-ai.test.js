@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ inside: {}, ent: null, claude: null, papers: [], run: null, synced: null }))
+const h = vi.hoisted(() => ({ claims: [], inside: {}, ent: null, claude: null, papers: [], run: null, synced: null }))
 vi.mock('./supabase-admin.js', () => ({ supabaseAdmin: {
   auth: { getUser: async t => t === 'good' ? { data: { user: { id: 'user-1' } }, error: null } : { data: {}, error: { message: 'bad' } } },
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.ent, error: null }) }) }) }),
@@ -11,10 +11,10 @@ vi.mock('./run-reservation.js', () => ({ reserveRun: (...a) => h.run(...a), sync
 vi.mock('./telegram.js', () => ({ sendTelegramAlert: async () => {}, sendTelegramAlertOnce: async () => {} }))
 vi.mock('./anthropic-proxy.js', () => ({ callAnthropic: (...a) => h.claude(...a) }))
 vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async () => {} }))
-vi.mock('./papers.js', () => ({ fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
+vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, dropNotStudied, dropSpill, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -32,6 +32,7 @@ beforeEach(() => {
   h.ent = { paid_features: [], run_counts: {} }
   h.papers = []
   h.inside = {}
+  h.claims = []
   h.synced = null
   h.refund = vi.fn(async () => {})
   h.run = vi.fn(async () => ({ allowed: true, reservedCount: 1, refund: h.refund }))
@@ -145,6 +146,99 @@ describe('section drafts', () => {
   })
 })
 
+describe('claims without a source', () => {
+  const text = 'Hardness rises with ageing [P1]. Scrap costs less than new metal [add a source: cost of aluminium scrap]. Cast engines crack early [add a source]. Fuel use falls when cars are lighter [P1]. The alloy is cast in sand.'
+  const writer = claims => vi.fn(async a => reply(a.feature === 'claim-check' ? { claims } : { blocks: [{ type: 'paragraph', text }], check: [] }))
+  beforeEach(() => {
+    h.papers = [paper(1)]
+    h.claims = [paper(2, { title: 'Scrap prices', abstract: 'We find that scrap aluminium costs 40% less than primary metal in Lagos.' })]
+  })
+
+  it('cites a paper that says it, and cuts a claim that none does', async () => {
+    h.claude = writer([
+      { n: 1, paper: 2, quote: 'scrap aluminium costs 40% less than primary metal', text: 'Scrap costs 40% less than new metal [P2].' },
+      { n: 2, paper: null },
+    ])
+    const { out } = await call(draft)
+    expect(out.blocks[0].text).toBe('Hardness rises with ageing [P1]. Scrap costs 40% less than new metal [P2]. Fuel use falls when cars are lighter [P1]. The alloy is cast in sand.')
+    expect(out.sources.map(s => s.title)).toEqual(['Paper 1', 'Scrap prices'])
+    expect(out.leftOut).toEqual(['Cast engines crack early.'])
+    expect(h.claude).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not trust a quote that is not in the paper, or a paper from another claim', async () => {
+    h.claude = writer([{ n: 1, paper: 2, quote: 'scrap is cheap everywhere now', text: 'Scrap is cheap [P2].' }, { n: 2, paper: 1, quote: 'Savings rose.', text: 'Engines crack [P1].' }])
+    const { out } = await call(draft)
+    expect(out.blocks[0].text).not.toMatch(/crap|crack/)
+    expect(out.leftOut).toHaveLength(2)
+  })
+
+  it('leaves the gaps when the search is down or the check fails', async () => {
+    h.claude = writer([])
+    h.claims = null
+    expect((await call(draft)).out.blocks[0].text.match(/\[add a source\]/g)).toHaveLength(2)
+    h.claims = [paper(2)]
+    h.claude = vi.fn(async a => a.feature === 'claim-check' ? Promise.reject(new Error('slow')) : reply({ blocks: [{ type: 'paragraph', text }], check: [] }))
+    const { out } = await call(draft)
+    expect(out.blocks[0].text.match(/\[add a source\]/g)).toHaveLength(2)
+    expect(out.leftOut).toEqual([])
+  })
+
+  it('does not cut a draft down to nothing', async () => {
+    h.claude = vi.fn(async a => reply(a.feature === 'claim-check' ? { claims: [] } : { blocks: [{ type: 'paragraph', text: 'All engines crack [add a source: engine cracks].' }], check: [] }))
+    expect((await call(draft)).out.blocks[0].text).toBe('All engines crack [add a source].')
+  })
+
+  it('takes out claims that nobody has studied it, unless the section is about the gap', () => {
+    const blocks = [{ type: 'paragraph', text: 'Ageing hardens it [P1]. The effect on corrosion has not been documented in the literature reviewed. It is cast.' }]
+    expect(dropNotStudied(blocks, 'Background to the Study')).toEqual({ blocks: [{ type: 'paragraph', text: 'Ageing hardens it [P1]. It is cast.' }], check: false })
+    expect(dropNotStudied(blocks, 'Statement of the Problem')).toEqual({ blocks, check: true })
+    const fine = [{ type: 'paragraph', text: 'Few studies have been reported on it [P2]. Traders under 18 were not studied.' }]
+    expect(dropNotStudied(fine, 'Background')).toEqual({ blocks: fine, check: false })
+  })
+
+  it('tells the AI what the draft replaces', async () => {
+    h.claude = writer([])
+    await call({ ...draft, replacing: 'Old text with 14 samples.' })
+    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('Old text with 14 samples.')
+  })
+})
+
+describe('fixes for comments', () => {
+  const fix = { ...review, mode: 'fix', text: 'Most traders save (Bello, 2018). They use 3 banks.', passage: 'Most traders save [S1].', cited: ['(Obi, 2021)'], student: { topic: 'Savings' }, comment: { kind: 'problem', title: 'Vague', body: 'How many is most?' } }
+
+  it('returns new wording that keeps their sources and adds real ones', async () => {
+    h.papers = [paper(1, { abstract: 'In Kano 71% saved.' })]
+    h.claude = vi.fn(async () => reply({ text: 'In Kano, 71% of traders save [P1][S1] [S9], as others say (Bello, 2018).', note: 'Gave the figure.' }))
+    const { out } = await call(fix)
+    expect(out).toMatchObject({ text: 'In Kano, 71% of traders save [P1][S1], as others say (Bello, 2018).', note: 'Gave the figure.', runsUsed: 1 })
+    expect(out.sources.map(s => s.title)).toEqual(['Paper 1'])
+    expect(h.synced.dbKey).toBe('comment_fix')
+  })
+
+  it('leaves a gap for a number nobody gave', async () => {
+    h.claude = vi.fn(async () => reply({ text: 'Of 480 traders, most save [S1].', note: '' }))
+    expect((await call(fix)).out.text).toBe(`Of ${ADD_FIGURE} traders, most save [S1].`)
+  })
+
+  it('does not count when there is nothing to use', async () => {
+    for (const answer of [{ text: '', note: 'Write the section first.' }, { text: fix.passage, note: '' }, { text: 'All traders save [add a source: traders].', note: '' }]) {
+      h.claude = vi.fn(async a => reply(a.feature === 'claim-check' ? { claims: [] } : answer))
+      const { code, out } = await call(fix)
+      expect([code, out.text, out.runsUsed]).toEqual([200, '', 0])
+      expect(out.note).toBeTruthy()
+    }
+    expect(h.refund).toHaveBeenCalledTimes(3)
+    expect(h.synced).toBeNull()
+  })
+
+  it('needs a passage and a comment', async () => {
+    h.claude = vi.fn()
+    expect((await call({ ...fix, passage: ' ' })).code).toBe(400)
+    expect((await call({ ...fix, comment: undefined })).code).toBe(400)
+  })
+})
+
 describe('defence slides', () => {
   const slides = { mode: 'slides', section: 'slides', title: 'Defence slides', text: '', minutes: 10, others: [{ title: 'Chapter One', text: words(250) }], figures: ['Table: Age'], student: { topic: 'Savings' }, plan: { method: 'Survey' } }
   const made = n => ({ slides: Array.from({ length: n }, (_, i) => ({ title: `Slide ${i}`, points: ['One'], notes: 'Say it.', figure: i ? null : 1 })) })
@@ -210,6 +304,9 @@ describe('helpers', () => {
   it('cleanDraft survives junk', () => {
     expect(cleanDraft({ blocks: [null, { type: 'list' }, { type: 'heading', text: '2.1 Trust' }] }, []).blocks).toEqual([{ type: 'heading', text: 'Trust' }])
     expect(cleanDraft(null, []).blocks).toEqual([])
+  })
+  it('puts theses after papers', () => {
+    expect(citablePapers([paper(1, { type: 'thesis' }), paper(2)]).map(p => p.title)).toEqual(['Paper 2', 'Paper 1'])
   })
   it('citablePapers needs an abstract, an author and a year', () => {
     expect(citablePapers([paper(1), paper(1), paper(2, { abstract: null }), paper(3, { authors: [] }), paper(4, { year: null })])).toHaveLength(1)

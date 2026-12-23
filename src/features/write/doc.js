@@ -49,6 +49,24 @@ export function usualHeadings(title) {
   return HEADINGS.find(([pattern]) => pattern.test(title))?.[1] ?? []
 }
 
+// The parts a panel looks for in any department, and the other names they go by. Kept short, so that an
+// engineering project isn't told off for having no questionnaire.
+const EXPECTED = {
+  'Background to the Study':   /background|introduction|overview/i,
+  'Statement of the Problem':  /problem/i,
+  'Aim and Objectives':        /\b(aims?|objectives?|purpose)\b/i,
+  'Significance of the Study': /significance|justification|importance|relevance|motivation/i,
+  'Scope of the Study':        /scope|limitation/i,
+  'Empirical Review':          /empiric|previous|related|past|review of|existing/i,
+  'Gap in the Literature':     /\bgaps?\b|summary/i,
+  'Research Design':           /design|approach|materials?|procedure|architecture/i,
+  'Method of Data Analysis':   /analy|statistic|test|evaluat|characteri[sz]/i,
+  'Discussion of Findings':    /discuss/i,
+  'Summary of Findings':       /summary/i,
+  Conclusion:                  /conclusion/i,
+  Recommendations:             /recommend/i,
+}
+
 const textNode = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) })
 export const paragraph = text => ({ type: 'paragraph', ...(text ? { content: [textNode(text)] } : {}) })
 export const heading = (text, level = 2) => ({ type: 'heading', attrs: { level }, content: [textNode(text)] })
@@ -171,9 +189,12 @@ export function citedIds(doc) {
 // ── AI drafts ────────────────────────────────────────────────────────────────
 
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.
-function draftInline(text, ids) {
-  return text.split(/((?:\[P\d+\]\s*)+|\[(?:add a source|your [^\]]{1,160})\])/i).flatMap(part => {
+// In new wording for a passage, "[S1]" is a source it already cited.
+export function draftInline(text, ids, cites = []) {
+  return text.split(/((?:\[P\d+\]\s*)+|\[S\d+\]|\[(?:add a source|your )[^\]]{0,200}\])/i).flatMap(part => {
     if (!part) return []
+    const old = /^\[S(\d+)\]$/.exec(part)
+    if (old) return cites[old[1] - 1] ? [{ type: 'cite', attrs: cites[old[1] - 1] }] : []
     const cited = [...part.matchAll(/\[P(\d+)\]/g)].map(m => ids[Number(m[1]) - 1]).filter(Boolean)
     if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(',') } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
     if (/^\[P\d/.test(part)) return []
@@ -202,19 +223,51 @@ export function draftToNodes(blocks, ids, level = 3) {
 
 const bare = t => t.replace(/^\d+(\.\d+)*\.?\s+/, '').trim().toLowerCase()
 
+const outline = doc => (doc?.content ?? []).map(n => ({ type: n.type, level: n.attrs?.level, text: inlineText(n) }))
+
+// The blocks under a heading, sub-sections included.
+function sectionRange(blocks, title) {
+  const start = blocks.findIndex(b => b.type === 'heading' && bare(b.text) === bare(title))
+  if (start === -1) return null
+  const next = blocks.findIndex((b, i) => i > start && b.type === 'heading' && b.level <= blocks[start].level)
+  return { start, end: next === -1 ? blocks.length : next }
+}
+
+/** What is already under a heading. */
+export function sectionOf(doc, title) {
+  const range = sectionRange(outline(doc), title)
+  const content = range ? doc.content.slice(range.start + 1, range.end) : []
+  return { doc: { type: 'doc', content }, words: countWords({ content }), parts: content.filter(n => n.type === 'heading').length }
+}
+
+/** The chapter with nothing under that heading, for a draft that takes its place. */
+export function withoutSection(doc, title) {
+  const range = sectionRange(outline(doc), title)
+  return range ? { ...doc, content: [...doc.content.slice(0, range.start + 1), ...doc.content.slice(range.end)] } : doc
+}
+
+/** The expected parts of this chapter that have no writing yet, in order. */
+export function missingSections(doc, title) {
+  const headings = docHeadings(doc)
+  return usualHeadings(title).filter(part => EXPECTED[part] && !headings.some(h => EXPECTED[part].test(h.text) && sectionOf(doc, h.text).words > 0))
+}
+
 /**
- * Where a drafted section goes: at the end of the section with that heading, over its
- * blank line if it ends in one. With no such heading it goes at the end of the chapter.
+ * Where a drafted section goes. Under its heading: in place of what is there, or after it (over its blank
+ * line if it ends in one). With no such heading, before the first part that usually comes later, or at the end.
  * @param {Array<{type, level, text}>} blocks - the chapter's top-level blocks
+ * @param {{ replace?: boolean, order?: string[] }} [options] - order = the chapter's usual headings
  * @returns {{ from: number, to: number, level: number|null }} block indexes; level null = heading must be added
  */
-export function draftPlace(blocks, title) {
+export function draftPlace(blocks, title, { replace = false, order = [] } = {}) {
   const blank = i => i >= 0 && blocks[i].type === 'paragraph' && !blocks[i].text.trim()
-  const start = blocks.findIndex(b => b.type === 'heading' && bare(b.text) === bare(title))
-  const level = start === -1 ? null : blocks[start].level
-  let to = blocks.length
-  if (start !== -1) {
-    const next = blocks.findIndex((b, i) => i > start && b.type === 'heading' && b.level <= level)
+  const range = sectionRange(blocks, title)
+  const level = range ? blocks[range.start].level : null
+  if (range && replace) return { from: range.start + 1, to: range.end, level }
+  let to = range ? range.end : blocks.length
+  if (!range) {
+    const later = order.slice(order.findIndex(h => bare(h) === bare(title)) + 1 || order.length)
+    const next = blocks.findIndex(b => b.type === 'heading' && b.level === 2 && later.some(h => EXPECTED[h]?.test(b.text) || bare(h) === bare(b.text)))
     if (next !== -1) to = next
   }
   return { from: blank(to - 1) ? to - 1 : to, to, level }
@@ -226,21 +279,26 @@ export function draftSection(title, blocks, ids, level) {
   return level === null ? [heading(title), ...nodes] : nodes
 }
 
+// A chart or table the student made is never thrown away with the words around it.
+export const isOwnFigure = type => type === 'figure' || type === 'table'
+
 /** Adds a draft to a chapter that isn't open in the editor. */
-export function addDraft(doc, title, blocks, ids) {
+export function addDraft(doc, title, blocks, ids, options) {
   const content = doc?.content ?? []
-  const { from, to, level } = draftPlace(content.map(n => ({ type: n.type, level: n.attrs?.level, text: inlineText(n) })), title)
-  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level), ...content.slice(to)] }
+  const { from, to, level } = draftPlace(outline(doc), title, options)
+  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
 }
 
 /** What the student still has to do before handing this chapter in. */
-export function leftToDo(doc, name) {
+export function leftToDo(doc, name, title = '') {
   if (!doc) return []
   const text = docText(doc)
   const count = pattern => (text.match(pattern) ?? []).length
-  const sources = count(/\[add a source\]/gi)
+  const sources = count(/\[add a source[^\]]*\]/gi)
   const gaps = count(/\[your [^\]]+\]/gi)
+  const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
   return [
+    missing.length > 0 && `${name}: nothing yet for ${missing.join(', ')}`,
     hasDraft(doc) && `${name}: an AI draft you have not checked yet`,
     sources > 0 && `${name}: ${sources} ${sources === 1 ? 'place needs' : 'places need'} a source`,
     gaps > 0 && `${name}: ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill with your own figures`,

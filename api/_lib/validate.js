@@ -41,7 +41,7 @@ export const AiMessagesSchema = z.object({
 const NOTES_MAX = 6000; // room for a page of results. DraftPanel.jsx has the same limit.
 const shortText = max => z.string().max(max).nullish();
 export const WorkspaceSchema = z.object({
-  mode:    z.enum(['review', 'draft', 'slides']),
+  mode:    z.enum(['review', 'draft', 'fix', 'slides']),
   section: z.string().regex(/^(abstract|chapter-\d{1,2}|slides)$/, 'Unknown section.'),
   title:   z.string().max(300),
   text:    z.string().max(100000, 'This chapter is too long to check in one go. Split it into two chapters or trim it first.'),
@@ -52,6 +52,10 @@ export const WorkspaceSchema = z.object({
   sections: z.array(z.string().max(300)).max(60).optional(),
   notes:   z.string().max(NOTES_MAX, 'Your notes are too long. Keep them under 6,000 characters.').optional(),
   length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
+  replacing: z.string().max(100000).optional(), // the section as it stands, when the draft takes its place
+  passage: z.string().max(4000, 'That passage is too long to fix in one go. Split the sentence first.').optional(),
+  cited:   z.array(z.string().max(500)).max(40).optional(), // what [S1], [S2] in the passage look like on the page
+  comment: z.object({ kind: shortText(20), title: shortText(80), body: shortText(600), fix: shortText(400) }).optional(),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
   figures: z.array(z.string().max(1500)).max(30).optional(),
 }).superRefine((body, ctx) => {
@@ -60,6 +64,9 @@ export const WorkspaceSchema = z.object({
   }
   if (body.mode === 'draft' && (!body.heading?.trim() || !body.length)) {
     ctx.addIssue({ code: 'custom', message: 'Say which section you want drafted.' });
+  }
+  if (body.mode === 'fix' && (!body.passage?.trim() || !body.comment?.body)) {
+    ctx.addIssue({ code: 'custom', message: 'That line has changed since it was checked. Check the chapter again.' });
   }
   if (body.mode === 'slides' && (!body.minutes || (body.others ?? []).map(o => o.text).join(' ').trim().split(/\s+/).length < 200)) {
     ctx.addIssue({ code: 'custom', message: 'Write at least 200 words of your project first, so there is something to put on the slides.' });
