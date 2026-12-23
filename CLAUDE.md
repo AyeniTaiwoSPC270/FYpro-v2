@@ -191,6 +191,8 @@ fypro-v2/
 │   ├── og/                        # Picture shown when a link is shared, one per public page. Drawn by
 │   │                              #   `npm run share-images`. A new guide needs one or the build stops
 │   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
+├── docs/images/                   # Pictures in README.md (sample data only)
+├── marketing/                     # Logos, profile pictures and text, wallpapers. Nothing here is served
 ├── design-system/
 │   └── fypro/
 │       └── MASTER.md              # Design system — ALWAYS read before any UI work
