@@ -576,6 +576,9 @@ APIs used (all free, no key required):
 
 Shared module: /api/_lib/papers.js
 
+Long titles: OpenAlex needs every word to match, so searchQueries() cuts a long title to key words before
+searching. The Sources panel still searches for exactly what was typed.
+
 Nigerian research quirk: Strip geographic modifiers like "in Nigeria" before OpenAlex
 fallback — broadens search and returns more results. Sparse local literature is framed
 as an originality opportunity in the UI, not a failure.

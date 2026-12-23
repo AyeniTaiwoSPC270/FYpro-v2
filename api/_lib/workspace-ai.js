@@ -122,6 +122,20 @@ export function cleanNumbers(text, known) {
   });
 }
 
+// The opening chapter's sections, which drafts tend to wander into.
+const OPENING_PARTS = [/\bbackground\b/i, /\b(aims?|objectives?)\b/i, /\bresearch questions?\b/i, /\bhypothes[ie]s\b/i, /\b(significance|justification)\b/i, /\b(scope|limitations?|delimitations?)\b/i, /\bdefinitions? of\b/i];
+
+/** Drops the parts of a draft that belong under another of the chapter's headings. */
+export function dropSpill(blocks, heading, sections) {
+  const elsewhere = OPENING_PARTS.filter(part => !part.test(heading) && (sections ?? []).some(s => part.test(s)));
+  let skipping = false;
+  const kept = blocks.filter(b => {
+    if (b?.type === 'heading') skipping = elsewhere.some(part => part.test(b.text));
+    return !skipping;
+  });
+  return kept.some(b => b?.type !== 'heading') ? kept : blocks;
+}
+
 /**
  * Checks a drafted section and returns it with only the papers it cites, renumbered from 1.
  * @param {string|null} [work] - the student's own work. When given, a number must be in it, or in a paper cited in
@@ -160,7 +174,7 @@ export function cleanDraft(parsed, papers, work = null) {
 
 // ── What the model reads ──────────────────────────────────────────────────────
 
-function projectBlock({ student = {}, plan = {} }) {
+function projectBlock({ student = {}, plan = {}, mode }) {
   const line = (label, value, max) => (str(String(value ?? ''), max) ? `${label}: ${str(String(value), max)}` : null);
   return [
     line('Topic', student.topic, 600),
@@ -168,9 +182,9 @@ function projectBlock({ student = {}, plan = {} }) {
     line('Faculty', student.faculty, 120),
     line('Level', student.level, 20),
     line('Method chosen', plan.method, 300),
-    line('What this chapter must answer', plan.question, 600),
+    line(mode === 'draft' ? 'What the whole chapter must answer' : 'What this chapter must answer', plan.question, 600),
     Array.isArray(plan.points) && plan.points.length
-      ? `Planned content:\n${plan.points.slice(0, 15).map(p => `- ${str(p, 300)}`).join('\n')}`
+      ? `${mode === 'draft' ? 'Planned for the whole chapter (use only what belongs in the section asked for)' : 'Planned content'}:\n${plan.points.slice(0, 15).map(p => `- ${str(p, 300)}`).join('\n')}`
       : null,
   ].filter(Boolean).join('\n');
 }
@@ -249,6 +263,9 @@ ${body.text || 'Empty.'}
 
 PAPERS
 ${list}
+
+THE CHAPTER'S OTHER SECTIONS, written separately. Do not cover these:
+${(body.sections ?? []).map(s => `- ${str(s, 200)}`).join('\n') || 'Not listed.'}
 
 THE STUDENT'S NOTES FOR THIS SECTION
 <notes>
@@ -369,7 +386,7 @@ export async function handleWorkspace(req, res) {
     const result = !json.ok ? null
       : body.mode === 'review' ? cleanReview(json.parsed, body.text)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
-      : cleanDraft(json.parsed, papers, ['results', 'conclusion', 'abstract'].includes(kind) ? studentWork(body) : null);
+      : cleanDraft({ ...json.parsed, blocks: dropSpill(Array.isArray(json.parsed?.blocks) ? json.parsed.blocks : [], body.heading, body.sections) }, papers, ['results', 'conclusion', 'abstract'].includes(kind) ? studentWork(body) : null);
     const usable = result && (result.blocks?.length || result.slides?.length >= 3 || result.summary || result.comments?.length);
     if (!usable) {
       await run.refund();

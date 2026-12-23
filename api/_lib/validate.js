@@ -49,6 +49,7 @@ export const WorkspaceSchema = z.object({
   student: z.object({ topic: shortText(1000), department: shortText(200), faculty: shortText(200), level: shortText(20) }).optional(),
   plan:    z.object({ method: shortText(500), question: shortText(1000), points: z.array(z.string().max(1000)).max(30).optional() }).optional(),
   heading: z.string().max(300).optional(),
+  sections: z.array(z.string().max(300)).max(60).optional(),
   notes:   z.string().max(NOTES_MAX, 'Your notes are too long. Keep them under 6,000 characters.').optional(),
   length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
