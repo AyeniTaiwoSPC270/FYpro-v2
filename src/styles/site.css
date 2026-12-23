@@ -1,0 +1,157 @@
+/* ============================================================
+   SITE — shared pieces (fy- prefix)
+   Header, footer, buttons, sheets, fields. Tokens: theme.css
+   ============================================================ */
+
+.fy-page { min-height: 100vh; min-height: 100dvh; background: var(--surface); color: var(--ink); font-family: var(--font-body); font-size: 1rem; line-height: 1.6; }
+.fy-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding-inline: 24px; }
+.fy-wrap--text { max-width: 720px; }
+
+.fy-h1, .fy-h2, .fy-h3 { font-family: var(--font-display); color: var(--ink); text-wrap: balance; letter-spacing: -0.035em; }
+.fy-h1 { font-size: clamp(2.6rem, 1.5rem + 4.6vw, 4.9rem); line-height: 1.02; font-weight: 700; }
+.fy-h2 { font-size: clamp(1.9rem, 1.3rem + 2.3vw, 3.3rem); line-height: 1.06; font-weight: 700; }
+.fy-h3 { font-size: 1.3rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
+.fy-lead { font-size: 1.125rem; line-height: 1.6; color: var(--ink-2); max-width: 32em; text-wrap: pretty; }
+.fy-muted { color: var(--ink-3); }
+.fy-small { font-size: 0.875rem; line-height: 1.55; }
+
+.fy-link { color: var(--blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.fy-link:hover { color: var(--blue-dark); text-decoration-thickness: 2px; }
+
+/* Buttons */
+.fy-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 11px 22px; border-radius: 12px; border: 2px solid transparent; white-space: nowrap;
+  font-family: var(--font-body); font-size: 0.9375rem; font-weight: 600; line-height: 1.2;
+  text-decoration: none; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
+}
+.fy-btn:active:not(:disabled) { transform: translateY(1px); }
+.fy-btn--large { min-height: 56px; padding: 14px 30px; font-size: 1.0625rem; }
+.fy-btn--blue { background: var(--blue); color: #fff; }
+.fy-btn--blue:hover { background: var(--blue-dark); }
+.fy-btn--line { background: var(--surface); color: var(--ink); border-color: var(--rule); }
+.fy-btn--line:hover { border-color: var(--blue); }
+.fy-btn--white { background: var(--surface); color: var(--ink); }
+.fy-btn--white:hover { background: var(--blue-wash); }
+.fy-btn--quiet { background: transparent; color: var(--ink-2); padding-inline: 10px; }
+.fy-btn--quiet:hover { background: var(--ground-deep); color: var(--ink); }
+.fy-btn--danger { background: var(--red); color: #fff; }
+.fy-btn--small { min-height: 38px; padding: 7px 14px; font-size: 0.875rem; }
+.fy-btn--wide { width: 100%; }
+.fy-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Card */
+.fy-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; box-shadow: var(--card-shadow); }
+
+/* Fields */
+.fy-field { display: flex; flex-direction: column; gap: 6px; }
+.fy-field > label, .fy-label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.fy-input {
+  width: 100%; min-height: 50px; padding: 11px 14px; border: 1.5px solid var(--rule-strong); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font-family: var(--font-body); font-size: 1rem; line-height: 1.4;
+}
+.fy-input:hover { border-color: var(--ink-3); }
+.fy-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-wash); }
+.fy-input::placeholder { color: #6B7694; }
+textarea.fy-input { min-height: 140px; resize: vertical; }
+.fy-note { border-radius: 12px; background: var(--blue-wash); padding: 13px 16px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
+.fy-note--bad { background: var(--red-wash); }
+.fy-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.fy-error p { flex: 1 1 240px; color: var(--ink) !important; }
+.fy-note--good { background: var(--green-wash); }
+
+/* Public header */
+.fy-head { position: sticky; top: 0; z-index: 200; background: var(--surface); }
+.fy-head__row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; }
+.fy-head__logo { display: inline-flex; }
+.fy-head__logo svg { height: 32px; width: auto; }
+.fy-head__links { display: flex; align-items: center; gap: 28px; }
+.fy-head__links a:not(.fy-btn) { color: var(--ink); font-weight: 600; text-decoration: none; font-size: 0.9375rem; padding: 8px 0; }
+.fy-head__links a:not(.fy-btn):hover, .fy-head__links a[aria-current="page"] { color: var(--blue); }
+.fy-head__toggle { display: none; }
+@media (max-width: 767px) {
+  .fy-head__toggle { display: inline-flex; }
+  .fy-head__links { display: none; }
+  .fy-head__links.is-open { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; left: 0; right: 0; top: 100%; background: var(--surface); border-bottom: 1px solid var(--rule); box-shadow: var(--card-shadow); padding: 8px 24px 24px; }
+  .fy-head__links.is-open a:not(.fy-btn) { padding: 13px 0; border-bottom: 1px solid var(--rule); font-size: 1rem; }
+  .fy-head__links.is-open .fy-btn { margin-top: 14px; }
+}
+
+/* Public footer */
+.fy-foot { border-top: 1px solid var(--rule); padding: 36px 0 44px; font-size: 0.875rem; color: var(--ink-3); }
+.fy-foot__row { display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: space-between; align-items: center; }
+.fy-foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.fy-foot a { color: var(--ink-2); text-decoration: none; padding: 4px 0; }
+.fy-foot a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Long text pages */
+.fy-prose h2 { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; margin: 44px 0 10px; color: var(--ink); }
+.fy-prose p, .fy-prose li { color: var(--ink-2); line-height: 1.75; }
+.fy-prose p + p { margin-top: 14px; }
+.fy-prose ul { margin: 10px 0 14px; padding-left: 20px; list-style: disc; }
+.fy-prose li { margin: 6px 0; }
+.fy-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.fy-table th { text-align: left; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--rule-strong); padding: 10px 14px 10px 0; }
+.fy-table td { border-bottom: 1px solid var(--rule); padding: 12px 14px 12px 0; vertical-align: top; color: var(--ink-2); }
+
+/* Questions */
+.fy-faq { display: grid; gap: 10px; }
+.fy-faq details { background: var(--ground); border-radius: 16px; }
+.fy-faq summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; font-weight: 600; font-size: 1.0625rem; color: var(--ink); }
+.fy-faq summary::-webkit-details-marker { display: none; }
+.fy-faq summary::after { content: '+'; font-size: 1.35rem; line-height: 1; font-weight: 400; color: var(--blue); }
+.fy-faq details[open] summary::after { content: '\2212'; }
+.fy-faq details p { padding: 0 56px 22px 24px; color: var(--ink-2); max-width: 62ch; }
+
+/* Sign in, sign up, set up */
+.fy-auth { min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--blue) 0 280px, var(--ground) 280px); display: flex; flex-direction: column; align-items: center; padding: 32px 20px 56px; }
+.fy-auth__logo { --logo-ink: #fff; --logo-mark: #fff; --logo-star: var(--blue); }
+.fy-auth__logo svg { height: 36px; width: auto; }
+.fy-auth__sheet { width: 100%; max-width: 440px; margin-top: 28px; padding: 32px; }
+.fy-auth__sheet--wide { max-width: 620px; }
+@media (max-width: 480px) { .fy-auth__sheet { padding: 24px 20px; } }
+.fy-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.fy-choice { cursor: pointer; }
+.fy-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fy-choice span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1.5px solid var(--rule-strong); border-radius: 12px; background: var(--surface); font-weight: 600; font-size: 0.9375rem; }
+.fy-choice:hover span { border-color: var(--ink-3); }
+.fy-choice input:checked + span { border-color: var(--blue); background: var(--blue-wash); color: var(--blue-dark); }
+.fy-choice input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Dialogs */
+.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(10, 20, 51, 0.55); }
+.fy-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
+.fy-dialog--wide { max-width: 980px; }
+.fy-dialog p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
+.fy-dialog__row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+@media (max-width: 480px) { .fy-dialog__row .fy-btn { flex: 1 1 100%; } }
+
+/* The floating WhatsApp button covers the content on a phone. Help is in the account menu there. */
+@media (max-width: 899px) { .fy-help { display: none !important; } }
+
+/* Pop-up messages, bottom bars and the help button */
+.fy-toasts { position: fixed; z-index: 1300; top: 16px; right: 16px; left: 16px; display: grid; gap: 10px; justify-items: end; pointer-events: none; }
+.fy-toast { pointer-events: auto; display: flex; align-items: center; gap: 16px; max-width: 420px; padding: 6px 8px 6px 18px; border-radius: 14px; background: var(--navy); color: #fff; font-weight: 500; box-shadow: var(--card-shadow); animation: fy-toast-in .22s ease-out; }
+.fy-toast--bad { background: var(--red); }
+.fy-toast button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@keyframes fy-toast-in { from { transform: translateY(-14px); opacity: 0; } }
+
+.fy-cookies, .fy-bar { position: fixed; z-index: 1200; left: 16px; right: 16px; bottom: 16px; max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 16px 20px; border-radius: 18px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--rule); box-shadow: var(--card-shadow); line-height: 1.5; font-size: 0.9375rem; }
+.fy-cookies > div, .fy-bar > div { display: flex; gap: 8px; flex: none; }
+.fy-bar b { display: block; color: var(--ink); }
+
+.fy-offline .fy-link { white-space: nowrap; }
+.fy-offline { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 20px; background: var(--amber-wash); color: var(--amber); font-weight: 600; font-size: 0.9375rem; text-align: center; }
+
+.fy-help { position: fixed; z-index: 800; right: 20px; bottom: 20px; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: #25D366; box-shadow: var(--card-shadow); }
+
+.skeleton-shimmer { background: var(--ground-deep); animation: fy-wait 1.4s ease-in-out infinite; }
+@keyframes fy-wait { 50% { opacity: .55; } }
+
+@media (max-width: 640px) {
+  .fy-toasts { justify-items: stretch; }
+  .fy-toast { justify-content: space-between; max-width: none; }
+  .fy-cookies, .fy-bar { flex-direction: column; align-items: stretch; }
+  .fy-cookies .fy-btn, .fy-bar .fy-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .fy-toast, .skeleton-shimmer { animation: none; } }

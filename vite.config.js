@@ -13,8 +13,12 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       injectManifest: {
-        // Precache all built assets — same scope as before
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Every visitor downloads this list in the background, often on mobile data.
+        // Keep it to what the app needs to open offline: no flyers, screenshots,
+        // admin page, writing editor, Word or PDF library. Those load when someone
+        // actually uses them, and sw.js keeps them from then on.
+        globPatterns: ['assets/*.{js,css}', 'shell.html', 'favicon*', 'icons/*.png'],
+        globIgnores: ['assets/Health-*', 'assets/html2pdf-*', 'assets/certificate-*', 'assets/Write-*', 'assets/toWord-*', 'assets/fromWord-*', 'assets/lib-*', 'assets/Slides-*', 'assets/Guides-*', 'assets/toSlides-*', 'assets/jszip*', 'assets/drawFigure-*'],
       },
     }),
   ],

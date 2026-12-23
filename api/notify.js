@@ -5,6 +5,7 @@
 // POST with { action, payload } + JWT           → outbound admin alerts (defense complete, project created)
 
 import { Resend } from 'resend'
+import { announcementHtml, inboxHtml } from './_lib/emails.js'
 import { Sentry } from './_lib/sentry-server.js'
 import { supabaseAdmin } from './_lib/supabase-admin.js'
 import { sendTelegramAlert, sendTelegramAlertOnce, escapeTgHtml } from './_lib/telegram.js'
@@ -12,22 +13,8 @@ import { reliably } from './_lib/reliable-async.js'
 import { setCorsHeaders } from './_lib/cors.js'
 import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
-import { setExpressBetaFree, getExpressBetaFree } from './_lib/express-beta.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
-import webpush from 'web-push'
-
-function getWebPush() {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
-    throw new Error('[push] VAPID keys not configured')
-  }
-  webpush.setVapidDetails(
-    'mailto:hello@fypro.com.ng',
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  )
-  return webpush
-}
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -62,57 +49,6 @@ function timeAgo(iso) {
 function bar(value, max, len = 10) {
   const filled = max > 0 ? Math.min(len, Math.round((value / max) * len)) : 0
   return '█'.repeat(filled) + '░'.repeat(len - filled)
-}
-
-function buildBroadcastHtml(body) {
-  const safe = body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br>')
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background-color:#060E18;font-family:Arial,Helvetica,sans-serif;">
-<div style="max-width:560px;margin:0 auto;padding:32px 16px;">
-  <div style="height:3px;background-color:#0891B2;border-radius:8px 8px 0 0;"></div>
-  <div style="background:linear-gradient(160deg,#0D1B2A 0%,#0a1520 100%);padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background-color:#0D1B2A;padding:22px 22px 20px;border-radius:0 0 8px 8px;border:1px solid rgba(255,255,255,0.06);border-top:none;">
-    <div style="display:inline-block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-radius:4px;padding:3px 8px;margin-bottom:14px;border:1px solid rgba(8,145,178,0.3);background:rgba(8,145,178,0.08);color:#22D3EE;">Announcement</div>
-    <h1 style="font-size:17px;font-weight:700;color:#f8fafc;line-height:1.35;margin:0 0 14px;">A message from FYPro</h1>
-    <div style="background:rgba(8,145,178,0.08);border-left:3px solid #0891B2;border-radius:0 6px 6px 0;padding:12px 16px;margin-bottom:18px;">
-      <p style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.75;margin:0;">${safe}</p>
-    </div>
-    <div style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:18px 0 14px;"></div>
-    <p style="font-size:10.5px;color:rgba(255,255,255,0.2);line-height:1.6;margin:0;">You're receiving this because you have an account at fypro.com.ng.<br>FYPro &middot; Lagos, Nigeria</p>
-  </div>
-</div>
-</body></html>`
-}
-
-function buildReportEmail({ email, type, description, context }) {
-  const typeColor = type === 'error' ? '#DC2626' : '#0066FF'
-  const typeLabel = type === 'error' ? 'Error Report' : 'General Report'
-  const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:0;background-color:#F0F4F8;font-family:Arial,sans-serif;">
-<div style="max-width:560px;margin:32px auto;">
-  <div style="height:3px;background-color:${typeColor};border-radius:8px 8px 0 0;"></div>
-  <div style="background:#0D1B2A;padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background:#fff;padding:32px;border-radius:0 0 8px 8px;border:1px solid #E5E7EB;border-top:none;">
-    <div style="display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;border-radius:4px;padding:3px 10px;margin-bottom:16px;background:${typeColor}22;color:${typeColor};border:1px solid ${typeColor}55;">${typeLabel}</div>
-    <h1 style="font-size:18px;font-weight:700;color:#0D1B2A;margin:0 0 16px;">User Issue Report</h1>
-    <div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">From</div><div style="font-size:14px;color:#111827;">${esc(email)}</div></div>
-    <div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">URL</div><div style="font-size:14px;color:#111827;">${esc(context.url)}</div></div>
-    ${context.step_name ? `<div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">Step</div><div style="font-size:14px;color:#111827;">${esc(context.step_name)}</div></div>` : ''}
-    ${context.error_message ? `<div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;">Error</div><div style="font-size:13px;color:#DC2626;font-family:monospace;background:#FFF5F5;padding:8px 10px;border-radius:4px;">${esc(context.error_message)}</div></div>` : ''}
-    <div><div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Description</div><div style="font-size:14px;color:#111827;white-space:pre-wrap;background:#F9FAFB;padding:12px;border-radius:6px;border:1px solid #E5E7EB;">${esc(description)}</div></div>
-    <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0 12px;">
-    <p style="font-size:11px;color:#9CA3AF;margin:0;">Manage in <a href="https://www.fypro.com.ng/admin/health" style="color:#0066FF;">Mission Control</a> or use /resolve-report in Telegram.</p>
-  </div>
-</div>
-</body></html>`
 }
 
 // ─── Telegram send ────────────────────────────────────────────────────────────
@@ -521,25 +457,6 @@ Today: <b>${todayRes.count || 0}</b>
 Last: ${lastLine}`
 }
 
-async function cmdReferrals() {
-  const today    = new Date().toISOString().slice(0, 10)
-  const todayISO = `${today}T00:00:00.000Z`
-
-  const [totalRes, qualifiedRes, rewardedRes, todayRes] = await Promise.all([
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).eq('status', 'qualified'),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).eq('status', 'rewarded'),
-    supabaseAdmin.from('referrals').select('*', { count: 'exact', head: true }).gte('created_at', todayISO),
-  ])
-
-  return `🔗 <b>Referral Stats</b>
-
-Total tracked: <b>${totalRes.count || 0}</b>
-Qualified: <b>${qualifiedRes.count || 0}</b>
-Rewarded (milestone credits): <b>${rewardedRes.count || 0}</b>
-Today: <b>${todayRes.count || 0} new</b>`
-}
-
 async function cmdLogs() {
   const { data: rows } = await supabaseAdmin
     .from('system_logs')
@@ -583,26 +500,6 @@ async function cmdResolve(id) {
   if (error) return `❌ Failed to resolve: ${error.message}`
 
   return `✅ Resolved: ${(rows[0].plain_message || '—').slice(0, 80)}`
-}
-
-async function cmdBeta(args) {
-  const onOff = args[0]?.toLowerCase()
-  if (onOff !== 'on' && onOff !== 'off') {
-    return '❌ Usage: /beta on | /beta off'
-  }
-
-  const enabled = onOff === 'on'
-
-  try {
-    await setExpressBetaFree(enabled)
-    if (enabled) {
-      return '🎓 Express beta mode ON — Express Defence is now free for all users.'
-    } else {
-      return '🔒 Express beta mode OFF — ₦2,000 paywall restored.'
-    }
-  } catch (err) {
-    return `❌ Failed to toggle express beta: ${err.message}`
-  }
 }
 
 async function cmdMaintenance(args) {
@@ -681,7 +578,7 @@ async function cmdBroadcast(body, paidOnly) {
 
   // 4. Send emails in batches of 10
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const html   = buildBroadcastHtml(body)
+  const html   = announcementHtml(body)
   let sentCount = 0
 
   for (let i = 0; i < targetUsers.length; i += 10) {
@@ -692,7 +589,7 @@ async function cmdBroadcast(body, paidOnly) {
           const { error } = await resend.emails.send({
             from:    'FYPro <hello@fypro.com.ng>',
             to:      u.email,
-            subject: 'FYPro Announcement',
+            subject: 'A message from FYPro',
             html,
           })
           if (!error) sentCount++
@@ -758,69 +655,7 @@ async function cmdReports() {
   return `📋 <b>Open Reports (${rows.length})</b>\n\n${lines}`
 }
 
-async function cmdRatings() {
-  const { data: rows } = await supabaseAdmin
-    .from('user_ratings')
-    .select('user_id, stars, trigger_type, suggestion_feature, suggestion_ui, created_at')
-    .order('created_at', { ascending: false })
-    .limit(100)
-
-  if (!rows || rows.length === 0) return '⭐ <b>No ratings yet</b>'
-
-  const weekAgo    = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-  const twoWksAgo  = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
-  const total      = rows.length
-  const avg        = rows.reduce((s, r) => s + r.stars, 0) / total
-  const withText   = rows.filter(r => r.suggestion_feature || r.suggestion_ui).length
-  const thisWeek   = rows.filter(r => r.created_at >= weekAgo).length
-  const lastWeek   = rows.filter(r => r.created_at < weekAgo && r.created_at >= twoWksAgo).length
-  const delta      = thisWeek - lastWeek
-  const deltaStr   = delta >= 0 ? `↑${delta}` : `↓${Math.abs(delta)}`
-  const starStr    = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg))
-
-  const dsRows = rows.filter(r => r.trigger_type === 'defense_simulator')
-  const smRows = rows.filter(r => r.trigger_type === 'steps_milestone')
-  const dsAvg  = dsRows.length ? (dsRows.reduce((s,r) => s+r.stars, 0) / dsRows.length).toFixed(1) : '—'
-  const smAvg  = smRows.length ? (smRows.reduce((s,r) => s+r.stars, 0) / smRows.length).toFixed(1) : '—'
-
-  const recent5  = rows.slice(0, 5)
-  const emailMap = {}
-  await Promise.all(
-    [...new Set(recent5.map(r => r.user_id))].map(async uid => {
-      try {
-        const { data: { user } } = await supabaseAdmin.auth.admin.getUserById(uid)
-        if (user) emailMap[uid] = (user.email || '').split('@')[0]
-      } catch {}
-    })
-  )
-
-  const lines = recent5.map((r, i) => {
-    const name    = escapeTgHtml(emailMap[r.user_id] || '—')
-    const stars   = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars)
-    const feat    = r.suggestion_feature
-      ? `\n   💡 "${escapeTgHtml(r.suggestion_feature.slice(0, 80))}"`
-      : '\n   💡 —'
-    const ui      = r.suggestion_ui
-      ? `\n   🎨 "${escapeTgHtml(r.suggestion_ui.slice(0, 80))}"`
-      : '\n   🎨 —'
-    return `${i + 1}. ${name} · ${stars} · ${r.trigger_type}${feat}${ui}`
-  }).join('\n\n')
-
-  return (
-    `⭐ <b>Ratings Summary</b>\n\n` +
-    `Avg score:   ${starStr}  ${avg.toFixed(1)} / 5\n` +
-    `Total:       ${total} ratings\n` +
-    `With text:   ${withText} (${Math.round((withText/total)*100)}%)\n` +
-    `This week:   ${thisWeek}  ${deltaStr} vs last\n\n` +
-    `By trigger:\n` +
-    `🎓 Defense Simulator  — ★${dsAvg}  (${dsRows.length})\n` +
-    `📋 Steps Milestone    — ★${smAvg}  (${smRows.length})\n\n` +
-    `── Recent submissions ──\n\n` +
-    lines
-  )
-}
-
-// ─── /data command — query any of the 29 allowed tables ─────────────────────
+// ─── /data command — query any of the 31 allowed tables ─────────────────────
 
 const DATA_KEY_COLS = {
   users:                ['id','email','full_name','university','created_at'],
@@ -853,6 +688,7 @@ const DATA_KEY_COLS = {
   user_reports:         ['id','user_id','reason','created_at'],
   user_ratings:         ['id','user_id','rating','feedback','created_at'],
   ai_call_log:          ['id','user_id','feature','model','cost_usd','cache_hit','created_at'],
+  workspace_documents:  ['id','user_id','section_key','words','version','updated_at'],
 }
 
 // Precomputed set of allowed table names — avoids rebuilding on every /data call
@@ -1041,8 +877,6 @@ function cmdHelp() {
 /payments — recent payment records
 /projects — active project count
 /certs — certificates issued
-/referrals — referral stats
-/ratings — star rating breakdown
 /reports — open user issue reports
 /logs — recent system log entries
 
@@ -1052,7 +886,6 @@ function cmdHelp() {
 
 <b>🔧 Controls</b>
 /maintenance on|off — toggle maintenance mode (blocks all AI generation)
-/beta on|off — toggle Express Defence beta (makes Express free for all users)
 /alerts on|off — toggle the daily 9PM WAT report
 
 <b>⚙️ Admin</b>
@@ -1060,7 +893,7 @@ function cmdHelp() {
 /resolve-report &lt;id&gt; — mark report resolved
 
 <b>🗄️ Database</b>
-/data &lt;table&gt; — browse last 5 rows of any of the 29 tables
+/data &lt;table&gt; — browse last 5 rows of any of the 31 tables
 
 Use the buttons below for quick access:`
 }
@@ -1088,16 +921,13 @@ const KEYBOARD = {
       { text: '💳 Payments',  callback_data: 'payments'  },
     ],
     [
-      { text: '🔗 Referrals', callback_data: 'referrals' },
       { text: '📜 Logs',      callback_data: 'logs'      },
     ],
     [
       { text: '📋 Reports',   callback_data: 'reports'   },
-      { text: '⭐ Ratings',   callback_data: 'ratings'   },
     ],
     [
       { text: '🔧 Maintenance', callback_data: 'maintenance' },
-      { text: '🎓 Express Beta', callback_data: 'beta'       },
     ],
     [
       { text: '📊 Alerts', callback_data: 'alerts' },
@@ -1118,14 +948,11 @@ async function runCommand(key, args = []) {
   else if (key === 'health'      ) return cmdHealth()
   else if (key === 'projects'    ) return cmdProjects()
   else if (key === 'certs'       ) return cmdCerts()
-  else if (key === 'referrals'   ) return cmdReferrals()
   else if (key === 'logs'        ) return cmdLogs()
   else if (key === 'resolve'         ) return cmdResolve(args[0])
   else if (key === 'resolve-report'  ) return cmdResolveReport(args[0])
   else if (key === 'reports'         ) return cmdReports()
-  else if (key === 'ratings'         ) return cmdRatings()
   else if (key === 'maintenance'     ) return cmdMaintenance(args)
-  else if (key === 'beta'            ) return cmdBeta(args)
   else if (key === 'alerts'          ) return cmdAlerts(args)
   else if (key === 'data'            ) return cmdData(args)
   else if (key === 'help'            ) return cmdHelp()
@@ -1357,19 +1184,6 @@ async function handleNotify(req, res) {
 
   if (action === 'project_created') {
     const title = String(payload?.title || 'untitled').slice(0, 80)
-    if (payload?.mode === 'express') {
-      // Express onboarding creates this row on step 1, before the paywall —
-      // an abandoned intake form is not a real project. Only alert once the
-      // user actually holds the entitlement (the payment webhook's own alert
-      // covers the moment they pay).
-      const { data: ent } = await supabaseAdmin
-        .from('user_entitlements')
-        .select('paid_features')
-        .eq('user_id', user.id)
-        .maybeSingle()
-      const paid = Array.isArray(ent?.paid_features) && ent.paid_features.includes('express_defense')
-      if (!paid) return res.status(200).json({ ok: true, skipped: 'unpaid_express_intake' })
-    }
     await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
   }
 
@@ -1442,35 +1256,12 @@ async function handleContact(req, res) {
 
   const resend = new Resend(process.env.RESEND_API_KEY)
 
-  const html = `<!DOCTYPE html><html><head>
-    <style>
-      body { margin:0; padding:0; background:#F0F4F8; font-family:'Poppins',Arial,sans-serif; }
-      .wrapper { max-width:560px; margin:32px auto; }
-      .header { background:#0f172a; border-radius:12px 12px 0 0; padding:24px; text-align:center; }
-      .header img { height:36px; width:auto; }
-      .box { background:#fff; border-radius:0 0 12px 12px; padding:40px; }
-      h1 { font-size:20px; font-weight:700; color:#0D1B2A; margin:0 0 20px; }
-      .row { margin-bottom:14px; }
-      .label { font-size:12px; font-weight:600; color:#6B7280; text-transform:uppercase; letter-spacing:0.05em; }
-      .value { font-size:15px; color:#111827; margin-top:2px; white-space:pre-wrap; }
-      hr { border:none; border-top:1px solid #E5E7EB; margin:24px 0; }
-      .foot { font-size:12px; color:#9CA3AF; }
-    </style>
-  </head><body>
-    <div class="wrapper">
-      <div class="header">
-        <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" />
-      </div>
-      <div class="box">
-        <h1>New Contact Form Submission</h1>
-        <div class="row"><div class="label">From</div><div class="value">${safeName} &lt;${safeEmail}&gt;</div></div>
-        <div class="row"><div class="label">Subject</div><div class="value">${safeSubject}</div></div>
-        <div class="row"><div class="label">Message</div><div class="value">${safeMessage.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div></div>
-        <hr>
-        <p class="foot">Sent via fypro.com.ng/contact · Reply directly to respond to ${safeName}.</p>
-      </div>
-    </div>
-  </body></html>`
+  const html = inboxHtml({
+    title:   'New message from the contact page',
+    facts:   [['From', `${safeName} <${safeEmail}>`], ['Subject', safeSubject]],
+    message: safeMessage,
+    footer:  'Reply to this email to answer them.',
+  })
 
   try {
     const { error } = await resend.emails.send({
@@ -1565,7 +1356,12 @@ async function handleSubmitReport(req, res) {
         from:    'FYPro <hello@fypro.com.ng>',
         to:      'hello@fypro.com.ng',
         subject: `[FYPro Report] ${type} — ${step}`,
-        html:    buildReportEmail({ email, type, description: description.trim(), context: safeContext }),
+        html:    inboxHtml({
+          title:   type === 'error' ? 'A student reported an error' : 'A student sent a report',
+          facts:   [['From', email], ['Page', safeContext.url], ['Step', safeContext.step_name], ['Error', safeContext.error_message]],
+          message: description.trim(),
+          footer:  'See it in the <a href="https://www.fypro.com.ng/admin/health">admin dashboard</a>, or use /resolve-report in Telegram.',
+        }),
       })
     } catch (err) {
       console.error('[notify/submit-report] Resend error:', err.message)
@@ -1640,195 +1436,12 @@ async function handleGetReports(req, res) {
   return res.status(200).json({ reports: enriched })
 }
 
-// ─── Push nudge delivery (cron) ───────────────────────────────────────────────
-
-const NUDGE_PAYLOADS = {
-  inactive_3: {
-    title: 'FYPro',
-    body: "Your project is waiting — you haven't worked on it in 3 days. Keep going.",
-    url: '/app',
-  },
-  inactive_7: {
-    title: 'FYPro',
-    body: "It's been a week. Your final year project needs you — don't let it drift.",
-    url: '/app',
-  },
-  defense_reminder: {
-    title: 'FYPro',
-    body: "You've done the research. Have you tried the AI defense panel yet?",
-    url: '/app',
-  },
-}
-
-const REQUIRED_STEPS_FOR_DEFENSE = [
-  'topic_validator',
-  'chapter_architect',
-  'methodology_advisor',
-  'writing_planner',
-]
-
-async function handleSendNudges(req, res) {
-  // Timing-safe + fail-closed cron auth via header (x-cron-secret or Bearer).
-  // NOTE: the cron-job.org "send-nudges" job must send the secret as the
-  // `x-cron-secret` header (matching the other crons) — not the old ?secret= query param.
-  if (!verifyCronSecret(req, res)) return
-
-  // Fetch all current subscriptions
-  const { data: subs, error: subErr } = await supabaseAdmin
-    .from('push_subscriptions')
-    .select('*')
-
-  if (subErr) {
-    console.error('[nudges] failed to fetch subscriptions:', subErr.message)
-    return res.status(500).json({ error: 'DB error' })
-  }
-
-  const now = Date.now()
-  const DAY_MS = 86_400_000
-  const results = { sent: 0, skipped: 0, cleaned: 0, errors: 0 }
-  for (const sub of subs) {
-    try {
-      let nudgeKey = null
-
-      // Last activity = most recent project_steps.updated_at for this user
-      const { data: lastStepRows } = await supabaseAdmin
-        .from('project_steps')
-        .select('updated_at')
-        .eq('user_id', sub.user_id)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-
-      const lastStepAt = lastStepRows?.[0]?.updated_at
-      if (!lastStepAt) { results.skipped++; continue } // no activity yet
-
-      const daysInactive    = (now - new Date(lastStepAt).getTime()) / DAY_MS
-      const daysSinceNudged = sub.last_nudged_at
-        ? (now - new Date(sub.last_nudged_at).getTime()) / DAY_MS
-        : Infinity
-
-      // Inactivity nudges — 7-day check takes priority
-      if (daysInactive >= 7 && daysSinceNudged > 7) {
-        nudgeKey = 'inactive_7'
-      } else if (daysInactive >= 3 && daysSinceNudged > 3) {
-        nudgeKey = 'inactive_3'
-      }
-
-      // Defense reminder — only if no inactivity nudge fired
-      if (!nudgeKey && daysSinceNudged > 7 && daysInactive >= 2) {
-        const { data: steps } = await supabaseAdmin
-          .from('project_steps')
-          .select('step_type')
-          .eq('user_id', sub.user_id)
-
-        const completedNames = steps?.map((s) => s.step_type) ?? []
-        const hasAllSteps = REQUIRED_STEPS_FOR_DEFENSE.every((s) => completedNames.includes(s))
-
-        if (hasAllSteps) {
-          const { count: defenseCount } = await supabaseAdmin
-            .from('defense_sessions')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', sub.user_id)
-
-          if ((defenseCount ?? 0) === 0) nudgeKey = 'defense_reminder'
-        }
-      }
-      if (!nudgeKey) { results.skipped++; continue }
-
-      // Send the push notification
-      await getWebPush().sendNotification(
-        sub.subscription,
-        JSON.stringify(NUDGE_PAYLOADS[nudgeKey])
-      )
-
-      // Update last_nudged_at
-      await supabaseAdmin
-        .from('push_subscriptions')
-        .update({ last_nudged_at: new Date().toISOString() })
-        .eq('user_id', sub.user_id)
-
-      results.sent++
-      console.log(`[nudges] sent ${nudgeKey} to ${sub.user_id}`)
-    } catch (err) {
-      if (err.statusCode === 410 || err.statusCode === 404) {
-        // Subscription expired or revoked — clean up
-        await supabaseAdmin
-          .from('push_subscriptions')
-          .delete()
-          .eq('user_id', sub.user_id)
-        results.cleaned++
-        console.log(`[nudges] cleaned expired subscription for ${sub.user_id}`)
-      } else {
-        results.errors++
-        console.error(`[nudges] error for ${sub.user_id}:`, err.message)
-      }
-    }
-  }
-
-  console.log('[nudges] run complete:', results)
-  return res.status(200).json({ ok: true, ...results })
-}
-
-// ─── Push subscription management ────────────────────────────────────────────
-
-async function handleSubscribe(req, res) {
-  const authHeader = req.headers.authorization || ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
-  if (!token) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token)
-  if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { subscription } = req.body || {}
-  if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
-    return res.status(400).json({ error: 'Invalid subscription object' })
-  }
-
-  const { error } = await supabaseAdmin
-    .from('push_subscriptions')
-    .upsert({ user_id: user.id, subscription }, { onConflict: 'user_id' })
-
-  if (error) {
-    console.error('[notify/subscribe] upsert error:', error.message)
-    return res.status(500).json({ error: 'Failed to save subscription' })
-  }
-
-  return res.status(200).json({ ok: true })
-}
-
-async function handleUnsubscribe(req, res) {
-  const authHeader = req.headers.authorization || ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
-  if (!token) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token)
-  if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' })
-
-  const { error: delErr } = await supabaseAdmin
-    .from('push_subscriptions')
-    .delete()
-    .eq('user_id', user.id)
-
-  if (delErr) {
-    console.error('[notify/unsubscribe] delete error:', delErr.message)
-    return res.status(500).json({ error: 'Failed to remove subscription' })
-  }
-
-  return res.status(200).json({ ok: true })
-}
-
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
   try {
     setCorsHeaders(req, res)
     if (req.method === 'OPTIONS') return res.status(200).end()
-
-    // GET: cron-triggered actions
-    if (req.method === 'GET') {
-      const action = req.query?.action
-      if (action === 'send-nudges') return handleSendNudges(req, res)
-      return res.status(405).end()
-    }
 
     if (req.method !== 'POST') return res.status(405).end()
 
@@ -1838,9 +1451,6 @@ export default async function handler(req, res) {
     // Contact form — public, no JWT required
     if (req.body?.action === 'contact') return handleContact(req, res)
 
-    // Push subscription management — JWT required
-    if (req.body?.action === 'subscribe')   return handleSubscribe(req, res)
-    if (req.body?.action === 'unsubscribe') return handleUnsubscribe(req, res)
 
     // User report actions — JWT required
     if (req.body?.action === 'submit-report')        return handleSubmitReport(req, res)

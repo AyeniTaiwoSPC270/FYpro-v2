@@ -1,0 +1,41 @@
+/* ============================================================
+   WORKSPACE — ws- prefix. The frame around the five steps (/app).
+   ============================================================ */
+
+.ws { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--ground); color: var(--ink); }
+.ws-body { flex: 1; min-height: 0; display: flex; }
+
+.ws-side { width: 284px; flex: none; display: flex; flex-direction: column; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--rule); padding: 22px 18px 18px; }
+.ws-side__logo { padding: 0 8px; }
+.ws-side__logo svg { height: 30px; width: auto; display: block; }
+.ws-side__project { margin: 28px 8px 20px; font-weight: 600; font-size: 0.9375rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ws-side__project span { display: block; font-weight: 400; font-size: 0.8125rem; color: var(--ink-3); }
+.ws-steps { display: grid; gap: 4px; }
+.ws-steps :is(button, .ws-steps__write) { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 12px; background: none; text-align: left; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); cursor: pointer; }
+.ws-steps b { display: block; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
+.ws-steps :is(button:not(:disabled), .ws-steps__write):hover { background: var(--ground); }
+.ws-steps button:disabled { cursor: not-allowed; }
+.ws-steps button:disabled b { color: var(--ink-3); }
+.ws-steps__write { text-decoration: none; }
+.ws-steps__write .ws-steps__mark { background: var(--blue-wash); color: var(--blue); }
+.ws-steps button[aria-current] { background: var(--blue-wash); color: var(--ink-2); }
+.ws-steps__mark { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ground-deep); color: var(--ink-2); font-weight: 700; font-size: 0.8125rem; }
+.ws-steps .is-done .ws-steps__mark { background: var(--green); color: #fff; }
+.ws-steps [aria-current] .ws-steps__mark { background: var(--blue); color: #fff; }
+.ws-side__foot { margin-top: auto; padding-top: 24px; display: grid; }
+.ws-side__foot a { padding: 11px 10px; border-radius: 10px; color: var(--ink-2); font-weight: 600; font-size: 0.9375rem; text-decoration: none; }
+.ws-side__foot a:hover { background: var(--ground); color: var(--ink); }
+
+.ws-main { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ws-step { padding: 36px 32px 88px; }
+.ws-top { display: none; }
+
+@media (max-width: 899px) {
+  .ws-side { position: fixed; inset: 0 auto 0 0; z-index: 90; width: min(300px, 86vw); visibility: hidden; transform: translateX(-100%); transition: transform .25s ease, visibility .25s; }
+  .ws-side.is-open { visibility: visible; transform: none; }
+  .ws-shade { position: fixed; inset: 0; z-index: 80; background: rgba(10, 20, 51, 0.5); }
+  .ws-top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 14px; background: var(--surface); border-bottom: 1px solid var(--rule); padding: 10px 16px; }
+  .ws-top p { font-size: 0.8125rem; line-height: 1.3; color: var(--ink-3); }
+  .ws-top b { display: block; font-size: 0.9375rem; color: var(--ink); }
+  .ws-step { padding: 22px 16px 88px; }
+}

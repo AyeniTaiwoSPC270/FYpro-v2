@@ -2,39 +2,30 @@
 
 > FYPro is an AI-powered research companion for Nigerian university final year students. It guides students step-by-step from a rough topic idea to a defensible final year project — including a live three-examiner AI defense simulation before the real thing.
 
-FYPro was built specifically for the ~500,000 Nigerian university final year students who complete a research project annually with little or no supervisor guidance. It is not a plagiarism tool or essay writer. It is a structured research workflow companion.
+FYPro was built specifically for the ~500,000 Nigerian university final year students who complete a research project annually with little or no supervisor guidance. It is a structured research workflow with a writing editor. It can draft a section, but every draft is marked until the student says they have checked it, and it only cites papers it found in a paper search.
 
 ## What FYPro Does
 
-FYPro provides a 6-step structured workflow:
+FYPro provides a 5-step workflow:
 
-1. **Topic Validator** — AI validates whether a topic is researchable, scoped, and original for a Nigerian university context
-2. **Chapter Architect** — Generates a full chapter outline with Literature Map (clusters key papers by theme) and Abstract Generator
-3. **Methodology Advisor** — Recommends the right research methodology with an embedded Instrument Builder for data collection
-4. **Writing Planner** — Creates a week-by-week writing schedule based on the student's defence date
-5. **Defense Prep** — Three-AI-examiner simulation: The Methodologist, The Subject Expert, and The External Examiner. Questions adapt based on answers. Students scoring 7/10+ unlock a downloadable defence certificate.
+1. **Topic Validator** — checks whether a topic is researchable, scoped and original for a Nigerian university
+2. **Chapter Architect** — a full chapter outline with a Literature Map that groups real papers by theme
+3. **Methodology Advisor** — recommends a research methodology and how to justify it
 
-Additionally:
-- **Project Reviewer** — AI review of uploaded PDF drafts (Defense Pack)
-- **Defence Brief** — Personalised opening statement, model answers for weak spots, and examiner Q&A prep (Express Defence)
-- **Supervisor Meeting Prep** — Generates questions to bring to supervisor meetings
+Then students write in the **editor**: Word import and download, automatic section numbers, an **AI Supervisor** that comments on exact lines of a chapter, AI first drafts of a section, a paper search with references in APA, Harvard or IEEE, and frequency tables and charts from the student's own data.
 
-## Express Defence
+4. **Project Reviewer** — AI review of an uploaded draft (PDF, Word or text)
+**Defence slides** turns the chapters into an editable PowerPoint with speaking notes.
 
-A separate product (₦2,000) for students who already have a completed draft and only need defence preparation:
-1. Project Reviewer — upload PDF for AI review
-2. Defence Brief — personalised preparation document with opening statement and model answers
-3. Defence Simulator — same 3-AI-examiner experience as the main product
+5. **Defence Simulator** — three AI examiners whose questions adapt to the student's answers. A score of 7/10 or higher unlocks a certificate.
 
 ## Pricing
 
-- **Free** — Topic Validator, Chapter Architect, Methodology Advisor (limited runs), Defence Simulator free trial (3 questions)
-- **Student Plan** — ₦2,000 one-time per project. Adds: Writing Planner, Project Reviewer (10 runs)
-- **Express Defence** — ₦2,000 one-time. For students with a completed draft: Project Reviewer + Defence Brief + Defence Simulator
-- **Defense Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Full access including Defence Simulator, certificates, all features
-- **Project Reset** — ₦1,500 add-on. Start a new project without losing your existing one
+- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks 3 section drafts and 1 set of slides, and one Defence Simulator trial
+- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 40 section drafts, 10 sets of slides, Literature Map and Project Reviewer
+- **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
 
-Payments via Paystack (Nigerian payment processor). No subscriptions — all plans are one-time payments.
+Payments via Paystack. No subscriptions.
 
 ## Who It Is For
 
@@ -55,10 +46,9 @@ Payments via Paystack (Nigerian payment processor). No subscriptions — all pla
 ## Pages
 
 - Homepage: https://www.fypro.com.ng/
+- Project guides by faculty (free): https://www.fypro.com.ng/guides
 - Pricing: https://www.fypro.com.ng/pricing
 - About: https://www.fypro.com.ng/about
 - Contact: https://www.fypro.com.ng/contact
-- Changelog: https://www.fypro.com.ng/changelog
-- Roadmap: https://www.fypro.com.ng/roadmap
 - Privacy Policy: https://www.fypro.com.ng/privacy
 - Terms of Service: https://www.fypro.com.ng/terms

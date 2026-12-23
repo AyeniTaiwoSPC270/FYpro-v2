@@ -241,13 +241,13 @@ describe('creditUser — successful grant', () => {
     expect(payload.total_lifetime_paid_ngn).toBe(2000)
   })
 
-  it('defense_pack: grants defense_pack + bundled project_reset + 1 defense pack credit', async () => {
+  it('defense_pack: grants defense_pack + 1 defense pack credit', async () => {
     const p = pendingPayment({ tier: 'defense_pack', amount_kobo: PRICING_KOBO.defense_pack })
     h.db = happyMockFor(p)
     await creditUser(validParams({ paystackAmountKobo: PRICING_KOBO.defense_pack }))
 
     const payload = grantedPayload()
-    expect(payload.paid_features).toEqual(expect.arrayContaining(['defense_pack', 'project_reset']))
+    expect(payload.paid_features).toEqual(['defense_pack'])
     expect(payload.defense_packs_remaining).toBe(1)
     expect(payload.total_lifetime_paid_ngn).toBe(3500)
   })
@@ -259,7 +259,7 @@ describe('creditUser — successful grant', () => {
     expect(res.status).toBe('success')
 
     const payload = grantedPayload()
-    expect(payload.paid_features).toEqual(expect.arrayContaining(['defense_pack', 'project_reset']))
+    expect(payload.paid_features).toEqual(['defense_pack'])
     expect(payload.defense_packs_remaining).toBe(1)
     expect(payload.total_lifetime_paid_ngn).toBe(1500)
   })
@@ -299,7 +299,7 @@ describe('creditUser — successful grant', () => {
     await creditUser(validParams({ paystackAmountKobo: PRICING_KOBO.defense_pack }))
 
     const payload = grantedPayload()
-    expect(payload.paid_features).toEqual(expect.arrayContaining(['student_pack', 'defense_pack', 'project_reset']))
+    expect(payload.paid_features).toEqual(expect.arrayContaining(['student_pack', 'defense_pack']))
     // no duplicate student_pack
     expect(payload.paid_features.filter(f => f === 'student_pack')).toHaveLength(1)
     expect(payload.defense_packs_remaining).toBe(1)

@@ -1,20 +1,13 @@
-import './lib/sentry'
-import posthog from 'posthog-js'
-import * as Sentry from "@sentry/react";
-
-if (import.meta.env.VITE_POSTHOG_KEY) {
-  const cookieConsent = localStorage.getItem('cookie_consent')
-  posthog.init(import.meta.env.VITE_POSTHOG_KEY, {
-    api_host: 'https://app.posthog.com',
-    capture_pageview: false,
-    opt_out_capturing_by_default: cookieConsent !== 'accepted',
-  })
-}
+import { captureException } from './lib/sentry'
+import { ErrorBoundary } from '@sentry/react'
 import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { startAnalytics } from './lib/analytics'
 import { tryChunkReload } from './lib/chunkReload'
+
+startAnalytics()
 
 // A failed lazy-route chunk (stale index.html after a redeploy, or a network
 // blip mid-session) is recoverable by reloading — do it automatically instead
@@ -25,34 +18,23 @@ window.addEventListener('vite:preloadError', (event) => {
   if (tryChunkReload()) event.preventDefault()
 })
 
-const SentryErrorFallback = () => (
-  <div style={{
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center',
-    height: '100vh', backgroundColor: '#0a0f1e',
-    color: 'white', fontFamily: 'Arial, sans-serif'
-  }}>
-    <h2>Something went wrong</h2>
-    <p>We've been notified and are working on a fix.</p>
-    <button
-      onClick={() => window.location.reload()}
-      style={{
-        marginTop: '16px', padding: '10px 24px',
-        backgroundColor: '#2563eb', color: 'white',
-        border: 'none', borderRadius: '8px', cursor: 'pointer'
-      }}
-    >
-      Reload page
-    </button>
-  </div>
-);
+// Plain markup on purpose: whatever broke may be something a component needs.
+const CrashPage = () => (
+  <main className="fy-page fy-auth">
+    <div className="fy-card fy-auth__sheet">
+      <h1 className="fy-h3">This page stopped working</h1>
+      <p style={{ margin: '10px 0 20px' }}>Your saved work is safe. Reload the page to carry on.</p>
+      <button type="button" className="fy-btn fy-btn--blue fy-btn--wide" onClick={() => window.location.reload()}>Reload the page</button>
+    </div>
+  </main>
+)
 
 const container = document.getElementById('root')
 const app = (
   <StrictMode>
-    <Sentry.ErrorBoundary fallback={<SentryErrorFallback />}>
+    <ErrorBoundary fallback={<CrashPage />}>
       <App />
-    </Sentry.ErrorBoundary>
+    </ErrorBoundary>
   </StrictMode>
 )
 
@@ -70,7 +52,7 @@ if (container.hasChildNodes()) {
     // it should stay quiet in normal use. Routed to Sentry instead of the
     // console so a real regression here surfaces without adding console noise.
     onRecoverableError: (error, errorInfo) => {
-      Sentry.captureException(error, { extra: { componentStack: errorInfo?.componentStack } })
+      captureException(error, { extra: { componentStack: errorInfo?.componentStack } })
     },
   })
 } else {

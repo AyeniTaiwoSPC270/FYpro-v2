@@ -2,6 +2,9 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useUser } from '../hooks/useUser'
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { SUPPORT_URL } from '../data/support'
+import AuthLayout from './AuthLayout'
+import Spinner from './Spinner'
 import WhatsAppButton from './WhatsAppButton'
 
 const BAN_CACHE_TTL = 30 * 60 * 1000 // 30 minutes
@@ -100,23 +103,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
   // Show spinner while auth resolves, the ban check is in flight (first visit only),
   // or the admin hash check is resolving for an admin-only route.
   if (loading || (banChecking && !!user?.id) || (adminChecking && !!user?.id)) return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--bg-base, #060E18)',
-    }}>
-      <div style={{
-        width: 36,
-        height: 36,
-        border: '3px solid rgba(0,102,255,0.15)',
-        borderTopColor: '#0066FF',
-        borderRadius: '50%',
-        animation: 'pr-spin 0.7s linear infinite',
-      }} />
-      <style>{`@keyframes pr-spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    <div className="hm-page" style={{ display: 'grid', placeItems: 'center', color: 'var(--blue)' }}><Spinner size={34} /></div>
   )
 
   if (!user) {
@@ -130,32 +117,16 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
 
   if (banned) {
     return (
-      <div style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--bg-base, #060E18)',
-        fontFamily: "'Poppins', sans-serif",
-        textAlign: 'center',
-        padding: '32px',
-      }}>
-        <div>
-          <p style={{ fontSize: '1.1rem', fontWeight: 600, color: '#fff', marginBottom: 8 }}>
-            Account Suspended
-          </p>
-          <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: '0.88rem' }}>
-            Your account has been suspended. Contact support.
-          </p>
-        </div>
-      </div>
+      <AuthLayout title="Your account is suspended" intro="Message us if you think this is a mistake.">
+        <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="fy-btn fy-btn--blue fy-btn--wide">Message us on WhatsApp</a>
+      </AuthLayout>
     )
   }
 
   return (
     <>
       {children}
-      <WhatsAppButton />
+      {!['/write', '/slides'].includes(location.pathname) && <WhatsAppButton />}
     </>
   )
 }

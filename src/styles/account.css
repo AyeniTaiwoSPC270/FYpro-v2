@@ -1,0 +1,63 @@
+/* ============================================================
+   ACCOUNT PAGES — ac- prefix: profile, settings, certificates
+   ============================================================ */
+
+.ac-main { max-width: 760px; margin: 0 auto; padding: 44px 24px 96px; }
+.ac-intro { margin-top: 8px; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.ac-card { background: var(--surface); border-radius: 24px; padding: 30px; margin-top: 24px; scroll-margin-top: 90px; }
+.ac-form { display: grid; gap: 18px; }
+.ac-card > .ac-form { margin-top: 18px; }
+.ac-form > .fy-btn { justify-self: start; }
+
+.ac-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0; }
+.ac-row + .ac-row { border-top: 1px solid var(--rule); }
+.ac-row:last-of-type { padding-bottom: 0; }
+.ac-card > .ac-row:first-child { padding-top: 0; }
+.ac-row p, .ac-switch span { color: var(--ink-2); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+.ac-row b, .ac-switch b { display: block; color: var(--ink); font-weight: 600; }
+.ac-row .fy-btn { flex: none; }
+
+.ac-switches { margin-top: 8px; }
+.ac-switch { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0; cursor: pointer; }
+.ac-switch + .ac-switch { border-top: 1px solid var(--rule); }
+.ac-switch:last-child { padding-bottom: 0; }
+.ac-switch input { appearance: none; flex: none; width: 52px; height: 30px; margin: 0; border-radius: 15px; background: var(--rule-strong); position: relative; cursor: pointer; transition: background-color .18s ease; }
+.ac-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); transition: transform .18s ease; }
+.ac-switch input:checked { background: var(--blue); }
+.ac-switch input:checked::after { transform: translateX(22px); }
+.ac-switch input:disabled { opacity: .5; cursor: default; }
+.ac-switch input:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+.ac-facts div { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.ac-facts dt { color: var(--ink-3); }
+.ac-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.ac-certs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+legend.fy-label + div { margin-top: 8px; }
+.ac-certs__one { display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--rule-strong); border-radius: 14px; text-align: center; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.ac-certs__one:has(:checked) { border-color: var(--blue); background: var(--blue-wash); color: var(--blue-dark); }
+.ac-certs__one:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ac-certs__one input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+@media (max-width: 640px) {
+  .ac-main { padding: 28px 16px 72px; }
+  .ac-card { padding: 22px 18px; border-radius: 20px; }
+  .ac-form > .fy-btn { justify-self: stretch; }
+  .ac-row { flex-direction: column; align-items: stretch; gap: 14px; }
+  .ac-facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+/* Profile photo */
+.av { display: flex; align-items: center; gap: 20px; }
+.av-face { flex: none; width: 80px; height: 80px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--blue-wash); color: var(--blue-dark); font-size: 1.625rem; font-weight: 700; }
+.av-face img { width: 100%; height: 100%; object-fit: cover; }
+.av-crop { position: relative; height: 320px; margin-top: 18px; border-radius: 16px; overflow: hidden; background: var(--navy); }
+.av-zoom { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-weight: 600; }
+.av-zoom input { flex: 1; accent-color: var(--blue); }
+
+/* Contact page */
+.ac-contact { display: grid; gap: 32px 64px; }
+.ac-contact dl { display: grid; gap: 20px; align-content: start; }
+.ac-contact dt { color: var(--ink-3); }
+.ac-contact dd { margin: 2px 0 0; font-weight: 600; }
+@media (min-width: 900px) { .ac-contact { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }

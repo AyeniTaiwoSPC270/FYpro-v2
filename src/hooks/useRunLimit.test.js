@@ -4,9 +4,7 @@
 // top-level side effects (an onAuthStateChange subscription registered at import).
 // We stub those deps so the module imports cleanly, then exercise the pure logic.
 //
-// What must not regress: express-only users get the lifetime caps; Defense Pack
-// holders stay exempt (express features unlimited for them); standard keys are
-// unaffected for express users.
+// What must not regress: past Express Defence buyers keep paid access.
 
 import { describe, it, expect, vi } from 'vitest'
 
@@ -24,34 +22,11 @@ vi.mock('./useUser', () => ({ useUser: () => ({ user: null }) }))
 
 const { resolveLimit } = await import('./useRunLimit')
 
-describe('resolveLimit — express-only lifetime caps', () => {
-  const EXPRESS = ['express_defense']
-
-  it('caps the three express features for express-only users', () => {
-    expect(resolveLimit('express_reviewer', EXPRESS)).toBe(5)
-    expect(resolveLimit('express_defence_brief', EXPRESS)).toBe(5)
-    expect(resolveLimit('express_simulator', EXPRESS)).toBe(10)
-  })
-
-  it('does not leak express caps onto standard keys (falls through to free tier)', () => {
-    // Express users never run the standard workflow, but the resolver must not
-    // apply express caps to non-express keys. project_reviewer is in no free table
-    // → unlimited; topic_validator falls through to the free per-step limit (3),
-    // since express_defense does not grant student_pack.
-    expect(resolveLimit('project_reviewer', EXPRESS)).toBeNull()
-    expect(resolveLimit('topic_validator', EXPRESS)).toBe(3)
-  })
-
-  it('exempts Defense Pack holders — express features stay unlimited', () => {
-    const both = ['express_defense', 'defense_pack']
-    expect(resolveLimit('express_reviewer', both)).toBeNull()
-    expect(resolveLimit('express_defence_brief', both)).toBeNull()
-    expect(resolveLimit('express_simulator', both)).toBeNull()
-  })
-
-  it('does not grant express caps to users without express_defense', () => {
-    expect(resolveLimit('express_reviewer', ['student_pack'])).toBeNull()
-    expect(resolveLimit('express_reviewer', [])).toBeNull()
+describe('resolveLimit — past Express Defence buyers', () => {
+  it('get the same limits as the Defence Pack', () => {
+    for (const key of ['project_reviewer', 'defense_simulator', 'red_flag_detector', 'topic_validator']) {
+      expect(resolveLimit(key, ['express_defense'])).toBe(resolveLimit(key, ['defense_pack']))
+    }
   })
 })
 

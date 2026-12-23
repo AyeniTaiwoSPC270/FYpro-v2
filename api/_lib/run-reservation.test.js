@@ -28,7 +28,6 @@ vi.mock('./supabase-admin.js', () => ({
 }))
 
 const { reserveRun, syncRunCount } = await import('./run-reservation.js')
-const { EXPRESS_TOTAL_LIMITS } = await import('./express-limits.js')
 
 beforeEach(() => {
   h.redis = {
@@ -143,23 +142,5 @@ describe('syncRunCount', () => {
     await expect(
       syncRunCount({ userId: 'u1', dbKey: 'express_reviewer', newCount: 1, dbRunCounts: {} })
     ).resolves.toBeUndefined()
-  })
-})
-
-describe('EXPRESS_TOTAL_LIMITS', () => {
-  it('defines positive integer caps for the three expensive express features', () => {
-    expect(EXPRESS_TOTAL_LIMITS).toEqual({
-      express_reviewer:      5,
-      express_defence_brief: 5,
-      express_simulator:     10,
-    })
-    for (const [k, v] of Object.entries(EXPRESS_TOTAL_LIMITS)) {
-      expect(Number.isInteger(v), `${k} must be integer`).toBe(true)
-      expect(v, `${k} must be > 0`).toBeGreaterThan(0)
-    }
-  })
-
-  it('intentionally does NOT cap the coach (daily rate limit only)', () => {
-    expect(EXPRESS_TOTAL_LIMITS.express_defence_brief_coach).toBeUndefined()
   })
 })

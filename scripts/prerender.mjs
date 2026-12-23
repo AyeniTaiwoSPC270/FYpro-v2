@@ -42,22 +42,22 @@ const ROUTES = [
   {
     path: '/pricing',
     outFile: join(distDir, 'pricing', 'index.html'),
-    title: 'Pricing — FYPro Final Year Project Companion',
-    description: 'Simple one-time pricing for Nigerian final year students — free tools, Student Plan ₦2,000, Express Defence ₦2,000, Defense Plan ₦3,500. No subscriptions.',
+    title: 'Prices | FYPro',
+    description: 'Start free. The Student Plan is ₦2,000 and the Defence Plan is ₦3,500. You pay once, with no subscription.',
     ogUrl: 'https://www.fypro.com.ng/pricing',
   },
   {
     path: '/about',
     outFile: join(distDir, 'about', 'index.html'),
-    title: 'About FYPro — Built for Nigerian Final Year Students',
-    description: 'FYPro was built to give every Nigerian final year student the supervisor guidance many never get — from topic validation to walking into defense ready.',
+    title: 'About | FYPro',
+    description: 'Why FYPro exists, and who builds it: a student at the University of Lagos, for Nigerian final year students.',
     ogUrl: 'https://www.fypro.com.ng/about',
   },
   {
     path: '/contact',
     outFile: join(distDir, 'contact', 'index.html'),
-    title: 'Contact FYPro — Get Help With Your Final Year Project',
-    description: 'Questions about FYPro, your project, or a payment issue? Reach the FYPro team and get a response.',
+    title: 'Contact | FYPro',
+    description: 'Stuck, charged wrongly, or found a bug? Send us a message.',
     ogUrl: 'https://www.fypro.com.ng/contact',
   },
 ]
@@ -87,7 +87,7 @@ async function closeHttpServer(server) {
 
 async function main() {
   // Preserve the original CSR shell — every route this script doesn't
-  // prerender (login, dashboard, app/*, express/*, ...) falls back to this
+  // prerender (login, dashboard, app/*, ...) falls back to this
   // file via the vercel.json rewrite.
   copyFileSync(join(distDir, 'index.html'), join(distDir, 'shell.html'))
 

@@ -4,8 +4,8 @@ import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
+import FyproLogo from '../../components/FyproLogo'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
-import RatingsWidget from './widgets/RatingsWidget'
 import { supabase } from '../../lib/supabase'
 
 // ── Design tokens (dark admin theme) ────────────────────────────────
@@ -30,6 +30,7 @@ const BROWSER_TABLES = [
   'project_steps', 'projects', 'push_subscriptions', 'referrals',
   'response_times', 'system_logs', 'user_achievements', 'user_entitlements',
   'user_onboarding', 'user_progress', 'user_ratings', 'user_reports', 'users',
+  'workspace_documents',
 ]
 
 const FEATURE_LABELS = {
@@ -41,7 +42,7 @@ const FEATURE_LABELS = {
   abstract_generator:  'Abstract Generator',
   instrument_builder:  'Instrument Builder',
   project_reviewer:    'Project Reviewer',
-  defense_simulator:   'Defense Simulator',
+  defense_simulator:   'Defence Simulator',
   red_flag_detector:   'Defence Brief (legacy)',
   defence_brief:       'Defence Brief',
   meeting_prep:        'Meeting Prep',
@@ -52,7 +53,7 @@ const FUNNEL_LABELS = {
   chapter_architect:   'Chapter Architect',
   methodology_advisor: 'Methodology Advisor',
   writing_planner:     'Writing Planner',
-  defense_simulator:   'Defense Simulator',
+  defense_simulator:   'Defence Simulator',
 }
 
 const PAGE_SIZE = 20
@@ -95,11 +96,11 @@ function VitalCard({ label, value, dotColor, pulse }) {
           background: dotColor, flexShrink: 0,
           animation: pulse ? 'vitalPulse 1.5s ease-in-out infinite' : 'none',
         }} />
-        <span style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
           {label}
         </span>
       </div>
-      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 20, fontWeight: 700, color: WHITE }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 20, fontWeight: 700, color: WHITE }}>
         {value}
       </div>
     </div>
@@ -118,7 +119,7 @@ function StatusBadge({ status }) {
   const { color, label } = map[status] || map.never_used
   return (
     <span style={{
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: "'Onest', sans-serif",
       fontSize: 11, fontWeight: 600,
       color:      color ? WHITE : MUTED,
       background: color ? `${color}22` : 'rgba(255,255,255,0.07)',
@@ -133,7 +134,7 @@ function PlanBadge({ plan }) {
   const color  = colors[plan] ?? null
   return (
     <span style={{
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: "'Onest', sans-serif",
       fontSize: 11, fontWeight: 600,
       color:      color ? WHITE : MUTED,
       background: color ? `${color}33` : 'rgba(255,255,255,0.07)',
@@ -150,7 +151,7 @@ function FailedBadge({ label, error }) {
       border: '1px solid rgba(220,38,38,0.25)',
       borderRadius: 10,
       padding: '12px 16px',
-      fontFamily: "'JetBrains Mono', monospace",
+      fontFamily: "'Onest', sans-serif",
       fontSize: 12,
       color: '#F87171',
     }}>
@@ -170,14 +171,14 @@ function OverviewCard({ label, value, sub, accent = BLUE }) {
       flex: '1 1 160px',
       minWidth: 0,
     }}>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
         {label}
       </div>
-      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
         {value}
       </div>
       {sub && (
-        <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
+        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
           {sub}
         </div>
       )}
@@ -194,13 +195,13 @@ function SpendCard({ spend }) {
       background: CARD, border: `1px solid ${BORDER}`, borderTop: `3px solid ${barColor}`,
       borderRadius: 12, padding: '20px 24px', flex: '1 1 200px', minWidth: 0,
     }}>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
         API Spend Today
       </div>
-      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
         ${spend.spent_usd.toFixed(2)}
       </div>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, marginTop: 4, marginBottom: 10 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 4, marginBottom: 10 }}>
         cap ${spend.cap_usd.toFixed(2)} · ${spend.remaining_usd.toFixed(2)} left
       </div>
       <div style={{ height: 5, background: 'rgba(255,255,255,0.08)', borderRadius: 999 }}>
@@ -209,7 +210,7 @@ function SpendCard({ spend }) {
           width: `${Math.min(100, pct)}%`, transition: 'width 0.5s ease',
         }} />
       </div>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, marginTop: 5 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 5 }}>
         {pct.toFixed(1)}% · {spend.request_count.toLocaleString()} req
       </div>
     </div>
@@ -225,18 +226,18 @@ function SignupsCompareCard({ today, yesterday }) {
       background: CARD, border: `1px solid ${BORDER}`, borderTop: `3px solid ${BLUE}`,
       borderRadius: 12, padding: '20px 24px', flex: '1 1 160px', minWidth: 0,
     }}>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
         Signups
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
+        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 26, fontWeight: 700, color: WHITE, lineHeight: 1 }}>
           {today ?? 0}
         </span>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 20, fontWeight: 700, color: arrowColor }}>
+        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 20, fontWeight: 700, color: arrowColor }}>
           {arrow}
         </span>
       </div>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, marginTop: 6 }}>
         Today {today ?? 0} · Yesterday {yesterday ?? 0}
       </div>
     </div>
@@ -246,7 +247,7 @@ function SignupsCompareCard({ today, yesterday }) {
 function SectionHeading({ title }) {
   return (
     <h2 style={{
-      fontFamily: "'Inter', -apple-system, sans-serif",
+      fontFamily: "'Onest', sans-serif",
       fontSize: 22, fontWeight: 600,
       color: WHITE,
       margin: '40px 0 16px',
@@ -259,7 +260,7 @@ function SectionHeading({ title }) {
 function ChartCard({ title, children }) {
   return (
     <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 24 }}>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 12, color: MUTED, marginBottom: 16, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: MUTED, marginBottom: 16, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
         {title}
       </div>
       {children}
@@ -272,7 +273,7 @@ const tooltipStyle = {
     background: SURFACE,
     border: `1px solid ${BORDER}`,
     borderRadius: 8,
-    fontFamily: "'JetBrains Mono', monospace",
+    fontFamily: "'Onest', sans-serif",
     fontSize: 12,
     color: WHITE,
   },
@@ -285,7 +286,7 @@ function Th({ children, sortKey, active, dir, onSort }) {
     <th
       onClick={() => onSort(sortKey)}
       style={{
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily: "'Onest', sans-serif",
         fontSize: 11, fontWeight: 600,
         color: active ? WHITE : MUTED,
         textTransform: 'uppercase',
@@ -328,11 +329,11 @@ function KpiCounterCard({ label, target, prefix = '', suffix = '', decimals = 0,
   return (
     <div className="mc-card mc-card-enter" style={{ padding: '20px 22px', animationDelay: `${delay}s`, position: 'relative', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(0,102,255,0.04) 0%, transparent 60%)', pointerEvents: 'none' }} />
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 8 }}>{label}</div>
-      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 32, fontWeight: 800, lineHeight: 1, color: glow, textShadow: shadow !== 'none' ? `0 0 24px ${shadow}` : 'none' }}>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.35)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 8 }}>{label}</div>
+      <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 32, fontWeight: 800, lineHeight: 1, color: glow, textShadow: shadow !== 'none' ? `0 0 24px ${shadow}` : 'none' }}>
         {prefix}{formatted}{suffix}
       </div>
-      {sub && <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>{sub}</div>}
+      {sub && <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>{sub}</div>}
     </div>
   )
 }
@@ -358,7 +359,7 @@ function SignupsBarChart({ data }) {
               animationDelay: `${0.35 + i * 0.04}s`,
             }}
           />
-          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>
+          <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>
             {new Date(d.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).slice(0, 5)}
           </div>
         </div>
@@ -407,7 +408,7 @@ function LiveFeed({ events }) {
   }
 
   if (!events || events.length === 0) {
-    return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:100, color:'rgba(255,255,255,0.2)', fontSize:12, fontFamily:"'Poppins',sans-serif" }}>No recent activity</div>
+    return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:100, color:'rgba(255,255,255,0.2)', fontSize:12, fontFamily:"'Onest',sans-serif" }}>No recent activity</div>
   }
 
   return (
@@ -431,9 +432,9 @@ function LiveFeed({ events }) {
             }}
           >
             <div style={{ width:7, height:7, borderRadius:'50%', background:color, flexShrink:0 }} />
-            <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700, color, background:`${color}18`, border:`1px solid ${color}33`, borderRadius:999, padding:'1px 7px', flexShrink:0 }}>{tag}</span>
-            <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:'rgba(255,255,255,0.7)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.user_prefix} — {e.label}</span>
-            <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, color:'rgba(255,255,255,0.25)', flexShrink:0 }}>{timeAgoShort(e.time)}</span>
+            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color, background:`${color}18`, border:`1px solid ${color}33`, borderRadius:999, padding:'1px 7px', flexShrink:0 }}>{tag}</span>
+            <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:'rgba(255,255,255,0.7)', flex:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.user_prefix} — {e.label}</span>
+            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, color:'rgba(255,255,255,0.25)', flexShrink:0 }}>{timeAgoShort(e.time)}</span>
           </div>
         )
       })}
@@ -461,7 +462,7 @@ function DiagnoseResult({ result }) {
   const allRlKeys = [...user_rl_keys, ...ip_rl_keys]
 
   const sectionTitle = {
-    fontFamily: "'JetBrains Mono',monospace", fontSize: 10, fontWeight: 700,
+    fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700,
     color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.12em',
     marginBottom: 10, paddingBottom: 6, borderBottom: '1px solid rgba(255,255,255,0.06)',
   }
@@ -469,15 +470,15 @@ function DiagnoseResult({ result }) {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,0.04)',
   }
-  const lbl = { fontFamily: "'Poppins',sans-serif", fontSize: 12, color: MUTED }
-  const val = { fontFamily: "'JetBrains Mono',monospace", fontSize: 12, color: WHITE }
+  const lbl = { fontFamily: "'Onest',sans-serif", fontSize: 12, color: MUTED }
+  const val = { fontFamily: "'Onest', sans-serif", fontSize: 12, color: WHITE }
 
   function KeyRow({ keyStr }) {
     const { feature, expiry } = parseRlKey(keyStr)
     return (
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'5px 0 5px 8px', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:AMBER }}>{feature}</span>
-        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:MUTED }}>{expiry}</span>
+        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:AMBER }}>{feature}</span>
+        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:MUTED }}>{expiry}</span>
       </div>
     )
   }
@@ -488,7 +489,7 @@ function DiagnoseResult({ result }) {
       <div style={{ marginBottom:20 }}>
         <div style={sectionTitle}>Rate Limit Keys</div>
         {allRlKeys.length === 0 ? (
-          <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>No active rate limit keys</div>
+          <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>No active rate limit keys</div>
         ) : allRlKeys.map((k, i) => <KeyRow key={i} keyStr={k} />)}
       </div>
 
@@ -497,7 +498,7 @@ function DiagnoseResult({ result }) {
         <div style={sectionTitle}>User Status</div>
         <div style={row}>
           <span style={lbl}>Is Blocked</span>
-          <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, fontWeight:700, color:is_blocked?RED:GREEN, background:is_blocked?'rgba(220,38,38,0.12)':'rgba(22,163,74,0.12)', border:`1px solid ${is_blocked?'rgba(220,38,38,0.3)':'rgba(22,163,74,0.3)'}`, borderRadius:999, padding:'2px 10px' }}>
+          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, fontWeight:700, color:is_blocked?RED:GREEN, background:is_blocked?'rgba(220,38,38,0.12)':'rgba(22,163,74,0.12)', border:`1px solid ${is_blocked?'rgba(220,38,38,0.3)':'rgba(22,163,74,0.3)'}`, borderRadius:999, padding:'2px 10px' }}>
             {is_blocked ? 'YES' : 'NO'}
           </span>
         </div>
@@ -505,7 +506,7 @@ function DiagnoseResult({ result }) {
           <div style={{ padding:'8px 0 8px 8px', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
             <div style={{ ...lbl, marginBottom:6 }}>Block Reasons</div>
             {block_reasons.map((r, i) => (
-              <div key={i} style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:'#F87171', padding:'2px 0' }}>· {r}</div>
+              <div key={i} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:'#F87171', padding:'2px 0' }}>· {r}</div>
             ))}
           </div>
         )}
@@ -532,12 +533,12 @@ function DiagnoseResult({ result }) {
         <div style={sectionTitle}>IP Info</div>
         <div style={row}>
           <span style={lbl}>Last IP</span>
-          <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:12, color: last_ip ? WHITE : MUTED }}>{last_ip || 'None'}</span>
+          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:12, color: last_ip ? WHITE : MUTED }}>{last_ip || 'None'}</span>
         </div>
         <div style={{ padding:'8px 0 0' }}>
           <div style={{ ...lbl, marginBottom:6 }}>IP RL Keys</div>
           {ip_rl_keys.length === 0 ? (
-            <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>None</div>
+            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED, paddingLeft:8 }}>None</div>
           ) : ip_rl_keys.map((k, i) => <KeyRow key={i} keyStr={k} />)}
         </div>
       </div>
@@ -636,12 +637,6 @@ function AdminHealth() {
   const [maintenanceToast,     setMaintenanceToast]     = useState(null)
   const maintenanceToastTimer                           = useRef(null)
 
-  const [expressBeta,          setExpressBeta]          = useState(false)
-  const [expressBetaLoading,   setExpressBetaLoading]   = useState(true)
-  const [expressBetaBusy,      setExpressBetaBusy]      = useState(false)
-  const [expressBetaUpdatedAt, setExpressBetaUpdatedAt] = useState(null)
-  const [expressBetaToast,     setExpressBetaToast]     = useState(null)
-  const expressBetaToastTimer                           = useRef(null)
 
   const [confirmModal, setConfirmModal] = useState(null) // { title, body, onConfirm, danger }
 
@@ -653,13 +648,7 @@ function AdminHealth() {
   const [reportFilter, setReportFilter]     = useState('open')
   const [expandedReport, setExpandedReport] = useState(null)
 
-  const [ratingsData, setRatingsData]       = useState(null)
-  const [ratingsLoading, setRatingsLoading] = useState(false)
-  const [ratingsError, setRatingsError]     = useState(null)
 
-  const [ratingForce, setRatingForce]               = useState(null)
-  const [ratingForceBusy, setRatingForceBusy]       = useState(false)
-  const [ratingForceUpdatedAt, setRatingForceUpdatedAt] = useState(null)
 
   const [dataTabData,    setDataTabData]    = useState(null)
   const [dataTabLoading, setDataTabLoading] = useState(false)
@@ -813,39 +802,6 @@ function AdminHealth() {
     }
   }, [session?.access_token])
 
-  const loadRatings = useCallback(async () => {
-    if (!session?.access_token) return
-    setRatingsLoading(true)
-    setRatingsError(null)
-    try {
-      const res = await fetch('/api/admin?action=get-ratings', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      setRatingsData(data)
-    } catch (err) {
-      console.error('[Health/loadRatings]', err)
-      setRatingsError(err.message || 'Failed to load')
-    } finally {
-      setRatingsLoading(false)
-    }
-  }, [session?.access_token])
-
-  const loadRatingForce = useCallback(async () => {
-    if (!session?.access_token) return
-    try {
-      const res = await fetch('/api/admin?action=get-rating-force', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      })
-      const d = await res.json()
-      setRatingForce(d.enabled ?? false)
-      setRatingForceUpdatedAt(d.updated_at || null)
-    } catch {
-      // ignore — force stays null (loading state)
-    }
-  }, [session?.access_token])
-
   const loadDataTab = useCallback(() => {
     if (!session?.access_token) return
     setDataTabLoading(true)
@@ -887,45 +843,6 @@ function AdminHealth() {
       })
       .catch(e => setBrowserError(e.message || 'Failed to load'))
       .finally(() => setBrowserLoading(false))
-  }, [session?.access_token])
-
-  async function toggleRatingForce() {
-    if (ratingForceBusy || ratingForce === null || !session?.access_token) return
-    setRatingForceBusy(true)
-    try {
-      const res = await fetch('/api/admin?action=set-rating-force', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ enabled: !ratingForce }),
-      })
-      const d = await res.json()
-      if (d.ok) {
-        setRatingForce(!ratingForce)
-        setRatingForceUpdatedAt(new Date().toISOString())
-      }
-    } catch {
-      // ignore
-    } finally {
-      setRatingForceBusy(false)
-    }
-  }
-
-  const loadExpressBeta = useCallback(() => {
-    if (!session?.access_token) return Promise.resolve()
-    return fetch('/api/admin?action=get-express-beta', {
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    })
-      .then(r => r.json())
-      .then(d => {
-        if (d.error) throw new Error(d.error)
-        setExpressBeta(d.express_beta_free)
-        setExpressBetaUpdatedAt(d.updated_at)
-        setExpressBetaLoading(false)
-      })
-      .catch(() => { setExpressBetaLoading(false) })
   }, [session?.access_token])
 
   const loadMaintenanceMode = useCallback(() => {
@@ -1081,13 +998,12 @@ function AdminHealth() {
       loadSystemLogs(),
       loadFeedbackSummary(),
       loadMaintenanceMode(),
-      loadExpressBeta(),
       fetchRtMetrics(),
       loadDataTab(),
     ])
     setLastUpdated(new Date())
     setRefreshing(false)
-  }, [loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, loadExpressBeta, fetchRtMetrics, loadDataTab])
+  }, [loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, fetchRtMetrics, loadDataTab])
 
   // Initial parallel fetch — all 9 widgets at once; one failure never blocks the rest
   // Guard uses === false (not !isAdmin) so the null loading state still triggers the fetch
@@ -1104,11 +1020,10 @@ function AdminHealth() {
       loadSystemLogs(),
       loadFeedbackSummary(),
       loadMaintenanceMode(),
-      loadExpressBeta(),
       fetchRtMetrics(),
       loadDataTab(),
     ]).finally(() => setInitialLoading(false))
-  }, [isAdmin, session, loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, loadExpressBeta, fetchRtMetrics, loadDataTab])
+  }, [isAdmin, session, loadData, loadVitals, loadFailures, loadAuthAttempts, loadPaymentIssues, loadSystemLogs, loadFeedbackSummary, loadMaintenanceMode, fetchRtMetrics, loadDataTab])
 
   // Polling — each loader uses a tab-specific rate.
   // Callbacks are no-ops when document is hidden; the visibilitychange handler
@@ -1193,12 +1108,6 @@ function AdminHealth() {
     }, 30_000)
     return () => clearInterval(id)
   }, [isAdmin, session, loadReports, activeTab])
-
-  useEffect(() => {
-    if (!isAdmin || !session) return
-    loadRatings()
-    loadRatingForce()
-  }, [isAdmin, session, loadRatings, loadRatingForce])
 
   useEffect(() => {
     if (!isAdmin || !session) return
@@ -1344,7 +1253,7 @@ function AdminHealth() {
     const str = String(value)
     // UUID pattern: 8-4-4-4-12
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)) {
-      return <span style={{ color: MUTED, fontFamily: 'JetBrains Mono, monospace', fontSize: 10 }}>{str.slice(0, 8)}…</span>
+      return <span style={{ color: MUTED, fontFamily: 'Onest, sans-serif', fontSize: 10 }}>{str.slice(0, 8)}…</span>
     }
     // ISO timestamp pattern
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
@@ -1415,7 +1324,7 @@ function AdminHealth() {
     setSentrySending(true)
     setSentryResult(null)
     try {
-      const Sentry = await import('@sentry/react')
+      const Sentry = await import('../../lib/sentry')
       Sentry.captureException(new Error('Manual Sentry test from admin'))
       setSentryResult('ok')
     } catch {
@@ -1566,7 +1475,7 @@ function AdminHealth() {
   }
 
   async function handleGrantPlan(userId, email, plan) {
-    const label = plan === 'student' ? 'Student Plan' : plan === 'express' ? 'Express Defence' : 'Defense Plan'
+    const label = plan === 'student' ? 'Student Plan' : plan === 'express' ? 'Express Defence' : 'Defence Plan'
     askConfirm(
       `Grant ${label}`,
       `Grant ${label} to ${email}? This gives them paid access at no charge.`,
@@ -1701,30 +1610,6 @@ function AdminHealth() {
     }
   }
 
-  // ── Express Beta handlers ───────────────────────────────────────
-  async function handleToggleExpressBeta() {
-    if (expressBetaBusy) return
-    const next = !expressBeta
-    setExpressBetaBusy(true)
-    clearTimeout(expressBetaToastTimer.current)
-    try {
-      const res  = await fetch('/api/admin?action=set-express-beta', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body:    JSON.stringify({ enabled: next }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
-      setExpressBeta(next)
-      setExpressBetaToast({ type: 'success', message: next ? 'Express beta ON — Express Defence is now free' : 'Express beta OFF — paywall restored' })
-    } catch (err) {
-      setExpressBetaToast({ type: 'error', message: err.message })
-    } finally {
-      setExpressBetaBusy(false)
-      expressBetaToastTimer.current = setTimeout(() => setExpressBetaToast(null), 4000)
-    }
-  }
-
   // ── Maintenance mode handlers ───────────────────────────────────
   async function handleToggleMaintenance() {
     const next = !maintenanceMode
@@ -1786,7 +1671,7 @@ function AdminHealth() {
   }
 
   // ── Guard states ────────────────────────────────────────────────
-  const shell = { minHeight: '100vh', background: BG, fontFamily: "'Poppins', sans-serif", color: WHITE }
+  const shell = { minHeight: '100vh', background: BG, fontFamily: "'Onest', sans-serif", color: WHITE }
   const spinnerSvg = (color) => (
     <svg style={{ animation: 'adminSpin 0.8s linear infinite', flexShrink: 0 }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round">
       <path d="M21 12a9 9 0 1 1-6.219-8.56" />
@@ -1797,13 +1682,13 @@ function AdminHealth() {
     <div style={shell}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: 12 }}>
         {spinnerSvg('rgba(255,255,255,0.4)')}
-        <span style={{ fontFamily: "'Poppins', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Loading…</span>
+        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Loading…</span>
       </div>
     </div>
   )
   if (isAdmin === null) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#060E18' }}>
-      <div style={{ color: '#fff', fontFamily: 'Poppins, sans-serif', fontSize: '1rem', opacity: 0.6 }}>
+      <div style={{ color: '#fff', fontFamily: 'Onest, sans-serif', fontSize: '1rem', opacity: 0.6 }}>
         Verifying access…
       </div>
     </div>
@@ -1812,8 +1697,8 @@ function AdminHealth() {
   if (!isAdmin) return (
     <div style={{ ...shell, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 48, color: RED, marginBottom: 12 }}>403</div>
-        <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>Access denied. Admin only.</div>
+        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 48, color: RED, marginBottom: 12 }}>403</div>
+        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>Access denied. Admin only.</div>
       </div>
     </div>
   )
@@ -1821,16 +1706,16 @@ function AdminHealth() {
     <div style={shell}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: 12 }}>
         {spinnerSvg(BLUE)}
-        <span style={{ fontFamily: "'Poppins', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Fetching dashboard data…</span>
+        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Fetching dashboard data…</span>
       </div>
     </div>
   )
   if (error && !data) return (
     <div style={{ ...shell, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
       <div style={{ textAlign: 'center', maxWidth: 400 }}>
-        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 14, color: RED, marginBottom: 8 }}>Error loading dashboard</div>
-        <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 16 }}>{error}</div>
-        <button onClick={handleRefresh} style={{ background: BLUE, color: WHITE, border: 'none', borderRadius: 8, padding: '8px 20px', fontFamily: "'Poppins', sans-serif", fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 14, color: RED, marginBottom: 8 }}>Error loading dashboard</div>
+        <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 16 }}>{error}</div>
+        <button onClick={handleRefresh} style={{ background: BLUE, color: WHITE, border: 'none', borderRadius: 8, padding: '8px 20px', fontFamily: "'Onest', sans-serif", fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
       </div>
     </div>
   )
@@ -1845,13 +1730,13 @@ function AdminHealth() {
 
   // ── Shared inline styles ─────────────────────────────────────────
   const td = {
-    fontFamily: "'Poppins', sans-serif",
+    fontFamily: "'Onest', sans-serif",
     fontSize: 13, color: DIM,
     padding: '10px 12px',
     borderTop: `1px solid ${BORDER}`,
   }
   const tdMono = {
-    fontFamily: "'JetBrains Mono', monospace",
+    fontFamily: "'Onest', sans-serif",
     fontSize: 12, color: WHITE,
     padding: '10px 12px',
     borderTop: `1px solid ${BORDER}`,
@@ -1866,7 +1751,6 @@ function AdminHealth() {
     { id: 'vitals',    label: 'Vitals' },
     { id: 'logs',      label: 'Logs' },
     { id: 'reports',   label: openReportCount > 0 ? `Reports (${openReportCount})` : 'Reports' },
-    { id: 'ratings',   label: '⭐ Ratings' },
     { id: 'data',      label: '📊 Data' },
   ]
 
@@ -1917,7 +1801,6 @@ function AdminHealth() {
     else if (id === 'payments') { loadPaymentIssues(); loadFeedbackSummary() }
     else if (id === 'logs') { loadSystemLogs(); loadFailures() }
     else if (id === 'reports') loadReports()
-    else if (id === 'ratings') { loadRatings(); loadRatingForce() }
     else if (id === 'data') loadDataTab()
   }
 
@@ -1985,7 +1868,7 @@ function AdminHealth() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: BG, fontFamily: "'Poppins', sans-serif", color: WHITE }}>
+    <div style={{ minHeight: '100vh', background: BG, fontFamily: "'Onest', sans-serif", color: WHITE }}>
       <style>{`
         @keyframes vitalPulse  { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.3);opacity:0.6} }
         @keyframes adminSpin   { to{transform:rotate(360deg)} }
@@ -2009,12 +1892,12 @@ function AdminHealth() {
         .mc-live-pulse   { width:7px; height:7px; border-radius:50%; background:#4ade80; animation:vitalPulse 1.4s ease-in-out infinite; flex-shrink:0; }
         .mc-section-divider { font-size:10px; font-weight:700; color:rgba(255,255,255,0.2); letter-spacing:1.5px; text-transform:uppercase; margin:24px 0 12px; display:flex; align-items:center; gap:8px; }
         .mc-section-divider::after { content:''; flex:1; height:1px; background:rgba(255,255,255,0.06); }
-        .mc-action-btn   { font-family:'Poppins',sans-serif; font-size:11px; font-weight:600; border-radius:6px; padding:4px 10px; cursor:pointer; transition:all 0.15s; border:1px solid rgba(255,255,255,0.15); background:transparent; color:rgba(255,255,255,0.55); }
+        .mc-action-btn   { font-family:'Onest',sans-serif; font-size:11px; font-weight:600; border-radius:6px; padding:4px 10px; cursor:pointer; transition:all 0.15s; border:1px solid rgba(255,255,255,0.15); background:transparent; color:rgba(255,255,255,0.55); }
         .mc-action-btn:hover    { background:rgba(255,255,255,0.08); color:#fff; }
         .mc-action-btn:disabled { opacity:0.4; cursor:not-allowed; }
         .mc-desktop-tabs { display:flex; }
         .mc-mobile-tabs  { display:none; padding:12px 16px; }
-        .mc-mobile-tab-select { width:100%; background:rgba(13,27,42,0.9); border:1px solid rgba(255,255,255,0.1); color:#fff; border-radius:10px; padding:10px 14px; font-size:13px; font-family:'Poppins',sans-serif; }
+        .mc-mobile-tab-select { width:100%; background:rgba(13,27,42,0.9); border:1px solid rgba(255,255,255,0.1); color:#fff; border-radius:10px; padding:10px 14px; font-size:13px; font-family:'Onest',sans-serif; }
         @media(max-width:1100px){.mc-row2{grid-template-columns:1fr}}
         @media(max-width:900px) {.mc-kpi-grid{grid-template-columns:repeat(2,1fr)}.mc-vitals-grid{grid-template-columns:repeat(2,1fr)}}
         @media(max-width:700px) {.mc-vitals-grid{grid-template-columns:1fr}}
@@ -2037,27 +1920,27 @@ function AdminHealth() {
       <div className="mc-topbar">
         <div className="mc-topbar-inner" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 24px', height:56, maxWidth:1400, margin:'0 auto' }}>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            <img src="/fypro-logo.png" alt="FYPro" style={{ height:28, width:'auto', flexShrink:0 }} />
+            <FyproLogo height={28} style={{ '--logo-ink': WHITE, flexShrink: 0 }} />
           </div>
           <div className="mc-topbar-center" style={{ display:'flex', alignItems:'center', gap:16 }}>
             <div style={{ display:'flex', alignItems:'center', gap:6, background:'rgba(22,163,74,0.12)', border:'1px solid rgba(22,163,74,0.25)', borderRadius:999, padding:'4px 10px' }}>
               <div className="mc-live-pulse" />
-              <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:700, color:'#4ade80', letterSpacing:'1.5px' }}>LIVE</span>
+              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:'#4ade80', letterSpacing:'1.5px' }}>LIVE</span>
             </div>
             {secondsAgo !== null && (
-              <span className="mc-topbar-date" style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:'rgba(255,255,255,0.25)' }}>
+              <span className="mc-topbar-date" style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:'rgba(255,255,255,0.25)' }}>
                 {secondsAgo === 0 ? 'just now' : secondsAgo < 60 ? `${secondsAgo}s ago` : `${Math.floor(secondsAgo / 60)}m ago`}
               </span>
             )}
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-            <button onClick={handleRefresh} disabled={refreshing} style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, fontWeight:600, color:refreshing?MUTED:WHITE, background:refreshing?'rgba(255,255,255,0.05)':BLUE, border:'none', borderRadius:8, padding:'7px 16px', cursor:refreshing?'not-allowed':'pointer', transition:'background 0.15s' }}>
+            <button onClick={handleRefresh} disabled={refreshing} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:refreshing?MUTED:WHITE, background:refreshing?'rgba(255,255,255,0.05)':BLUE, border:'none', borderRadius:8, padding:'7px 16px', cursor:refreshing?'not-allowed':'pointer', transition:'background 0.15s' }}>
               {refreshing ? '…' : '↻ Refresh'}
             </button>
-            <button className="mc-topbar-utility" onClick={handleTestAlerts} disabled={testAlertsBusy} style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, fontWeight:600, color:testAlertsBusy?MUTED:WHITE, background:testAlertsBusy?'rgba(255,255,255,0.05)':testAlertsResult?.all_ok===true?GREEN:testAlertsResult?.all_ok===false?RED:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'7px 14px', cursor:testAlertsBusy?'not-allowed':'pointer' }}>
+            <button className="mc-topbar-utility" onClick={handleTestAlerts} disabled={testAlertsBusy} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:testAlertsBusy?MUTED:WHITE, background:testAlertsBusy?'rgba(255,255,255,0.05)':testAlertsResult?.all_ok===true?GREEN:testAlertsResult?.all_ok===false?RED:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'7px 14px', cursor:testAlertsBusy?'not-allowed':'pointer' }}>
               {testAlertsBusy ? 'Sending…' : testAlertsResult ? testAlertsResult.all_ok ? `✓ ${testAlertsResult.sent}/10` : `⚠ ${testAlertsResult.failures} failed` : '🔔 Alerts'}
             </button>
-            <button className="mc-topbar-utility" onClick={handleSentryTest} disabled={sentrySending} style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, fontWeight:600, color:sentrySending?MUTED:WHITE, background:sentrySending?'rgba(255,255,255,0.05)':sentryResult==='ok'?'rgba(22,163,74,0.25)':sentryResult==='fail'?'rgba(220,38,38,0.25)':'rgba(124,58,237,0.2)', border:`1px solid ${sentryResult==='ok'?'rgba(22,163,74,0.5)':sentryResult==='fail'?'rgba(220,38,38,0.5)':'rgba(124,58,237,0.3)'}`, borderRadius:8, padding:'7px 12px', cursor:sentrySending?'not-allowed':'pointer', transition:'background 0.2s, border-color 0.2s' }}>
+            <button className="mc-topbar-utility" onClick={handleSentryTest} disabled={sentrySending} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:sentrySending?MUTED:WHITE, background:sentrySending?'rgba(255,255,255,0.05)':sentryResult==='ok'?'rgba(22,163,74,0.25)':sentryResult==='fail'?'rgba(220,38,38,0.25)':'rgba(124,58,237,0.2)', border:`1px solid ${sentryResult==='ok'?'rgba(22,163,74,0.5)':sentryResult==='fail'?'rgba(220,38,38,0.5)':'rgba(124,58,237,0.3)'}`, borderRadius:8, padding:'7px 12px', cursor:sentrySending?'not-allowed':'pointer', transition:'background 0.2s, border-color 0.2s' }}>
               {sentrySending ? 'Sending…' : sentryResult === 'ok' ? '✓ Sent' : sentryResult === 'fail' ? '⚠ Failed' : 'Sentry'}
             </button>
             <button
@@ -2067,7 +1950,7 @@ function AdminHealth() {
             >
               {founderPhotoUrl
                 ? <img src={founderPhotoUrl} alt="Founder" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                : <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:12, fontWeight:700, color:WHITE }}>{userInitials}</span>
+                : <span style={{ fontFamily:"'Onest', sans-serif", fontSize:12, fontWeight:700, color:WHITE }}>{userInitials}</span>
               }
               {founderPhotoUrl && (
                 <div style={{ position:'absolute', bottom:0, right:0, width:9, height:9, background:GREEN, borderRadius:'50%', border:`1px solid ${BG}` }} />
@@ -2081,13 +1964,13 @@ function AdminHealth() {
       <div className="mc-tabs">
         <div className="mc-desktop-tabs" style={{ maxWidth:1400, margin:'0 auto', padding:'0 24px' }}>
           {TAB_ITEMS.map(t => (
-            <button key={t.id} onClick={() => switchTab(t.id)} style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, fontWeight:activeTab===t.id?600:400, color:activeTab===t.id?WHITE:'rgba(255,255,255,0.45)', background:'none', border:'none', padding:'14px 18px', cursor:'pointer', borderBottom:activeTab===t.id?`2px solid ${BLUE}`:'2px solid transparent', transition:'all 0.15s', display:'flex', alignItems:'center', gap:6 }}>
+            <button key={t.id} onClick={() => switchTab(t.id)} style={{ fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:activeTab===t.id?600:400, color:activeTab===t.id?WHITE:'rgba(255,255,255,0.45)', background:'none', border:'none', padding:'14px 18px', cursor:'pointer', borderBottom:activeTab===t.id?`2px solid ${BLUE}`:'2px solid transparent', transition:'all 0.15s', display:'flex', alignItems:'center', gap:6 }}>
               {t.label}
               {t.id==='vitals' && degradedVitals>0 && (
-                <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{degradedVitals}</span>
+                <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{degradedVitals}</span>
               )}
               {t.id==='logs' && unreadLogs>0 && (
-                <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700, color:WHITE, background:AMBER, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{unreadLogs}</span>
+                <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:AMBER, borderRadius:999, padding:'1px 6px', lineHeight:'16px' }}>{unreadLogs}</span>
               )}
             </button>
           ))}
@@ -2106,11 +1989,11 @@ function AdminHealth() {
         <div style={{ maxWidth:1400, margin:'12px auto 0', padding:'0 28px' }}>
           <div style={{ padding:'12px 16px', background:testAlertsResult.all_ok?'rgba(22,163,74,0.1)':'rgba(220,38,38,0.1)', border:`1px solid ${testAlertsResult.all_ok?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:10 }}>
             {testAlertsResult.error ? (
-              <p style={{ margin:0, fontSize:13, color:RED, fontFamily:"'Poppins',sans-serif" }}>Network error: {testAlertsResult.error}</p>
+              <p style={{ margin:0, fontSize:13, color:RED, fontFamily:"'Onest',sans-serif" }}>Network error: {testAlertsResult.error}</p>
             ) : (
               <div style={{ display:'flex', flexWrap:'wrap', gap:'6px 16px' }}>
                 {(testAlertsResult.results||[]).map(r => (
-                  <span key={r.key} style={{ fontSize:12, fontFamily:"'JetBrains Mono',monospace", color:r.ok?'#4ade80':RED }}>{r.ok?'✓':'✗'} {r.key}</span>
+                  <span key={r.key} style={{ fontSize:12, fontFamily:"'Onest', sans-serif", color:r.ok?'#4ade80':RED }}>{r.ok?'✓':'✗'} {r.key}</span>
                 ))}
               </div>
             )}
@@ -2129,17 +2012,17 @@ function AdminHealth() {
               <KpiCounterCard key={counterKeyRef.current + '-u'} label="Total Users" target={overview?.total_users||0} glow="#60A5FA" shadow="rgba(0,102,255,0.6)" delay={0} sub={`+${overview?.signups_today||0} today`} />
               <KpiCounterCard key={counterKeyRef.current + '-r'} label="Revenue (NGN)" target={overview?.total_revenue_ngn||0} prefix="₦" glow="#4ade80" shadow="rgba(22,163,74,0.5)" delay={0.05} sub={`${overview?.total_paid||0} paying users`} />
               <KpiCounterCard key={counterKeyRef.current + '-s'} label="AI Spend Today" target={daily_spend?.spent_usd||0} prefix="$" decimals={2} glow="#fbbf24" shadow="rgba(245,158,11,0.5)" delay={0.1} sub={`cap $${daily_spend?.cap_usd?.toFixed(2)||'10.00'}`} />
-              <KpiCounterCard key={counterKeyRef.current + '-d'} label="Defense Simulator" target={funnel?.find(f=>f.step==='defense_simulator')?.count||0} glow={WHITE} shadow="none" delay={0.15} sub={`${overview?.conversion_rate||0}% converted`} />
+              <KpiCounterCard key={counterKeyRef.current + '-d'} label="Defence Simulator" target={funnel?.find(f=>f.step==='defense_simulator')?.count||0} glow={WHITE} shadow="none" delay={0.15} sub={`${overview?.conversion_rate||0}% converted`} />
             </div>
 
             {/* Signups chart + live feed */}
             <div className="mc-row2" style={{ marginBottom:16 }}>
               <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.2s' }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Signups — Last 14 Days</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Signups — Last 14 Days</div>
                 <SignupsBarChart data={signups_chart} />
               </div>
               <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.25s' }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Live Activity</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Live Activity</div>
                 <LiveFeed events={liveEvents} />
               </div>
             </div>
@@ -2148,13 +2031,13 @@ function AdminHealth() {
             <div className="mc-section-divider">Revenue — 30 Day</div>
             <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.28s', marginBottom:16 }}>
               {!revenue_chart || revenue_chart.length === 0 ? (
-                <div style={{ height:180, display:'flex', alignItems:'center', justifyContent:'center', color:MUTED, fontSize:12, fontFamily:"'Poppins',sans-serif" }}>No revenue data yet</div>
+                <div style={{ height:180, display:'flex', alignItems:'center', justifyContent:'center', color:MUTED, fontSize:12, fontFamily:"'Onest',sans-serif" }}>No revenue data yet</div>
               ) : (
                 <ResponsiveContainer width="100%" height={180}>
                   <LineChart data={revenue_chart.map(d => ({ ...d, date: fmtChartDate(d.date) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fill:MUTED }} />
-                    <YAxis tick={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
+                    <XAxis dataKey="date" tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} />
+                    <YAxis tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
                     <Tooltip {...tooltipStyle} formatter={v => [`₦${Number(v).toLocaleString()}`, 'Revenue']} />
                     <Line type="monotone" dataKey="amount" stroke={GREEN} strokeWidth={2} dot={false} />
                   </LineChart>
@@ -2188,11 +2071,11 @@ function AdminHealth() {
                   <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
                     {feature_usage.slice(0,8).map(f => (
                       <div key={f.feature} style={{ display:'flex', alignItems:'center', gap:10 }}>
-                        <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:DIM, width:160, flexShrink:0 }}>{FEATURE_LABELS[f.feature]||f.feature}</div>
+                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:DIM, width:160, flexShrink:0 }}>{FEATURE_LABELS[f.feature]||f.feature}</div>
                         <div style={{ flex:1, height:6, background:'rgba(255,255,255,0.06)', borderRadius:999 }}>
                           <div style={{ height:6, background:BLUE, borderRadius:999, width:`${Math.round((f.count/maxFeature)*100)}%`, transition:'width 0.5s ease' }} />
                         </div>
-                        <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:WHITE, width:40, textAlign:'right' }}>{f.count}</div>
+                        <div style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:WHITE, width:40, textAlign:'right' }}>{f.count}</div>
                       </div>
                     ))}
                   </div>
@@ -2213,15 +2096,15 @@ function AdminHealth() {
                       return (
                         <div key={f.step}>
                           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:4 }}>
-                            <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:DIM, width:180, flexShrink:0 }}>{FUNNEL_LABELS[f.step]||f.step}</div>
+                            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:DIM, width:180, flexShrink:0 }}>{FUNNEL_LABELS[f.step]||f.step}</div>
                             <div style={{ flex:1, height:6, background:'rgba(255,255,255,0.06)', borderRadius:999 }}>
                               <div style={{ height:6, background:`linear-gradient(90deg,${BLUE},${GREEN})`, borderRadius:999, width:`${pct}%`, transition:'width 0.5s ease' }} />
                             </div>
-                            <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:WHITE, width:50, textAlign:'right' }}>{f.count}</div>
-                            <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:MUTED, width:38, textAlign:'right' }}>{pct}%</div>
+                            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:WHITE, width:50, textAlign:'right' }}>{f.count}</div>
+                            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED, width:38, textAlign:'right' }}>{pct}%</div>
                           </div>
                           {dropPct !== null && dropPct > 0 && (
-                            <div style={{ paddingLeft:190, fontFamily:"'JetBrains Mono',monospace", fontSize:9, color:dropPct>50?RED:dropPct>25?AMBER:MUTED }}>
+                            <div style={{ paddingLeft:190, fontFamily:"'Onest', sans-serif", fontSize:9, color:dropPct>50?RED:dropPct>25?AMBER:MUTED }}>
                               ↓ {dropPct}% drop from previous
                             </div>
                           )}
@@ -2238,63 +2121,31 @@ function AdminHealth() {
             <div className="mc-card mc-card-enter" style={{ padding:'20px 24px', animationDelay:'0.45s', marginBottom:16 }}>
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12, marginBottom:18 }}>
                 <div>
-                  <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Maintenance Mode</div>
+                  <div style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Maintenance Mode</div>
                   <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                     <div style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background:maintenanceLoading?MUTED:maintenanceMode?AMBER:GREEN, animation:!maintenanceLoading&&maintenanceMode?'vitalPulse 1.5s ease-in-out infinite':'none' }} />
-                    <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:14, fontWeight:700, color:maintenanceLoading?MUTED:maintenanceMode?AMBER:GREEN }}>
+                    <span style={{ fontFamily:"'Onest', sans-serif", fontSize:14, fontWeight:700, color:maintenanceLoading?MUTED:maintenanceMode?AMBER:GREEN }}>
                       {maintenanceLoading?'…':maintenanceMode?'MAINTENANCE':'LIVE'}
                     </span>
-                    {maintenanceUpdatedAt && <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED }}>· Updated {timeAgo(maintenanceUpdatedAt)}</span>}
+                    {maintenanceUpdatedAt && <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED }}>· Updated {timeAgo(maintenanceUpdatedAt)}</span>}
                   </div>
                 </div>
                 <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:DIM }}>Toggle</span>
+                  <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM }}>Toggle</span>
                   <button onClick={handleToggleMaintenance} disabled={maintenanceBusy||maintenanceLoading} aria-label={maintenanceMode?'Disable maintenance mode':'Enable maintenance mode'} style={{ width:48, height:26, borderRadius:13, border:'none', background:maintenanceMode?AMBER:'rgba(255,255,255,0.12)', cursor:maintenanceBusy||maintenanceLoading?'not-allowed':'pointer', position:'relative', transition:'background 0.2s ease', opacity:maintenanceBusy?0.6:1, flexShrink:0 }}>
                     <div style={{ width:20, height:20, borderRadius:'50%', background:WHITE, position:'absolute', top:3, left:maintenanceMode?25:3, transition:'left 0.2s ease', boxShadow:'0 1px 4px rgba(0,0,0,0.3)' }} />
                   </button>
                 </div>
               </div>
               <div style={{ display:'flex', gap:8 }}>
-                <input value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} placeholder="Maintenance message shown to users…" style={{ flex:1, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'8px 12px', color:WHITE, fontFamily:"'Poppins',sans-serif", fontSize:13 }} />
-                <button onClick={handleSaveMaintenanceMessage} disabled={maintenanceBusy} style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, fontWeight:600, color:WHITE, background:BLUE, border:'none', borderRadius:8, padding:'8px 16px', cursor:maintenanceBusy?'not-allowed':'pointer', flexShrink:0 }}>Save</button>
+                <input value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} placeholder="Maintenance message shown to users…" style={{ flex:1, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'8px 12px', color:WHITE, fontFamily:"'Onest',sans-serif", fontSize:13 }} />
+                <button onClick={handleSaveMaintenanceMessage} disabled={maintenanceBusy} style={{ fontFamily:"'Onest',sans-serif", fontSize:12, fontWeight:600, color:WHITE, background:BLUE, border:'none', borderRadius:8, padding:'8px 16px', cursor:maintenanceBusy?'not-allowed':'pointer', flexShrink:0 }}>Save</button>
               </div>
               {maintenanceToast && (
-                <div style={{ marginTop:10, fontFamily:"'Poppins',sans-serif", fontSize:12, color:maintenanceToast.type==='success'?'#4ade80':RED }}>{maintenanceToast.message}</div>
+                <div style={{ marginTop:10, fontFamily:"'Onest',sans-serif", fontSize:12, color:maintenanceToast.type==='success'?'#4ade80':RED }}>{maintenanceToast.message}</div>
               )}
             </div>
 
-            {/* Express Beta toggle */}
-            <div className="mc-card mc-card-enter" style={{ padding:'20px 24px', animationDelay:'0.5s', marginBottom:16 }}>
-              <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12, marginBottom:8 }}>
-                <div>
-                  <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Express Beta Mode</div>
-                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                    <div style={{ width:10, height:10, borderRadius:'50%', flexShrink:0, background:expressBetaLoading?MUTED:expressBeta?GREEN:'rgba(255,255,255,0.12)', animation:!expressBetaLoading&&expressBeta?'vitalPulse 1.5s ease-in-out infinite':'none' }} />
-                    <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:14, fontWeight:700, color:expressBetaLoading?MUTED:expressBeta?GREEN:DIM }}>
-                      {expressBetaLoading?'…':expressBeta?'BETA — FREE':'PAID'}
-                    </span>
-                    {expressBetaUpdatedAt && <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED }}>· Updated {timeAgo(expressBetaUpdatedAt)}</span>}
-                  </div>
-                  <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, marginTop:4 }}>
-                    {expressBeta ? 'Express Defence is free for all users — no payment required.' : 'Normal ₦2,000 paid flow active.'}
-                  </div>
-                </div>
-                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-                  <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:DIM }}>Toggle</span>
-                  <button
-                    onClick={handleToggleExpressBeta}
-                    disabled={expressBetaBusy||expressBetaLoading}
-                    aria-label={expressBeta?'Disable express beta mode':'Enable express beta mode'}
-                    style={{ width:48, height:26, borderRadius:13, border:'none', background:expressBeta?GREEN:'rgba(255,255,255,0.12)', cursor:expressBetaBusy||expressBetaLoading?'not-allowed':'pointer', position:'relative', transition:'background 0.2s ease', opacity:expressBetaBusy?0.6:1, flexShrink:0 }}
-                  >
-                    <div style={{ width:20, height:20, borderRadius:'50%', background:WHITE, position:'absolute', top:3, left:expressBeta?25:3, transition:'left 0.2s ease', boxShadow:'0 1px 4px rgba(0,0,0,0.3)' }} />
-                  </button>
-                </div>
-              </div>
-              {expressBetaToast && (
-                <div style={{ marginTop:10, fontFamily:"'Poppins',sans-serif", fontSize:12, color:expressBetaToast.type==='success'?'#4ade80':RED }}>{expressBetaToast.message}</div>
-              )}
-            </div>
           </>
         )}
 
@@ -2302,13 +2153,13 @@ function AdminHealth() {
         {activeTab === 'users' && (
           <>
             {userActionToast && (
-              <div style={{ marginBottom:16, padding:'10px 16px', background:userActionToast.type==='success'?'rgba(22,163,74,0.1)':'rgba(220,38,38,0.1)', border:`1px solid ${userActionToast.type==='success'?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:10, fontFamily:"'Poppins',sans-serif", fontSize:13, color:userActionToast.type==='success'?'#4ade80':RED }}>
+              <div style={{ marginBottom:16, padding:'10px 16px', background:userActionToast.type==='success'?'rgba(22,163,74,0.1)':'rgba(220,38,38,0.1)', border:`1px solid ${userActionToast.type==='success'?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:10, fontFamily:"'Onest',sans-serif", fontSize:13, color:userActionToast.type==='success'?'#4ade80':RED }}>
                 {userActionToast.message}
               </div>
             )}
 
             <div style={{ marginBottom:16 }}>
-              <input value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search users by email…" style={{ width:'100%', maxWidth:400, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'10px 14px', color:WHITE, fontFamily:"'Poppins',sans-serif", fontSize:13, boxSizing:'border-box' }} />
+              <input value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search users by email…" style={{ width:'100%', maxWidth:400, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, padding:'10px 14px', color:WHITE, fontFamily:"'Onest',sans-serif", fontSize:13, boxSizing:'border-box' }} />
             </div>
 
             <div className="mc-card mc-card-enter" style={{ padding:0, marginBottom:20, overflow:'hidden', animationDelay:'0.05s' }}>
@@ -2317,7 +2168,7 @@ function AdminHealth() {
                   {[...Array(5)].map((_,i) => <div key={i} className="mc-skeleton" style={{ height:40, animationDelay:`${i*0.1}s` }} />)}
                 </div>
               ) : data.users.length === 0 ? (
-                <div style={{ padding:48, textAlign:'center', color:MUTED, fontFamily:"'Poppins',sans-serif", fontSize:14 }}>No users yet</div>
+                <div style={{ padding:48, textAlign:'center', color:MUTED, fontFamily:"'Onest',sans-serif", fontSize:14 }}>No users yet</div>
               ) : (
                 <div style={{ overflowX:'auto' }}>
                   <table style={{ borderCollapse:'collapse', width:'100%' }}>
@@ -2328,7 +2179,7 @@ function AdminHealth() {
                         <Th sortKey="status"      active={sortKey==='status'}      dir={sortDir} onSort={handleSort}>Status</Th>
                         <Th sortKey="signup_date" active={sortKey==='signup_date'} dir={sortDir} onSort={handleSort}>Signed Up</Th>
                         <Th sortKey="last_active" active={sortKey==='last_active'} dir={sortDir} onSort={handleSort}>Last Active</Th>
-                        <th style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE, whiteSpace:'nowrap' }}>Actions</th>
+                        <th style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE, whiteSpace:'nowrap' }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2350,7 +2201,6 @@ function AdminHealth() {
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleDeleteUser(u.id, u.email)} style={{ color:'rgba(248,113,113,0.7)', borderColor:'rgba(220,38,38,0.2)' }}>{busy?'…':'Del'}</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'student')}>+Stu</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'defense')}>+Def</button>
-                                <button className="mc-action-btn" disabled={busy} onClick={() => handleGrantPlan(u.id, u.email, 'express')}>+Exp</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleResetUsage(u.id, u.email)}>Reset</button>
                                 <button className="mc-action-btn" disabled={busy} onClick={() => handleResetRunCounts(u.id, u.email)}>Runs</button>
                                 <button className="mc-action-btn" disabled={diagnoseBusy[u.id]} onClick={() => handleDiagnose(u.id, u.email)}>{diagnoseBusy[u.id]?'…':'Diag'}</button>
@@ -2369,7 +2219,7 @@ function AdminHealth() {
               {totalPages > 1 && (
                 <button className="mc-action-btn" disabled={page===0} onClick={() => setPage(p => p-1)}>← Prev</button>
               )}
-              <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:MUTED, flex:1 }}>
+              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:MUTED, flex:1 }}>
                 {filteredUsers.length === 0
                   ? 'No users match'
                   : `Showing ${page * PAGE_SIZE + 1}–${Math.min((page+1)*PAGE_SIZE, filteredUsers.length)} of ${filteredUsers.length} user${filteredUsers.length !== 1 ? 's' : ''}`}
@@ -2388,7 +2238,7 @@ function AdminHealth() {
                       <thead>
                         <tr>
                           {['Email','Total Runs','Top Feature'].map(h => (
-                            <th key={h} style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
+                            <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
                           ))}
                         </tr>
                       </thead>
@@ -2411,13 +2261,13 @@ function AdminHealth() {
               <>
                 <div className="mc-section-divider">Never Converted ({never_converted.length})</div>
                 <div className="mc-card mc-card-enter" style={{ padding:0, overflow:'hidden', animationDelay:'0.2s' }}>
-                  <div style={{ padding:'12px 20px', fontFamily:"'Poppins',sans-serif", fontSize:12, color:MUTED }}>Signed up 3+ days ago · Free plan · Has at least one project.</div>
+                  <div style={{ padding:'12px 20px', fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED }}>Signed up 3+ days ago · Free plan · Has at least one project.</div>
                   <div style={{ overflowX:'auto' }}>
                     <table style={{ borderCollapse:'collapse', width:'100%' }}>
                       <thead>
                         <tr>
                           {['Email','Signed Up','Last Active','Steps Used'].map(h => (
-                            <th key={h} style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
+                            <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
                           ))}
                         </tr>
                       </thead>
@@ -2454,12 +2304,12 @@ function AdminHealth() {
             </div>
             {revenue_chart && revenue_chart.length > 0 && (
               <div className="mc-card mc-card-enter" style={{ padding:'20px 22px', animationDelay:'0.1s', marginBottom:20 }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Revenue — Last 30 Days</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.35)', letterSpacing:'1px', textTransform:'uppercase', marginBottom:12 }}>Revenue — Last 30 Days</div>
                 <ResponsiveContainer width="100%" height={160}>
                   <LineChart data={revenue_chart.map(d => ({ ...d, date: fmtChartDate(d.date) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fill:MUTED }} />
-                    <YAxis tick={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
+                    <XAxis dataKey="date" tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} />
+                    <YAxis tick={{ fontFamily:"'Onest', sans-serif", fontSize:10, fill:MUTED }} tickFormatter={v => `₦${(v/1000).toFixed(0)}k`} />
                     <Tooltip {...tooltipStyle} formatter={v => [`₦${Number(v).toLocaleString()}`, 'Revenue']} />
                     <Line type="monotone" dataKey="amount" stroke={GREEN} strokeWidth={2} dot={false} />
                   </LineChart>
@@ -2474,13 +2324,13 @@ function AdminHealth() {
               </div>
             ) : paymentIssuesError ? (
               <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{paymentIssuesError}</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{paymentIssuesError}</div>
                 <button className="mc-action-btn" onClick={loadPaymentIssues}>Retry</button>
               </div>
             ) : !paymentIssues || paymentIssues.length === 0 ? (
               <div className="mc-card mc-card-enter" style={{ padding:'32px 24px', textAlign:'center', marginBottom:20, display:'flex', flexDirection:'column', alignItems:'center', gap:8 }}>
                 <div style={{ fontSize:28 }}>✓</div>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:14, color:MUTED }}>No payment issues reported</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:14, color:MUTED }}>No payment issues reported</div>
               </div>
             ) : (
               <div style={{ display:'flex', flexDirection:'column', gap:10, marginBottom:20 }}>
@@ -2488,9 +2338,9 @@ function AdminHealth() {
                   <div key={issue.id} className="mc-card mc-card-enter" style={{ padding:'16px 20px', borderLeft:`3px solid ${AMBER}` }}>
                     <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
                       <div>
-                        <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:WHITE, fontWeight:500, marginBottom:4 }}>{issue.user_email}</div>
-                        <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:MUTED }}>{issue.description || issue.transaction_ref}</div>
-                        <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:'rgba(255,255,255,0.2)', marginTop:4 }}>{timeAgo(issue.created_at)}</div>
+                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:WHITE, fontWeight:500, marginBottom:4 }}>{issue.user_email}</div>
+                        <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:MUTED }}>{issue.description || issue.transaction_ref}</div>
+                        <div style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:'rgba(255,255,255,0.2)', marginTop:4 }}>{timeAgo(issue.created_at)}</div>
                       </div>
                       <button className="mc-action-btn" disabled={resolvingIssueId===issue.id} onClick={() => handleResolvePaymentIssue(issue.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)', flexShrink:0 }}>
                         {resolvingIssueId===issue.id?'…':'Resolve'}
@@ -2516,7 +2366,7 @@ function AdminHealth() {
               </div>
             ) : vitalsError && !displayVitals ? (
               <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{vitalsError}</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{vitalsError}</div>
                 <button className="mc-action-btn" onClick={loadVitals}>Retry</button>
               </div>
             ) : displayVitals ? (
@@ -2602,12 +2452,12 @@ function AdminHealth() {
               </div>
             ) : authAttemptsError ? (
               <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}` }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{authAttemptsError}</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{authAttemptsError}</div>
                 <button className="mc-action-btn" onClick={loadAuthAttempts}>Retry</button>
               </div>
             ) : !authAttempts || !authAttempts.attempts?.length ? (
               <div className="mc-card" style={{ padding:'20px 24px' }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:MUTED }}>No recent auth attempts</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:MUTED }}>No recent auth attempts</div>
               </div>
             ) : (
               <div className="mc-card mc-card-enter" style={{ padding:0, overflow:'hidden', animationDelay:'0.1s' }}>
@@ -2616,7 +2466,7 @@ function AdminHealth() {
                     <thead>
                       <tr>
                         {['Email','Type','Status','IP','Time'].map(h => (
-                          <th key={h} style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
+                          <th key={h} style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:MUTED, textTransform:'uppercase', letterSpacing:'0.06em', padding:'10px 12px', textAlign:'left', background:SURFACE }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -2626,7 +2476,7 @@ function AdminHealth() {
                           <td style={{ ...td, color:WHITE }}>{a.email}</td>
                           <td style={tdMono}>{a.action}</td>
                           <td style={td}>
-                            <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:700, color:a.success?'#4ade80':RED, background:a.success?'rgba(22,163,74,0.12)':'rgba(220,38,38,0.12)', border:`1px solid ${a.success?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:999, padding:'2px 8px' }}>
+                            <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:a.success?'#4ade80':RED, background:a.success?'rgba(22,163,74,0.12)':'rgba(220,38,38,0.12)', border:`1px solid ${a.success?'rgba(22,163,74,0.3)':'rgba(220,38,38,0.3)'}`, borderRadius:999, padding:'2px 8px' }}>
                               {a.success?'OK':'FAIL'}
                             </span>
                           </td>
@@ -2652,12 +2502,12 @@ function AdminHealth() {
               </div>
             ) : systemLogsError ? (
               <div className="mc-card" style={{ padding:'16px 20px', borderLeft:`3px solid ${RED}`, marginBottom:20 }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{systemLogsError}</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED, marginBottom:8 }}>{systemLogsError}</div>
                 <button className="mc-action-btn" onClick={loadSystemLogs}>Retry</button>
               </div>
             ) : !systemLogs || systemLogs.length === 0 ? (
               <div className="mc-card mc-card-enter" style={{ padding:'32px 24px', textAlign:'center', marginBottom:20 }}>
-                <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:14, color:MUTED }}>No system logs</div>
+                <div style={{ fontFamily:"'Onest',sans-serif", fontSize:14, color:MUTED }}>No system logs</div>
               </div>
             ) : (
               <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20 }}>
@@ -2668,9 +2518,9 @@ function AdminHealth() {
                   return (
                     <div key={log.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${levelColor}`, animationDelay:`${i*0.04}s` }}>
                       <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:4 }}>
-                        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:700, color:WHITE, background:`${levelColor}33`, border:`1px solid ${levelColor}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{sev}</span>
-                        <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:DIM, flex:1 }}>{log.plain_message}</span>
-                        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:MUTED }}>{timeAgo(log.created_at)}</span>
+                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:WHITE, background:`${levelColor}33`, border:`1px solid ${levelColor}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{sev}</span>
+                        <span style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:DIM, flex:1 }}>{log.plain_message}</span>
+                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED }}>{timeAgo(log.created_at)}</span>
                         <button className="mc-action-btn" disabled={resolvingLogId===log.id} onClick={() => handleResolveLog(log.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)' }}>
                           {resolvingLogId===log.id?'…':'Resolve'}
                         </button>
@@ -2679,7 +2529,7 @@ function AdminHealth() {
                         )}
                       </div>
                       {isExpanded && log.raw_detail && (
-                        <pre style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:DIM, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:8, padding:16, marginTop:10, overflowX:'auto', whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
+                        <pre style={{ fontFamily:"'Onest', sans-serif", fontSize:11, color:DIM, background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:8, padding:16, marginTop:10, overflowX:'auto', whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
                           {JSON.stringify(log.raw_detail, null, 2)}
                         </pre>
                       )}
@@ -2693,24 +2543,24 @@ function AdminHealth() {
               <>
                 <div className="mc-section-divider" style={{ marginTop:8 }}>
                   Sentry Issues
-                  <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 7px' }}>{sentryIssues.length}</span>
-                  <button onClick={handleResolveAllSentryIssues} disabled={resolvingAllSentry} style={{ marginLeft:'auto', fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:resolvingAllSentry?'rgba(22,163,74,0.4)':GREEN, border:'none', borderRadius:8, padding:'4px 14px', cursor:resolvingAllSentry?'not-allowed':'pointer' }}>
+                  <span style={{ fontFamily:"'Onest', sans-serif", fontSize:9, fontWeight:700, color:WHITE, background:RED, borderRadius:999, padding:'1px 7px' }}>{sentryIssues.length}</span>
+                  <button onClick={handleResolveAllSentryIssues} disabled={resolvingAllSentry} style={{ marginLeft:'auto', fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:resolvingAllSentry?'rgba(22,163,74,0.4)':GREEN, border:'none', borderRadius:8, padding:'4px 14px', cursor:resolvingAllSentry?'not-allowed':'pointer' }}>
                     {resolvingAllSentry?'Resolving…':'Resolve All'}
                   </button>
                 </div>
-                {sentryResolveError && <p style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:RED, margin:'0 0 12px 0' }}>Failed: {sentryResolveError}</p>}
+                {sentryResolveError && <p style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:RED, margin:'0 0 12px 0' }}>Failed: {sentryResolveError}</p>}
                 <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20 }}>
                   {sentryIssues.map(issue => {
                     const lc = issue.level==='error'?RED:issue.level==='warning'?AMBER:BLUE
                     return (
                       <div key={issue.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${lc}` }}>
                         <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:6 }}>
-                          <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:700, color:WHITE, background:`${lc}33`, border:`1px solid ${lc}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{issue.level}</span>
-                          <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:600, color:MUTED }}>×{issue.count}</span>
-                          <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, color:MUTED, marginLeft:'auto' }}>{timeAgo(issue.last_seen)}</span>
-                          <a href={issue.permalink} target="_blank" rel="noreferrer" style={{ fontFamily:"'Poppins',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:'rgba(255,255,255,0.08)', border:`1px solid ${BORDER}`, borderRadius:6, padding:'4px 12px', textDecoration:'none', flexShrink:0 }}>View ↗</a>
+                          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:WHITE, background:`${lc}33`, border:`1px solid ${lc}55`, borderRadius:999, padding:'2px 8px', textTransform:'uppercase' }}>{issue.level}</span>
+                          <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:600, color:MUTED }}>×{issue.count}</span>
+                          <span style={{ fontFamily:"'Onest',sans-serif", fontSize:11, color:MUTED, marginLeft:'auto' }}>{timeAgo(issue.last_seen)}</span>
+                          <a href={issue.permalink} target="_blank" rel="noreferrer" style={{ fontFamily:"'Onest',sans-serif", fontSize:11, fontWeight:600, color:WHITE, background:'rgba(255,255,255,0.08)', border:`1px solid ${BORDER}`, borderRadius:6, padding:'4px 12px', textDecoration:'none', flexShrink:0 }}>View ↗</a>
                         </div>
-                        <p style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:DIM, margin:0 }}>{issue.title}</p>
+                        <p style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM, margin:0 }}>{issue.title}</p>
                       </div>
                     )
                   })}
@@ -2725,9 +2575,9 @@ function AdminHealth() {
                   {failures.rows.filter(r => !r.resolved).map((r, i) => (
                     <div key={r.id} className="mc-card mc-card-enter" style={{ padding:'14px 18px', borderLeft:`3px solid ${RED}`, animationDelay:`${i*0.04}s` }}>
                       <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, fontWeight:700, color:RED }}>{r.feature}</span>
-                        <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:DIM, flex:1 }}>{r.error_message||'Unknown error'}</span>
-                        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:MUTED }}>{timeAgo(r.created_at)}</span>
+                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, fontWeight:700, color:RED }}>{r.feature}</span>
+                        <span style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:DIM, flex:1 }}>{r.error_message||'Unknown error'}</span>
+                        <span style={{ fontFamily:"'Onest', sans-serif", fontSize:10, color:MUTED }}>{timeAgo(r.created_at)}</span>
                         <button className="mc-action-btn" disabled={resolvingId===r.id} onClick={() => handleResolveFailure(r.id)} style={{ color:'#4ade80', borderColor:'rgba(22,163,74,0.3)' }}>
                           {resolvingId===r.id?'…':'Resolve'}
                         </button>
@@ -2743,12 +2593,12 @@ function AdminHealth() {
         {activeTab === 'reports' && (
           <div style={{ padding: '24px 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <h2 style={{ fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 22, color: WHITE, margin: 0 }}>
+              <h2 style={{ fontFamily: "'Onest', sans-serif", fontSize: 22, color: WHITE, margin: 0 }}>
                 User Reports
               </h2>
               <button
                 onClick={loadReports}
-                style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 8, padding: '6px 14px', color: DIM, fontFamily: "'Poppins', sans-serif", fontSize: 12, cursor: 'pointer' }}
+                style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 8, padding: '6px 14px', color: DIM, fontFamily: "'Onest', sans-serif", fontSize: 12, cursor: 'pointer' }}
               >
                 Refresh
               </button>
@@ -2766,7 +2616,7 @@ function AdminHealth() {
                     borderRadius: 999,
                     padding: '5px 14px',
                     color: reportFilter === f ? WHITE : MUTED,
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Onest', sans-serif",
                     fontSize: 12,
                     fontWeight: reportFilter === f ? 600 : 400,
                     cursor: 'pointer',
@@ -2780,11 +2630,11 @@ function AdminHealth() {
             </div>
 
             {reportsLoading && reports.length === 0 && (
-              <p style={{ color: MUTED, fontFamily: "'Poppins', sans-serif", fontSize: 13 }}>Loading reports…</p>
+              <p style={{ color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 13 }}>Loading reports…</p>
             )}
 
             {!reportsLoading && reports.filter(r => reportFilter === 'all' || r.status === reportFilter).length === 0 && (
-              <div style={{ textAlign: 'center', padding: '48px 0', color: MUTED, fontFamily: "'Poppins', sans-serif", fontSize: 14 }}>
+              <div style={{ textAlign: 'center', padding: '48px 0', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 14 }}>
                 {reportFilter === 'open' ? '✅ No open reports' : `No ${reportFilter} reports`}
               </div>
             )}
@@ -2801,36 +2651,36 @@ function AdminHealth() {
                     <div key={r.id} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 10, overflow: 'hidden' }}>
                       {/* Summary row */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, fontWeight: 700, color: WHITE, background: `${statusColor}33`, border: `1px solid ${statusColor}66`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 700, color: WHITE, background: `${statusColor}33`, border: `1px solid ${statusColor}66`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
                           {r.status}
                         </span>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, fontWeight: 600, color: typeColor, background: `${typeColor}18`, border: `1px solid ${typeColor}44`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, fontWeight: 600, color: typeColor, background: `${typeColor}18`, border: `1px solid ${typeColor}44`, borderRadius: 999, padding: '2px 8px', textTransform: 'uppercase', letterSpacing: '0.06em', flexShrink: 0 }}>
                           {r.type}
                         </span>
-                        <span style={{ fontFamily: "'Poppins', sans-serif", fontSize: 12, color: DIM, flexShrink: 0 }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: DIM, flexShrink: 0 }}>
                           {(r.email || '—').slice(0, 30)}
                         </span>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: MUTED, flexShrink: 0 }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, flexShrink: 0 }}>
                           {r.context?.step_name || r.context?.url || '—'}
                         </span>
-                        <span style={{ fontFamily: "'Poppins', sans-serif", fontSize: 12, color: DIM, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 12, color: DIM, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {(r.description || '').slice(0, 80)}
                         </span>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: MUTED, flexShrink: 0 }}>
+                        <span style={{ fontFamily: "'Onest', sans-serif", fontSize: 10, color: MUTED, flexShrink: 0 }}>
                           {timeAgo(r.created_at)}
                         </span>
                         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                           {r.status === 'open' && (
-                            <button onClick={() => updateReportStatus(r.id, 'acknowledged')} style={{ background: `${AMBER}22`, border: `1px solid ${AMBER}55`, borderRadius: 6, padding: '4px 10px', color: AMBER, fontFamily: "'Poppins', sans-serif", fontSize: 11, cursor: 'pointer' }}>
+                            <button onClick={() => updateReportStatus(r.id, 'acknowledged')} style={{ background: `${AMBER}22`, border: `1px solid ${AMBER}55`, borderRadius: 6, padding: '4px 10px', color: AMBER, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
                               Acknowledge
                             </button>
                           )}
                           {r.status !== 'resolved' && (
-                            <button onClick={() => updateReportStatus(r.id, 'resolved')} style={{ background: `${GREEN}22`, border: `1px solid ${GREEN}55`, borderRadius: 6, padding: '4px 10px', color: GREEN, fontFamily: "'Poppins', sans-serif", fontSize: 11, cursor: 'pointer' }}>
+                            <button onClick={() => updateReportStatus(r.id, 'resolved')} style={{ background: `${GREEN}22`, border: `1px solid ${GREEN}55`, borderRadius: 6, padding: '4px 10px', color: GREEN, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
                               Resolve
                             </button>
                           )}
-                          <button onClick={() => setExpandedReport(isExpanded ? null : r.id)} style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 6, padding: '4px 10px', color: MUTED, fontFamily: "'Poppins', sans-serif", fontSize: 11, cursor: 'pointer' }}>
+                          <button onClick={() => setExpandedReport(isExpanded ? null : r.id)} style={{ background: 'none', border: `1px solid ${BORDER}`, borderRadius: 6, padding: '4px 10px', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 11, cursor: 'pointer' }}>
                             {isExpanded ? 'Collapse' : 'Expand'}
                           </button>
                         </div>
@@ -2840,12 +2690,12 @@ function AdminHealth() {
                       {isExpanded && (
                         <div style={{ borderTop: `1px solid ${BORDER}`, padding: '16px', background: BG }}>
                           <div style={{ marginBottom: 12 }}>
-                            <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Full Description</div>
-                            <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: 13, color: DIM, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{r.description}</p>
+                            <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Full Description</div>
+                            <p style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: DIM, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{r.description}</p>
                           </div>
                           <div>
-                            <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Context</div>
-                            <pre style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: DIM, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '10px 12px', margin: 0, overflowX: 'auto' }}>
+                            <div style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: MUTED, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Context</div>
+                            <pre style={{ fontFamily: "'Onest', sans-serif", fontSize: 11, color: DIM, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '10px 12px', margin: 0, overflowX: 'auto' }}>
                               {JSON.stringify(r.context, null, 2)}
                             </pre>
                           </div>
@@ -2858,76 +2708,18 @@ function AdminHealth() {
           </div>
         )}
 
-        {activeTab === 'ratings' && (
-          <>
-            {/* Force Rating Modal toggle */}
-            <div style={{
-              background: CARD,
-              border: `1px solid ${ratingForce ? 'rgba(245,158,11,0.35)' : BORDER}`,
-              borderRadius: 12, padding: '16px 20px', marginBottom: 20,
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
-            }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: WHITE, marginBottom: 4 }}>
-                  Force Rating Modal
-                </div>
-                <div style={{ fontSize: 11, color: MUTED, lineHeight: 1.5 }}>
-                  When ON, every user sees the rating modal on their next AppShell load — regardless of step or prior dismissal. Turn OFF when done testing.
-                </div>
-                {ratingForceUpdatedAt && (
-                  <div style={{
-                    fontSize: 10, color: MUTED, marginTop: 5,
-                    fontFamily: "'JetBrains Mono', monospace",
-                  }}>
-                    Last toggled: {timeAgo(ratingForceUpdatedAt)}
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={toggleRatingForce}
-                disabled={ratingForceBusy || ratingForce === null}
-                style={{
-                  background:   ratingForce ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.07)',
-                  border:       `1.5px solid ${ratingForce ? 'rgba(245,158,11,0.5)' : BORDER}`,
-                  borderRadius: 8,
-                  padding:      '9px 18px',
-                  color:        ratingForceBusy || ratingForce === null ? MUTED
-                                : ratingForce ? AMBER : DIM,
-                  fontFamily:   "'JetBrains Mono', monospace",
-                  fontSize:     11, fontWeight: 600,
-                  cursor:       ratingForceBusy || ratingForce === null ? 'not-allowed' : 'pointer',
-                  whiteSpace:   'nowrap', flexShrink: 0,
-                  transition:   'all 0.2s ease',
-                }}
-              >
-                {ratingForceBusy    ? 'Saving…'
-                  : ratingForce === null ? 'Loading…'
-                  : ratingForce          ? '● ON — Click to Disable'
-                  :                        '○ OFF — Click to Enable'}
-              </button>
-            </div>
-
-            <RatingsWidget
-              stats={ratingsData?.stats}
-              recent={ratingsData?.recent}
-              loading={ratingsLoading}
-              error={ratingsError}
-            />
-          </>
-        )}
-
         {/* ═══════════ DATA TAB ═══════════ */}
         {activeTab === 'data' && (
           <div className="mc-tab-content">
 
             {dataTabError && (
-              <div style={{ color: RED, padding: '16px 0', fontSize: 13, fontFamily: "'Poppins', sans-serif" }}>
+              <div style={{ color: RED, padding: '16px 0', fontSize: 13, fontFamily: "'Onest', sans-serif" }}>
                 ⚠ {dataTabError}
               </div>
             )}
 
             {dataTabLoading && !dataTabData && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: MUTED, fontFamily: "'Poppins', sans-serif", fontSize: 13 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: MUTED, fontFamily: "'Onest', sans-serif", fontSize: 13 }}>
                 <svg style={{ animation: 'adminSpin 0.8s linear infinite' }} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2.5" strokeLinecap="round">
                   <path d="M21 12a9 9 0 1 1-6.219-8.56" />
                 </svg>
@@ -2967,14 +2759,14 @@ function AdminHealth() {
             {/* ── Charts Grid ─────────────────────────────────────────────── */}
             <div className="mc-section-divider">Charts</div>
             {dataTabLoading && !dataTabData && (
-              <div style={{ color: MUTED, fontSize: 13, padding: '24px 0', fontFamily: "'Poppins', sans-serif" }}>Loading charts…</div>
+              <div style={{ color: MUTED, fontSize: 13, padding: '24px 0', fontFamily: "'Onest', sans-serif" }}>Loading charts…</div>
             )}
             {dataTabData && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 24 }}>
 
                 {/* 1. Users — signups last 7 days */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Users — signups last 7 days
                   </div>
                   {(!dataTabData.charts.users_by_day || dataTabData.charts.users_by_day.length === 0) ? (
@@ -2994,7 +2786,7 @@ function AdminHealth() {
 
                 {/* 2. Payments — revenue by tier (pie) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Payments — revenue by tier (₦)
                   </div>
                   {(!dataTabData.charts.payments_by_tier || dataTabData.charts.payments_by_tier.length === 0) ? (
@@ -3014,7 +2806,7 @@ function AdminHealth() {
                       </ResponsiveContainer>
                       <div style={{ fontSize: 11, lineHeight: 2 }}>
                         {dataTabData.charts.payments_by_tier.map((item, i) => (
-                          <div key={item.name} style={{ fontFamily: "'Poppins', sans-serif" }}>
+                          <div key={item.name} style={{ fontFamily: "'Onest', sans-serif" }}>
                             <span style={{ color: PIE_COLORS[i % PIE_COLORS.length] }}>● </span>
                             <span style={{ color: DIM }}>{item.name}</span>
                             <span style={{ color: MUTED }}> ₦{item.value.toLocaleString()}</span>
@@ -3027,7 +2819,7 @@ function AdminHealth() {
 
                 {/* 3. Projects — status breakdown (pie) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Projects — by status
                   </div>
                   {(!dataTabData.charts.projects_by_status || dataTabData.charts.projects_by_status.length === 0) ? (
@@ -3046,14 +2838,14 @@ function AdminHealth() {
                       </ResponsiveContainer>
                       <div style={{ fontSize: 11, lineHeight: 2 }}>
                         {dataTabData.charts.projects_by_status.map((item, i) => (
-                          <div key={item.name} style={{ fontFamily: "'Poppins', sans-serif" }}>
+                          <div key={item.name} style={{ fontFamily: "'Onest', sans-serif" }}>
                             <span style={{ color: PIE_COLORS[i % PIE_COLORS.length] }}>● </span>
                             <span style={{ color: DIM }}>{item.name}</span>
                             <span style={{ color: MUTED }}> {item.value}</span>
                           </div>
                         ))}
                         {dataTabData.charts.projects_by_mode?.length > 0 && (
-                          <div style={{ marginTop: 6, paddingTop: 6, borderTop: `1px solid ${BORDER}`, fontSize: 10, color: MUTED, fontFamily: "'Poppins', sans-serif" }}>
+                          <div style={{ marginTop: 6, paddingTop: 6, borderTop: `1px solid ${BORDER}`, fontSize: 10, color: MUTED, fontFamily: "'Onest', sans-serif" }}>
                             {dataTabData.charts.projects_by_mode.map(m => `${m.name}: ${m.value}`).join(' · ')}
                           </div>
                         )}
@@ -3064,7 +2856,7 @@ function AdminHealth() {
 
                 {/* 4. Defense Sessions — score distribution (histogram) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Defense Sessions — score distribution
                   </div>
                   {(!dataTabData.charts.defense_score_histogram || dataTabData.charts.defense_score_histogram.every(d => d.count === 0)) ? (
@@ -3088,7 +2880,7 @@ function AdminHealth() {
 
                 {/* 5. Certificates — issued last 30 days (line) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Certificates — issued last 30 days
                   </div>
                   {(!dataTabData.charts.certs_by_day || dataTabData.charts.certs_by_day.length === 0) ? (
@@ -3108,7 +2900,7 @@ function AdminHealth() {
 
                 {/* 6. Achievements — top unlocked (horizontal bar) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Achievements — top unlocked
                   </div>
                   {(!dataTabData.charts.achievements_by_key || dataTabData.charts.achievements_by_key.length === 0) ? (
@@ -3128,7 +2920,7 @@ function AdminHealth() {
 
                 {/* 7. Referrals — last 30 days (line) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Referrals — last 30 days
                   </div>
                   {(!dataTabData.charts.referrals_by_day || dataTabData.charts.referrals_by_day.length === 0) ? (
@@ -3148,7 +2940,7 @@ function AdminHealth() {
 
                 {/* 8. Generation Failures — by feature (horizontal bar) */}
                 <div className="mc-card" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Poppins', sans-serif" }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: DIM, marginBottom: 12, fontFamily: "'Onest', sans-serif" }}>
                     Generation Failures — by feature (top 6)
                   </div>
                   {(!dataTabData.charts.failures_by_feature || dataTabData.charts.failures_by_feature.length === 0) ? (
@@ -3178,7 +2970,7 @@ function AdminHealth() {
                 <select
                   value={browserTable}
                   onChange={e => { setBrowserTable(e.target.value); setBrowserPage(1); setBrowserSearch('') }}
-                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Poppins', sans-serif", cursor: 'pointer' }}
+                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif", cursor: 'pointer' }}
                 >
                   {BROWSER_TABLES.map(t => (
                     <option key={t} value={t}>
@@ -3190,12 +2982,12 @@ function AdminHealth() {
                   value={browserSearch}
                   onChange={e => { setBrowserSearch(e.target.value); setBrowserPage(1) }}
                   placeholder="🔍 Search rows…"
-                  style={{ flex: 1, minWidth: 160, background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Poppins', sans-serif" }}
+                  style={{ flex: 1, minWidth: 160, background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif" }}
                 />
                 <select
                   value={browserLimit}
                   onChange={e => { setBrowserLimit(Number(e.target.value)); setBrowserPage(1) }}
-                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Poppins', sans-serif", cursor: 'pointer' }}
+                  style={{ background: CARD, border: `1px solid ${BORDER}`, color: WHITE, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontFamily: "'Onest', sans-serif", cursor: 'pointer' }}
                 >
                   <option value={10}>10 rows</option>
                   <option value={20}>20 rows</option>
@@ -3218,13 +3010,13 @@ function AdminHealth() {
               )}
 
               {browserLoading && !browserData && (
-                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Poppins', sans-serif" }}>
+                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
                   Loading…
                 </div>
               )}
 
               {!browserData && !browserLoading && (
-                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Poppins', sans-serif" }}>
+                <div style={{ color: MUTED, fontSize: 12, padding: '24px 0', textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
                   Select a table and click Refresh
                 </div>
               )}
@@ -3233,7 +3025,7 @@ function AdminHealth() {
               {browserData && (
                 <>
                   {browserLoading && (
-                    <div style={{ color: MUTED, fontSize: 11, marginBottom: 8, fontFamily: "'Poppins', sans-serif" }}>Refreshing…</div>
+                    <div style={{ color: MUTED, fontSize: 11, marginBottom: 8, fontFamily: "'Onest', sans-serif" }}>Refreshing…</div>
                   )}
                   <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -3254,7 +3046,7 @@ function AdminHealth() {
                                   padding: '6px 10px', textAlign: 'left',
                                   color: browserSort === col ? WHITE : MUTED,
                                   fontWeight: 600, cursor: 'pointer', userSelect: 'none',
-                                  whiteSpace: 'nowrap', fontFamily: "'Poppins', sans-serif",
+                                  whiteSpace: 'nowrap', fontFamily: "'Onest', sans-serif",
                                   fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em',
                                   background: SURFACE,
                                 }}
@@ -3273,14 +3065,14 @@ function AdminHealth() {
                       <tbody>
                         {browserData.rows.length === 0 ? (
                           <tr>
-                            <td colSpan={99} style={{ padding: '16px 10px', color: MUTED, textAlign: 'center', fontFamily: "'Poppins', sans-serif" }}>
+                            <td colSpan={99} style={{ padding: '16px 10px', color: MUTED, textAlign: 'center', fontFamily: "'Onest', sans-serif" }}>
                               No rows found
                             </td>
                           </tr>
                         ) : browserData.rows.map((row, ri) => (
                           <tr key={ri} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', background: ri % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)' }}>
                             {(browserData.columns || Object.keys(row)).map((col, ci) => (
-                              <td key={ci} style={{ padding: '5px 10px', color: DIM, verticalAlign: 'top', fontFamily: "'Poppins', sans-serif" }}>
+                              <td key={ci} style={{ padding: '5px 10px', color: DIM, verticalAlign: 'top', fontFamily: "'Onest', sans-serif" }}>
                                 {fmtCell(row[col])}
                               </td>
                             ))}
@@ -3329,7 +3121,7 @@ function AdminHealth() {
                         >
                           Next →
                         </button>
-                        <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED, fontFamily: "'Poppins', sans-serif", display: 'flex', gap: 12, alignItems: 'center' }}>
+                        <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED, fontFamily: "'Onest', sans-serif", display: 'flex', gap: 12, alignItems: 'center' }}>
                           <span style={{color:'rgba(255,255,255,0.5)',fontSize:12}}>
                             Page {browserPage} of {Math.ceil((browserData?.total || 0) / browserLimit) || 1}
                           </span>
@@ -3351,13 +3143,13 @@ function AdminHealth() {
       {confirmModal && (
         <div style={{ position:'fixed', inset:0, zIndex:300, background:'rgba(0,0,0,0.82)', display:'flex', alignItems:'center', justifyContent:'center', padding:24 }} onClick={() => setConfirmModal(null)}>
           <div style={{ background:SURFACE, border:`1px solid ${confirmModal.danger?'rgba(220,38,38,0.4)':BORDER}`, borderRadius:16, padding:28, maxWidth:400, width:'100%' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontFamily:"'Inter', -apple-system, sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:10 }}>{confirmModal.title}</div>
-            <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:DIM, marginBottom:24, lineHeight:1.6 }}>{confirmModal.body}</div>
+            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:10 }}>{confirmModal.title}</div>
+            <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:DIM, marginBottom:24, lineHeight:1.6 }}>{confirmModal.body}</div>
             <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
               <button className="mc-action-btn" onClick={() => setConfirmModal(null)} style={{ padding:'8px 20px', fontSize:13 }}>Cancel</button>
               <button
                 onClick={() => { confirmModal.onConfirm(); setConfirmModal(null) }}
-                style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, fontWeight:600, color:WHITE, background:confirmModal.danger?RED:BLUE, border:'none', borderRadius:8, padding:'8px 22px', cursor:'pointer' }}
+                style={{ fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:600, color:WHITE, background:confirmModal.danger?RED:BLUE, border:'none', borderRadius:8, padding:'8px 22px', cursor:'pointer' }}
               >
                 {confirmModal.danger ? 'Yes, proceed' : 'Confirm'}
               </button>
@@ -3370,15 +3162,15 @@ function AdminHealth() {
       {diagnoseModal && (
         <div style={{ position:'fixed', inset:0, zIndex:200, background:'rgba(0,0,0,0.75)', display:'flex', alignItems:'center', justifyContent:'center', padding:24 }} onClick={() => setDiagnoseModal(null)}>
           <div style={{ background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:16, padding:28, maxWidth:480, width:'100%', maxHeight:'80vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontFamily:"'Inter', -apple-system, sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:8 }}>User Diagnosis</div>
-            <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:12, color:MUTED, marginBottom:20 }}>{diagnoseModal.email}</div>
+            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:20, fontWeight:600, color:WHITE, marginBottom:8 }}>User Diagnosis</div>
+            <div style={{ fontFamily:"'Onest', sans-serif", fontSize:12, color:MUTED, marginBottom:20 }}>{diagnoseModal.email}</div>
             {diagnoseModal.loading ? (
               <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                 <svg style={{ animation:'adminSpin 0.8s linear infinite' }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
-                <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:MUTED }}>Diagnosing…</span>
+                <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:MUTED }}>Diagnosing…</span>
               </div>
             ) : diagnoseModal.error ? (
-              <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:RED }}>{diagnoseModal.error}</div>
+              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:RED }}>{diagnoseModal.error}</div>
             ) : diagnoseModal.result ? (
               <DiagnoseResult result={diagnoseModal.result} />
             ) : null}
@@ -3395,7 +3187,7 @@ function AdminHealth() {
         >
           <div style={{ background:SURFACE, border:`1px solid ${BORDER}`, borderRadius:16, padding:28, width:'100%', maxWidth:360 }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:20 }}>
-              <span style={{ fontFamily:"'Inter', -apple-system, sans-serif", fontSize:18, color:WHITE }}>Update Founder Photo</span>
+              <span style={{ fontFamily:"'Onest', sans-serif", fontSize:18, color:WHITE }}>Update Founder Photo</span>
               <button onClick={() => setShowPhotoModal(false)} style={{ background:'none', border:'none', color:MUTED, fontSize:20, cursor:'pointer', lineHeight:1 }}>×</button>
             </div>
 
@@ -3403,7 +3195,7 @@ function AdminHealth() {
             <div style={{ width:80, height:80, borderRadius:'50%', overflow:'hidden', border:`2px solid ${BLUE}`, background:'linear-gradient(135deg,#0066FF,#3B82F6)', margin:'0 auto 20px', display:'flex', alignItems:'center', justifyContent:'center' }}>
               {(photoFile ? URL.createObjectURL(photoFile) : founderPhotoUrl)
                 ? <img src={photoFile ? URL.createObjectURL(photoFile) : founderPhotoUrl} alt="Preview" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
-                : <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:22, fontWeight:700, color:WHITE }}>{userInitials}</span>
+                : <span style={{ fontFamily:"'Onest', sans-serif", fontSize:22, fontWeight:700, color:WHITE }}>{userInitials}</span>
               }
             </div>
 
@@ -3424,23 +3216,23 @@ function AdminHealth() {
                   setPhotoFile(f)
                 }}
               />
-              <span style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:photoFile ? WHITE : MUTED }}>
+              <span style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:photoFile ? WHITE : MUTED }}>
                 {photoFile ? photoFile.name : '📁 Choose an image (max 2 MB)'}
               </span>
             </label>
 
             {photoError && (
-              <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:12, color:RED, marginBottom:10 }}>{photoError}</div>
+              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:12, color:RED, marginBottom:10 }}>{photoError}</div>
             )}
 
             {photoSuccess && (
-              <div style={{ fontFamily:"'Poppins',sans-serif", fontSize:13, color:GREEN, textAlign:'center', marginBottom:10 }}>✓ Photo updated!</div>
+              <div style={{ fontFamily:"'Onest',sans-serif", fontSize:13, color:GREEN, textAlign:'center', marginBottom:10 }}>✓ Photo updated!</div>
             )}
 
             <button
               onClick={handlePhotoUpload}
               disabled={!photoFile || photoUploading}
-              style={{ width:'100%', background:!photoFile||photoUploading?'rgba(0,102,255,0.3)':BLUE, color:WHITE, border:'none', borderRadius:8, padding:'10px 0', fontFamily:"'Poppins',sans-serif", fontSize:13, fontWeight:600, cursor:!photoFile||photoUploading?'not-allowed':'pointer', transition:'background 0.15s' }}
+              style={{ width:'100%', background:!photoFile||photoUploading?'rgba(0,102,255,0.3)':BLUE, color:WHITE, border:'none', borderRadius:8, padding:'10px 0', fontFamily:"'Onest',sans-serif", fontSize:13, fontWeight:600, cursor:!photoFile||photoUploading?'not-allowed':'pointer', transition:'background 0.15s' }}
             >
               {photoUploading ? 'Uploading…' : 'Update Photo'}
             </button>

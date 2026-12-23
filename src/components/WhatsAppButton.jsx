@@ -1,86 +1,20 @@
-import { useState } from 'react'
 import { useApp } from '../context/AppContext'
-
-const WA_URL =
-  'https://wa.me/2348029061967?text=Hi%2C%20I%20need%20help%20with%20FYPro.%20My%20account%3A%20'
+import { SUPPORT_URL } from '../data/support'
 
 export default function WhatsAppButton() {
   const { state } = useApp()
-  const [hovered, setHovered] = useState(false)
 
-  // Defense Simulator step is index 5. Hide the button once a session has started
-  // so it does not distract from the examiner panel.
-  if (state.currentStep === 5 && state.defenseStarted) return null
+  // Out of the way once a defence session has started (step index 4).
+  if (state.currentStep === 4 && state.defenseStarted) return null
 
   return (
     <a
-      href={WA_URL}
+      href={SUPPORT_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="WhatsApp support — Need help?"
-      style={{
-        position: 'fixed',
-        bottom: '24px',
-        right: '24px',
-        width: '52px',
-        height: '52px',
-        borderRadius: '50%',
-        background: '#25D366',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: hovered
-          ? '0 6px 24px rgba(37,211,102,0.55)'
-          : '0 4px 16px rgba(37,211,102,0.35)',
-        cursor: 'pointer',
-        // Sit above the Sentry feedback widget (which uses z-index ~999)
-        zIndex: 1050,
-        textDecoration: 'none',
-        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
-        transform: hovered ? 'scale(1.08)' : 'scale(1)',
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      aria-label="Get help on WhatsApp"
+      className="fy-help"
     >
-      {/* Tooltip */}
-      <span
-        role="tooltip"
-        style={{
-          position: 'absolute',
-          right: '60px',
-          top: '50%',
-          transform: 'translateY(-50%)',
-          background: '#0D1B2A',
-          color: '#ffffff',
-          fontFamily: "'Poppins', sans-serif",
-          fontSize: '0.75rem',
-          fontWeight: 500,
-          padding: '6px 12px',
-          borderRadius: '8px',
-          whiteSpace: 'nowrap',
-          opacity: hovered ? 1 : 0,
-          pointerEvents: 'none',
-          transition: 'opacity 0.2s ease',
-          userSelect: 'none',
-        }}
-      >
-        Need help?
-        {/* Arrow pointing right toward the button */}
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: '-4px',
-            top: '50%',
-            transform: 'translateY(-50%) rotate(45deg)',
-            width: '8px',
-            height: '8px',
-            background: '#0D1B2A',
-            borderRadius: '2px',
-          }}
-        />
-      </span>
-
       {/* WhatsApp logo */}
       <svg
         xmlns="http://www.w3.org/2000/svg"

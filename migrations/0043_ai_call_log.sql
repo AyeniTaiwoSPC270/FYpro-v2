@@ -7,7 +7,7 @@
 
 CREATE TABLE public.ai_call_log (
   id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id       uuid        REFERENCES auth.users(id),
+  user_id       uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
   feature       text        NOT NULL,
   model         text        NOT NULL,
   tokens_in     integer     NOT NULL DEFAULT 0,

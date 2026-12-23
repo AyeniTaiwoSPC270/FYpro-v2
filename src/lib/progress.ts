@@ -9,7 +9,6 @@ export type StepKey =
   | 'topic_validator'
   | 'chapter_architect'
   | 'methodology_advisor'
-  | 'writing_planner'
   | 'project_reviewer'
   | 'defense_prep'
 
@@ -17,7 +16,6 @@ const STEP_COLUMN: Record<StepKey, string> = {
   topic_validator:     'topic_validator_completed_at',
   chapter_architect:   'chapter_architect_completed_at',
   methodology_advisor: 'methodology_advisor_completed_at',
-  writing_planner:     'writing_planner_completed_at',
   project_reviewer:    'project_reviewer_completed_at',
   defense_prep:        'defense_prep_completed_at',
 }
@@ -86,43 +84,3 @@ export async function markDefenseSimulatorRun(): Promise<void> {
   emitProgressUpdated()
 }
 
-export async function tryAwardDefenseReady(): Promise<boolean> {
-  const user = await sessionUser()
-  if (!user) return false
-
-  const { data: progress } = await supabase
-    .from('user_progress')
-    .select('*')
-    .eq('user_id', user.id)
-    .maybeSingle()
-
-  if (!progress || progress.defense_ready_awarded_at) return false
-
-  const allConditionsMet =
-    progress.topic_validator_completed_at &&
-    progress.chapter_architect_completed_at &&
-    progress.methodology_advisor_completed_at &&
-    progress.writing_planner_completed_at &&
-    progress.project_reviewer_completed_at &&
-    progress.defense_prep_completed_at &&
-    progress.defense_simulator_first_run_at
-
-  if (!allConditionsMet) return false
-
-  const { error } = await supabase
-    .from('user_progress')
-    .update({
-      defense_ready_awarded_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq('user_id', user.id)
-
-  if (error) {
-    // DB trigger will reject if conditions aren't met server-side
-    console.error('[progress] tryAwardDefenseReady failed:', error.message)
-    return false
-  }
-
-  emitProgressUpdated()
-  return true
-}

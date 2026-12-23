@@ -18,7 +18,7 @@ export const AuthForgotSchema = z.object({
 });
 
 export const PaymentInitiateSchema = z.object({
-  tier: z.enum(['student_pack', 'defense_pack', 'defense_pack_upgrade', 'express_defense', 'project_reset']),
+  tier: z.enum(['student_pack', 'defense_pack', 'defense_pack_upgrade']),
 });
 
 // Bounds are defence-in-depth against token/cost abuse. They are generous enough
@@ -37,12 +37,35 @@ export const AiMessagesSchema = z.object({
     .max(100, 'Too many messages in one request.'),
 });
 
-export const SubmitRatingSchema = z.object({
-  stars:              z.number().int().min(1).max(5),
-  trigger_type:       z.enum(['defense_simulator', 'steps_milestone']),
-  feature:            z.string().min(1).max(100),
-  suggestion_feature: z.string().max(500).nullable().optional(),
-  suggestion_ui:      z.string().max(500).nullable().optional(),
+// The editor's AI tools. Text limits cover a long chapter (about 15,000 words).
+const shortText = max => z.string().max(max).nullish();
+export const WorkspaceSchema = z.object({
+  mode:    z.enum(['review', 'draft', 'slides']),
+  section: z.string().regex(/^(abstract|chapter-\d{1,2}|slides)$/, 'Unknown section.'),
+  title:   z.string().max(300),
+  text:    z.string().max(100000, 'This chapter is too long to check in one go. Split it into two chapters or trim it first.'),
+  others:  z.array(z.object({ title: z.string().max(300), text: z.string().max(100000) })).max(14).optional(),
+  student: z.object({ topic: shortText(1000), department: shortText(200), faculty: shortText(200), level: shortText(20) }).optional(),
+  plan:    z.object({ method: shortText(500), question: shortText(1000), points: z.array(z.string().max(1000)).max(30).optional() }).optional(),
+  heading: z.string().max(300).optional(),
+  notes:   z.string().max(4000, 'Your notes are too long. Keep them under 4,000 characters.').optional(),
+  length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
+  minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
+  figures: z.array(z.string().max(1500)).max(30).optional(),
+}).superRefine((body, ctx) => {
+  if (body.mode === 'review' && body.text.trim().split(/\s+/).length < 50) {
+    ctx.addIssue({ code: 'custom', message: 'Write at least 50 words before asking for a check.' });
+  }
+  if (body.mode === 'draft' && (!body.heading?.trim() || !body.length)) {
+    ctx.addIssue({ code: 'custom', message: 'Say which section you want drafted.' });
+  }
+  if (body.mode === 'slides' && (!body.minutes || (body.others ?? []).map(o => o.text).join(' ').trim().split(/\s+/).length < 200)) {
+    ctx.addIssue({ code: 'custom', message: 'Write at least 200 words of your project first, so there is something to put on the slides.' });
+  }
+});
+
+export const CiteSearchSchema = z.object({
+  q: z.string().trim().min(5, 'Type at least 5 characters.').max(500, 'That is too long to search for. Try the title or the DOI.'),
 });
 
 /**

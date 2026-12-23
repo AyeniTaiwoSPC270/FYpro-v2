@@ -28,32 +28,20 @@ const DEFAULT_STATE = {
   methodology:       null,
   chosenMethodology: '',
 
-  // Step 4 — Writing Planner
-  submissionDeadline: '',
-  writingPlan:        null,
-
-  // Companion cards (embedded in steps — saved separately from main step results)
+  // Companion card (embedded in Chapter Architect, saved separately)
   literatureMap:      null,
-  abstractData:       null,
-  instrumentBuilder:  null,
 
-  // Step 5 — Project Reviewer
+  // Step 4 — Project Reviewer
   uploadedProject:    null,   // { fileName, fileType, reviewData }
 
-  // Express — Defence Brief
-  defenseBrief:       null,   // { openingStatement, weakSpots, examinerQas } | null
-
-  // Step 6 — Defence Prep
+  // Step 5 — Defence Prep
   redFlags:           null,
   defenseMode:        'text',
   defenseStarted:     false,
-  defenseApiMessages: [],
-  defenseDisplayHistory: [],
   defenseSummary:     null,
-  defenseQuestionCount: 0,
 
-  // Progress — 6 steps
-  stepsCompleted: [false, false, false, false, false, false],
+  // Progress — 5 steps
+  stepsCompleted: [false, false, false, false, false],
   currentStep:    0,
 
   // Bookmarks
@@ -101,13 +89,21 @@ function loadFromStorage(storageKey) {
   }
 }
 
-export function AppProvider({ children, storageKey = 'fypro_session', isExpress = false }) {
+export function AppProvider({ children, storageKey = 'fypro_session' }) {
   const { session } = useContext(AuthContext)
   const [state, setState] = useState(() => {
     // Skip localStorage for authenticated users — ProjectStateProvider will populate real data.
     if (getCurrentAuthUserId()) return DEFAULT_STATE
     const saved = loadFromStorage(storageKey)
-    return saved ? { ...DEFAULT_STATE, ...saved } : DEFAULT_STATE
+    if (!saved) return DEFAULT_STATE
+    const merged = { ...DEFAULT_STATE, ...saved }
+    // Sessions saved before the workflow dropped to 5 steps have a 6-entry array
+    // whose indexes no longer line up. Drop the old Writing Planner slot.
+    if (merged.stepsCompleted?.length === 6) {
+      merged.stepsCompleted = merged.stepsCompleted.filter((_, i) => i !== 3)
+      if (merged.currentStep > 3) merged.currentStep -= 1
+    }
+    return merged
   })
   // Persist to localStorage on every state change
   useEffect(() => {
@@ -154,6 +150,7 @@ export function AppProvider({ children, storageKey = 'fypro_session', isExpress 
     setState(prev => ({
       ...DEFAULT_STATE,
       name:       prev.name,
+      avatarUrl:  prev.avatarUrl,
       university: prev.university,
       faculty:    prev.faculty,
       department: prev.department,
@@ -241,8 +238,7 @@ export function AppProvider({ children, storageKey = 'fypro_session', isExpress 
     isOnboarded,
     onboardingResolved,
     markOnboardingResolved,
-    isExpress,
-  }), [state, set, clearState, clearProjectData, navigateStep, completeStep, studentContext, isOnboarded, onboardingResolved, markOnboardingResolved, isExpress])
+  }), [state, set, clearState, clearProjectData, navigateStep, completeStep, studentContext, isOnboarded, onboardingResolved, markOnboardingResolved])
 
   return (
     <AppContext.Provider value={contextValue}>

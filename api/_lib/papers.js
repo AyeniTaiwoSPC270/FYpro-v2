@@ -6,6 +6,7 @@ import { getCached, setCached } from './cache.js';
 
 const TTL_VALIDATOR = 7 * 24 * 3600;  // 7 days
 const TTL_LITMAP    = 3 * 24 * 3600;  // 3 days
+const TTL_CITE      = 7 * 24 * 3600;  // 7 days
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
@@ -15,6 +16,46 @@ export async function fetchPapersForValidation(topic) {
 
 export async function fetchPapersForLitMap(topic) {
   return fetchWithCache(topic, 20, 'litmap', TTL_LITMAP);
+}
+
+// For the editor's Sources panel. A DOI, or a link with one in it, finds that exact work.
+export async function fetchPapersToCite(query) {
+  const doi = extractDoi(query);
+  if (!doi) return (await fetchWithCache(query, 8, 'cite', TTL_CITE)).papers;
+
+  const cacheKey = `papers:doi:${createHash('sha256').update(doi.toLowerCase()).digest('hex')}`;
+  const cached = await getCached(cacheKey);
+  if (cached) return cached;
+  const work = await getJson(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
+  let paper = work?.message ? fromCrossref(work.message) : null;
+  if (!paper) {
+    const other = await getJson(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}`);
+    paper = other ? fromOpenAlex(other) : null;
+  }
+  const papers = paper ? [paper] : [];
+  if (papers.length) setCached(cacheKey, papers, TTL_CITE);
+  return papers;
+}
+
+export function extractDoi(text) {
+  const found = /\b10\.\d{4,9}\/[^\s"<>]+/i.exec(safeDecode(String(text ?? '')))?.[0];
+  if (!found) return null;
+  const trimmed = found.replace(/[?#&].*$/, '').replace(/[.,;:'\]]+$/, '');
+  // A closing bracket belongs to the DOI only when it was opened inside it.
+  return trimmed.endsWith(')') && !trimmed.includes('(') ? trimmed.slice(0, -1) : trimmed;
+}
+
+function safeDecode(text) {
+  try { return decodeURIComponent(text); } catch { return text; }
+}
+
+async function getJson(url) {
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' }, signal: AbortSignal.timeout(8000) });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 // ── Cache layer ───────────────────────────────────────────────────────────────
@@ -80,7 +121,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count) {
 // ── Semantic Scholar ──────────────────────────────────────────────────────────
 
 async function trySemanticScholar(topic, count) {
-  const fields = 'title,abstract,authors,year,externalIds,citationCount,tldr';
+  const fields = 'title,abstract,authors,year,externalIds,citationCount,tldr,venue,journal,publicationTypes';
   const url    = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(topic)}&limit=${count}&fields=${fields}`;
   const hdrs   = { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' };
 
@@ -113,6 +154,7 @@ async function trySemanticScholar(topic, count) {
         url:           sanitizeUrl(`https://www.semanticscholar.org/paper/${p.paperId}`),
         citationCount: typeof p.citationCount === 'number' ? p.citationCount : 0,
         source:        'semantic_scholar',
+        ...details({ type: p.publicationTypes?.includes('Book') ? 'book' : 'article', venue: p.journal?.name || p.venue, volume: p.journal?.volume, pages: p.journal?.pages }),
       }))
       .filter(p => p.title);
   } catch {
@@ -136,21 +178,8 @@ async function tryOpenAlex(topic, count) {
     if (!json.results || !Array.isArray(json.results)) return [];
 
     return json.results
-      .filter(w => w && typeof w.title === 'string')
-      .map(w => {
-        const doi = w.doi ? w.doi.replace('https://doi.org/', '') : null;
-        return {
-          title:         sanitizeString(w.title, 300),
-          authors:       (w.authorships || []).map(a => sanitizeString(a.author?.display_name, 100)).filter(Boolean),
-          year:          typeof w.publication_year === 'number' ? w.publication_year : null,
-          abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), 1000),
-          doi,
-          url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
-          citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
-          source:        'openalex',
-        };
-      })
-      .filter(p => p.title);
+      .map(fromOpenAlex)
+      .filter(Boolean);
   } catch {
     return [];
   }
@@ -173,27 +202,67 @@ async function tryCrossref(topic, count) {
     if (!Array.isArray(items)) return [];
 
     return items
-      .filter(item => item && typeof item.title?.[0] === 'string')
-      .map(item => {
-        const year = item.published?.['date-parts']?.[0]?.[0] ?? null;
-        const authors = (item.author || [])
-          .map(a => [a.given, a.family].filter(Boolean).join(' '))
-          .filter(Boolean);
-        return {
-          title:         sanitizeString(item.title[0], 300),
-          authors:       authors.map(a => sanitizeString(a, 100)).filter(Boolean),
-          year:          typeof year === 'number' ? year : null,
-          abstract:      null,
-          doi:           item.DOI || null,
-          url:           sanitizeUrl(item.URL || null),
-          citationCount: 0,
-          source:        'crossref',
-        };
-      })
-      .filter(p => p.title);
+      .map(fromCrossref)
+      .filter(Boolean);
   } catch {
     return [];
   }
+}
+
+// ── One work, from each service's shape to ours ─────────────────────────────────
+
+const TYPES = {
+  book: 'book', monograph: 'book', 'edited-book': 'book', 'reference-book': 'book',
+  dissertation: 'thesis', report: 'report',
+};
+
+/** What a reference needs beyond title, authors and year. Empty fields are left out. */
+function details({ type, venue, volume, issue, pages, publisher }) {
+  const kind = TYPES[type] ?? 'article';
+  const out = {
+    type: kind,
+    venue: kind === 'article' ? sanitizeString(venue, 200) : null,
+    volume: sanitizeString(volume, 30), issue: sanitizeString(issue, 30), pages: sanitizeString(pages, 40),
+    publisher: sanitizeString(publisher, 200),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, value]) => value));
+}
+
+function fromOpenAlex(w) {
+  const title = typeof w?.title === 'string' ? sanitizeString(w.title, 300) : null;
+  if (!title) return null;
+  const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
+  return {
+    title,
+    authors:       (w.authorships || []).map(a => sanitizeString(a.author?.display_name, 100)).filter(Boolean),
+    year:          typeof w.publication_year === 'number' ? w.publication_year : null,
+    abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), 1000),
+    doi:           w.doi ? w.doi.replace('https://doi.org/', '') : null,
+    url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
+    citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
+    source:        'openalex',
+    ...details({ type: w.type, venue: w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first }),
+  };
+}
+
+function fromCrossref(item) {
+  const title = typeof item?.title?.[0] === 'string' ? sanitizeString(item.title[0], 300) : null;
+  if (!title) return null;
+  const year = item.published?.['date-parts']?.[0]?.[0] ?? null;
+  const kind = TYPES[item.type];
+  return {
+    title,
+    authors: (item.author || [])
+      .map(a => sanitizeString([a.given, a.family].filter(Boolean).join(' ') || a.name, 100))
+      .filter(Boolean),
+    year:          typeof year === 'number' ? year : null,
+    abstract:      null,
+    doi:           item.DOI || null,
+    url:           sanitizeUrl(item.URL || null),
+    citationCount: 0,
+    source:        'crossref',
+    ...details({ type: item.type, venue: item['container-title']?.[0], volume: item.volume, issue: item.issue, pages: item.page, publisher: kind ? item.publisher : null }),
+  };
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -257,19 +326,24 @@ function reconstructAbstract(invertedIndex) {
   return text.length >= 10 ? text : null;
 }
 
-function dedupe(papers) {
-  const seenDois   = new Set();
-  const seenTitles = new Set();
+// The services describe the same paper differently, so a repeat fills in what the first copy lacks.
+export function dedupe(papers) {
+  const byDoi   = new Map();
+  const byTitle = new Map();
+  const kept    = [];
 
-  return papers.filter(p => {
-    const doi = p.doi ? `doi:${p.doi.toLowerCase().trim()}` : null;
-    if (doi) {
-      if (seenDois.has(doi)) return false;
-      seenDois.add(doi);
+  for (const p of papers) {
+    const doi   = p.doi?.toLowerCase().trim();
+    const title = (p.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const seen  = (doi && byDoi.get(doi)) || byTitle.get(title);
+    if (seen) {
+      for (const f of ['doi', 'abstract', 'venue', 'volume', 'issue', 'pages', 'publisher']) seen[f] ??= p[f];
+      continue;
     }
-    const titleKey = (p.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    if (seenTitles.has(titleKey)) return false;
-    seenTitles.add(titleKey);
-    return true;
-  });
+    const copy = { ...p };
+    kept.push(copy);
+    if (doi) byDoi.set(doi, copy);
+    byTitle.set(title, copy);
+  }
+  return kept;
 }

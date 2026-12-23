@@ -18,7 +18,7 @@ const FEATURE_LABELS = {
   abstract_generator:  'Abstract Generator',
   instrument_builder:  'Instrument Builder',
   project_reviewer:    'Project Reviewer',
-  defense_simulator:   'Defense Simulator',
+  defense_simulator:   'Defence Simulator',
 }
 
 function scoreColor(score) {
@@ -43,7 +43,7 @@ function ScoreBar({ score }) {
         }} />
       </div>
       <span style={{
-        fontFamily:  "'JetBrains Mono', monospace",
+        fontFamily:  "'Onest', sans-serif",
         fontSize:    11, fontWeight: 600,
         color:       color,
         width:       40,
@@ -58,13 +58,13 @@ function ScoreBar({ score }) {
 
 export default function FeatureFeedbackWidget({ data, loading, error }) {
   const td = {
-    fontFamily: "'Poppins', sans-serif",
+    fontFamily: "'Onest', sans-serif",
     fontSize: 13, color: DIM,
     padding: '10px 12px',
     borderTop: `1px solid ${BORDER}`,
   }
   const tdMono = {
-    fontFamily: "'JetBrains Mono', monospace",
+    fontFamily: "'Onest', sans-serif",
     fontSize: 12, color: WHITE,
     padding: '10px 12px',
     borderTop: `1px solid ${BORDER}`,
@@ -78,7 +78,7 @@ export default function FeatureFeedbackWidget({ data, loading, error }) {
         borderBottom: `1px solid ${BORDER}`,
       }}>
         <h2 style={{
-          fontFamily: "'Inter', -apple-system, sans-serif",
+          fontFamily: "'Onest', sans-serif",
           fontSize: 22, fontWeight: 600,
           color: WHITE, margin: 0,
         }}>
@@ -86,7 +86,7 @@ export default function FeatureFeedbackWidget({ data, loading, error }) {
         </h2>
         {!loading && data && (
           <span style={{
-            fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 600,
+            fontFamily: "'Onest', sans-serif", fontSize: 11, fontWeight: 600,
             background: 'rgba(255,255,255,0.07)',
             color: MUTED,
             border: `1px solid rgba(255,255,255,0.1)`,
@@ -109,12 +109,12 @@ export default function FeatureFeedbackWidget({ data, loading, error }) {
             background: 'rgba(220,38,38,0.1)',
             border: '1px solid rgba(220,38,38,0.25)',
             borderRadius: 10, padding: '12px 16px',
-            fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#F87171',
+            fontFamily: "'Onest', sans-serif", fontSize: 12, color: '#F87171',
           }}>
             Feature Feedback — {error}
           </div>
         ) : !data || data.length === 0 ? (
-          <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: 13, color: MUTED, margin: 0 }}>
+          <p style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: MUTED, margin: 0 }}>
             No feedback submitted yet.
           </p>
         ) : (
@@ -124,7 +124,7 @@ export default function FeatureFeedbackWidget({ data, loading, error }) {
                 <tr>
                   {['Feature', '👍', '👎', 'Score (30d)', 'Total'].map(h => (
                     <th key={h} style={{
-                      fontFamily: "'Poppins', sans-serif",
+                      fontFamily: "'Onest', sans-serif",
                       fontSize: 11, fontWeight: 600,
                       color: MUTED,
                       textTransform: 'uppercase', letterSpacing: '0.06em',

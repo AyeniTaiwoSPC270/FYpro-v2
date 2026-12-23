@@ -1,0 +1,249 @@
+// What the editor understands, beyond ordinary text: section numbers, citations,
+// AI-draft marking and the Supervisor's highlights.
+import { Extension, Node, mergeAttributes } from '@tiptap/core'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import StarterKit from '@tiptap/starter-kit'
+import TextAlign from '@tiptap/extension-text-align'
+import Highlight from '@tiptap/extension-highlight'
+import { TextStyle, Color } from '@tiptap/extension-text-style'
+import { TableKit } from '@tiptap/extension-table'
+import { Placeholder } from '@tiptap/extensions'
+import { findQuote } from '../../../api/_lib/quote.js'
+import { cleanFigure, EMPTY_FIGURE, figureNumbers } from './chart.js'
+import { headingNumbers } from './doc.js'
+import { figureElement } from './drawFigure.js'
+
+// ── Citations ────────────────────────────────────────────────────────────────
+// Only the paper ids are stored. The words come from the source list, so changing
+// style or fixing a source updates every place it is cited.
+
+export const Cite = Node.create({
+  name: 'cite',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addStorage: () => ({ label: () => '', views: new Set() }),
+  addAttributes: () => ({
+    ids: { default: '', parseHTML: el => el.dataset.cite, renderHTML: a => ({ 'data-cite': a.ids }) },
+    named: { default: false, parseHTML: el => el.hasAttribute('data-named'), renderHTML: a => (a.named ? { 'data-named': '' } : {}) }, // Obi (2021), not (Obi, 2021)
+  }),
+  parseHTML: () => [{ tag: 'span[data-cite]' }],
+  renderHTML({ node, HTMLAttributes }) {
+    return ['span', mergeAttributes({ class: 'wr-cite' }, HTMLAttributes), this.storage.label(node.attrs.ids, node.attrs.named)]
+  },
+  renderText({ node }) { return this.storage.label(node.attrs.ids, node.attrs.named) },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('span')
+      dom.className = 'wr-cite'
+      let { ids, named } = node.attrs
+      const draw = () => { dom.textContent = this.storage.label(ids, named) }
+      draw()
+      this.storage.views.add(draw)
+      return {
+        dom,
+        update: next => { if (next.type.name !== 'cite') return false; ({ ids, named } = next.attrs); draw(); return true },
+        destroy: () => this.storage.views.delete(draw),
+      }
+    }
+  },
+  addCommands: () => ({
+    // Next to another citation, join it: "(Obi, 2021; Musa, 2020)".
+    addCitation: id => ({ state, chain }) => {
+      const { selection } = state
+      const chosen = selection.node?.type.name === 'cite'
+      const before = chosen ? selection.node : selection.$from.nodeBefore
+      if (before?.type.name === 'cite') {
+        const ids = before.attrs.ids.split(',')
+        if (ids.includes(id)) return true
+        const pos = selection.from - (chosen ? 0 : 1)
+        return chain().command(({ tr }) => { tr.setNodeAttribute(pos, 'ids', [...ids, id].join(',')); return true }).run()
+      }
+      const gap = before?.isText && !/\s$/.test(before.text) ? [{ type: 'text', text: ' ' }] : []
+      const after = /^\w/.test(selection.$to.nodeAfter?.text ?? '') ? [{ type: 'text', text: ' ' }] : []
+      return chain().focus().insertContent([...gap, { type: 'cite', attrs: { ids: id } }, ...after]).run()
+    },
+  }),
+})
+
+export function setCiteLabel(editor, label) {
+  editor.storage.cite.label = label
+  editor.storage.cite.views.forEach(draw => draw())
+}
+
+// ── Charts and tables of figures ──────────────────────────────────────────────
+// Only the student's numbers are stored. The drawing, percentages and "Table 4.1" are worked out.
+
+const readFigure = el => { try { return cleanFigure(JSON.parse(el.dataset.figure)) ?? EMPTY_FIGURE } catch { return EMPTY_FIGURE } }
+
+export const Figure = Node.create({
+  name: 'figure',
+  group: 'block',
+  atom: true,
+  addOptions: () => ({ chapter: null }),
+  addStorage: () => ({ onEdit: () => {} }),
+  addAttributes: () => ({ figure: { default: EMPTY_FIGURE, parseHTML: readFigure, renderHTML: a => ({ 'data-figure': JSON.stringify(a.figure) }) } }),
+  parseHTML: () => [{ tag: 'div[data-figure]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', HTMLAttributes],
+  addNodeView() {
+    return ({ node, decorations, getPos }) => {
+      const dom = document.createElement('div')
+      dom.className = 'wr-figure'
+      const edit = Object.assign(document.createElement('button'), { type: 'button', className: 'fy-btn fy-btn--line fy-btn--small', textContent: 'Edit' })
+      let figure = null
+      let shown = ''
+      const draw = (next, decos) => {
+        figure = cleanFigure(next.attrs.figure) ?? EMPTY_FIGURE
+        const { table, chart } = decos.find(d => d.spec.figure)?.spec ?? {}
+        // Drawing again while the button is pressed would lose the click.
+        const now = JSON.stringify([figure, table, chart])
+        if (now === shown) return
+        shown = now
+        dom.replaceChildren(figureElement(figure, { table, chart, width: innerWidth < 860 ? 400 : undefined }), edit)
+      }
+      edit.onclick = () => this.storage.onEdit(getPos(), figure)
+      draw(node, decorations)
+      return { dom, stopEvent: e => e.target === edit, ignoreMutation: () => true, update: (next, decos) => { if (next.type.name !== 'figure') return false; draw(next, decos); return true } }
+    }
+  },
+  addProseMirrorPlugins() {
+    const number = doc => {
+      const found = []
+      doc.descendants((node, pos) => { if (node.type.name === 'figure') found.push({ pos, show: node.attrs.figure?.show }) })
+      const numbers = figureNumbers(found, this.options.chapter)
+      return DecorationSet.create(doc, found.map(({ pos }, i) => Decoration.node(pos, pos + 1, {}, { figure: true, ...numbers[i] })))
+    }
+    const key = new PluginKey('figureNumbers')
+    return [new Plugin({
+      key,
+      state: { init: (_, state) => number(state.doc), apply: (tr, old) => (tr.docChanged ? number(tr.doc) : old) },
+      props: { decorations: state => key.getState(state) },
+    })]
+  },
+  addCommands: () => ({
+    // A new one goes after the paragraph the cursor is in, or at the end if they haven't clicked anywhere.
+    putFigure: (figure, pos = null) => ({ state, tr, chain }) => {
+      if (pos !== null) { tr.setNodeAttribute(pos, 'figure', figure); return true }
+      const { $to, to } = state.selection
+      const at = to <= 1 ? state.doc.content.size : $to.depth ? $to.after(1) : to
+      return chain().insertContentAt(at, { type: 'figure', attrs: { figure } }).run()
+    },
+  }),
+})
+
+// ── AI drafts ────────────────────────────────────────────────────────────────
+// Drafted blocks carry a mark until the student says they have checked them.
+
+const DRAFTABLE = ['paragraph', 'heading', 'bulletList', 'orderedList']
+
+export const DraftMark = Extension.create({
+  name: 'draftMark',
+  addGlobalAttributes: () => [{
+    types: DRAFTABLE,
+    attributes: {
+      draft: { default: false, keepOnSplit: false, parseHTML: el => el.hasAttribute('data-draft'), renderHTML: a => (a.draft ? { 'data-draft': '' } : {}) },
+    },
+  }],
+  addCommands: () => ({
+    acceptDrafts: () => ({ tr, state, dispatch }) => {
+      state.doc.descendants((node, pos) => { if (node.attrs.draft) tr.setNodeAttribute(pos, 'draft', false) })
+      if (dispatch) dispatch(tr)
+      return true
+    },
+    removeDrafts: () => ({ tr, state, dispatch }) => {
+      const found = []
+      state.doc.forEach((node, pos) => { if (node.attrs.draft) found.push([pos, pos + node.nodeSize]) })
+      found.reverse().forEach(([from, to]) => tr.delete(from, to))
+      if (dispatch) dispatch(tr)
+      return true
+    },
+  }),
+})
+
+// ── Section numbers ──────────────────────────────────────────────────────────
+
+export const SectionNumbers = Extension.create({
+  name: 'sectionNumbers',
+  addOptions: () => ({ chapter: null }),
+  addProseMirrorPlugins() {
+    const draw = doc => {
+      const headings = []
+      doc.forEach((node, pos) => { if (node.type.name === 'heading') headings.push({ level: node.attrs.level, text: node.textContent, pos, size: node.nodeSize }) })
+      const numbers = headingNumbers(headings, this.options.chapter)
+      return DecorationSet.create(doc, headings.flatMap((h, i) => numbers[i] ? [Decoration.node(h.pos, h.pos + h.size, { 'data-number': numbers[i] })] : []))
+    }
+    const key = new PluginKey('sectionNumbers')
+    return [new Plugin({
+      key,
+      state: { init: (_, state) => draw(state.doc), apply: (tr, old) => (tr.docChanged ? draw(tr.doc) : old) },
+      props: { decorations: state => key.getState(state) },
+    })]
+  },
+})
+
+// ── Supervisor comments ──────────────────────────────────────────────────────
+
+/** Where a comment's quote sits in the document, or null once that passage has been changed. */
+export function locate(doc, quote, label) {
+  let found = null
+  doc.descendants((node, pos) => {
+    if (found) return false
+    if (!node.isTextblock) return true
+    let text = ''
+    const at = []
+    node.forEach((child, offset) => {
+      const start = pos + 1 + offset
+      const piece = child.isText ? child.text : child.type.name === 'cite' ? label(child.attrs.ids, child.attrs.named) : '\n'
+      for (let i = 0; i < piece.length; i++) at.push(child.isText ? start + i : start)
+      text += piece
+    })
+    const range = findQuote(text, quote)
+    if (range) found = { from: at[range.from], to: Math.max(at[range.to - 1], at[range.from]) + 1 }
+    return false
+  })
+  return found
+}
+
+const commentsKey = new PluginKey('supervisorComments')
+
+export const SupervisorComments = Extension.create({
+  name: 'supervisorComments',
+  addProseMirrorPlugins() {
+    const draw = (doc, comments, active) => DecorationSet.create(doc, comments.flatMap(c => {
+      const range = locate(doc, c.quote, this.editor.storage.cite.label)
+      return range ? [Decoration.inline(range.from, range.to, { class: `wr-mark is-${c.kind}${c.id === active ? ' is-active' : ''}`, 'data-comment': c.id })] : []
+    }))
+    return [new Plugin({
+      key: commentsKey,
+      state: {
+        init: () => ({ comments: [], active: null, set: DecorationSet.empty }),
+        apply(tr, old) {
+          const next = tr.getMeta(commentsKey)
+          if (next) return { ...next, set: draw(tr.doc, next.comments, next.active) }
+          return tr.docChanged ? { ...old, set: old.set.map(tr.mapping, tr.doc) } : old
+        },
+      },
+      props: { decorations: state => commentsKey.getState(state).set },
+    })]
+  },
+})
+
+export function showComments(editor, comments, active) {
+  editor.view.dispatch(editor.state.tr.setMeta(commentsKey, { comments, active }).setMeta('addToHistory', false))
+}
+
+// ── Everything together ──────────────────────────────────────────────────────
+
+export function extensions(chapter = null) {
+  return [
+    StarterKit.configure({ heading: { levels: [2, 3, 4] }, codeBlock: false, code: false, link: { openOnClick: false, autolink: false }, horizontalRule: false }),
+    TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
+    Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }),
+    Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write here') }),
+    Cite, DraftMark,
+    Figure.configure({ chapter }),
+    SectionNumbers.configure({ chapter }),
+    SupervisorComments,
+  ]
+}

@@ -1,19 +1,22 @@
 // FYPro — Research proxy
 // ?action=validate → Topic Validator (5 papers, augments system prompt)
 // ?action=lit-map  → Literature Map  (20 papers, clusters into themes)
+// ?action=cite     → the editor's Sources panel (paper search or DOI lookup, no AI)
 
+import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }                 from './_lib/cors.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
 import { generateTraceId, traceLog }      from './_lib/trace.js';
 import { logAiCall }                      from './_lib/ai-cost-log.js';
-import { fetchPapersForValidation, fetchPapersForLitMap } from './_lib/papers.js';
+import { fetchPapersForValidation, fetchPapersForLitMap, fetchPapersToCite } from './_lib/papers.js';
 import { supabaseAdmin }                  from './_lib/supabase-admin.js';
 import { TOPIC_VALIDATOR_SYSTEM, LITERATURE_MAP_SYSTEM } from './_lib/ai-prompts.js';
 import { FREE_STEP_LIMITS }               from './_lib/free-limits.js';
 import { sendTelegramAlert }              from './_lib/telegram.js';
 import { writeSystemLog }                 from './_lib/system-log.js';
+import { validate, CiteSearchSchema }     from './_lib/validate.js';
 import { Sentry }                         from './_lib/sentry-server.js';
 import { extractModelJson }               from './_lib/parse-model-json.js';
 import { logServerGenerationFailure }     from './_lib/generation-failure.js';
@@ -122,7 +125,7 @@ async function handleValidate(req, res) {
     if (cacheInsertErr) {
       traceLog(traceId, 'error', '[research/validate] response_times insert failed (cache-hit):', cacheInsertErr?.message, cacheInsertErr?.code, cacheInsertErr?.details, cacheInsertErr?.hint, JSON.stringify(cacheInsertErr));
     }
-    await logAiCall({ userId: user.id, feature: 'topic-validator', model: 'claude-sonnet-4-6', cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: 'topic-validator', model: CLAUDE_MODEL, cacheHit: true, traceId });
     res.setHeader('X-Cache', 'HIT');
     return res.status(200).json(claudeCached);
   }
@@ -141,13 +144,11 @@ async function handleValidate(req, res) {
     traceLog(traceId, 'error', '[research/validate] entitlements fetch failed (assuming free):', e.message);
   }
   const paidFeatures = Array.isArray(entData?.paid_features) ? entData.paid_features : [];
-  // Spend cap counts express_defense as paid; the run limit does not (it must
-  // match the client gate in useRunLimit.js, which only exempts these two packs).
-  const capIsPaid     = paidFeatures.includes('student_pack') || paidFeatures.includes('defense_pack') || paidFeatures.includes('express_defense');
-  const runLimitExempt = paidFeatures.includes('student_pack') || paidFeatures.includes('defense_pack');
+  // express_defense is no longer sold, but the students who bought it keep paid access.
+  const isPaidUser = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
 
   // Per-user spend gate on cache miss (cache hits above cost nothing).
-  if (await userCapBlocked(user.id, res, capIsPaid)) return;
+  if (await userCapBlocked(user.id, res, isPaidUser)) return;
 
   // Server-side free-tier run limit for Topic Validator. The client enforces the
   // same limit, but the client check is bypassable — this is the authoritative
@@ -156,7 +157,7 @@ async function handleValidate(req, res) {
   const dbRunCounts = (entData?.run_counts && typeof entData.run_counts === 'object') ? entData.run_counts : {};
   const serverCount = typeof dbRunCounts.topic_validator === 'number' ? dbRunCounts.topic_validator : 0;
 
-  if (!runLimitExempt && serverCount >= freeLimit) {
+  if (!isPaidUser && serverCount >= freeLimit) {
     return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
   }
 
@@ -166,7 +167,7 @@ async function handleValidate(req, res) {
   // fails. Fails open to the read-check above if Redis is unavailable.
   let runKey = null;
   let reservedCount = null;
-  if (!runLimitExempt) {
+  if (!isPaidUser) {
     try {
       const key = freeRunKey('topic_validator', user.id);
       await redis.set(key, serverCount, { nx: true });
@@ -216,15 +217,20 @@ async function handleValidate(req, res) {
         'x-api-key':         apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body:   JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens, system: augmentedSystem, messages, temperature: 0 }),
+      body:   JSON.stringify(buildClaudeBody({ max_tokens, system: augmentedSystem, messages })),
       signal: AbortSignal.timeout(50000),
     });
 
-    const data = await response.json();
+    const data = keepTextBlocks(await response.json());
     if (data.usage) {
-      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await logAiCall({ userId: user.id, feature: 'topic-validator', model: 'claude-sonnet-4-6', tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await logAiCall({ userId: user.id, feature: 'topic-validator', model: CLAUDE_MODEL, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+    }
+
+    if (isRefusal(data)) {
+      refundRun();
+      return res.status(422).json({ error: REFUSAL_MESSAGE });
     }
 
     if (!response.ok) {
@@ -263,7 +269,7 @@ async function handleValidate(req, res) {
 
     // Sync the DB run count for free users — fire-and-forget, mirrors the Redis
     // reservation (or read+1 when Redis was unavailable). Display/fallback only.
-    if (!runLimitExempt) {
+    if (!isPaidUser) {
       const newCount = reservedCount ?? (serverCount + 1);
       const { error: runSyncErr } = await supabaseAdmin
         .from('user_entitlements')
@@ -346,7 +352,7 @@ async function handleLitMap(req, res) {
     if (cacheInsertErr) {
       traceLog(traceId, 'error', '[research/lit-map] response_times insert failed (cache-hit):', cacheInsertErr?.message, cacheInsertErr?.code, cacheInsertErr?.details, cacheInsertErr?.hint, JSON.stringify(cacheInsertErr));
     }
-    await logAiCall({ userId: user.id, feature: 'lit-map', model: 'claude-sonnet-4-6', cacheHit: true, traceId });
+    await logAiCall({ userId: user.id, feature: 'lit-map', model: CLAUDE_MODEL, cacheHit: true, traceId });
     res.setHeader('X-Cache', 'HIT');
     return res.status(200).json(claudeCached);
   }
@@ -396,16 +402,18 @@ async function handleLitMap(req, res) {
         'x-api-key':         apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body:   JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens, system: augmentedSystem, messages, temperature: 0 }),
+      body:   JSON.stringify(buildClaudeBody({ max_tokens, system: augmentedSystem, messages })),
       signal: AbortSignal.timeout(50000),
     });
 
-    const data = await response.json();
+    const data = keepTextBlocks(await response.json());
     if (data.usage) {
-      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, 'claude-sonnet-4-6');
-      await logAiCall({ userId: user.id, feature: 'lit-map', model: 'claude-sonnet-4-6', tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
+      await trackUsage(data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await trackUserUsage(user.id, data.usage.input_tokens, data.usage.output_tokens, CLAUDE_MODEL);
+      await logAiCall({ userId: user.id, feature: 'lit-map', model: CLAUDE_MODEL, tokensIn: data.usage.input_tokens, tokensOut: data.usage.output_tokens, traceId });
     }
+
+    if (isRefusal(data)) return res.status(422).json({ error: REFUSAL_MESSAGE });
 
     if (response.ok && data.content?.[0]?.text) {
       try {
@@ -456,6 +464,23 @@ async function handleLitMap(req, res) {
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  */
+async function handleCite(req, res) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!token) return res.status(401).json({ error: 'Please log in again.' });
+  const v = validate(CiteSearchSchema, req.body);
+  if (!v.ok) return res.status(400).json({ error: v.error });
+
+  const [{ data, error }, rl] = await Promise.all([
+    supabaseAdmin.auth.getUser(token),
+    rateLimitCheck(req, { userDay: 100, ipDay: 300, prefix: 'cite' }),
+  ]);
+  if (error || !data?.user) return res.status(401).json({ error: 'Please log in again.' });
+  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
+
+  const papers = await fetchPapersToCite(req.body.q);
+  return res.status(200).json({ papers });
+}
+
 async function handleUserCount(req, res) {
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=3600');
   try {
@@ -487,7 +512,8 @@ export default async function handler(req, res) {
 
     if (action === 'validate') return handleValidate(req, res);
     if (action === 'lit-map')  return handleLitMap(req, res);
-    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, or ?action=user-count' });
+    if (action === 'cite')     return await handleCite(req, res);
+    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, ?action=cite, or ?action=user-count' });
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });
     console.error('[api/research] unhandled error:', err);

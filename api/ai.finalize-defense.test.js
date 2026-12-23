@@ -41,8 +41,6 @@ vi.mock('./_lib/anthropic-proxy.js', () => ({ callAnthropic: vi.fn() }));
 vi.mock('./_lib/ai-cost-log.js', () => ({ logAiCall: vi.fn() }));
 vi.mock('./_lib/telegram.js', () => ({ sendTelegramAlert: vi.fn(), sendTelegramAlertOnce: vi.fn() }));
 vi.mock('./_lib/sentry-server.js', () => ({ Sentry: { captureException: vi.fn() } }));
-vi.mock('./_lib/run-reservation.js', () => ({ reserveRun: vi.fn(), syncRunCount: vi.fn() }));
-vi.mock('./_lib/express-beta.js', () => ({ getExpressBetaFree: vi.fn().mockResolvedValue(false) }));
 vi.mock('./_lib/generation-failure.js', () => ({ logServerGenerationFailure: vi.fn() }));
 
 const { default: handler } = await import('./ai.js');

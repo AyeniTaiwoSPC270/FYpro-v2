@@ -37,85 +37,18 @@ export default function FeedbackThumbs({ feature, contextId }) {
       await submitFeedback(feature, rating, contextId)
     } catch {
       setStatus('idle')
-      setErrMsg("Couldn't save — try again")
+      setErrMsg("That did not save. Try again.")
     }
   }
 
-  if (status === 'confirmed') {
-    return (
-      <p style={{
-        fontFamily:  "'Poppins', sans-serif",
-        fontSize:    '0.75rem',
-        color:       'var(--text-secondary)',
-        margin:      '12px 0 0',
-        userSelect:  'none',
-      }}>
-        Thanks for the feedback ✓
-      </p>
-    )
-  }
+  if (status === 'confirmed') return <p className="st-thumbs">Thanks, that helps.</p>
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '12px 0 0' }}>
-      <span style={{
-        fontFamily: "'Poppins', sans-serif",
-        fontSize:   '0.75rem',
-        color:      'var(--text-secondary)',
-        marginRight: 2,
-      }}>
-        Was this helpful?
-      </span>
-
-      <button
-        onClick={() => handleRate(1)}
-        aria-label="This was helpful"
-        title="This was helpful"
-        style={btnStyle(false)}
-        onMouseEnter={e => Object.assign(e.currentTarget.style, btnStyle(true))}
-        onMouseLeave={e => Object.assign(e.currentTarget.style, btnStyle(false))}
-      >
-        {THUMB_UP}
-      </button>
-
-      <button
-        onClick={() => handleRate(-1)}
-        aria-label="This was not helpful"
-        title="This was not helpful"
-        style={btnStyle(false)}
-        onMouseEnter={e => Object.assign(e.currentTarget.style, btnStyle(true))}
-        onMouseLeave={e => Object.assign(e.currentTarget.style, btnStyle(false))}
-      >
-        {THUMB_DOWN}
-      </button>
-
-      {errMsg && (
-        <span style={{
-          fontFamily: "'Poppins', sans-serif",
-          fontSize:   '0.7rem',
-          color:      '#DC2626',
-          marginLeft: 4,
-        }}>
-          {errMsg}
-        </span>
-      )}
+    <div className="st-thumbs">
+      <span>Was this helpful?</span>
+      <button type="button" onClick={() => handleRate(1)} aria-label="Yes, it was helpful">{THUMB_UP}</button>
+      <button type="button" onClick={() => handleRate(-1)} aria-label="No, it was not helpful">{THUMB_DOWN}</button>
+      {errMsg && <span role="alert">{errMsg}</span>}
     </div>
   )
-}
-
-function btnStyle(hovered) {
-  return {
-    display:         'inline-flex',
-    alignItems:      'center',
-    justifyContent:  'center',
-    width:           '30px',
-    height:          '30px',
-    borderRadius:    '8px',
-    border:          `1.5px solid ${hovered ? 'rgba(13,27,42,0.3)' : 'rgba(13,27,42,0.12)'}`,
-    background:      hovered ? 'rgba(13,27,42,0.06)' : 'transparent',
-    color:           hovered ? 'var(--text-primary)' : 'var(--text-muted)',
-    cursor:          'pointer',
-    transition:      'all 0.15s ease',
-    padding:         0,
-    flexShrink:      0,
-  }
 }

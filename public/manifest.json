@@ -1,6 +1,6 @@
 {
   "short_name": "FYPro",
-  "name": "FYPro — Your Final Year Companion",
+  "name": "FYPro: Your Final Year Companion",
   "description": "AI-powered final year project companion for Nigerian university students.",
   "id": "/?source=pwa",
   "start_url": "/?source=pwa",
@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#060E18",
-  "theme_color": "#0066FF",
+  "background_color": "#F3F6FE",
+  "theme_color": "#1556FF",
   "lang": "en-NG",
   "categories": ["education", "productivity"],
   "icons": [
@@ -36,13 +36,13 @@
       "sizes": "1280x800",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "FYPro desktop — research companion for final year students"
+      "label": "FYPro on a computer"
     },
     {
       "src": "/screenshots/screenshot-narrow.png",
       "sizes": "390x844",
       "type": "image/png",
-      "label": "FYPro mobile — your final year companion"
+      "label": "FYPro on a phone"
     }
   ]
 }

@@ -7,6 +7,7 @@ import { creditUser } from './_lib/credit-user.js';
 import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
 import { Resend } from 'resend';
+import { receiptHtml } from './_lib/emails.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { validate, PaymentInitiateSchema } from './_lib/validate.js';
 
@@ -40,28 +41,8 @@ async function sendReceiptEmail(toEmail, plan, amount, reference) {
   await resend.emails.send({
     from: 'FYPro <hello@fypro.com.ng>',
     to: toEmail,
-    subject: `Your FYPro receipt — ${planDisplay}`,
-    html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background-color:#060E18;font-family:Arial,Helvetica,sans-serif;">
-<div style="max-width:560px;margin:0 auto;padding:32px 16px;">
-  <div style="height:3px;background-color:#D97706;border-radius:8px 8px 0 0;"></div>
-  <div style="background:linear-gradient(160deg,#0D1B2A 0%,#0a1520 100%);padding:20px 22px;text-align:center;">
-    <img src="https://fypro.com.ng/fypro-logo.png" alt="FYPro" height="40" style="display:block;margin:0 auto;" />
-  </div>
-  <div style="background-color:#0D1B2A;padding:22px 22px 20px;border-radius:0 0 8px 8px;border:1px solid rgba(255,255,255,0.06);border-top:none;">
-    <div style="display:inline-block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;border-radius:4px;padding:3px 8px;margin-bottom:14px;border:1px solid rgba(217,119,6,0.3);background:rgba(217,119,6,0.08);color:#F59E0B;">Payment Confirmed</div>
-    <h1 style="font-size:17px;font-weight:700;color:#f8fafc;line-height:1.35;margin:0 0 16px;">Your FYPro access is unlocked.</h1>
-    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:14px;margin-bottom:16px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Plan</span><span style="font-size:12px;color:rgba(255,255,255,0.75);font-weight:600;">${planDisplay}</span></div>
-      <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Amount paid</span><span style="font-size:12px;color:#F59E0B;font-weight:600;">&#x20A6;${amount}</span></div>
-      <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:rgba(255,255,255,0.35);">Reference</span><span style="font-size:11px;color:rgba(255,255,255,0.6);font-family:monospace;">${reference}</span></div>
-    </div>
-    <p style="font-size:13px;color:rgba(255,255,255,0.5);line-height:1.75;margin:0 0 16px;">You now have full access. Log in to continue.</p>
-    <a href="https://fypro.com.ng/dashboard" style="display:inline-block;background-color:#D97706;color:#ffffff;border-radius:8px;padding:11px 20px;font-size:13px;font-weight:700;text-decoration:none;">Go to my dashboard &#8594;</a>
-    <div style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:18px 0 14px;"></div>
-    <p style="font-size:10.5px;color:rgba(255,255,255,0.2);line-height:1.6;margin:0;">Keep this email as your receipt.<br>FYPro &middot; Lagos, Nigeria &middot; <a href="mailto:hello@fypro.com.ng" style="color:rgba(255,255,255,0.3);">hello@fypro.com.ng</a></p>
-  </div>
-</div>
-</body></html>`
+    subject: `Your FYPro receipt: ${planDisplay}`,
+    html: receiptHtml({ plan: planDisplay, amount, reference }),
   });
 }
 
@@ -351,71 +332,6 @@ async function handleVerify(req, res) {
   }
 }
 
-// ─── Consume project_reset entitlement ───────────────────────────────────────
-
-async function handleConsumeReset(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  if (!token) return res.status(401).json({ error: 'Unauthorized' });
-
-  let authResult, rl;
-  try {
-    [authResult, rl] = await Promise.all([
-      supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 5, ipDay: 20, prefix: 'pay_consume' }).catch(() => ({ allowed: true, reason: '' })),
-    ]);
-  } catch {
-    return res.status(503).json({ error: 'Service unavailable. Please try again.' });
-  }
-  const { data: { user } = {}, error: authError } = authResult;
-  if (authError || !user) return res.status(401).json({ error: 'Unauthorized' });
-  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
-
-  const { data: current, error: fetchErr } = await supabaseAdmin
-    .from('user_entitlements')
-    .select('paid_features')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (fetchErr) return res.status(500).json({ error: 'Failed to fetch entitlements' });
-
-  const features = Array.isArray(current?.paid_features) ? current.paid_features : [];
-  if (!features.includes('project_reset')) {
-    // Defense Pack users with zero existing projects don't need a paid reset slot
-    if (features.includes('defense_pack')) {
-      const { count } = await supabaseAdmin
-        .from('projects')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id);
-      if (count === 0) return res.status(200).json({ success: true });
-    }
-    return res.status(403).json({ error: 'No project_reset entitlement to consume' });
-  }
-
-  const updated = features.filter(f => f !== 'project_reset');
-
-  // Compare-and-swap: the .contains guard makes this a conditional update so two
-  // concurrent requests can't both consume the same reset — Postgres serialises
-  // the row updates and the second one matches zero rows.
-  const { data: updatedRows, error: updateErr } = await supabaseAdmin
-    .from('user_entitlements')
-    .update({ paid_features: updated, updated_at: new Date().toISOString() })
-    .eq('user_id', user.id)
-    .contains('paid_features', JSON.stringify(['project_reset']))
-    .select('user_id');
-
-  if (updateErr) {
-    console.error('[payments/consume-reset] update failed', updateErr.message);
-    return res.status(500).json({ error: 'Failed to consume entitlement' });
-  }
-
-  if (!updatedRows || updatedRows.length === 0) {
-    return res.status(403).json({ error: 'No project_reset entitlement to consume' });
-  }
-
-  return res.status(200).json({ success: true });
-}
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
@@ -462,7 +378,6 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleVerify(req, res);
   }
-  if (action === 'consume-reset') return handleConsumeReset(req, res);
 
   return res.status(400).json({ error: `Unknown action: ${action}` });
   } catch (err) {

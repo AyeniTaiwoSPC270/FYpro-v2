@@ -6,14 +6,16 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCachedEntitlements, invalidateCachedEntitlements } from '../lib/entitlements-cache'
 import { useUser } from './useUser'
-import { FREE_STEP_LIMITS } from '../../api/_lib/free-limits.js'
-import { EXPRESS_TOTAL_LIMITS } from '../../api/_lib/express-limits.js'
+import { FREE_STEP_LIMITS, WORKSPACE_LIMITS } from '../../api/_lib/free-limits.js'
 
 // Server-enforced free limits (shared source of truth) plus red_flag_detector,
 // which is gated client-side only. This drives the "X runs left" UI; the server
 // is the authoritative gate.
 const FREE_LIMITS = {
   ...FREE_STEP_LIMITS,
+  chapter_check:       WORKSPACE_LIMITS.chapter_check.free,
+  chapter_draft:       WORKSPACE_LIMITS.chapter_draft.free,
+  project_slides:      WORKSPACE_LIMITS.project_slides.free,
   red_flag_detector:   3,
 }
 
@@ -21,11 +23,11 @@ const STUDENT_LIMITS = {
   topic_validator:     20,
   chapter_architect:   10,
   methodology_advisor: 10,
-  writing_planner:      5,
   literature_map:      10,
-  abstract_generator:  10,
-  instrument_builder:  10,
   project_reviewer:    10,
+  chapter_check:       WORKSPACE_LIMITS.chapter_check.student_pack,
+  chapter_draft:       WORKSPACE_LIMITS.chapter_draft.student_pack,
+  project_slides:      WORKSPACE_LIMITS.project_slides.student_pack,
 }
 
 const DEFENSE_LIMITS = {
@@ -78,16 +80,8 @@ function mergeRemoteIntoLocal(remote) {
 
 export function resolveLimit(stepKey, features) {
   const hasStudent = Array.isArray(features) && features.includes('student_pack')
-  const hasDefense = Array.isArray(features) && features.includes('defense_pack')
-  const hasExpress = Array.isArray(features) && features.includes('express_defense')
-
-  // Express-only lifetime caps (one-time unlock). Mirrors the server enforcement
-  // in api/ai.js + api/project-reviewer.js. Defense Pack holders are exempt — they
-  // fall through to the richer paid tier below. Only express_* keys hit this branch;
-  // standard keys (project_reviewer, etc.) are unaffected for express users.
-  if (hasExpress && !hasDefense && stepKey in EXPRESS_TOTAL_LIMITS) {
-    return EXPRESS_TOTAL_LIMITS[stepKey]
-  }
+  // express_defense is no longer sold; its holders keep the reviewer and the simulator.
+  const hasDefense = Array.isArray(features) && (features.includes('defense_pack') || features.includes('express_defense'))
 
   if (hasStudent || hasDefense) {
     if (hasDefense) return DEFENSE_LIMITS[stepKey] ?? null
@@ -168,6 +162,16 @@ export function recordStepRun(stepKey) {
   syncRunCountsToSupabase(counts).catch(err => {
     console.error('[useRunLimit] recordStepRun sync failed:', err?.message)
   })
+}
+
+// For tools the server counts by itself (the editor's AI). It answers with how many
+// runs are used, so this only updates the number on screen.
+export function noteRunsUsed(stepKey, used) {
+  if (typeof used !== 'number') return
+  let counts = {}
+  try { counts = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {} } catch { /* start again */ }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...counts, [stepKey]: used })) // keeps _reset_at
+  window.dispatchEvent(new Event('fypro_run_counts_updated'))
 }
 
 // Reverses a checkAndRecord() call when the attempt it guarded never produced

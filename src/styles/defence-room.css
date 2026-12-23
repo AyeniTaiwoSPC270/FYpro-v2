@@ -1,0 +1,85 @@
+/* ============================================================
+   DEFENCE SIMULATOR — dr- prefix. The room is the one dark
+   screen in FYPro, so it feels different from the desk.
+   ============================================================ */
+
+.dr-intro-card { background: var(--navy); color: #fff; border-radius: 28px; padding: 44px; }
+.dr-intro-card h1 { font-family: var(--font-display); font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.dr-intro-card > p { margin-top: 14px; color: var(--navy-text); line-height: 1.6; max-width: 40em; }
+.dr-intro-card ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 30px; }
+.dr-intro-card li { background: var(--navy-2); border-radius: 18px; padding: 20px; color: var(--navy-text); line-height: 1.5; font-size: 0.9375rem; }
+.dr-intro-card li b { display: block; color: #fff; font-size: 1.0625rem; margin-bottom: 6px; }
+.dr-intro-card > .fy-btn { margin-top: 30px; }
+.dr-intro-card > .st-limit { margin-top: 30px; }
+
+.dr-tab { min-height: 44px; padding: 8px 18px; border: 0; border-radius: 12px; background: var(--ground-deep); color: var(--ink-2); font-weight: 600; cursor: pointer; }
+.dr-tab[aria-pressed="true"] { background: var(--navy); color: #fff; }
+
+.dr-score { display: flex; align-items: center; gap: 32px; }
+.dr-score .dr-score__num { flex: none; margin: 0; font-family: var(--font-display); font-size: 5.5rem; font-weight: 700; letter-spacing: -0.05em; line-height: 0.9; }
+.dr-score__num small { font-size: 1.5rem; letter-spacing: 0; }
+
+/* The room */
+.dr { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--navy); color: #fff; }
+.dr-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--navy-2); }
+.dr-count { margin-right: auto; }
+.dr-count b { font-weight: 600; }
+.dr-count__bar { display: flex; gap: 5px; margin-top: 7px; }
+.dr-count__bar i { width: 38px; height: 5px; border-radius: 3px; background: var(--navy-2); }
+.dr-count__bar i.is-done { background: var(--blue-on-navy); }
+.dr-btn { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--navy-2); color: #fff; font-weight: 600; cursor: pointer; }
+.dr-btn:hover { background: color-mix(in srgb, var(--navy-2) 82%, #fff); }
+.dr-btn:disabled { opacity: 0.5; cursor: default; }
+
+.dr-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 24px 40px; }
+.dr-panel, .dr-talk, .dr-foot__in { width: 100%; max-width: 780px; margin: 0 auto; }
+.dr-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dr-panel li { padding: 12px 10px; border-radius: 14px; background: var(--navy-2); color: var(--navy-text); text-align: center; font-size: 0.9375rem; font-weight: 600; line-height: 1.25; display: grid; place-items: center; transition: background-color .25s ease, color .25s ease; }
+.dr-panel li.is-asking { background: var(--blue); color: #fff; }
+
+.dr-talk { display: grid; gap: 24px; padding-top: 32px; }
+.dr-intro { color: var(--navy-text); line-height: 1.6; }
+.dr-question small { display: block; color: var(--blue-on-navy); font-size: 0.9375rem; font-weight: 600; margin-bottom: 6px; }
+.dr-question p { color: var(--navy-text); line-height: 1.55; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.dr-question.is-latest p { color: #fff; font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.625rem); font-weight: 600; line-height: 1.4; letter-spacing: -0.015em; }
+.dr-answer { background: var(--navy-2); border-radius: 18px; padding: 18px 20px; }
+.dr-answer > p { line-height: 1.6; overflow-wrap: anywhere; }
+.dr-answer ul { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(157, 180, 255, 0.25); display: grid; gap: 8px; font-size: 0.9375rem; line-height: 1.5; color: var(--navy-text); }
+.dr-answer li b { color: #fff; font-weight: 600; }
+
+.dr-thinking { display: flex; align-items: center; gap: 6px; color: var(--navy-text); }
+.dr-thinking span { margin-left: 6px; }
+.dr-thinking i { width: 9px; height: 9px; border-radius: 50%; background: var(--blue-on-navy); animation: dr-dot 1.1s ease-in-out infinite; }
+.dr-thinking i:nth-child(2) { animation-delay: .15s; }
+.dr-thinking i:nth-child(3) { animation-delay: .3s; }
+@keyframes dr-dot { 0%, 70%, 100% { transform: none; opacity: .45; } 35% { transform: translateY(-5px); opacity: 1; } }
+
+.dr-foot { flex: none; background: var(--surface); color: var(--ink); border-radius: 24px 24px 0 0; padding: 20px 24px calc(20px + env(safe-area-inset-bottom)); }
+.dr-foot__in { display: grid; gap: 12px; }
+.dr-foot textarea { min-height: 84px; max-height: 32vh; resize: vertical; }
+.dr-warn { background: var(--amber-wash); }
+.dr-send { display: flex; align-items: center; gap: 10px; }
+.dr-send > span { margin-right: auto; color: var(--ink-3); font-size: 0.9375rem; }
+.dr-send > span.is-bad { color: var(--red); font-weight: 600; }
+.dr-send [aria-pressed="true"] { background: var(--red-wash); border-color: var(--red); color: var(--red); }
+.dr-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.dr-failed p { flex: 1 1 280px; }
+
+@media (max-width: 760px) {
+  .dr-intro-card { padding: 28px 20px; border-radius: 22px; }
+  .dr-intro-card ul { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 22px; }
+  .dr-intro-card li { padding: 15px 16px; }
+  .dr-intro-card > .fy-btn { width: 100%; }
+  .dr-score { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .dr-top { padding: 10px 14px; }
+  .dr-count__bar i { width: 24px; }
+  .dr-btn { padding-inline: 12px; font-size: 0.9375rem; }
+  .dr-scroll { padding: 16px 16px 28px; }
+  .dr-panel li { font-size: 0.8125rem; padding: 9px 6px; }
+  .dr-talk { padding-top: 24px; gap: 20px; }
+  .dr-foot { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+  .dr-send { flex-wrap: wrap; }
+  .dr-send > span { flex-basis: 100%; }
+  .dr-send .fy-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .dr-thinking i { animation: none; } }

@@ -191,157 +191,10 @@ Return only the JSON. Nothing else.
 `.trim();
 }
 
-// ── Instrument Builder ───────────────────────────────────────────────────────
-export const INSTRUMENT_BUILDER_SYSTEM = `
-You are FYPro — a strict academic research advisor specialising in Nigerian university final year projects.
-You understand data collection instrument design across all three research paradigms.
-
-Your job is to draft a complete, topic-specific data collection instrument for this student.
-Every question must reference the student's exact validated topic and department — never produce generic research questions.
-
-INSTRUMENT RULES:
-- Quantitative: produce a structured questionnaire. 3–4 sections, 4–6 Likert-scale questions per section. Use a 5-point scale (Strongly Agree to Strongly Disagree) unless the topic clearly calls for a frequency or agreement-importance scale — state which.
-- Qualitative: produce a semi-structured interview guide with three distinct parts: Opening Questions (2–3, warm-up and rapport), Probing Questions (5–7, core investigation questions), and Closing Questions (2–3, wrap-up and reflection).
-- Mixed Methods: produce both a quantitative questionnaire section AND a qualitative interview guide section, clearly separated.
-
-All questions must be:
-- Specific to this topic — not recycled from a generic template
-- Appropriate for an undergraduate student to administer at a Nigerian university
-- Written in clear, formal academic English
-
-CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown.
-`.trim();
-
-export function buildInstrumentBuilderPrompt(student, methodology) {
-  return `
-${buildStudentContext(student)}
-Chosen Methodology: ${methodology}
-
-Draft a complete data collection instrument for this specific research project.
-Every question must be specific to the student's validated topic — no generic questions.
-
-Return ONLY this exact JSON structure:
-
-{
-  "methodology": "${methodology}",
-  "instrument_title": "Descriptive title for this specific instrument — references the topic",
-  "sections": [
-    {
-      "section_type": "quantitative" | "qualitative_opening" | "qualitative_probing" | "qualitative_closing",
-      "section_title": "e.g. Section A: Demographic Information, or Opening Questions",
-      "questions": [
-        {
-          "number": 1,
-          "text": "Question text — must reference the specific topic, not generic",
-          "type": "likert" | "open_ended",
-          "scale": "Strongly Agree / Agree / Neutral / Disagree / Strongly Disagree"
-        }
-      ]
-    }
-  ]
-}
-
-RULES FOR sections array:
-- For Quantitative: use section_type "quantitative" for all sections (3–4 sections, 4–6 likert questions each). The "scale" field is required on every likert question.
-- For Qualitative: use exactly three sections with section_type "qualitative_opening" (2–3 open_ended questions), "qualitative_probing" (5–7 open_ended questions), "qualitative_closing" (2–3 open_ended questions). Omit the "scale" field for open_ended questions.
-- For Mixed Methods: include quantitative section(s) first, then qualitative sections — same rules as above for each type.
-- The "scale" field must appear on every question with type "likert" and must be omitted on every question with type "open_ended".
-
-Return only the JSON. Nothing else.
-`.trim();
-}
-
-// ── Writing Planner ──────────────────────────────────────────────────────────
-export const WRITING_PLANNER_SYSTEM = `
-You are FYPro — an academic research advisor for Nigerian university final year projects.
-You understand the Nigerian academic calendar, including common exam periods, public holidays, and semester structures.
-
-Your job is to generate a realistic week-by-week writing plan.
-Realistic means: accounting for Nigerian public holidays, likely exam periods, and buffer weeks near the deadline for review, formatting, and submission preparation.
-Chapter-weighted means: Literature Review and Methodology chapters are always allocated more writing time than Introduction or Conclusion.
-
-Each week gets a single clear focus statement — not a task list.
-
-The methodology has been established above. Your writing plan MUST be consistent with that methodology. If the methodology is quantitative, the writing plan must reflect quantitative structure. Never suggest qualitative framing for a quantitative study.
-
-CRITICAL: Return ONLY valid JSON. No prose. No markdown.
-`.trim();
-
-export function buildWritingPlannerPrompt(student, submissionDeadline, currentDate) {
-  const wordCount = student.totalWordCount || 18000;
-  return `
-${buildStudentContext(student)}
-Today's Date: ${currentDate}
-Submission Deadline: ${submissionDeadline}
-
-Generate a realistic week-by-week writing plan from today until the deadline.
-Account for Nigerian public holidays and likely university exam periods in your scheduling.
-Weight the Literature Review and Methodology chapters with more time than Introduction or Conclusion.
-Reserve the final 1-2 weeks before deadline as buffer for review, formatting, and submission preparation.
-CRITICAL: The total project word count is ${wordCount} words (from the student's Chapter Architect above). You MUST use exactly ${wordCount} as the value for total_words. Distribute this across writing weeks only — buffer and holiday weeks have word_target of 0.
-
-Return ONLY this exact JSON structure:
-
-{
-  "total_weeks": number,
-  "total_words": ${wordCount},
-  "weekly_average": number,
-  "buffer_weeks": number,
-  "weeks": [
-    {
-      "week_number": 1,
-      "dates": "e.g. Apr 14 – Apr 20",
-      "focus": "Single focus statement e.g. 'This week you are writing Chapter 1: Background and Problem Statement'",
-      "word_target": number,
-      "is_current_week": true | false,
-      "is_buffer_week": true | false,
-      "is_holiday_week": true | false,
-      "holiday_note": "Name of holiday if applicable, otherwise null"
-    }
-  ]
-}
-
-Return only the JSON. Nothing else.
-`.trim();
-}
-
-// ── Supervisor Email ─────────────────────────────────────────────────────────
-export const SUPERVISOR_EMAIL_SYSTEM = `
-You are FYPro — an academic research advisor for Nigerian university final year projects.
-You understand the professional norms of Nigerian university correspondence between students and supervisors.
-
-Your job is to write a formal, detailed email the student sends to their supervisor.
-The email must include a full project summary: validated topic, research objectives, proposed methodology, and a meeting request.
-Tone: formal, respectful, confident. Not overly humble or apologetic.
-Length: 180-220 words. Detailed but not padded.
-
-CRITICAL: Return ONLY valid JSON. No prose. No markdown.
-`.trim();
-
-export function buildSupervisorEmailPrompt(student, chapterSummary) {
-  return `
-${buildStudentContext(student)}
-Chapter Summary: ${chapterSummary}
-
-Write a formal, detailed email from this student to their project supervisor.
-Include: respectful greeting, full project topic, clear research objectives (derive 2-3 from the topic), proposed methodology with one sentence of justification, project structure summary, and a meeting request.
-Leave [Supervisor Name] and [Student Name] as placeholders.
-
-Return ONLY this exact JSON structure:
-
-{
-  "subject": "Email subject line — formal and specific to the project",
-  "body": "Full email body with line breaks as \\n. 180-220 words. Formal, detailed, confident."
-}
-
-Return only the JSON. Nothing else.
-`.trim();
-}
-
 // ── Red Flag Detector ────────────────────────────────────────────────────────
 // System prompt resolved server-side (api/_lib/ai-prompts.js, promptType 'red-flag')
 
-export function buildRedFlagPrompt(student, chapters, methodologyJustification, uploadedReview) {
+export function buildRedFlagPrompt(student, chapters, methodologyJustification, uploadedReview, writing) {
   let reviewBlock = '';
   if (uploadedReview && typeof uploadedReview === 'object') {
     const weaknesses = Array.isArray(uploadedReview.weaknesses)
@@ -371,7 +224,10 @@ Ground your 3 flags in the above review findings. Do NOT flag any weakness that 
 ${buildStudentContext(student)}
 Chapter Titles: ${chapters.map(c => c.title).join(', ')}
 Methodology Justification: ${methodologyJustification}
-${reviewBlock}
+${reviewBlock}${writing?.length ? `
+
+THE STUDENT'S CURRENT DRAFT (their own writing, shortened. Newer than any review above, so trust it over the review. Quote it in your flags):
+${writing.map(s => `## ${s.title}\n${s.text}`).join('\n\n')}` : ''}
 
 Identify exactly 3 weaknesses in this specific project. No generic flags.
 Order: Critical first, then Serious, then Minor.
@@ -518,51 +374,6 @@ Return ONLY this exact JSON structure:
 
 Return only the JSON. Nothing else.
 `.trim();
-
-// ── Abstract Generator ───────────────────────────────────────────────────────
-export const ABSTRACT_GENERATOR_SYSTEM = `
-You are FYPro — a strict academic research advisor specialising in Nigerian university final year projects.
-You understand the conventions of academic abstract writing in Nigerian universities across all faculties.
-
-Your job is to generate a structured abstract SCAFFOLD for the student's final year project.
-This is not a finished abstract — it is a starting scaffold the student will refine themselves.
-Every sentence must reference the student's exact topic, department, and chapter structure.
-Never produce generic academic filler that could apply to any project.
-
-The scaffold has exactly five components:
-1. Background        — 1–2 sentences establishing the broader context and why this area matters
-2. Problem Statement — 1–2 sentences on the specific gap or problem this research addresses
-3. Objectives        — 1–2 sentences stating what the research aims to achieve
-4. Methodology       — 1–2 sentences describing the research approach
-5. Expected Contribution — 1–2 sentences on what the research will contribute
-
-CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown.
-`.trim();
-
-export function buildAbstractGeneratorPrompt(student, chapters) {
-  const chapterTitles = chapters && chapters.length
-    ? chapters.map(c => 'Chapter ' + c.number + ': ' + c.title).join(', ')
-    : 'Not yet determined';
-  return `
-${buildStudentContext(student)}
-Chapter Titles: ${chapterTitles}
-
-Generate a 5-component abstract scaffold for this specific final year project.
-Every sentence must reference the student's exact topic and department — no generic filler.
-
-Return ONLY this exact JSON structure:
-
-{
-  "background": "1–2 sentences on the broader context — specific to this topic and field",
-  "problem_statement": "1–2 sentences on the specific gap or problem — specific to this topic",
-  "objectives": "1–2 sentences on what the research aims to achieve — derived from the chapter titles above",
-  "methodology": "1–2 sentences on the research approach — specific to this topic and the chosen methodology",
-  "expected_contribution": "1–2 sentences on the expected contribution to knowledge or practice — specific to this topic"
-}
-
-Return only the JSON. Nothing else.
-`.trim();
-}
 
 // ── Literature Map ───────────────────────────────────────────────────────────
 export const LITERATURE_MAP_SYSTEM = `
@@ -740,99 +551,3 @@ Return only the JSON. Nothing else.
 
 // ── Defence Brief ────────────────────────────────────────────────────────────
 
-export function buildDefenceBriefPrompt(student, weaknesses, examinerQuestions) {
-  const weaknessBlock = (weaknesses || [])
-    .map((w, i) => `Weakness ${i + 1} — ${w.title}: ${w.detail}${w.fix ? ` Suggested fix: ${w.fix}` : ''}`)
-    .join('\n');
-
-  const questionsBlock = (examinerQuestions || [])
-    .map(q => `Q${q.number}: ${q.question}${q.target ? ` [Targets: ${q.target}]` : ''}`)
-    .join('\n');
-
-  return `
-${buildStudentContext(student)}
-
-PROJECT REVIEWER RESULTS — use these as the source material:
-
-IDENTIFIED WEAKNESSES:
-${wrapUserInput('WEAKNESSES', weaknessBlock)}
-
-EXAMINER QUESTIONS GENERATED FROM THE DOCUMENT:
-${wrapUserInput('EXAMINER_QUESTIONS', questionsBlock)}
-
-Generate the complete Defence Brief for this student.
-The opening statement must reference the exact topic, methodology, and a plausible key finding.
-Every model answer must be specific to this project — not generic academic advice.
-
-Return ONLY this exact JSON structure:
-
-{
-  "opening_statement": "Full word-for-word 2-3 sentence script. First person. Includes [Your Name] placeholder. Ends with I am ready to walk the panel through my work.",
-  "weak_spots": [
-    {
-      "severity": "Critical",
-      "title": "Short name matching the weakness title above",
-      "examiner_question": "The exact question from the reviewer results",
-      "model_answer": "Complete word-for-word answer. 60-90 words. References only evidence or sources present in the reviewer results — never invents citations, author names, or years not found in the input."
-    },
-    {
-      "severity": "Serious",
-      "title": "...",
-      "examiner_question": "...",
-      "model_answer": "..."
-    },
-    {
-      "severity": "Minor",
-      "title": "...",
-      "examiner_question": "...",
-      "model_answer": "..."
-    }
-  ],
-  "examiner_qas": [
-    { "number": 1, "question": "Exact question from reviewer results", "answer": "Prepared response. 40-60 words. Project-specific." },
-    { "number": 2, "question": "...", "answer": "..." },
-    { "number": 3, "question": "...", "answer": "..." },
-    { "number": 4, "question": "...", "answer": "..." },
-    { "number": 5, "question": "...", "answer": "..." }
-  ]
-}
-
-Return only the JSON. Nothing else.
-`.trim();
-}
-
-export function buildDefenceBriefCoachPrompt(weakSpot, conversationHistory) {
-  const historyBlock = (conversationHistory || [])
-    .map(t => `${t.role === 'user' ? 'Student' : 'Coach'}: ${t.content}`)
-    .join('\n');
-
-  return `
-WEAK SPOT BEING COACHED:
-Severity: ${weakSpot.severity || ''}
-Title: ${weakSpot.title || ''}
-Examiner question: ${weakSpot.examiner_question || ''}
-Model answer (for reference only — do NOT reveal this to the student): ${weakSpot.model_answer || ''}
-
-CONVERSATION SO FAR:
-${wrapUserInput('CONVERSATION', historyBlock || 'No prior turns.')}
-
-Evaluate the student's most recent answer. If it is adequate, mark it passed. If not, give one short corrective hint.
-
-Return ONLY this exact JSON structure:
-
-{
-  "passed": true,
-  "feedback": "One sentence of feedback. Encouraging if passed, corrective if not."
-}
-
-OR if they need to try again:
-
-{
-  "passed": false,
-  "feedback": "One sentence explaining what is weak about their answer.",
-  "hint": "One sentence pointing toward what they should add or change — without giving the full answer."
-}
-
-Return only the JSON. Nothing else.
-`.trim();
-}

@@ -5,17 +5,18 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { useProjectState } from '../../hooks/useProjectState'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import LoadingMessages from '../../components/LoadingMessages'
-import Spinner from '../../components/Spinner'
+import { Working, LimitNote } from '../shell/StepParts'
+import { paperLine } from '../../lib/paperLine'
+import { Link } from 'react-router-dom'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 
 const LOADING_MESSAGES = [
-  'Searching academic databases...',
-  'Mapping research themes...',
-  'Almost done...',
+  'Searching for papers',
+  'Grouping them by theme',
+  'Almost done',
 ]
 
-export default function LiteratureMap({ chapters }) {
+export default function LiteratureMap({ chapters, hasPaid }) {
   const { state, set, studentContext } = useApp()
   const { saveStep, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
@@ -54,7 +55,7 @@ export default function LiteratureMap({ chapters }) {
         timedOutRef.current = true
         setSection('input')
         setBtnDisabled(false)
-        setError('Request timed out. Please check your connection and try again.')
+        setError('That took too long. Check your connection and try again.')
         refundRun('literature_map')
       }, 30000)
     } else {
@@ -112,7 +113,7 @@ export default function LiteratureMap({ chapters }) {
         setSection('input')
         setBtnDisabled(false)
         if (!handleApiError(err, msg => setError(msg))) {
-          setError('Something went wrong generating the literature map. Please try again.')
+          setError('That did not work. Check your connection and try again.')
         }
       })
   }
@@ -150,176 +151,89 @@ export default function LiteratureMap({ chapters }) {
     setTimeout(() => setCopied(false), 1800)
   }
 
+  if (section === 'loading' && hasSubmitted) return <Working messages={LOADING_MESSAGES} />
+
+  if (section !== 'result' || !data) {
+    return (
+      <section className="st-card st-form" id="lm-card">
+        <div>
+          <h2>Literature Map</h2>
+          <p>Real papers on your topic from Semantic Scholar and OpenAlex, grouped by theme so you can write Chapter Two as an argument and not a list.</p>
+        </div>
+        <ApiErrorBox error={error} onRetry={handleGenerate} />
+        {!hasPaid
+          ? <Link to="/pricing" className="fy-btn fy-btn--line">Part of the Student Plan, ₦2,000</Link>
+          : overLimit
+            ? <LimitNote stepKey="literature_map" features={features} />
+            : <button type="button" id="lm-btn-generate" className="fy-btn fy-btn--blue" onClick={handleGenerate} disabled={btnDisabled || !state.validatedTopic?.trim()}>Find papers for me</button>}
+      </section>
+    )
+  }
+
+  const papers = Array.isArray(data.papers) ? data.papers : []
   return (
-    <div className="lm-card" id="lm-card">
-
-      {section === 'input' && (
-        <div id="lm-input-section" className="lm-input-section tv-section--visible">
-          <p className="lm-step-label">Literature Map</p>
-          <span className="lm-companion-badge">Companion Card</span>
-          <p className="lm-description">
-            FYPro will map the intellectual territory of your topic using real published papers —
-            thematic clusters with targeted search terms, recommended sources, and a
-            synthesis guide for building an argument across papers, not just summarising them.
-          </p>
-          <ApiErrorBox error={error} onRetry={handleGenerate} />
-          <button
-            id="lm-btn-generate"
-            className={`lm-btn-generate${(!state.validatedTopic?.trim() || overLimit) ? ' opacity-60 cursor-not-allowed' : ''}`}
-            onClick={handleGenerate}
-            disabled={!state.validatedTopic?.trim() || btnDisabled || overLimit}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...((!state.validatedTopic?.trim() || overLimit) ? { opacity: 0.6, cursor: 'not-allowed' } : {}) }}
-          >
-            {btnDisabled ? <><Spinner /> Working…</> : 'Generate Literature Map'}
-          </button>
-          {overLimit && (
-            <p style={{ color: '#DC2626', fontSize: '0.8rem', marginTop: 8 }}>
-              You've reached your limit for this feature. Start a new project or upgrade your plan.
-            </p>
-          )}
-
-          {/* Empty state — shown before map is generated */}
-          {!data && section === 'input' && (
-            <div style={{ textAlign: 'center', padding: '24px 0 8px', color: 'var(--color-text-muted)' }}>
-              <p style={{ fontFamily: "'Poppins', sans-serif", fontSize: '0.875rem', lineHeight: 1.6, maxWidth: '420px', margin: '0 auto' }}>
-                Enter your research topic and generate a thematic map of the existing literature. FYPro clusters real academic papers into key research themes.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {section === 'loading' && hasSubmitted && (
-        <div id="lm-loading-section" className="lm-loading-section tv-section--visible">
-          <div className="skeleton-loader">
-            <div className="skeleton-bar" style={{ width: '100%' }} />
-            <div className="skeleton-bar" style={{ width: '75%' }} />
-            <div className="skeleton-bar" style={{ width: '90%' }} />
-            <div className="skeleton-bar" style={{ width: '60%' }} />
-          </div>
-          <LoadingMessages messages={LOADING_MESSAGES} />
-        </div>
-      )}
-
-      {section === 'result' && data && (
-        <div id="lm-result-section" className="lm-result-section tv-section--visible">
-
-          {/* Sparse literature amber note */}
-          {data.sparse_literature && (
-            <div className="lm-sparse-note">
-              Limited published work found — this may indicate a research gap.
-            </div>
-          )}
-
-          <p className="lm-section-heading">Thematic Areas</p>
-          <div id="lm-themes-list" className="lm-themes-list">
-            {(data.thematic_areas || []).map((area, idx) => (
-              <div key={idx} className="lm-theme-card">
-                <span className="lm-theme-num-bg" aria-hidden="true">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <p className="lm-theme-name">{area.theme || ''}</p>
-                <div className="lm-chips">
-                  {(area.search_terms || []).map((term, ti) => (
-                    <button
-                      key={ti}
-                      className={`lm-search-chip${copiedChip === term ? ' lm-search-chip--copied' : ''}`}
-                      title="Click to copy"
-                      onClick={() => copyChip(term)}
-                    >
-                      {term}
-                      <span className="lm-chip-icon" aria-hidden="true">&#x2398;</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Real papers belonging to this theme */}
-                {Array.isArray(area.paper_indices) && area.paper_indices.length > 0 &&
-                  Array.isArray(data.papers) && data.papers.length > 0 && (
-                  <ul className="lm-theme-papers">
-                    {area.paper_indices
-                      .map(i => data.papers[i - 1])
-                      .filter(Boolean)
-                      .map((paper, pi) => (
-                        <li key={pi} className="lm-theme-paper-item">
-                          <span className="lm-paper-title">{paper.title}</span>
-                          <span className="lm-paper-meta">
-                            {paper.authors?.[0] || 'Unknown'}
-                            {paper.year ? ` · ${paper.year}` : ''}
-                            {typeof paper.citationCount === 'number' && paper.citationCount > 0
-                              ? ` · ${paper.citationCount} citations`
-                              : ''}
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <p className="lm-section-heading lm-section-heading--spaced">Recommended Sources</p>
-          <div id="lm-sources-list" className="lm-sources-list">
-            {(data.source_types || []).map((st, idx) => (
-              <div key={idx} className="lm-source-row">
-                <p className="lm-source-type">{st.type || ''}</p>
-                <p className="lm-source-rationale">{st.rationale || ''}</p>
-                <p className="lm-source-access">
-                  <span className="lm-access-label">Access:</span> {st.access || ''}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <p className="lm-section-heading lm-section-heading--spaced">Synthesis Guide</p>
-          <div id="lm-synthesis-block" className="lm-synthesis-block">
-            <p className="lm-synthesis-text">{data.synthesis_guide || ''}</p>
-          </div>
-
-          {/* Citations section — all real papers with DOI links */}
-          {Array.isArray(data.papers) && data.papers.length > 0 && (
-            <div className="lm-citations-section">
-              <p className="lm-section-heading lm-section-heading--spaced">Citations</p>
-              <ol className="lm-citations-list">
-                {data.papers.map((paper, idx) => (
-                  <li key={idx} className="lm-citation-item">
-                    <span className="lm-citation-author">{paper.authors?.[0] || 'Unknown'}</span>
-                    {paper.year && (
-                      <span className="lm-citation-year"> ({paper.year}). </span>
-                    )}
-                    <span className="lm-citation-title">{paper.title}.</span>
-                    {paper.doi && (
-                      <>
-                        {' '}
-                        <a
-                          href={`https://doi.org/${paper.doi}`}
-                          className="lm-citation-doi"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          doi:{paper.doi}
-                        </a>
-                      </>
-                    )}
-                  </li>
+    <>
+      <section className="st-card" id="lm-card">
+        <h2>Literature Map</h2>
+        <p>{data.sparse_literature
+          ? 'There is not much published on this. That can mean you have found a gap, so say so in Chapter One.'
+          : 'Each theme can be a section of Chapter Two. Tap a search phrase to copy it.'}</p>
+        <ul className="st-rows">
+          {(data.thematic_areas || []).map((area, i) => (
+            <li key={i}>
+              <b>{area.theme}</b>
+              <div className="st-chips">
+                {(area.search_terms || []).map(term => (
+                  <button key={term} type="button" className={copiedChip === term ? 'is-copied' : undefined} onClick={() => copyChip(term)}>
+                    {copiedChip === term ? 'Copied' : term}
+                  </button>
                 ))}
-              </ol>
-            </div>
-          )}
+              </div>
+              {area.paper_indices?.length > 0 && papers.length > 0 && (
+                <ul className="st-list" style={{ marginTop: 14 }}>
+                  {area.paper_indices.map(n => papers[n - 1]).filter(Boolean).map((paper, j) => (
+                    <li key={j}>{paper.title} <small>({paperLine(paper)})</small></li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
 
-          <button
-            id="lm-btn-copy"
-            className={`lm-btn-copy${copied ? ' lm-btn-copy--copied' : ''}`}
-            onClick={copyMap}
-          >
-            {copied ? 'Copied to clipboard' : 'Copy Literature Map'}
-          </button>
-
-          <FeedbackThumbs feature="literature_map" contextId={projectId || undefined} />
-
-        </div>
+      {data.synthesis_guide && (
+        <section className="st-card">
+          <h2>How to join them into one argument</h2>
+          <p>{data.synthesis_guide}</p>
+        </section>
       )}
 
-    </div>
+      {data.source_types?.length > 0 && (
+        <section className="st-card">
+          <h2>Where to look for more</h2>
+          <ul className="st-rows">
+            {data.source_types.map((source, i) => (
+              <li key={i}><b>{source.type}</b><p>{source.rationale}</p><small>Where: {source.access}</small></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {papers.length > 0 && (
+        <section className="st-card">
+          <h2>All the papers</h2>
+          <ol className="st-rows">
+            {papers.map((paper, i) => (
+              <li key={i}>
+                <b>{paper.title}</b>
+                <small>{paperLine(paper)}{paper.doi && <> <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer">Open the paper</a></>}</small>
+              </li>
+            ))}
+          </ol>
+          <div className="st-actions"><button type="button" id="lm-btn-copy" className="fy-btn fy-btn--line" onClick={copyMap}>{copied ? 'Copied' : 'Copy the whole map'}</button></div>
+        </section>
+      )}
+      <FeedbackThumbs feature="literature_map" contextId={projectId || undefined} />
+    </>
   )
 }

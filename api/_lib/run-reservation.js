@@ -1,4 +1,4 @@
-// Atomic lifetime-run reservation for capped features (Express Defence).
+// Atomic lifetime-run reservation for capped features.
 //
 // Mirrors the proven free-tier reservation pattern in api/ai.js handleGeneral:
 // seed a Redis counter from the DB run_counts value, SET NX, INCR to reserve a

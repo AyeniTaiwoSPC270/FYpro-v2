@@ -10,7 +10,14 @@ const h = vi.hoisted(() => ({ insert: null, lastTable: null, lastRow: null }))
 vi.mock('./supabase-admin.js', () => ({
   supabaseAdmin: {
     from: (table) => ({
-      insert: (row) => { h.lastTable = table; h.lastRow = row; return h.insert(row) },
+      // The real query builder is a thenable with then() only — no .catch().
+      // Returning a plain Promise here once hid a production crash.
+      insert: (row) => {
+        h.lastTable = table
+        h.lastRow = row
+        const pending = h.insert(row)
+        return { then: (onOk, onErr) => pending.then(onOk, onErr) }
+      },
     }),
   },
 }))

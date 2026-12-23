@@ -13,6 +13,18 @@ registerRoute(
   })
 )
 
+// Code that isn't in the precache list, such as the editor. Kept after the first
+// visit so writing opens without a connection. File names carry a content hash.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+  new CacheFirst({
+    cacheName: 'app-code',
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 60 }),
+    ],
+  })
+)
+
 // Google Fonts stylesheet — stale-while-revalidate (fast + stays fresh)
 registerRoute(
   /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -35,29 +47,4 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
   }
-})
-
-// Push event: parse the JSON payload and show a system notification
-self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? {}
-  event.waitUntil(
-    self.registration.showNotification(data.title ?? 'FYPro', {
-      body: data.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { url: data.url ?? '/app' },
-    })
-  )
-})
-
-// Notification tap: focus an existing window or open the app at the target URL
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
-  const url = event.notification.data?.url ?? '/app'
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const existing = list.find((c) => c.url.includes(self.location.origin))
-      return existing ? existing.focus() : clients.openWindow(url)
-    })
-  )
 })
