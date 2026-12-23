@@ -13,6 +13,7 @@ import { callAnthropic } from './anthropic-proxy.js';
 import { extractModelJson } from './parse-model-json.js';
 import { logServerGenerationFailure } from './generation-failure.js';
 import { fetchPapersForValidation, fetchPapersForLitMap } from './papers.js';
+import { readPapers } from './paper-text.js';
 import { getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
 import { isRefusal, REFUSAL_MESSAGE } from './claude-model.js';
 import { validate, WorkspaceSchema } from './validate.js';
@@ -29,7 +30,10 @@ const MODES = {
 const KINDS = ['problem', 'source', 'panel', 'good'];
 const MAX_COMMENTS = 8;
 const OTHER_CHAPTERS_CHARS = 120000; // about 30k tokens, which keeps us in the cheaper price band
-const PAPER_WAIT_MS = 9000;          // drafting has to finish inside Vercel's 60 seconds
+// Drafting has to finish inside Vercel's 60 seconds: find papers, read them, then write.
+const PAPER_WAIT_MS = 9000;
+const PAPERS_AND_READING_MS = 14000;
+const DRAFT_WAIT_MS = 41000;
 export const ADD_SOURCE = '[add a source]';
 
 const str = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -96,13 +100,39 @@ export function cleanCitations(text, paperCount) {
   return { text: cleaned, used };
 }
 
-/** Checks a drafted section and returns it with only the papers it cites, renumbered from 1. */
-export function cleanDraft(parsed, papers) {
+// Left alone: gaps in brackets, table and objective numbers, "COVID-19", "H1", years.
+const LABEL  = /\b(?:tables?|figures?|fig\.|chapters?|sections?|objectives?|research questions|question|hypothes[ie]s|item|appendix|phase|stage|step)\s+\d+(?:\.\d+)*(?:\s*(?:,|and|to|or|-|–)\s*\d+(?:\.\d+)*)*/;
+const NUMBER = new RegExp(`\\[[^\\]]*\\]|${LABEL.source}|([₦#$]\\s?|\\bN(?=\\d))?(\\d+(?:,\\d{3})*(?:\\.\\d+)?)(\\s?%)?|[A-Za-z]\\w*[-–]?\\d[\\w.]*`, 'gi');
+const plainNumber = n => String(Number(n.replace(/,/g, '')));
+export const ADD_FIGURE = '[your figure: add this number]';
+
+/**
+ * Takes out numbers that are in neither the student's work nor the papers. The model is told
+ * never to make up a result; this is for the time it does.
+ * @param {string} known - what the numbers in this text may come from
+ */
+export function cleanNumbers(text, known) {
+  const given = new Set((String(known).match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map(plainNumber));
+  return text.replace(NUMBER, (found, money, number, percent) => {
+    if (!number || given.has(plainNumber(number))) return found;
+    const n = Number(number.replace(/,/g, ''));
+    const isYear = /^(19|20)\d{2}$/.test(number) && !percent && !money;
+    const isSmallCount = Number.isInteger(n) && n < 10 && !number.includes('.') && !percent && !money;
+    return isYear || isSmallCount ? found : ADD_FIGURE;
+  });
+}
+
+/**
+ * Checks a drafted section and returns it with only the papers it cites, renumbered from 1.
+ * @param {string|null} [work] - the student's own work. When given, a number must be in it, or in a paper cited in
+ *   the same paragraph.
+ */
+export function cleanDraft(parsed, papers, work = null) {
   const used = [];
   const clean = value => {
     const result = cleanCitations(str(value, 6000), papers.length);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
-    return result.text;
+    return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
   const blocks = (Array.isArray(parsed?.blocks) ? parsed.blocks : []).slice(0, 40).map(b => {
     if (b?.type === 'list') {
@@ -120,9 +150,10 @@ export function cleanDraft(parsed, papers) {
   return {
     blocks: blocks.map(b => b.type === 'list' ? { ...b, items: b.items.map(renumber) } : { ...b, text: renumber(b.text) }),
     sources: used.map(i => {
-      const { abstract: _a, citationCount: _c, source: _s, ...reference } = papers[i];
+      const { abstract: _a, citationCount: _c, source: _s, fullText: _f, passages: _p, ...reference } = papers[i];
       return reference;
     }),
+    readInside: used.map(i => Boolean(papers[i].passages?.length)),
     check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => str(c, 240)).filter(Boolean).slice(0, 4),
   };
 }
@@ -197,9 +228,14 @@ export function cleanSlides(parsed, minutes, figureCount) {
   return { slides: slides.slice(0, SLIDE_COUNT[minutes]) };
 }
 
+const paperBlock = p => `${p.title} (${p.year})\nSummary: ${str(p.abstract, 900)}${p.passages?.length ? `\nPassages from inside it:\n${p.passages.map(t => `"${t}"`).join('\n')}` : ''}`;
+
+// Everything of the student's that a figure may be copied from.
+const studentWork = body => [projectBlock(body), body.text, body.notes, body.heading, ...(body.others ?? []).map(o => o.text)].join('\n');
+
 function draftMessage(body, papers) {
   const list = papers.length
-    ? papers.map((p, i) => `[P${i + 1}] ${p.title} (${p.year})\n${str(p.abstract, 900)}`).join('\n\n')
+    ? papers.map((p, i) => `[P${i + 1}] ${paperBlock(p)}`).join('\n\n')
     : 'None found. Do not cite anything: write [add a source] where a source is needed.';
   return `PROJECT\n${projectBlock(body)}
 
@@ -216,7 +252,7 @@ ${list}
 
 THE STUDENT'S NOTES FOR THIS SECTION
 <notes>
-${str(body.notes, 3000) || 'None.'}
+${str(body.notes, 6000) || 'None.'}
 </notes>
 
 Write the section "${str(body.heading, 200)}" in about ${body.length} words, as JSON.`;
@@ -238,19 +274,21 @@ async function findPapers(body) {
   if (!topic) return [];
   const kind = chapterKind(body.section, body.title);
   if (kind === 'abstract' || kind === 'conclusion') return [];
+  const started = Date.now();
   const search = Promise.all([
     kind === 'literature' ? fetchPapersForValidation(`${str(body.heading, 120)} ${topic}`.slice(0, 200)) : { papers: [] },
     fetchPapersForLitMap(topic),
   ]).then(results => citablePapers(...results.map(r => r.papers)));
   const giveUp = new Promise(resolve => setTimeout(() => resolve([]), PAPER_WAIT_MS));
-  return Promise.race([search, giveUp]).catch(() => []);
+  const papers = await Promise.race([search, giveUp]).catch(() => []);
+  return readPapers(papers, `${body.heading} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
 }
 
 // ── Endpoint ──────────────────────────────────────────────────────────────────
 
 /**
  * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan, and for drafts heading, notes, length)
- * @param {object} res - 200: { summary, comments } or { blocks, sources, check }, both with runsUsed
+ * @param {object} res - 200: { summary, comments } or { blocks, sources, readInside, check }, both with runsUsed
  */
 export async function handleWorkspace(req, res) {
   const traceId = generateTraceId();
@@ -312,10 +350,12 @@ export async function handleWorkspace(req, res) {
 
   try {
     const papers = body.mode === 'draft' ? await findPapers(body) : [];
+    const kind = chapterKind(body.section, body.title);
     const { response, data } = await callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
-      system:   getWorkspaceSystemPrompt(body.mode, chapterKind(body.section, body.title)),
+      system:   getWorkspaceSystemPrompt(body.mode, kind),
       messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : draftMessage(body, papers) }],
+      ...(body.mode === 'draft' && { timeoutMs: DRAFT_WAIT_MS }),
     });
 
     if (!response.ok) {
@@ -329,7 +369,7 @@ export async function handleWorkspace(req, res) {
     const result = !json.ok ? null
       : body.mode === 'review' ? cleanReview(json.parsed, body.text)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
-      : cleanDraft(json.parsed, papers);
+      : cleanDraft(json.parsed, papers, ['results', 'conclusion', 'abstract'].includes(kind) ? studentWork(body) : null);
     const usable = result && (result.blocks?.length || result.slides?.length >= 3 || result.summary || result.comments?.length);
     if (!usable) {
       await run.refund();

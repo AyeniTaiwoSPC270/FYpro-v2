@@ -3,6 +3,9 @@
     "api/ai.js": {
       "maxDuration": 60
     },
+    "api/certificate.js": {
+      "includeFiles": "public/fonts/*.ttf"
+    },
     "api/notify.js": {
       "maxDuration": 60
     },

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ ent: null, claude: null, papers: [], run: null, synced: null }))
+const h = vi.hoisted(() => ({ inside: {}, ent: null, claude: null, papers: [], run: null, synced: null }))
 vi.mock('./supabase-admin.js', () => ({ supabaseAdmin: {
   auth: { getUser: async t => t === 'good' ? { data: { user: { id: 'user-1' } }, error: null } : { data: {}, error: { message: 'bad' } } },
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.ent, error: null }) }) }) }),
@@ -12,8 +12,9 @@ vi.mock('./telegram.js', () => ({ sendTelegramAlert: async () => {}, sendTelegra
 vi.mock('./anthropic-proxy.js', () => ({ callAnthropic: (...a) => h.claude(...a) }))
 vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async () => {} }))
 vi.mock('./papers.js', () => ({ fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
+vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, cleanReview, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, cleanReview, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
@@ -30,6 +31,7 @@ const draft  = { mode: 'draft', section: 'chapter-2', title: 'Literature Review'
 beforeEach(() => {
   h.ent = { paid_features: [], run_counts: {} }
   h.papers = []
+  h.inside = {}
   h.synced = null
   h.refund = vi.fn(async () => {})
   h.run = vi.fn(async () => ({ allowed: true, reservedCount: 1, refund: h.refund }))
@@ -91,6 +93,33 @@ describe('section drafts', () => {
     expect(h.claude.mock.calls[0][0].messages[0].content).toContain('[P3] Paper 3 (2023)')
   })
 
+  it('gives the AI passages from inside a paper, and says which papers it read', async () => {
+    h.papers = [paper(1, { fullText: ['https://a.example/1.pdf'] }), paper(2)]
+    h.inside = { 'Paper 1': ['We surveyed 300 traders in Kano.'] }
+    h.claude = vi.fn(async () => reply({ blocks: [{ type: 'paragraph', text: 'One [P2]. Two [P1].' }], check: [] }))
+    const res = await call(draft)
+    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('"We surveyed 300 traders in Kano."')
+    expect(res.out.readInside).toEqual([false, true])
+    expect(JSON.stringify(res.out.sources)).not.toMatch(/passages|fullText|surveyed/)
+  })
+
+  it('keeps the results the student gave and takes out any others', async () => {
+    h.papers = [paper(1, { abstract: 'In Kano, 71% saved.' })]
+    h.claude = vi.fn(async () => reply({ blocks: [
+      { type: 'paragraph', text: 'Of the 1,200 respondents, 65% used mobile money, as Table 4.1 shows. The mean was 3.72 and 48% saved.' },
+      { type: 'paragraph', text: 'This is close to the 71% found in Kano [P1].' },
+      { type: 'paragraph', text: 'Overall 71% agreed.' },
+    ], check: [] }))
+    const results = { ...draft, section: 'chapter-4', title: 'Results and Discussion', heading: 'Use of mobile money', notes: '1200 people answered. 65% use it. Mean 3.72' }
+    const { out } = await call(results)
+    expect(h.claude.mock.calls[0][0].system).toContain('Use every figure they gave')
+    expect(out.blocks.map(b => b.text)).toEqual([
+      `Of the 1,200 respondents, 65% used mobile money, as Table 4.1 shows. The mean was 3.72 and ${ADD_FIGURE} saved.`,
+      'This is close to the 71% found in Kano [P1].',
+      `Overall ${ADD_FIGURE} agreed.`,
+    ])
+  })
+
   it('needs a section name', async () => {
     h.claude = vi.fn()
     expect((await call({ ...draft, heading: ' ' })).code).toBe(400)
@@ -137,6 +166,17 @@ describe('cleanCitations', () => {
   })
   it('leaves dates, laws and gaps alone', () => {
     for (const t of ['Data was collected (January to April 2025).', 'The Pension Reform Act (2004) applies.', '[your figure: number of traders] traders (N = 150).']) expect(clean(t)).toBe(t)
+  })
+})
+
+describe('cleanNumbers', () => {
+  it('leaves labels, years, names, small counts and gaps alone', () => {
+    const text = 'Tables 4.1 and 4.2 answer objective 2 and H1. In 2024, three of 5 groups named COVID-19 [your figure: 12 of 30].'
+    expect(cleanNumbers(text, '')).toBe(text)
+  })
+  it('takes out amounts, percentages and decimals nobody gave', () => {
+    expect(cleanNumbers('₦5,000 or N7,500 for 5% (r = 0.62) of 18-25', '18 to 25, N7500')).toBe(`${ADD_FIGURE} or N7,500 for ${ADD_FIGURE} (r = ${ADD_FIGURE}) of 18-25`)
+    expect(cleanNumbers('45.0% of 120.', '45% of 120')).toBe('45.0% of 120.')
   })
 })
 

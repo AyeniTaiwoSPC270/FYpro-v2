@@ -91,7 +91,7 @@ beforeEach(() => {
   });
   h.config = {};
   h.telegramAlert = vi.fn().mockResolvedValue(undefined);
-  // ensureFonts() fetches Google Fonts; make it fail so it falls back to core fonts.
+  // Nothing here should touch the network.
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network in test')));
 });
 

@@ -38,6 +38,7 @@ export const AiMessagesSchema = z.object({
 });
 
 // The editor's AI tools. Text limits cover a long chapter (about 15,000 words).
+const NOTES_MAX = 6000; // room for a page of results. DraftPanel.jsx has the same limit.
 const shortText = max => z.string().max(max).nullish();
 export const WorkspaceSchema = z.object({
   mode:    z.enum(['review', 'draft', 'slides']),
@@ -48,7 +49,7 @@ export const WorkspaceSchema = z.object({
   student: z.object({ topic: shortText(1000), department: shortText(200), faculty: shortText(200), level: shortText(20) }).optional(),
   plan:    z.object({ method: shortText(500), question: shortText(1000), points: z.array(z.string().max(1000)).max(30).optional() }).optional(),
   heading: z.string().max(300).optional(),
-  notes:   z.string().max(4000, 'Your notes are too long. Keep them under 4,000 characters.').optional(),
+  notes:   z.string().max(NOTES_MAX, 'Your notes are too long. Keep them under 6,000 characters.').optional(),
   length:  z.union([z.literal(250), z.literal(500), z.literal(900)]).optional(),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
   figures: z.array(z.string().max(1500)).max(30).optional(),

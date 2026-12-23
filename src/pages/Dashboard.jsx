@@ -7,7 +7,6 @@ import { usePaidFeatures } from '../hooks/usePaidFeatures'
 import { useRunLimit } from '../hooks/useRunLimit'
 import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
 import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
-import { downloadProgressReport } from '../lib/generateReport'
 import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
 import { planName, planUsage } from '../data/planUsage'
 import { showToast } from '../components/Toast'
@@ -141,7 +140,8 @@ export default function Dashboard() {
     setToDelete(null)
   })
 
-  const downloadReport = () => run('report', () => downloadProgressReport(state))
+  // The PDF library is large, so it only loads when someone asks for a report.
+  const downloadReport = () => run('report', async () => (await import('../lib/generateReport')).downloadProgressReport(state))
 
   // The load failed and nothing was cached: offer a retry, never a guessed redirect.
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="dashboard" />

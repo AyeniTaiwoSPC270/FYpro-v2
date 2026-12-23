@@ -136,6 +136,7 @@ fypro-v2/
 │   │   ├── telegram.js            # sendTelegramAlert(), sendTelegramAlertOnce(), broadcast helpers
 │   │   ├── pricing.js             # Plan definitions and kobo amounts
 │   │   ├── papers.js              # Semantic Scholar + OpenAlex fetch logic
+│   │   ├── paper-text.js          # Reads inside free copies of papers for drafts (PDF or Europe PMC XML)
 │   │   ├── credit-user.js         # Grant entitlements after verified payment
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
@@ -145,6 +146,8 @@ fypro-v2/
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
 │   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
+│   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
+│   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
@@ -179,8 +182,8 @@ fypro-v2/
 ├── public/
 │   ├── favicon.svg, favicon-*.png, icons/   # Current shield logo
 │   ├── email-logo.png             # Logo in emails
-│   ├── fypro-logo-light.png       # Logo in the PDF report
-│   ├── fypro-logo-gold.png        # Logo on certificates
+│   ├── fypro-logo.png             # Logo for search engines
+│   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
 │   ├── fypro-og-image.png         # Picture shown when a link is shared
 │   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
@@ -526,6 +529,12 @@ Actions handled by /api/ai:
 - workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft, 'slides' = defence
   slides from the chapters. Drafts cite only
   papers from our own search, and stay marked in the editor until the student says they checked them.
+  A draft reads inside the papers that have a free copy (paper-text.js, up to 8, about 5 usually open) and
+  falls back to the summary for the rest. The panel says which. Links come from outside: only open them through
+  paper-text.js, which refuses private addresses and checks every redirect.
+  Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
+  is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
+  Time budget: 14 s to find and read papers, 41 s to write, inside Vercel's 60.
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.
@@ -786,7 +795,7 @@ of the stylesheet).
 
 Page weight matters, students are on mobile data:
 - The offline list in vite.config.js is downloaded by every visitor. Don't widen it.
-- The editor (TipTap), docx, mammoth and pptxgenjs load only when used. Never import src/features/write/extensions.js
+- The editor (TipTap), docx, mammoth, pptxgenjs and the progress report (jsPDF) load only when used. Never import src/features/write/extensions.js
   or the editor components from another page; doc.js, reading.js and useWritten.js are light and fine to share.
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.

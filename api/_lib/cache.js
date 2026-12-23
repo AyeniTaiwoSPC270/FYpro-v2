@@ -35,10 +35,11 @@ export async function getCached(key) {
 export async function setCached(key, value, ttlSeconds) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
   try {
-    const encoded = encodeURIComponent(JSON.stringify(value));
-    await fetch(`${UPSTASH_URL}/set/${key}/${encoded}?ex=${ttlSeconds}`, {
+    // In the body, not the address: a list of papers is too long for a web address.
+    await fetch(UPSTASH_URL, {
       method: 'POST',
       headers: authHeaders(),
+      body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', ttlSeconds]),
     });
   } catch {
     // never throw

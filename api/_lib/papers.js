@@ -67,7 +67,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:${feature}:${hash}`;
+  const cacheKey = `papers:v2:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
@@ -121,7 +121,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count) {
 // ── Semantic Scholar ──────────────────────────────────────────────────────────
 
 async function trySemanticScholar(topic, count) {
-  const fields = 'title,abstract,authors,year,externalIds,citationCount,tldr,venue,journal,publicationTypes';
+  const fields = 'title,abstract,authors,year,externalIds,citationCount,tldr,venue,journal,publicationTypes,openAccessPdf';
   const url    = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(topic)}&limit=${count}&fields=${fields}`;
   const hdrs   = { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' };
 
@@ -154,6 +154,7 @@ async function trySemanticScholar(topic, count) {
         url:           sanitizeUrl(`https://www.semanticscholar.org/paper/${p.paperId}`),
         citationCount: typeof p.citationCount === 'number' ? p.citationCount : 0,
         source:        'semantic_scholar',
+        ...freeCopies([p.openAccessPdf?.url], p.externalIds?.PubMedCentral),
         ...details({ type: p.publicationTypes?.includes('Book') ? 'book' : 'article', venue: p.journal?.name || p.venue, volume: p.journal?.volume, pages: p.journal?.pages }),
       }))
       .filter(p => p.title);
@@ -228,6 +229,14 @@ function details({ type, venue, volume, issue, pages, publisher }) {
   return Object.fromEntries(Object.entries(out).filter(([, value]) => value));
 }
 
+// Links to free copies, for paper-text.js. PMC blocks programs, so its papers come from Europe PMC.
+function freeCopies(links, pmcid) {
+  const id = /\d{4,}/.exec(String(pmcid ?? ''))?.[0];
+  const pdfs = links.map(sanitizeUrl).filter(u => u && !/ncbi\.nlm\.nih\.gov/.test(u));
+  const fullText = [...new Set([...(id ? [`https://www.ebi.ac.uk/europepmc/webservices/rest/PMC${id}/fullTextXML`] : []), ...pdfs])].slice(0, 3);
+  return fullText.length ? { fullText } : {};
+}
+
 function fromOpenAlex(w) {
   const title = typeof w?.title === 'string' ? sanitizeString(w.title, 300) : null;
   if (!title) return null;
@@ -241,6 +250,7 @@ function fromOpenAlex(w) {
     url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
     source:        'openalex',
+    ...freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid),
     ...details({ type: w.type, venue: w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first }),
   };
 }
@@ -337,7 +347,7 @@ export function dedupe(papers) {
     const title = (p.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const seen  = (doi && byDoi.get(doi)) || byTitle.get(title);
     if (seen) {
-      for (const f of ['doi', 'abstract', 'venue', 'volume', 'issue', 'pages', 'publisher']) seen[f] ??= p[f];
+      for (const f of ['doi', 'abstract', 'venue', 'volume', 'issue', 'pages', 'publisher', 'fullText']) seen[f] ??= p[f];
       continue;
     }
     const copy = { ...p };
