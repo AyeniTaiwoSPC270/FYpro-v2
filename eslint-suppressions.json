@@ -120,11 +120,6 @@
       "count": 1
     }
   },
-  "src/lib/generateReport.test.js": {
-    "no-unused-vars": {
-      "count": 7
-    }
-  },
   "src/main.jsx": {
     "react-refresh/only-export-components": {
       "count": 1

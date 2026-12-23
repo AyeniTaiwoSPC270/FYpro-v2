@@ -7,55 +7,36 @@ import { captureException, withScope } from '../../lib/sentry'
 import { SUPPORT_URL } from '../../data/support'
 import Dialog from '../Dialog'
 
+// Small drawings of what api/_lib/certificate-pdf.js makes.
+const SHIELD = 'M0 0 9 3v7.5c0 5.4-3.7 9.3-9 11-5.300-1.700-9-5.600-9-11V3z'
+const Lines = ({ x, fill, centre }) => [[34, 34, 4], [42, 50, 2], [47, 42, 2]].map(([y, w, h]) => (
+  <rect key={y} x={centre ? x - w / 2 : x} y={y} width={w} height={h} rx="1" fill={fill} />
+))
 const STYLES = [
-  {
-    id:    'modern',
-    label: 'Modern',
-    preview: (
-      <div style={{ background: '#fff', borderRadius: 4, overflow: 'hidden', height: 52, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ background: '#1556FF', height: 5 }} />
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '4px 6px' }}>
-          <div style={{ background: '#E3F7EE', borderLeft: '2px solid #0A7A4F', width: '100%', padding: '2px 4px' }}>
-            <div style={{ fontSize: 5, color: '#0A7A4F', fontWeight: 700, letterSpacing: 1 }}>CERTIFIED</div>
-          </div>
-          <div style={{ width: 28, height: 2, background: '#1556FF', borderRadius: 2 }} />
-          <div style={{ width: 22, height: 1.5, background: '#E5E7EB', borderRadius: 1 }} />
-        </div>
-        <div style={{ background: '#1556FF', height: 5 }} />
-      </div>
-    ),
-  },
-  {
-    id:    'prestige',
-    label: 'Classic',
-    preview: (
-      <div style={{ background: '#FFF2DD', border: '1.5px solid #C9A84C', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, position: 'relative', padding: 6 }}>
-        <div style={{ position: 'absolute', top: 3, left: 3, width: 8, height: 8, borderTop: '1.5px solid #C9A84C', borderLeft: '1.5px solid #C9A84C' }} />
-        <div style={{ position: 'absolute', top: 3, right: 3, width: 8, height: 8, borderTop: '1.5px solid #C9A84C', borderRight: '1.5px solid #C9A84C' }} />
-        <div style={{ position: 'absolute', bottom: 3, left: 3, width: 8, height: 8, borderBottom: '1.5px solid #C9A84C', borderLeft: '1.5px solid #C9A84C' }} />
-        <div style={{ position: 'absolute', bottom: 3, right: 3, width: 8, height: 8, borderBottom: '1.5px solid #C9A84C', borderRight: '1.5px solid #C9A84C' }} />
-        <div style={{ width: 14, height: 14, borderRadius: '50%', background: '#C9A84C', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ fontSize: 6, color: '#fff', fontWeight: 700 }}>FY</span>
-        </div>
-        <div style={{ width: 28, height: 1.5, background: '#C9A84C', borderRadius: 1 }} />
-        <div style={{ width: 22, height: 1, background: 'rgba(201, 168, 76,0.4)', borderRadius: 1 }} />
-      </div>
-    ),
-  },
-  {
-    id:    'dark',
-    label: 'Dark',
-    preview: (
-      <div style={{ background: 'linear-gradient(145deg,#0A1433,#060E18)', border: '1px solid rgba(21, 86, 255,0.3)', borderRadius: 4, height: 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: 6, position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5, background: '#1556FF' }} />
-        <div style={{ fontSize: 7, color: '#fff', letterSpacing: 2, fontFamily: 'Georgia,serif' }}>FYPro</div>
-        <div style={{ width: 22, height: 1.5, background: 'rgba(21, 86, 255,0.8)' }} />
-        <div style={{ width: 28, height: 1, background: 'rgba(255, 255, 255,0.3)', borderRadius: 1 }} />
-        <div style={{ width: 22, height: 1, background: 'rgba(255, 255, 255,0.15)', borderRadius: 1 }} />
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2.5, background: '#1556FF' }} />
-      </div>
-    ),
-  },
+  { id: 'modern', label: 'Modern', page: '#FFFFFF', art: (
+    <>
+      <rect width="100" height="27" fill="#1556FF" />
+      <path d={SHIELD} transform="translate(82 6) scale(1.6)" fill="#0E41CC" />
+      <rect y="27" width="100" height="40" fill="#FFFFFF" />
+      <rect x="9" y="14" width="42" height="5" rx="1" fill="#FFFFFF" />
+      <Lines x={9} fill="#0A1433" />
+    </>
+  ) },
+  { id: 'prestige', label: 'Classic', page: '#FFFFFF', art: (
+    <>
+      <rect x="4" y="4" width="92" height="56" fill="none" stroke="#0A1433" strokeWidth="2" />
+      <rect x="7" y="7" width="86" height="50" fill="none" stroke="#1556FF" strokeWidth="0.6" />
+      <path d={SHIELD} transform="translate(50 12) scale(0.75)" fill="#1556FF" />
+      <Lines x={50} fill="#0A1433" centre />
+    </>
+  ) },
+  { id: 'dark', label: 'Dark', page: '#0A1433', art: (
+    <>
+      <path d={SHIELD} transform="translate(86 6) scale(1.9)" fill="#1B2959" />
+      <rect x="9" y="14" width="42" height="5" rx="1" fill="#FFFFFF" />
+      <Lines x={9} fill="#B5C0E4" />
+    </>
+  ) },
 ]
 
 const SHAPES = [['portrait', 'Upright'], ['landscape', 'Sideways']]
@@ -113,7 +94,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
           {STYLES.map(s => (
             <label key={s.id} className="ac-certs__one">
               <input type="radio" name="cert-style" checked={style === s.id} onChange={() => setStyle(s.id)} />
-              <span aria-hidden="true">{s.preview}</span>
+              <svg viewBox="0 0 100 64" aria-hidden="true" style={{ display: 'block', width: '100%', borderRadius: 6, border: '1px solid var(--rule)', background: s.page }}>{s.art}</svg>
               {s.label}
             </label>
           ))}

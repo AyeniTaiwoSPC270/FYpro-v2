@@ -145,6 +145,8 @@ fypro-v2/
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
 │   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
+│   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
+│   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
@@ -179,8 +181,8 @@ fypro-v2/
 ├── public/
 │   ├── favicon.svg, favicon-*.png, icons/   # Current shield logo
 │   ├── email-logo.png             # Logo in emails
-│   ├── fypro-logo-light.png       # Logo in the PDF report
-│   ├── fypro-logo-gold.png        # Logo on certificates
+│   ├── fypro-logo.png             # Logo for search engines
+│   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
 │   ├── fypro-og-image.png         # Picture shown when a link is shared
 │   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── design-system/
@@ -786,7 +788,7 @@ of the stylesheet).
 
 Page weight matters, students are on mobile data:
 - The offline list in vite.config.js is downloaded by every visitor. Don't widen it.
-- The editor (TipTap), docx, mammoth and pptxgenjs load only when used. Never import src/features/write/extensions.js
+- The editor (TipTap), docx, mammoth, pptxgenjs and the progress report (jsPDF) load only when used. Never import src/features/write/extensions.js
   or the editor components from another page; doc.js, reading.js and useWritten.js are light and fine to share.
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.
