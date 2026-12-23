@@ -24,6 +24,9 @@
 .lp-hero__head .fy-h1 { max-width: 11.5em; }
 .lp-hero__head .fy-lead { margin-top: 18px; }
 .lp-hero__start { display: grid; gap: 10px; text-align: center; color: var(--ink-3); font-size: 0.9375rem; }
+.lp-hero__start b { color: var(--ink); }
+.lp-hero__start .fy-btn + span { margin-top: 2px; }
+.lp-hero__start span + span { margin-top: -6px; }
 .lp-win { margin: 0; background: var(--surface); border-radius: 20px; box-shadow: var(--lift-shadow); }
 .lp-win__top { display: flex; align-items: center; gap: 14px; padding: 15px 24px; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; color: var(--ink-3); }
 .lp-win__top b { color: var(--ink); }
@@ -54,6 +57,13 @@
   }
 }
 @keyframes lp-rise { to { transform: translate3d(0, var(--to), 0); } }
+
+/* A way in, halfway down the page */
+.lp-try { padding: 24px 0 8px; }
+.lp-try__row { display: grid; gap: 24px; }
+.lp-try__row p { margin-top: 12px; color: var(--ink-2); font-size: 1.0625rem; max-width: 32em; }
+.lp-try__start { display: grid; gap: 10px; text-align: center; color: var(--ink-3); font-size: 0.9375rem; }
+@media (min-width: 800px) { .lp-try__row { grid-template-columns: 1fr auto; align-items: center; gap: 48px; } }
 
 /* The scroll story */
 .lp-story { height: 360vh; }

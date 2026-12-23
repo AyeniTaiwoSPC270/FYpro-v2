@@ -4,7 +4,8 @@ import { useApp } from '../context/AppContext'
 import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
-import { readDraftTopic, clearDraftTopic } from '../lib/draftTopic'
+import { readDraftTopic, clearDraftTopic, takeReviewFirst } from '../lib/draftTopic'
+import { STEPS } from '../data/steps'
 import AuthLayout from '../components/AuthLayout'
 import SchoolFields from '../components/SchoolFields'
 
@@ -12,7 +13,7 @@ const SOURCES = ['Friend or colleague', 'WhatsApp', 'Lecturer', 'Google Search',
 
 export default function SplashOnboarding() {
   const navigate = useNavigate()
-  const { set, state, isOnboarded } = useApp()
+  const { set, state, isOnboarded, navigateStep } = useApp()
 
   const [school, setSchool] = useState({
     university: state.university || '', faculty: state.faculty || '', department: state.department || '', level: state.level || '',
@@ -60,6 +61,7 @@ export default function SplashOnboarding() {
     sessionStorage.setItem('intentional_app_entry', 'true')
     set({ ...profile, roughTopic: topic.trim() })
     clearDraftTopic()
+    if (takeReviewFirst()) navigateStep(STEPS.findIndex(step => step.key === 'project_reviewer'))
     navigate('/app')
   }
 

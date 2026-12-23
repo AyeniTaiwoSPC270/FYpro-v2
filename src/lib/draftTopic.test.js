@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveDraftTopic, readDraftTopic, clearDraftTopic } from './draftTopic'
+import { saveDraftTopic, readDraftTopic, clearDraftTopic, saveReviewFirst, takeReviewFirst } from './draftTopic'
 
 describe('draft topic', () => {
   beforeEach(() => {
@@ -28,5 +28,14 @@ describe('draft topic', () => {
     vi.stubGlobal('localStorage', { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }, removeItem() { throw new Error('blocked') } })
     expect(() => saveDraftTopic('x')).not.toThrow()
     expect(readDraftTopic()).toBe('')
+  })
+
+  it('opens the review once, and only within a day', () => {
+    expect(takeReviewFirst()).toBe(false)
+    saveReviewFirst()
+    expect(takeReviewFirst()).toBe(true)
+    expect(takeReviewFirst()).toBe(false)
+    localStorage.setItem('fypro_review_first', String(Date.now() - 25 * 60 * 60 * 1000))
+    expect(takeReviewFirst()).toBe(false)
   })
 })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import PublicLayout from '../components/PublicLayout'
 import TopicStart from '../components/TopicStart'
 import Faq from '../components/Faq'
+import { saveReviewFirst } from '../lib/draftTopic'
 import { PLANS } from '../data/plans'
 
 const STAGES = [
@@ -27,6 +28,8 @@ const QUESTIONS = [
   { q: 'Does it make up references?',                 a: 'You cite papers you found through the paper search or typed in yourself. AI drafts can only cite papers from that search. Open each one and check that it says what you are citing it for.' },
   { q: 'What if my topic changes?',                  a: 'Start a new project for free. The old one stays in your account.' },
 ]
+
+const STUDENT_PRICE = PLANS.find(plan => plan.id === 'student_pack').price
 
 const WAVE = [8, 14, 22, 30, 18, 26, 34, 20, 12, 24, 32, 16, 10, 22, 28, 14, 8, 18, 26, 12, 20, 30, 16, 10]
 
@@ -132,11 +135,12 @@ export default function LandingPage() {
           <div className="lp-hero__head">
             <div>
               <h1 className="fy-h1">Write your final year project properly.</h1>
-              <p className="fy-lead">Check your topic, plan each chapter, then write it with an AI Supervisor that comments on the exact lines to fix.</p>
+              <p className="fy-lead">Draft each chapter with real sources, see exactly what to fix, and practise your defence before the real one.</p>
             </div>
             <div className="lp-hero__start">
               <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large">Start free</a>
-              <span>No card needed</span>
+              <span><b>Your first draft review is free.</b> No card needed.</span>
+              <span>Student Plan {STUDENT_PRICE}, one payment.</span>
             </div>
           </div>
           <HeroDraft />
@@ -144,6 +148,19 @@ export default function LandingPage() {
       </section>
 
       <DraftStory />
+
+      <section className="lp-try">
+        <div className="fy-wrap lp-try__row">
+          <div>
+            <h2 className="fy-h2">Try it on your own chapter</h2>
+            <p>Upload what you have. You get a likely grade, what to fix first and five questions your panel could ask.</p>
+          </div>
+          <div className="lp-try__start">
+            <a href="/signup" className="fy-btn fy-btn--blue fy-btn--large" onClick={saveReviewFirst}>Review my chapter free</a>
+            <span>One free review, no card needed</span>
+          </div>
+        </div>
+      </section>
 
       <section className="lp-section" id="inside">
         <div className="fy-wrap">
