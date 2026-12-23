@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { guideFor, guidePart } from './guideFor.js'
 import { GUIDES } from './guides.js'
@@ -24,7 +25,14 @@ describe('guideFor', () => {
     for (const g of GUIDES) {
       const ids = g.parts.map(p => p.id)
       expect(new Set(ids).size).toBe(ids.length)
+      if (g.slug === 'supervisor-corrections') continue // about corrections, not chapters
       for (const title of ['Introduction', 'Literature Review', 'Research Methodology', 'Results and Discussion', 'Summary and Conclusion']) expect(ids).toContain(guidePart(title))
+    }
+  })
+  it('lists every guide in the sitemap and the file for AI assistants', () => {
+    for (const file of ['sitemap.xml', 'llms.txt']) {
+      const text = readFileSync(`public/${file}`, 'utf8')
+      for (const g of GUIDES) expect(text).toContain(`https://www.fypro.com.ng/guides/${g.slug}`)
     }
   })
 })
