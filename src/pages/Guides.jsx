@@ -15,12 +15,12 @@ function useTitle(title, description) {
 }
 
 function GuideList() {
-  useTitle('Project guides | FYPro', 'Free guides to writing a final year project in Nigeria, chapter by chapter.')
+  useTitle('Project guides | FYPro', 'Free guides to writing a final year project in Nigeria, chapter by chapter, and answering your supervisor’s corrections.')
   return (
     <PublicLayout>
       <div className="fy-wrap gd-list">
         <h1 className="fy-h1">How to write each chapter</h1>
-        <p className="fy-lead">Free guides for the way your faculty does research. Pick the one closest to your department.</p>
+        <p className="fy-lead">Free guides for the way your faculty does research. Pick the one closest to your department. The last one is for everybody whose supervisor has sent corrections.</p>
         <ul>
           {GUIDES.map(g => (
             <li key={g.slug}>
@@ -73,7 +73,7 @@ function GuidePage({ guide }) {
           <p className="fy-note">{guide.note}</p>
           {guide.parts.map(p => <Part key={p.id} {...p} />)}
           <div className="gd-next">
-            <p>FYPro can check your topic and plan these chapters for it.</p>
+            <p>{guide.next ?? 'FYPro can check your topic and plan these chapters for it.'}</p>
             <a href="/signup" className="fy-btn fy-btn--blue">Start free</a>
           </div>
         </article>
