@@ -1339,7 +1339,6 @@ async function handleTestAllAlerts(req, res) {
     { key: 'spend_cap_hit',          message: '⚠️ [TEST] Spend cap hit: $10.00 spent today. Claude requests blocked.' },
     { key: 'gen_failed_general',     message: '🔴 [TEST] Generation failed: topic-validator for anonymous — timeout' },
     { key: 'gen_failed_defense',     message: '🔴 [TEST] Generation failed: defense-simulator for test@example.com — timeout' },
-    { key: 'gen_failed_supervisor',  message: '🔴 [TEST] Generation failed: supervisor-prep — timeout' },
     { key: 'defense_completed',      message: '🎓 [TEST] Defense completed: test@example.com scored 7/10' },
     { key: 'project_created',        message: '📁 [TEST] New project: test@example.com started \'My Research Project\'' },
   ];

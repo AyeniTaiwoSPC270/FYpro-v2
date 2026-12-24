@@ -9,7 +9,7 @@ export const FEATURE_LABELS = {
   instrument_builder:  'Instrument Builder (removed)',
   project_reviewer:    'Project Reviewer',
   defense_simulator:   'Defence Simulator',
-  red_flag_detector:   'Defence Brief (removed)',
+  red_flag_detector:   'Weak spots check',
   defence_brief:       'Defence Brief (removed)',
   meeting_prep:        'Meeting Prep (removed)',
 }
