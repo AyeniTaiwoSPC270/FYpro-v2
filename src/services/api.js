@@ -8,7 +8,6 @@ import {
   buildThreeExaminerFollowUpPrompt, THREE_EXAMINER_SUMMARY_PROMPT,
   buildLiteratureMapPrompt,
   buildProjectReviewerPrompt,
-  buildProjectReviewerPDFPrompt,
   buildDocumentRelevanceCheckPrompt,
 } from './prompts.js';
 import { supabase } from '../lib/supabase';
@@ -456,43 +455,7 @@ export async function checkDocumentRelevance(studentCtx, extractedText) {
   );
 }
 
-// ── Step 5: Project Reviewer (text) ─────────────────────────────────────────
-export async function reviewProject(studentCtx, validatedTopic, extractedText, previousSteps = {}) {
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [{ role: 'user', content: buildProjectReviewerPrompt(studentCtx, extractedText) }],
-    3000,
-    { promptType: 'review', previousSteps }
-  );
-}
-
-// ── Step 5: Project Reviewer (DOCX base64) ────────────────────────────────────
-// Raw DOCX bytes are sent to the server; mammoth extracts the full text there.
-// This avoids the 12k-character client-side truncation that affected the old path.
-export async function reviewProjectDOCX(studentCtx, base64Data, previousSteps = {}) {
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [],
-    3000,
-    { promptType: 'review', previousSteps, docx_base64: base64Data, student_context: studentCtx }
-  );
-}
-
-// ── Step 5: Project Reviewer (PDF base64) ────────────────────────────────────
-export async function reviewProjectPDF(studentCtx, validatedTopic, base64Data, mediaType = 'application/pdf', previousSteps = {}) {
-  const userContent = [
-    { type: 'document', source: { type: 'base64', media_type: mediaType, data: base64Data } },
-    { type: 'text', text: buildProjectReviewerPDFPrompt(studentCtx) },
-  ];
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [{ role: 'user', content: userContent }],
-    3000,
-    { promptType: 'review', previousSteps }
-  );
-}
-
-// ── Step 5: Project Reviewer (streaming variants) ────────────────────────────
+// ── Step 4: Project Reviewer ────────────────────────────
 export async function reviewProjectStream(studentCtx, validatedTopic, extractedText, previousSteps = {}, onChunk) {
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
@@ -558,7 +521,7 @@ export async function reviewProjectPDFStream(studentCtx, pdfStoragePath, previou
   );
 }
 
-// ── Step 6: Red Flag Detector ────────────────────────────────────────────────
+// ── Step 5: Red Flag Detector ────────────────────────────────────────────────
 export async function detectRedFlags(studentCtx, validatedTopic, methodology, chapterStructure, uploadedReview, writing) {
   return callClaudeAuth(
     DEFENSE_ENDPOINT,
@@ -568,7 +531,7 @@ export async function detectRedFlags(studentCtx, validatedTopic, methodology, ch
   );
 }
 
-// ── Step 6: Three-Examiner Panel — first question ────────────────────────────
+// ── Step 5: Three-Examiner Panel — first question ────────────────────────────
 // The server rebuilds the panel system prompt from defenseContext on every turn;
 // the client only holds the structured context, never the prompt text.
 export async function panelFirstQuestion(studentCtx, redFlags, uploadedReview, writing) {
@@ -582,7 +545,7 @@ export async function panelFirstQuestion(studentCtx, redFlags, uploadedReview, w
   return { parsed, rawText, defenseContext };
 }
 
-// ── Step 6: Three-Examiner Panel — follow-up ─────────────────────────────────
+// ── Step 5: Three-Examiner Panel — follow-up ─────────────────────────────────
 // `persistTurn` (optional) carries the transcript metadata for THIS answered turn.
 // When present, the server parses the examiner scores from its own copy of the AI
 // response and persists the defense_turns row — the browser never writes the scores
@@ -604,7 +567,7 @@ export async function panelFollowUp(defenseContext, apiMessages, studentAnswer, 
   return { parsed, rawText };
 }
 
-// ── Step 6: Three-Examiner Panel — summary ───────────────────────────────────
+// ── Step 5: Three-Examiner Panel — summary ───────────────────────────────────
 export async function panelSummary(defenseContext, apiMessages) {
   const messages = [
     ...apiMessages,
@@ -613,7 +576,7 @@ export async function panelSummary(defenseContext, apiMessages) {
   return callClaudeAuth(DEFENSE_ENDPOINT, messages, 2000, { promptType: 'panel', defenseContext });
 }
 
-// ── Step 6: finalize the defense session (server-authoritative score) ────────
+// ── Step 5: finalize the defense session (server-authoritative score) ────────
 // The certificate score is computed SERVER-side from stored turn scores. This must
 // be called to mark the session completed — the browser can no longer write
 // defense_sessions.total_score / status (blocked by DB trigger, migration 0037).
@@ -655,11 +618,6 @@ const AI_ERRORS = {
 
 // Module-level handle for the rate-limit countdown so components can clear it on unmount.
 let _rateLimitInterval = null;
-
-export function clearRateLimitCountdown() {
-  clearInterval(_rateLimitInterval);
-  _rateLimitInterval = null;
-}
 
 export function handleApiError(err, showError) {
   if (err.code === 'OFFLINE') {
@@ -762,7 +720,3 @@ export async function logFailure(feature, err, inputPreview = '') {
     }).catch(() => {});
   }
 }
-
-// ── Defence Brief ─────────────────────────────────────────────────────────────
-
-

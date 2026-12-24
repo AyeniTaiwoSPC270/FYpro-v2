@@ -413,8 +413,9 @@ async function cmdProjects() {
     topic_validator:     'Step 1',
     chapter_architect:   'Step 2',
     methodology_advisor: 'Step 3',
-    writing_planner:     'Step 5',
-    defense_prep:        'Step 6',
+    project_reviewer:    'Step 4',
+    defense_prep:        'Step 5',
+    writing_planner:     'Old Writing Planner', // removed, but old projects are still saved at it
   }
 
   const lines = rows.map(r => {
