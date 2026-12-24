@@ -235,6 +235,7 @@ export default function Write() {
     // The cursor starts at the very top, which is never where a citation goes.
     if (editor.state.selection.to <= 1) { setSheetOpen(false); showToast('First click the place in your chapter where it goes'); return }
     editor.commands.addCitation(id)
+    trackEvent('citation_added')
     setSheetOpen(false)
     scrollToPos(editor, editor.state.selection.$from.before())
   }
@@ -254,6 +255,7 @@ export default function Write() {
     const url = URL.createObjectURL(blob)
     Object.assign(document.createElement('a'), { href: url, download: fileName(what) }).click()
     setTimeout(() => URL.revokeObjectURL(url), 10000)
+    trackEvent('word_downloaded', { what: what === 'all' ? 'project' : 'chapter' })
   }
   async function readWord(file) {
     const { fromWord } = await import('../features/write/fromWord')
@@ -261,6 +263,7 @@ export default function Write() {
   }
   function importParts(parts) {
     parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: keepCorrections(store.docs[p.key]?.comments) }, { outside: true }))
+    trackEvent('word_imported', { sections: parts.length })
     if (!parts.some(p => p.key === key)) open(parts[0].key)
     showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
   }
@@ -400,7 +403,7 @@ export default function Write() {
       {dialog?.figure !== undefined && (
         <FigureDialog
           figure={dialog.figure} onClose={() => setDialog(null)}
-          onSave={figure => editor?.commands.putFigure(figure, dialog.pos)}
+          onSave={figure => { if (!dialog.figure) trackEvent('figure_added'); editor?.commands.putFigure(figure, dialog.pos) }}
           onDelete={() => editor?.commands.deleteRange({ from: dialog.pos, to: dialog.pos + 1 })}
         />
       )}

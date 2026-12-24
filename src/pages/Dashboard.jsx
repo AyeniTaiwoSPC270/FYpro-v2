@@ -10,6 +10,7 @@ import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
 import { startFrom } from '../data/stages'
 import { planName, planUsage } from '../data/planUsage'
+import { trackEvent } from '../lib/analytics'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
@@ -147,7 +148,10 @@ export default function Dashboard() {
   })
 
   // The PDF library is large, so it only loads when someone asks for a report.
-  const downloadReport = () => run('report', async () => (await import('../lib/generateReport')).downloadProgressReport(state))
+  const downloadReport = () => run('report', async () => {
+    await (await import('../lib/generateReport')).downloadProgressReport(state)
+    trackEvent('report_downloaded')
+  })
 
   // The load failed and nothing was cached: offer a retry, never a guessed redirect.
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="dashboard" />

@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useUser } from '../hooks/useUser'
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { markTeamDevice } from '../lib/analytics'
 import { SUPPORT_URL } from '../data/support'
 import AuthLayout from './AuthLayout'
 import Spinner from './Spinner'
@@ -95,6 +96,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
     let cancelled = false
     setAdminChecking(true)
     emailMatchesAdminHash(user.email).then((ok) => {
+      if (ok) markTeamDevice()
       if (!cancelled) { setIsAdmin(ok); setAdminChecking(false) }
     })
     return () => { cancelled = true }

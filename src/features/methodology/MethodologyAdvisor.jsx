@@ -97,6 +97,7 @@ export default function MethodologyAdvisor() {
       .then(data => {
         if (maTimedOutRef.current) return
         maInflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'methodology_advisor' })
         setMaData(data)
         setMaSection('result')
         setMaBtnDisabled(false)

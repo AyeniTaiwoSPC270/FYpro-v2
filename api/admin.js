@@ -12,6 +12,7 @@ import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
+import { siteNumbers } from './_lib/posthog.js';
 
 const ALLOWED_TABLES = new Set([
   'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
@@ -1585,6 +1586,14 @@ async function handlePruneAiCostLog(req, res) {
 // Triggered by Vercel cron or external cron (cron-job.org).
 // Accepts either Vercel-native (Authorization: Bearer) or x-cron-secret header.
 // Aggregates today's key metrics and posts a summary to Telegram.
+// action: "visits". Page views, visits, sources and tools, from PostHog. ?days=1, 7, 30 or 90
+async function handleVisits(req, res) {
+  const caller = await verifyAdmin(req, res);
+  if (!caller) return;
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json(await siteNumbers(req.query.days));
+}
+
 async function handleDailyReport(req, res) {
   if (!verifyCronSecret(req, res)) return;
 
@@ -1606,6 +1615,7 @@ async function handleDailyReport(req, res) {
       newUsersRes,
       totalUsersRes,
       orphanedPaymentsRes,
+      visits,
     ] = await Promise.all([
       listAllAuthUsers(),
       supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success'),
@@ -1625,6 +1635,7 @@ async function handleDailyReport(req, res) {
         .lt('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false })
         .limit(10),
+      siteNumbers(1),
     ]);
 
     const activeToday = authUsers.filter(u => u.last_sign_in_at >= todayStart).length;
@@ -1694,6 +1705,12 @@ async function handleDailyReport(req, res) {
       `- Defenses: ${defensesToday} | Projects: ${projectsToday}`,
       ``,
       `📈 Top feature: ${topFeatureLabel}`,
+      ...(visits.total ? [
+        ``,
+        `👀 Visits`,
+        `- Visits: ${visits.total.visits} | Visitors: ${visits.total.visitors} | Page views: ${visits.total.views}`,
+        ...(visits.sources.length > 0 ? [`- From: ${visits.sources.slice(0, 3).map(s => `${s.name} ${s.visits}`).join(' | ')}`] : []),
+      ] : []),
       ...orphanedSection,
     ].join('\n');
 
@@ -2276,6 +2293,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleSyncRunCounts(req, res);
   }
+  if (action === 'visits')      return handleVisits(req, res);
   if (action === 'data-tab')    return handleDataTab(req, res);
   if (action === 'data-browse') return handleDataBrowse(req, res);
   if (action === 'get-founder-photo-upload-url') return handleGetFounderPhotoUploadUrl(req, res)

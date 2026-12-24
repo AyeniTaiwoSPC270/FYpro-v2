@@ -189,6 +189,7 @@ export default function ChapterArchitect() {
       .then(result => {
         if (caTimedOutRef.current) return
         caInflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'chapter_architect' })
         setData(result)
         setChapters(result.chapters || [])
         setOpenChapters({ 0: true })
@@ -220,6 +221,7 @@ export default function ChapterArchitect() {
     regenInflightRef.current = true
     const wc = parseInt(wordCount, 10) || 0
     setResultError(null)
+    trackEvent('workflow_step_started', { step: 'chapter_architect', again: true })
     setHasSubmitted(true)
     setSection('loading')
 
@@ -227,6 +229,7 @@ export default function ChapterArchitect() {
       .then(result => {
         if (caTimedOutRef.current) return
         regenInflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'chapter_architect' })
         setData(result)
         setChapters(result.chapters || [])
         setOpenChapters({ 0: true })

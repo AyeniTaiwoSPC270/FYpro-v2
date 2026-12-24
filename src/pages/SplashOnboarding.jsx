@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { updateUserProfile } from '../lib/db'
 import { supabase } from '../lib/supabase'
+import { trackEvent } from '../lib/analytics'
 import { saveOnboardingAnswers, markWalkthroughSeen } from '../lib/onboarding'
 import { readDraftTopic, clearDraftTopic, takeReviewFirst } from '../lib/draftTopic'
 import { STEPS } from '../data/steps'
@@ -64,6 +65,7 @@ export default function SplashOnboarding() {
       markWalkthroughSeen(userId)
     }
 
+    trackEvent('setup_finished', { stage: now.stage, heard_from: source || 'not said', level: String(level) })
     sessionStorage.setItem('intentional_app_entry', 'true')
     set({ ...profile, roughTopic: now.topic.trim() })
     clearDraftTopic()

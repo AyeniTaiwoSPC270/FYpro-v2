@@ -22,7 +22,7 @@ const SECTIONS = [
     heading: '3. Analytics Cookies (PostHog)',
     paras: [
       'We use PostHog to understand how students navigate FYPro — which features are used, where students drop off, and how the product can be improved. PostHog collects anonymous usage data such as page views, click events, and session duration.',
-      'PostHog does not collect your name, email address, or research content. All data is pseudonymised. We have configured PostHog to operate within PostHog\'s EU cloud (app.posthog.com) and have a data processing agreement in place.',
+      'PostHog does not collect your name, email address, or research content. Your account is shown to it only as a random ID, with the plan you are on. PostHog stores this data in the United States.',
     ],
   },
   {
