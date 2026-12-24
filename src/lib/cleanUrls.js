@@ -21,8 +21,22 @@ export function cleanUrls(value) {
   return value
 }
 
-export function cleanEvent(event) {
-  if (!event) return event
+// PostHog saves the words of whatever is clicked. On these pages the words are ours. Anywhere
+// else they can be a student's topic or chapter, so clicks are not saved there at all.
+const OUR_WORDS = /^\/(pricing|about|contact|privacy|terms|cookie-policy|login|signup|guides(\/[\w-]+)?)?\/?$/
+
+function withoutTheirWords(event) {
+  const props = event.properties ?? {}
+  if (OUR_WORDS.test(props.$pathname ?? '')) return event
+  if (event.event === '$autocapture' || event.event === '$copy_autocapture') return null
+  const properties = { ...props }
+  for (const key of ['$elements', '$elements_chain', '$el_text', '$selected_content']) delete properties[key]
+  return { ...event, properties }
+}
+
+export function cleanEvent(original) {
+  const event = original && withoutTheirWords(original)
+  if (!event) return null
   const out = { ...event, properties: cleanUrls(event.properties) }
   if (event.$set) out.$set = cleanUrls(event.$set)
   if (event.$set_once) out.$set_once = cleanUrls(event.$set_once)

@@ -1,6 +1,7 @@
 // The editor's calls to our server. It holds the prompts, checks the plan and counts runs.
 import { supabase } from '../../lib/supabase'
 import { setTraceId } from '../../lib/sentry'
+import { trackEvent } from '../../lib/analytics'
 import { noteRunsUsed } from '../../hooks/useRunLimit'
 
 const RUN_KEYS = { review: 'chapter_check', draft: 'chapter_draft', fix: 'comment_fix', slides: 'project_slides', corrections: 'supervisor_corrections' }
@@ -26,10 +27,13 @@ async function post(url, body) {
   if (traceId) setTraceId(traceId)
   const out = await res.json().catch(() => ({}))
   if (body.mode) noteRunsUsed(RUN_KEYS[body.mode], out.runsUsed)
-  if (!res.ok) throw new Error(out.error || 'That did not work. Please try again.')
+  if (!res.ok) throw Object.assign(new Error(out.error || 'That did not work. Please try again.'), { status: res.status })
   return out
 }
 
 // Both return the server's answer, or throw an Error whose message can be shown as it is.
-export const askWorkspace = body => post('/api/ai?action=workspace', body)
+export const askWorkspace = body => post('/api/ai?action=workspace', body).catch(err => {
+  trackEvent('tool_failed', { tool: RUN_KEYS[body.mode], reason: err.status ? String(err.status) : 'connection' })
+  throw err
+})
 export const findSources = q => post('/api/research?action=cite', { q })

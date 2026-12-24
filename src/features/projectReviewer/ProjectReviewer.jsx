@@ -300,6 +300,7 @@ export default function ProjectReviewer() {
 
       // Counted only now, so a review that fails never uses one up.
       recordStepRun('project_reviewer')
+      trackEvent('workflow_step_completed', { step: 'project_reviewer' })
       inflightRef.current = false
       setTruncationWarning(data._truncationWarning || null)
       setReviewData(data)

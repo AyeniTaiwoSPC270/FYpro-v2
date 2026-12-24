@@ -285,6 +285,7 @@ export default function DefensePrep() {
   }
 
   function leave() {
+    trackEvent('defense_left_early', { answers: answered })
     // Nothing was answered, so it does not count as a run. A failed start was given back already.
     if (answered === 0 && phase !== 'failed') refundRun('defense_simulator')
     closeRoom()

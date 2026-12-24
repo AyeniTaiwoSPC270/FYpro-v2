@@ -39,3 +39,18 @@ describe('cleanEvent', () => {
     expect(cleanEvent(null)).toBeNull()
   })
 })
+
+describe('clicks', () => {
+  const click = ($pathname, event = '$autocapture') => ({ event, properties: { $pathname, $el_text: 'My topic', $elements: [{ $el_text: 'My topic' }], $elements_chain: 'button:text="My topic"', n: 1 } })
+
+  it('keeps the words of a click on our public pages', () => {
+    for (const path of ['/', '/pricing', '/guides', '/guides/science-and-engineering']) expect(cleanEvent(click(path)).properties.$el_text).toBe('My topic')
+  })
+
+  it('never keeps the words of a click where a student works', () => {
+    for (const path of ['/write', '/app', '/dashboard', '/start', '/verify/FYP-2026-000001', undefined]) {
+      expect(cleanEvent(click(path))).toBeNull()
+      expect(JSON.stringify(cleanEvent(click(path, '$rageclick')))).not.toContain('My topic')
+    }
+  })
+})

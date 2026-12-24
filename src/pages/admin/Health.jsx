@@ -4,6 +4,7 @@ import { useUser } from '../../hooks/useUser'
 import FyproLogo from '../../components/FyproLogo'
 import Dialog from '../../components/Dialog'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
+import Visits from './Visits'
 import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
 import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
@@ -1272,6 +1273,7 @@ function AdminHealth() {
 
   const TAB_ITEMS = [
     { id: 'overview', label: 'Overview' },
+    { id: 'visits',   label: 'Visits' },
     { id: 'users',    label: 'Students' },
     { id: 'payments', label: 'Payments' },
     { id: 'vitals',   label: 'Health', count: health?.level ?? 0, bad: true },
@@ -1412,6 +1414,9 @@ function AdminHealth() {
 
       <main className="ad-wrap ad-main">
         <h1 className="fy-h2">{tabTitle}</h1>
+
+        {/* ═══════════ VISITS ═══════════ */}
+        {activeTab === 'visits' && <Visits token={session?.access_token} />}
 
         {/* ═══════════ OVERVIEW ═══════════ */}
         {activeTab === 'overview' && (

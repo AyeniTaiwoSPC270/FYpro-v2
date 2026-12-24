@@ -121,6 +121,7 @@ export default function TopicValidator() {
       .then(result => {
         if (timedOutRef.current) return
         inflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'topic_validator' })
         set({ topicValidation: result })
         setData(result)
         setSection('result')

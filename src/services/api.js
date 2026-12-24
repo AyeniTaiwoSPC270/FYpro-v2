@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics'
 import {
   buildTopicValidatorPrompt,
   buildChapterArchitectPrompt,
@@ -728,6 +729,7 @@ export function handleApiError(err, showError) {
 // ── Failure logging ───────────────────────────────────────────────────────────
 // Call from every feature's catch block. Never throws — never affects UX.
 export async function logFailure(feature, err, inputPreview = '') {
+  trackEvent('tool_failed', { tool: feature.toLowerCase().replace(/ /g, '_'), reason: err?.code ?? 'other' })
   let session;
   try {
     const { data } = await supabase.auth.getSession();

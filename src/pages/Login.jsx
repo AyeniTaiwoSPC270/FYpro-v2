@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams, Link, Navigate } from 'react-router-dom'
 import { showToast } from '../components/Toast'
 import { supabase } from '../lib/supabase'
-import { trackEvent, identifyUser } from '../lib/analytics'
+import { trackEvent } from '../lib/analytics'
 import { resolveRouteAfterLogin } from '../lib/routingCache'
 import { useUser } from '../hooks/useUser'
 import AuthLayout from '../components/AuthLayout'
@@ -89,10 +89,7 @@ export default function Login() {
         setAuthError('Invalid email or password')
         return
       }
-      if (sessionData?.user) {
-        identifyUser(sessionData.user.id)
-      }
-      trackEvent('logged_in')
+      trackEvent('logged_in', { method: 'email' })
       const returnUrl = searchParams.get('returnUrl')
       if (returnUrl?.startsWith('/')) {
         navigate(returnUrl, { replace: true })

@@ -4,6 +4,7 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { clearRoutingCache } from '../lib/routingCache'
 import { clearUserLocalStorage } from '../lib/storage'
+import { identifyUser } from '../lib/analytics'
 
 export interface AuthContextValue {
   user: User | null
@@ -56,6 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sessionRef.current = session
   }, [session])
+
+  // However they signed in. The id only, never the email.
+  useEffect(() => { identifyUser(user?.id) }, [user?.id])
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session: initial } }) => {

@@ -91,7 +91,8 @@ fypro-v2/
 │   │   ├── Guides.jsx             # /guides and /guides/:slug, public
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
-│   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates.
+│   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
+│   │                              #   Visits.jsx = the Visits tab (PostHog)
 │   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
@@ -157,6 +158,7 @@ fypro-v2/
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
 │   │   ├── validate.js            # Shared Zod validation schemas
 │   │   ├── trace.js               # Request trace ID generator + prefixed logger
+│   │   ├── posthog.js             # Visits and tools used, from PostHog: admin Visits tab, /visits in the bot, daily report
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
@@ -233,6 +235,7 @@ fypro-v2/
 - SENTRY_ORG                       ← org slug: "fypro"
 - SENTRY_PROJECT                   ← project slug
 - RESEND_API_KEY
+- POSTHOG_PERSONAL_API_KEY         ← read-only (endpoint:read). Without it the Visits tab and /visits say "not set up"
 - DAILY_CAP_USD                    ← $10/day default
 - ADMIN_EMAIL                      ← server-side admin checks in api/ endpoints
 - CRON_SECRET                      ← gates send-nurture-email + daily-report + error-check crons
@@ -636,6 +639,7 @@ Outbound alerts (fire automatically):
 
 Inbound commands (tap buttons or type):
 - /start or /help → shows inline keyboard with all commands
+- /visits [1|7|30|90] → visits, page views, sources, pages and tools used, from PostHog
 - /stats, /revenue, /users, /spend, /errors, /payments, /health
 - /broadcast <message> → email all users; /broadcast_paid <message> → email paid users only
 - /alerts [on|off] → mute/unmute the daily 9PM WAT report (tappable toggle button; state
@@ -835,7 +839,12 @@ Page weight matters, students are on mobile data:
   about 380 KB back in the main file for everyone.
 - Analytics loads only after a visitor accepts cookies. Never send PostHog an email or name.
   Page visits are counted, and every event goes through src/lib/cleanUrls.js, which strips sign-in and reset codes
-  from addresses and keeps only utm_ tags. Keep that step.
+  from addresses and keeps only utm_ tags. Keep that step. It also drops automatic clicks outside the public pages,
+  because PostHog saves the words that were clicked and those can be a student's topic. Never send research text.
+- Every event carries app_version, plan and visitor ('team' on a device that has opened /admin, left out of the numbers).
+  payment_completed is sent by trackPayment() on the payment success page, once per payment.
+- The admin and bot numbers come from the PostHog endpoint site_numbers (project 417184). Its query is kept in
+  docs/posthog/site_numbers.sql. Change both, then raise VERSION in api/_lib/posthog.js. A new event needs adding there too.
 
 ---
 

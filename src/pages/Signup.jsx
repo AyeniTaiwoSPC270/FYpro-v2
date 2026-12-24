@@ -83,7 +83,7 @@ export default function Signup() {
         setAuthError(data.error || 'Sign up failed. Please try again.')
       } else {
         setSuccess(true)
-        trackEvent('signed_up')
+        trackEvent('signed_up', { method: 'email' })
       }
     } catch {
       setAuthError('Connection failed. Check your internet and try again.')

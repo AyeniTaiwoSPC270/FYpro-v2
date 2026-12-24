@@ -15,6 +15,7 @@ import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
+import { siteNumbers, RANGES } from './_lib/posthog.js'
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -867,8 +868,39 @@ async function handleIncomingPhoto(chatId, fileId, contentType = 'image/jpeg') {
   }
 }
 
+// Visits and what people use, from PostHog. No number: today and the last 7 days.
+const visitLine = t => `<b>${t.visits}</b> visits, <b>${t.visitors}</b> visitors, <b>${t.views}</b> page views`
+const topList = (rows, field) => rows.slice(0, 5).map(r => `• ${escapeTgHtml(r.name)}: <b>${r[field]}</b>`).join('\n') || '• Nothing yet'
+
+export async function cmdVisits(args = []) {
+  const asked = Number(args[0])
+  const days  = RANGES.includes(asked) ? asked : 7
+  const [n, today] = await Promise.all([siteNumbers(days), days === 1 ? null : siteNumbers(1)])
+
+  if (!n.ready) return `👀 <b>Visits</b>\n\nNot set up yet. Add POSTHOG_PERSONAL_API_KEY in Vercel, then redeploy.`
+  if (n.error)  return `👀 <b>Visits</b>\n\n❌ ${escapeTgHtml(n.error)}`
+
+  return [
+    `👀 <b>Visits</b>`,
+    ``,
+    ...(today?.total ? [`Today: ${visitLine(today.total)}`] : []),
+    `${days === 1 ? 'Today' : `Last ${days} days`}: ${visitLine(n.total)}`,
+    ``,
+    `<b>Where visits come from</b>`, topList(n.sources, 'visits'),
+    ``,
+    `<b>Most seen pages</b>`, topList(n.pages, 'views'),
+    ``,
+    `<b>Tools, by people</b>`, topList(n.tools, 'visitors'),
+    ``,
+    `<b>On the way to paying</b>`, topList(n.path, 'visitors'),
+    ``,
+    `<i>Only people who allowed cookies. /visits 1, 30 or 90 for other periods.</i>`,
+  ].join('\n')
+}
+
 function cmdHelp() {
   return `<b>📊 Analytics</b>
+/visits — visits, page views, sources and tools used (/visits 30 for 30 days)
 /stats — signup + active user counts
 /revenue — total payments, revenue by tier
 /users — recent signups
@@ -900,6 +932,9 @@ Use the buttons below for quick access:`
 
 const KEYBOARD = {
   inline_keyboard: [
+    [
+      { text: '👀 Visits',    callback_data: 'visits'    },
+    ],
     [
       { text: '📋 Today',     callback_data: 'today'     },
       { text: '🏥 Health',    callback_data: 'health'    },
@@ -939,6 +974,7 @@ const KEYBOARD = {
 
 async function runCommand(key, args = []) {
   if      (key === 'today'       ) return cmdToday()
+  else if (key === 'visits'      ) return cmdVisits(args)
   else if (key === 'stats'       ) return cmdStats()
   else if (key === 'revenue'     ) return cmdRevenue()
   else if (key === 'users'       ) return cmdUsers()
