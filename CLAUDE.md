@@ -834,6 +834,8 @@ Page weight matters, students are on mobile data:
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.
 - Analytics loads only after a visitor accepts cookies. Never send PostHog an email or name.
+  Page visits are counted, and every event goes through src/lib/cleanUrls.js, which strips sign-in and reset codes
+  from addresses and keeps only utm_ tags. Keep that step.
 
 ---
 

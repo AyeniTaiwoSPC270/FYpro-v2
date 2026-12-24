@@ -1,6 +1,8 @@
 // PostHog is about 200 KB, so it only downloads once a visitor has said yes to
 // cookies, and only after the page has loaded. Calls made before it is ready wait
 // in a queue. Without consent every call here does nothing.
+import { cleanEvent } from './cleanUrls'
+
 const KEY = import.meta.env.VITE_POSTHOG_KEY
 
 let client = null
@@ -15,7 +17,11 @@ function load() {
   if (!KEY || client || loading) return
   loading = true
   import('posthog-js').then(({ default: posthog }) => {
-    posthog.init(KEY, { api_host: 'https://app.posthog.com', capture_pageview: false })
+    posthog.init(KEY, {
+      api_host: 'https://app.posthog.com',
+      capture_pageview: 'history_change', // first page, then every move to another page
+      before_send: cleanEvent,
+    })
     posthog.opt_in_capturing({ captureEventName: false })
     client = posthog
     queue.forEach(run => run(posthog))
