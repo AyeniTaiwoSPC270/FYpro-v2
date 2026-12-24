@@ -742,6 +742,8 @@ Read design-system/fypro/MASTER.md before any UI work. In short:
 - Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and charts that become pictures.
 - Reuse the fy- classes, Dialog.jsx and the layouts before writing new CSS.
 - Plain words, British spelling, no long dashes, no made-up numbers or reviews.
+- Flyers, posts and other marketing: read .claude/skills/fypro-brand/SKILL.md. Every flyer carries the social accounts,
+  the logo and fypro.com.ng. Flyer templates, captions and the posting schedule stay out of this public repo.
 
 ---
 
