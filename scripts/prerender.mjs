@@ -208,7 +208,10 @@ async function main() {
       while (walker.nextNode()) if (walker.currentNode.nextSibling?.nodeType === Node.TEXT_NODE) joined.push(walker.currentNode)
       for (const node of joined) node.after(document.createComment(' '))
     })
-    const html = await page.content()
+    // Vite adds "load this early" links with the full address of the preview server. Make them start from
+    // the site instead, or the browser blocks them.
+    const html = (await page.content()).replaceAll(`${base}/`, '/')
+    if (html.includes('localhost')) throw new Error(`${route.path} still points to the preview server`)
     captures.push({ outFile: route.outFile, html })
     await page.close()
   }
