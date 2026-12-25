@@ -27,6 +27,9 @@
 .gd-example { margin-top: 24px; padding: 22px 24px; border-radius: 16px; background: var(--blue-wash); }
 .gd-example h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
 .gd-example p { margin: 10px 0 0; }
+.gd-guide .gd-date { margin-top: 14px; font-size: 0.9375rem; color: var(--ink-3); }
+.gd-answer h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0; color: var(--blue); }
+.gd-answer p { font-size: 1.125rem; line-height: 1.6; color: var(--ink); }
 .gd-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--rule); }
 .gd-next p { margin: 0; font-weight: 700; color: var(--ink); }
 

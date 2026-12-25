@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import PublicLayout from '../components/PublicLayout'
+import { PLANS } from '../data/plans'
+
+const price = id => PLANS.find(plan => plan.id === id).price
 
 export default function About() {
   const [founderPhotoUrl, setFounderPhotoUrl] = useState(null)
@@ -27,6 +30,17 @@ export default function About() {
         <p>
           The idea is simple: give every student someone to ask at 2am who knows their topic, their chapters and their method, and who tells them plainly what is weak before the panel does.
         </p>
+
+        <h2>What FYPro is</h2>
+        <p>
+          FYPro is a web app that helps Nigerian university students with their final year project, from the first topic idea to defence day. It works in five steps: check the topic, plan the chapters, choose the method, get a draft reviewed, and practise the defence with three AI examiners. Between them there is a writing editor with real references, charts and Word download.
+        </p>
+        <ul>
+          <li>It is for final year students at any Nigerian university.</li>
+          <li>You can start free. The Student Plan is {price('student_pack')} and the Defence Plan is {price('defense_pack')}. Each is paid once.</li>
+          <li>It is not a plagiarism checker, and it does not write your project for you. It can draft a section for you to work from, and marks it until you say that you have checked it.</li>
+          <li>It is independent. No university runs it or has approved it, so follow your department’s rules on AI. We wrote <a className="fy-link" href="/guides/using-ai">a guide on that</a>.</li>
+        </ul>
 
         <h2>Who builds it</h2>
         <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', marginTop: 14 }}>

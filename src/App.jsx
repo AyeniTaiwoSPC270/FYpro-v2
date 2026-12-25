@@ -39,7 +39,7 @@ import {
   AppShellSkeleton,
 } from './components/skeletons/PageSkeletons'
 
-// These four, and the guides (see loadGuides), are the only routes scripts/prerender.mjs ships as static HTML
+// These four, and the pages in lib/earlyPages.js, are the only routes scripts/prerender.mjs ships as static HTML
 // (see vercel.json's rewrite carve-out). Puppeteer-scraped markup has none of
 // the hydration boundary markers real SSR (renderToString) embeds, so a
 // Suspense boundary that "resolved" in that scrape can't hydrate cleanly
@@ -52,7 +52,7 @@ import LandingPage from './pages/LandingPage'
 import Pricing from './pages/Pricing'
 import About from './pages/About'
 import Contact from './pages/Contact'
-import { guides } from './features/guides/ready'
+import { early } from './lib/earlyPages'
 
 // Lazy-loaded route components
 const Privacy           = safeLazy(() => import('./pages/Privacy'))
@@ -79,7 +79,11 @@ const Slides            = safeLazy(() => import('./pages/Slides'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
 
-const guidesPage = () => (guides.Page ? <guides.Page /> : <S fallback={<PublicPageSkeleton />}><Guides /></S>)
+// Already loaded when the visitor landed on it (see lib/earlyPages.js), otherwise loaded the usual way.
+const earlyPage = (name, lazyPage) => {
+  const Ready = early[name]
+  return Ready ? <Ready /> : <S fallback={<PublicPageSkeleton />}>{lazyPage}</S>
+}
 
 function S({ fallback, children }) {
   return <Suspense fallback={fallback}>{children}</Suspense>
@@ -139,9 +143,9 @@ function AppRoutes() {
       <Route path="/pricing"     element={<Pricing />} />
       <Route path="/about"       element={<About />} />
       <Route path="/contact"     element={<Contact />} />
-      <Route path="/privacy"     element={<S fallback={<PublicPageSkeleton />}><Privacy /></S>} />
-      <Route path="/terms"       element={<S fallback={<PublicPageSkeleton />}><Terms /></S>} />
-      <Route path="/cookie-policy" element={<S fallback={<PublicPageSkeleton />}><CookiePolicy /></S>} />
+      <Route path="/privacy"     element={earlyPage('privacy', <Privacy />)} />
+      <Route path="/terms"       element={earlyPage('terms', <Terms />)} />
+      <Route path="/cookie-policy" element={earlyPage('cookie-policy', <CookiePolicy />)} />
       <Route path="/maintenance" element={<S fallback={<PublicPageSkeleton />}><MaintenancePage /></S>} />
       <Route path="/verify"              element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
       <Route path="/verify/:certNumber" element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
@@ -160,8 +164,8 @@ function AppRoutes() {
       {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
 
-      <Route path="/guides"          element={guidesPage()} />
-      <Route path="/guides/:slug"    element={guidesPage()} />
+      <Route path="/guides"          element={earlyPage('guides', <Guides />)} />
+      <Route path="/guides/:slug"    element={earlyPage('guides', <Guides />)} />
       <Route path="/slides"          element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Slides /></S></ProtectedRoute>} />
       <Route path="/write"           element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Write /></S></ProtectedRoute>} />
 

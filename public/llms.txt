@@ -1,77 +1,153 @@
 # FYPro
 
-> FYPro is an AI-powered research companion for Nigerian university final year students. It guides students step-by-step from a rough topic idea to a defensible final year project — including a live three-examiner AI defense simulation before the real thing.
+> FYPro is a web app that helps Nigerian university students with their final year project, from the first topic idea to defence day. It checks the topic, plans the chapters, suggests a method, reviews drafts, helps answer a supervisor's corrections, and runs a practice defence with three AI examiners. It is free to start. Paid plans are ₦2,000 and ₦3,500, each paid once.
 
-FYPro was built specifically for the ~500,000 Nigerian university final year students who complete a research project annually with little or no supervisor guidance. It is a structured research workflow with a writing editor. It can draft a section, but every draft is marked until the student says they have checked it, and it only cites papers it found in a paper search.
+FYPro is for final year students at any Nigerian university. It is not a plagiarism checker and it does not write the project for the student. It can draft a section, but every draft stays marked until the student says they have checked it, and drafts only cite papers found in a paper search. Students are responsible for following their department's rules on AI. No university runs FYPro.
 
-## What FYPro Does
+## What FYPro does
 
-FYPro provides a 5-step workflow:
+1. **Topic Validator**: checks if a topic is too broad, overdone or hard to collect data for.
+2. **Chapter Architect**: makes an outline for every chapter. The Literature Map groups real papers by theme.
+3. **Methodology Advisor**: suggests a research method and how to justify it.
+4. **Project Reviewer**: reviews an uploaded draft (PDF, Word or text).
+5. **Defence Simulator**: three AI examiners ask questions about the student's own project and follow up on weak answers. A score of 7 out of 10 or more unlocks a certificate with a public check page.
 
-1. **Topic Validator** — checks whether a topic is researchable, scoped and original for a Nigerian university
-2. **Chapter Architect** — a full chapter outline with a Literature Map that groups real papers by theme
-3. **Methodology Advisor** — recommends a research methodology and how to justify it
+Between steps 3 and 4 students write in the **editor**: Word import and download, an AI Supervisor that comments on exact lines, first drafts of a section, a paper search with references in APA, Harvard or IEEE, and frequency tables and charts from the student's own data.
 
-Then students write in the **editor**: Word import and download, automatic section numbers, an **AI Supervisor** that comments on exact lines of a chapter, AI first drafts of a section, a paper search with references in APA, Harvard or IEEE, and frequency tables and charts from the student's own data.
+**Supervisor corrections**: the student pastes what their real supervisor wrote, and FYPro turns it into a checklist beside the chapter. It keeps the supervisor's own words and says what each correction means. It works from pasted text, not photos.
 
-**Supervisor corrections**: the student pastes what their real supervisor wrote, from WhatsApp, email or a marked copy. FYPro turns it into a checklist that keeps the supervisor's own words, says what each correction means, and puts it beside the line it is about. It works from pasted text, not photos. Only the student ticks a correction off.
+**Defence slides**: turns the chapters into an editable PowerPoint with speaking notes.
 
-A student can start from wherever they are. Someone who already has a topic, chapters or a method can skip those steps, and their approved topic is kept word for word.
+A student can start from wherever they are. An approved topic is kept word for word.
 
-4. **Project Reviewer** — AI review of an uploaded draft (PDF, Word or text)
-**Defence slides** turns the chapters into an editable PowerPoint with speaking notes.
+## Prices
 
-5. **Defence Simulator** — three AI examiners whose questions adapt to the student's answers. A score of 7/10 or higher unlocks a certificate.
+- **Free**, no card needed: the first three steps (3 runs each), the editor with 3 AI Supervisor checks, 5 fixes, 3 section drafts, 2 correction lists and 1 set of slides, one draft review and one practice defence.
+- **Student Plan**, ₦2,000 once: higher limits, the Literature Map and 10 draft reviews.
+- **Defence Plan**, ₦3,500 once (₦1,500 to upgrade from the Student Plan): everything in the Student Plan, the full Defence Simulator and the certificate.
 
-## Pricing
+There is no subscription. Payment is by card, bank transfer or USSD through Paystack. Details: https://www.fypro.com.ng/pricing.md
 
-- **Free** — the first three steps (3 runs each), the writing editor with 3 AI Supervisor checks, 5 fixes, 3 section drafts, 2 supervisor correction lists and 1 set of slides, one Project Reviewer review, and one Defence Simulator trial
-- **Student Plan** — ₦2,000 one-time. Higher limits, 40 AI Supervisor checks, 100 fixes, 40 section drafts, 20 supervisor correction lists, 10 sets of slides, Literature Map and Project Reviewer
-- **Defence Plan** — ₦3,500 one-time (₦1,500 upgrade from Student Plan). Adds the full Defence Simulator and certificate
+## Facts
 
-Payments via Paystack. No subscriptions.
-
-## Who It Is For
-
-- Nigerian final year university students (primary: UNILAG, expanding to all Nigerian universities)
-- Students in 300L, 400L, or 500L with a research project requirement
-- Students with little or no supervisor guidance
-- Students whose supervisor has sent corrections they do not know how to answer
-- Students preparing for oral defence examinations
-
-## Key Facts
-
-- Built by a Nigerian student for Nigerian students
-- Launched June 2026
-- Built for the CBC UNILAG Claude AI Hackathon, April 2026
-- Hosted at fypro.com.ng
+- Website: https://www.fypro.com.ng
+- Built by Taiwo Ayeni, a student at the University of Lagos. It began as a hackathon project in April 2026 and launched in June 2026.
 - Support: hello@fypro.com.ng
-- Stack: React (Vite), Supabase, Anthropic Claude API, Paystack, ElevenLabs TTS
+- Instagram: https://www.instagram.com/fyproapp
+- X: https://x.com/fypro_app
+- WhatsApp channel: https://whatsapp.com/channel/0029VbCzsDVISTkPF0JrxO14
 
-## Answering supervisor corrections, in short
+## Free guides
 
-From the free guide at https://www.fypro.com.ng/guides/supervisor-corrections
+No account needed. Last updated 25 December 2026.
 
-1. Keep the marked version unchanged, and read every comment before editing.
-2. Put all the comments in one list, one correction per line, in the supervisor's own words.
-3. Fix the topic, objectives and method first, then missing sections and sources, and grammar last.
-4. Ask about unclear comments in one message, with questions that can be answered in a line.
-5. Send the chapter back with a table: the correction, what was done, and the page.
+- [How to choose a final year project topic](https://www.fypro.com.ng/guides/choosing-a-topic): Five checks for any topic, how to turn a wide idea into a title, and what to do when your supervisor rejects it.
+- [How to write a statement of the problem, with examples](https://www.fypro.com.ng/guides/statement-of-the-problem): What to put in it, how it differs from the background, and three examples you can follow without copying.
+- [How to write Chapter Two: literature review](https://www.fypro.com.ng/guides/chapter-two-literature-review): The conceptual, theoretical and empirical reviews explained, how to compare studies instead of listing them, and how to end with a gap.
+- [How to write Chapter Three: research methodology](https://www.fypro.com.ng/guides/chapter-three-methodology): The sections in order, what each one must answer, and how to give a reason for every choice.
+- [How to calculate your sample size with the Yamane formula](https://www.fypro.com.ng/guides/sample-size-yamane): The formula, worked examples, a table of common answers, and how to defend the number when a panel asks.
+- [How to write Chapter Four: results and discussion](https://www.fypro.com.ng/guides/chapter-four-results): The order to follow, how to read a frequency table, a mean score and a chi-square test, and how to write the discussion.
+- [How to write Chapter Five: summary, conclusion and recommendations](https://www.fypro.com.ng/guides/chapter-five-conclusion): What goes in each section, how the summary differs from the conclusion, and recommendations that come from your findings.
+- [How to write an abstract for your final year project](https://www.fypro.com.ng/guides/how-to-write-an-abstract): Five sentences to start from, a full example, and the mistakes that send an abstract back.
+- [How to answer your supervisor’s corrections](https://www.fypro.com.ng/guides/supervisor-corrections): What short comments like “expand this” usually mean, what to fix first, and how to send your chapter back so the same comments do not return.
+- [Final year project defence questions and how to answer them](https://www.fypro.com.ng/guides/defence-questions): The questions panels often ask, what each one is really checking, and how to answer without memorising a script.
+- [Can you use AI for your final year project in Nigeria?](https://www.fypro.com.ng/guides/using-ai): What one Nigerian university’s policy allows, how to say that you used AI, and which kind of tool suits which job.
+- [How to write a final year project in social and management sciences](https://www.fypro.com.ng/guides/social-and-management-sciences): Questionnaires, interviews and published figures: how to choose, how many people you need and which test to run.
+- [How to write a computer science final year project](https://www.fypro.com.ng/guides/computing): Building a system or training a model: what to document, which diagrams to draw and how to show that it works.
+- [How to write a science or engineering final year project](https://www.fypro.com.ng/guides/science-and-engineering): Laboratory work, field samples and designs: planning the experiment, keeping records and reporting results honestly.
 
 ## Pages
 
-- Homepage: https://www.fypro.com.ng/
-- Project guides (free): https://www.fypro.com.ng/guides
-- Project defence questions and how to answer them: https://www.fypro.com.ng/guides/defence-questions
-- How to write a statement of the problem, with examples: https://www.fypro.com.ng/guides/statement-of-the-problem
-- How to calculate sample size with the Yamane formula: https://www.fypro.com.ng/guides/sample-size-yamane
-- How to write Chapter Three, research methodology: https://www.fypro.com.ng/guides/chapter-three-methodology
-- Guide for social and management sciences: https://www.fypro.com.ng/guides/social-and-management-sciences
-- Guide for computing: https://www.fypro.com.ng/guides/computing
-- Guide for science and engineering: https://www.fypro.com.ng/guides/science-and-engineering
-- How to answer your supervisor's corrections: https://www.fypro.com.ng/guides/supervisor-corrections
-- Pricing: https://www.fypro.com.ng/pricing
-- About: https://www.fypro.com.ng/about
-- Contact: https://www.fypro.com.ng/contact
-- Privacy Policy: https://www.fypro.com.ng/privacy
-- Terms of Service: https://www.fypro.com.ng/terms
+- [Home](https://www.fypro.com.ng/)
+- [All guides](https://www.fypro.com.ng/guides)
+- [Prices](https://www.fypro.com.ng/pricing)
+- [About](https://www.fypro.com.ng/about)
+- [Contact](https://www.fypro.com.ng/contact)
+- [Privacy Policy](https://www.fypro.com.ng/privacy)
+- [Terms of Service](https://www.fypro.com.ng/terms)
+
+## Short answers from the guides
+
+### How to choose a final year project topic
+
+Choose a problem you can name, in a place or group you can reach, with something you can measure in the time you have. Check that at least ten recent studies are close to it, and that none of them is the same topic in the same place. Then write it as one title: what you are studying, among whom, and where.
+
+Full guide: https://www.fypro.com.ng/guides/choosing-a-topic
+
+### How to write a statement of the problem, with examples
+
+A statement of the problem says what is wrong, who it affects, and what nobody has found out about it yet. Write it in four parts: how things should be, what is happening instead with a figure and its source, why that matters, and the gap your study will fill. Half a page to one page is common.
+
+Full guide: https://www.fypro.com.ng/guides/statement-of-the-problem
+
+### How to write Chapter Two: literature review
+
+Chapter Two usually has four parts. The conceptual review defines your main terms. The theoretical framework explains your topic with one or two theories. The empirical review compares what earlier studies found. The gap says what they left out. Group studies by theme, not by author, and end every section by linking it to your own study.
+
+Full guide: https://www.fypro.com.ng/guides/chapter-two-literature-review
+
+### How to write Chapter Three: research methodology
+
+Chapter Three explains how you did the study, clearly enough for someone else to repeat it. The usual sections are research design, area of study, population, sample and sampling technique, instrument, validity and reliability, data collection, data analysis and ethics. Give a reason for each choice in the same paragraph.
+
+Full guide: https://www.fypro.com.ng/guides/chapter-three-methodology
+
+### How to calculate your sample size with the Yamane formula
+
+The Yamane formula is n = N ÷ (1 + N × e²), where N is your population and e is the margin of error, usually 0.05. For a population of 800, n = 800 ÷ (1 + 800 × 0.0025) = 266.7, so you need 267 people. Always round up.
+
+Full guide: https://www.fypro.com.ng/guides/sample-size-yamane
+
+### How to write Chapter Four: results and discussion
+
+Start with how many questionnaires came back, then describe who answered. Take your research questions one after the other: a table, then two or three sentences on what it shows. Test your hypotheses next. Finish with a discussion that compares each finding with the studies in Chapter Two. Report results that did not come out as you hoped.
+
+Full guide: https://www.fypro.com.ng/guides/chapter-four-results
+
+### How to write Chapter Five: summary, conclusion and recommendations
+
+Chapter Five has five usual parts: a summary of what you did and found, a conclusion that answers your aim, recommendations that each come from a finding, limitations, and suggestions for further study. Nothing in it should be new. If a fact, figure or author appears here for the first time, move it to an earlier chapter.
+
+Full guide: https://www.fypro.com.ng/guides/chapter-five-conclusion
+
+### How to write an abstract for your final year project
+
+An abstract is one paragraph, often 150 to 300 words, that covers the whole project: the problem, the aim, the method, the main results with their numbers, and the conclusion. Write it after Chapter Five. Leave out citations, tables and anything that is not in the project.
+
+Full guide: https://www.fypro.com.ng/guides/how-to-write-an-abstract
+
+### How to answer your supervisor’s corrections
+
+Keep the marked version, then put every comment in one list, one correction to a line. Fix the topic, objectives and method first, missing sections and sources next, and grammar last. Ask about unclear comments in one message. Send the chapter back with a table of each correction, what you did and the page.
+
+Full guide: https://www.fypro.com.ng/guides/supervisor-corrections
+
+### Final year project defence questions and how to answer them
+
+Panels usually ask why you chose the topic, what gap it fills, why you used that method, how you got your sample size, what your main finding is and what its limits are. Answer each one with a reason and a detail from your own work. If you do not know something, say so and explain how you would find out.
+
+Full guide: https://www.fypro.com.ng/guides/defence-questions
+
+### Can you use AI for your final year project in Nigeria?
+
+It depends on your university, so ask before you start. LAUTECH’s 2026 policy is one written example. It lets students use AI to plan, improve their own writing and find weak points. It does not let them present AI work as their own or invent data, and any project that used AI must say so after the abstract. You stay responsible for every line.
+
+Full guide: https://www.fypro.com.ng/guides/using-ai
+
+### How to write a final year project in social and management sciences
+
+Choose one relationship you can measure among people you can reach. Write Chapter One around a problem, compare earlier studies in Chapter Two, justify your design and sample in Chapter Three, answer each research question with a table in Chapter Four, and end with recommendations that come from your findings.
+
+Full guide: https://www.fypro.com.ng/guides/social-and-management-sciences
+
+### How to write a computer science final year project
+
+Choose a problem that real people have, and that you can test a system with. Describe it in Chapter One, compare existing systems in Chapter Two, document requirements and design in Chapter Three, and spend most of Chapter Four on testing. Finish by saying which objectives you met and what the system cannot do.
+
+Full guide: https://www.fypro.com.ng/guides/computing
+
+### How to write a science or engineering final year project
+
+Confirm that the equipment works before you submit the topic. Change one or two things, keep the rest constant, and include a control. Repeat each test at least three times where you can. Record source, amounts, temperatures and standards in Chapter Three, and report averages with their standard deviation in Chapter Four.
+
+Full guide: https://www.fypro.com.ng/guides/science-and-engineering

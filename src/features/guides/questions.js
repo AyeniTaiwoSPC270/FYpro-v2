@@ -8,11 +8,14 @@ export const QUESTION_GUIDES = [
   {
     slug: 'defence-questions',
     name: 'Final year project defence questions and how to answer them',
+    title: 'Final year project defence questions and answers',
+    published: '2026-12-23', updated: '2026-12-25',
+    answer: 'Panels usually ask why you chose the topic, what gap it fills, why you used that method, how you got your sample size, what your main finding is and what its limits are. Answer each one with a reason and a detail from your own work. If you do not know something, say so and explain how you would find out.',
     who: 'Every department, in the weeks before your defence.',
     summary: 'The questions panels often ask, what each one is really checking, and how to answer without memorising a script.',
     note: 'Panels differ. Ask someone who defended in your department last year how long it took, who sat on the panel and what they asked.',
     next: 'Practise with three AI examiners who question you on your own project. One practice defence is free.',
-    related: ['statement-of-the-problem', 'chapter-three-methodology', 'supervisor-corrections'],
+    related: ['chapter-four-results', 'chapter-three-methodology', 'how-to-write-an-abstract'],
     parts: [
       {
         id: 'how-it-goes', title: 'What usually happens',
@@ -120,11 +123,14 @@ export const QUESTION_GUIDES = [
   {
     slug: 'statement-of-the-problem',
     name: 'How to write a statement of the problem, with examples',
+    title: 'Statement of the problem, with three examples',
+    published: '2026-12-23', updated: '2026-12-25',
+    answer: 'A statement of the problem says what is wrong, who it affects, and what nobody has found out about it yet. Write it in four parts: how things should be, what is happening instead with a figure and its source, why that matters, and the gap your study will fill. Half a page to one page is common.',
     who: 'Every department, Chapter One.',
     summary: 'What to put in it, how it differs from the background, and three examples you can follow without copying.',
     note: 'Many departments want about half a page to one page. If your handbook gives a length or a format, follow it.',
     next: 'The AI Supervisor in FYPro reads your chapter and marks the lines that need work. Three checks are free.',
-    related: ['chapter-three-methodology', 'supervisor-corrections', 'defence-questions'],
+    related: ['choosing-a-topic', 'chapter-two-literature-review', 'chapter-three-methodology'],
     parts: [
       {
         id: 'what', title: 'What it is',
@@ -207,11 +213,18 @@ export const QUESTION_GUIDES = [
   {
     slug: 'sample-size-yamane',
     name: 'How to calculate your sample size with the Yamane formula',
+    title: 'Yamane formula: how to calculate your sample size',
+    published: '2026-12-23', updated: '2026-12-25',
+    answer: 'The Yamane formula is n = N ÷ (1 + N × e²), where N is your population and e is the margin of error, usually 0.05. For a population of 800, n = 800 ÷ (1 + 800 × 0.0025) = 266.7, so you need 267 people. Always round up.',
     who: 'Anyone using a questionnaire with a known population.',
     summary: 'The formula, worked examples, a table of common answers, and how to defend the number when a panel asks.',
     note: 'Some departments want a different formula or a fixed number. Ask before you share out your questionnaire.',
     next: 'Paste your survey answers into FYPro and get the frequency table and the chart for Chapter Four.',
-    related: ['chapter-three-methodology', 'defence-questions', 'social-and-management-sciences'],
+    related: ['chapter-three-methodology', 'chapter-four-results', 'defence-questions'],
+    sources: [
+      { name: 'Yamane, T. (1967). Statistics: An introductory analysis (2nd ed.). Harper and Row.' },
+      { name: 'Cochran, W. G. (1977). Sampling techniques (3rd ed.). Wiley.' },
+    ],
     parts: [
       {
         id: 'formula', title: 'The formula',
@@ -306,11 +319,13 @@ export const QUESTION_GUIDES = [
   {
     slug: 'chapter-three-methodology',
     name: 'How to write Chapter Three: research methodology',
+    published: '2026-12-23', updated: '2026-12-25',
+    answer: 'Chapter Three explains how you did the study, clearly enough for someone else to repeat it. The usual sections are research design, area of study, population, sample and sampling technique, instrument, validity and reliability, data collection, data analysis and ethics. Give a reason for each choice in the same paragraph.',
     who: 'Every department, with the differences for computing and laboratory work.',
     summary: 'The sections in order, what each one must answer, and how to give a reason for every choice.',
     note: 'Section names differ between departments. Use the ones in your handbook, and use this to decide what goes inside them.',
     next: 'The Methodology Advisor suggests a method for your topic and how to justify it. Three runs are free.',
-    related: ['sample-size-yamane', 'statement-of-the-problem', 'defence-questions'],
+    related: ['sample-size-yamane', 'chapter-two-literature-review', 'chapter-four-results'],
     parts: [
       {
         id: 'job', title: 'What this chapter has to do',
@@ -420,6 +435,8 @@ export const QUESTION_GUIDES = [
   {
     slug: 'supervisor-corrections',
     name: 'How to answer your supervisor’s corrections',
+    published: '2026-12-23', updated: '2026-12-25',
+    answer: 'Keep the marked version, then put every comment in one list, one correction to a line. Fix the topic, objectives and method first, missing sections and sources next, and grammar last. Ask about unclear comments in one message. Send the chapter back with a table of each correction, what you did and the page.',
     who: 'Every department, at any chapter.',
     summary: 'What short comments like “expand this” usually mean, what to fix first, and how to send your chapter back so the same comments do not return.',
     note: 'Supervisors differ. If yours has told you how to submit corrections, or your department has a form for it, do it that way.',

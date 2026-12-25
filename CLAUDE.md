@@ -78,7 +78,9 @@ DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng �
 fypro-v2/
 ├── src/
 │   ├── App.jsx                    # Routes. /, /pricing, /about, /contact are imported statically (prerendered)
-│   │                              #   Guides are prerendered too, loaded first by features/guides/ready.js. A new guide needs only questions.js (or guides.js), sitemap.xml and llms.txt
+│   │                              #   Guides and the legal pages are prerendered too, loaded first by lib/earlyPages.js. A new guide needs chapterGuides.js,
+│   │                              #   its place in ORDER (guides.js), sitemap.xml, llms.txt and a share picture. A new app route must be added to
+│   │                              #   vercel.json (rewrite and noindex header), or it is a 404 on the live site. scripts/routes.test.js checks
 │   ├── main.jsx / index.css       # Entry. index.css only has @imports
 │   ├── pages/                     # One file per route
 │   │   ├── LandingPage, Pricing, About, Contact, Privacy, Terms, CookiePolicy
@@ -102,7 +104,7 @@ fypro-v2/
 │   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
 │   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
-│   │   ├── guides/                # guides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
+│   │   ├── guides/                # guides.js + questions.js + chapterGuides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
 │   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
 │   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
 │   │   ├── dashboard/             # DashTopBar, DashModals
@@ -180,7 +182,9 @@ fypro-v2/
 │   ├── staging-schema.sql         # Schema dump for the staging Supabase project
 │   ├── load-env.js
 │   ├── generate-pwa-icons.mjs / generate-pwa-screenshots.mjs
-│   └── make-share-images.mjs
+│   ├── make-share-images.mjs
+│   ├── page-schema.mjs           # Structured data for each prerendered page. Only describe what is on the page
+│   └── indexnow.mjs              # `npm run indexnow` after a release that changes public pages: tells Bing (ChatGPT search, Copilot)
 ├── supabase/
 │   ├── config.toml                # Local dev config — additional_redirect_urls set to www.fypro.com.ng
 │   ├── functions/                 # Supabase Edge Functions
