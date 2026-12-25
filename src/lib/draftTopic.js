@@ -22,6 +22,11 @@ export function saveReviewFirst() {
   try { localStorage.setItem(REVIEW_KEY, String(Date.now())) } catch { /* they start at step one */ }
 }
 
+// The link in bio page (links/) is on another address, so it asks with /signup?next=review.
+export function saveReviewFirstFrom(search) {
+  if (new URLSearchParams(search).get('next') === 'review') saveReviewFirst()
+}
+
 export function takeReviewFirst() {
   try {
     const saved = Number(localStorage.getItem(REVIEW_KEY))

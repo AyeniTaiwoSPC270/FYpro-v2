@@ -198,6 +198,7 @@ fypro-v2/
 │   │                              #   `npm run share-images`. A new guide needs one or the build stops
 │   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
 ├── docs/images/                   # Pictures in README.md (sample data only)
+├── links/                         # Link in bio page, links.fypro.com.ng. Plain HTML, its own Vercel project (fypro-links)
 ├── marketing/                     # Logos, profile pictures and text, wallpapers. Nothing here is served
 ├── design-system/
 │   └── fypro/

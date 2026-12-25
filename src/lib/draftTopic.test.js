@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveDraftTopic, readDraftTopic, clearDraftTopic, saveReviewFirst, takeReviewFirst } from './draftTopic'
+import { saveDraftTopic, readDraftTopic, clearDraftTopic, saveReviewFirst, saveReviewFirstFrom, takeReviewFirst } from './draftTopic'
 
 describe('draft topic', () => {
   beforeEach(() => {
@@ -37,5 +37,12 @@ describe('draft topic', () => {
     expect(takeReviewFirst()).toBe(false)
     localStorage.setItem('fypro_review_first', String(Date.now() - 25 * 60 * 60 * 1000))
     expect(takeReviewFirst()).toBe(false)
+  })
+
+  it('opens the review for visitors sent by the link in bio page', () => {
+    saveReviewFirstFrom('?utm_source=links')
+    expect(takeReviewFirst()).toBe(false)
+    saveReviewFirstFrom('?next=review&utm_source=links')
+    expect(takeReviewFirst()).toBe(true)
   })
 })
