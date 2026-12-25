@@ -159,3 +159,15 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
   .fy-cookies .fy-btn, .fy-bar .fy-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .fy-toast, .skeleton-shimmer { animation: none; } }
+
+/* The founder, on the About page */
+.fy-founder { display: grid; gap: 24px; margin: 36px 0 8px; padding: 20px; background: var(--ground); border-radius: 20px; }
+.fy-founder__photo { aspect-ratio: 4 / 5; background: var(--ground-deep); border-radius: 14px; overflow: hidden; }
+.fy-founder__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.fy-prose .fy-founder h2 { margin: 0; }
+.fy-prose .fy-founder p { margin-top: 14px; }
+.fy-prose .fy-founder .fy-founder__role { margin-top: 4px; font-weight: 600; color: var(--blue); }
+.fy-prose .fy-founder .fy-founder__school { margin-top: 2px; font-size: 14px; color: var(--ink-3); }
+@media (min-width: 640px) {
+  .fy-founder { grid-template-columns: 270px 1fr; gap: 28px; align-items: center; }
+}
