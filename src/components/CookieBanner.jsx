@@ -18,7 +18,7 @@ export default function CookieBanner() {
 
   return (
     <div className="fy-cookies" role="region" aria-label="Cookies">
-      <p>We use cookies to see which parts of FYPro people use. <Link to="/cookie-policy" className="fy-link">Read more</Link></p>
+      <p>We use cookies to see which parts of FYPro people use. <Link to="/cookie-policy" className="fy-link">About our cookies</Link></p>
       <div>
         <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => answer(false)}>No thanks</button>
         <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => answer(true)}>Allow</button>

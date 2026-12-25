@@ -1,8 +1,9 @@
 import { preview } from 'vite'
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { basename, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { GUIDES } from '../src/features/guides/guides.js'
+import { pageSchema } from './page-schema.mjs'
 
 // Vercel's build container is a minimal Linux image that's missing the
 // shared libraries (libnspr4, libnss3, ...) regular desktop Chrome needs —
@@ -43,24 +44,34 @@ const ROUTES = [
   {
     path: '/pricing',
     outFile: join(distDir, 'pricing', 'index.html'),
-    title: 'Prices | FYPro',
+    title: 'FYPro prices: free, ₦2,000 or ₦3,500, paid once',
     description: 'Start free. The Student Plan is ₦2,000 and the Defence Plan is ₦3,500. You pay once, with no subscription.',
     ogUrl: 'https://www.fypro.com.ng/pricing',
   },
   {
     path: '/about',
     outFile: join(distDir, 'about', 'index.html'),
-    title: 'About | FYPro',
-    description: 'Why FYPro exists, and who builds it: a student at the University of Lagos, for Nigerian final year students.',
+    title: 'About FYPro: what it is and who builds it',
+    description: 'FYPro is a web app that helps Nigerian final year students with their project, from topic to defence. A student at the University of Lagos builds it.',
     ogUrl: 'https://www.fypro.com.ng/about',
   },
   {
     path: '/contact',
     outFile: join(distDir, 'contact', 'index.html'),
-    title: 'Contact | FYPro',
+    title: 'Contact FYPro',
     description: 'Stuck, charged wrongly, or found a bug? Send us a message.',
     ogUrl: 'https://www.fypro.com.ng/contact',
   },
+  ...[
+    ['/privacy', 'Privacy Policy | FYPro', 'What FYPro collects, why, who processes it, and your rights under the Nigeria Data Protection Act 2023.'],
+    ['/terms', 'Terms of Service | FYPro', 'The rules for using FYPro, what it does and does not do for your project, and when you can get a refund.'],
+    ['/cookie-policy', 'Cookie Policy | FYPro', 'The cookies FYPro uses, what each one is for and how long it lasts.'],
+  ].map(([path, title, description]) => ({
+    path, title, description,
+    outFile: join(distDir, path.slice(1), 'index.html'),
+    ogUrl: `https://www.fypro.com.ng${path}`,
+    image: 'og/home.png',
+  })),
   // The guides set their own title and description, so those are read from the page.
   ...['/guides', ...GUIDES.map(g => `/guides/${g.slug}`)].map(path => ({
     path,
@@ -71,8 +82,9 @@ const ROUTES = [
 ]
 
 // Each page has its own share picture, drawn by scripts/make-share-images.mjs.
-function shareImage(path) {
-  const file = `og/${basename(path)}.png`
+// The legal pages use the home page's.
+function shareImage({ path, image }) {
+  const file = image ?? `og/${basename(path)}.png`
   if (!existsSync(join(distDir, file))) throw new Error(`No share picture for ${path}. Add it to scripts/make-share-images.mjs and run npm run share-images.`)
   return `https://www.fypro.com.ng/${file}`
 }
@@ -97,7 +109,31 @@ async function overrideMeta(page, route) {
     setMeta('meta[property="og:image"]', meta.image)
     setMeta('meta[property="og:image:alt"]', meta.title)
     setMeta('meta[name="twitter:image"]', meta.image)
-  }, { title, description, ogUrl: route.ogUrl, image: shareImage(route.path) })
+  }, { title, description, ogUrl: route.ogUrl, image: shareImage(route) })
+}
+
+// Structured data for this page, beside the site-wide block that index.html already has.
+async function addSchema(page, route) {
+  const seen = await page.evaluate(() => ({
+    name: document.querySelector('h1').textContent,
+    faq: [...document.querySelectorAll('.fy-faq details')].map(d => ({ q: d.querySelector('summary').textContent, a: d.querySelector('p').textContent })),
+  }))
+  const schema = pageSchema({ path: route.path, ...seen })
+  if (!schema) return
+  await page.evaluate((json) => {
+    const tag = document.createElement('script')
+    tag.type = 'application/ld+json'
+    tag.textContent = json
+    document.head.append(tag)
+  }, JSON.stringify(schema).replaceAll('<', '\\u003c'))
+}
+
+// Vercel answers any address it does not know with 404.html and a real "not found" status, so search
+// engines never list a page that isn't there. The app still opens and draws the Page not found screen.
+function writeNotFound() {
+  const html = readFileSync(join(distDir, 'shell.html'), 'utf8')
+    .replace(/<title>.*?<\/title>/, '<title>Page not found | FYPro</title><meta name="robots" content="noindex">')
+  writeFileSync(join(distDir, '404.html'), html)
 }
 
 async function closeHttpServer(server) {
@@ -111,6 +147,7 @@ async function main() {
   // prerender (login, dashboard, app/*, ...) falls back to this
   // file via the vercel.json rewrite.
   copyFileSync(join(distDir, 'index.html'), join(distDir, 'shell.html'))
+  writeNotFound()
 
   const server = await preview({ preview: { port: 4173, strictPort: false } })
   const base = server.resolvedUrls.local[0].replace(/\/$/, '')
@@ -138,6 +175,7 @@ async function main() {
     // than silently writing near-empty HTML to dist/.
     await page.waitForSelector('h1', { timeout: 15000 })
     await overrideMeta(page, route)
+    await addSchema(page, route)
     // ToastProvider (mounted globally, wrapping every route) portals its
     // container straight into document.body via createPortal, outside the
     // #root subtree hydrateRoot() reconciles against. Baking that empty div

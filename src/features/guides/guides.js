@@ -1,11 +1,17 @@
 // The research guides. Plain advice that is true in most departments. Where
 // departments differ, say so and send the student to their handbook.
 // `next` replaces the line beside the sign-up button. `related` is a list of slugs to read next.
+// `answer` is the whole guide in 40 to 65 words, because that is what search engines and AI assistants quote.
+// `title` is for search results, when `name` is too long for one (about 60 letters with “ | FYPro”).
+// Change `updated` here and in sitemap.xml when the words change. `sources` are works we opened or checked.
 // A part is { id, title, text?, points?, table?: [head, ...rows], example?: { title, lines } }.
 
-import { QUESTION_GUIDES } from './questions.js'
+import { CHAPTER_GUIDES } from './chapterGuides.js'
+import { QUESTION_GUIDES as FIRST_GUIDES } from './questions.js'
 
-export { QUESTION_GUIDES }
+// In the order a student meets them, from the topic to the defence.
+const ORDER = ['choosing-a-topic', 'statement-of-the-problem', 'chapter-two-literature-review', 'chapter-three-methodology', 'sample-size-yamane', 'chapter-four-results', 'chapter-five-conclusion', 'how-to-write-an-abstract', 'supervisor-corrections', 'defence-questions', 'using-ai']
+export const QUESTION_GUIDES = [...FIRST_GUIDES, ...CHAPTER_GUIDES].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug))
 
 const CHECK_HANDBOOK = 'Departments differ on chapter names, length and referencing. If your handbook or supervisor says something else, follow them.'
 
@@ -13,7 +19,10 @@ export const FACULTY_GUIDES = [
   {
     slug: 'social-and-management-sciences',
     name: 'How to write a final year project in social and management sciences',
-    related: ['chapter-three-methodology', 'sample-size-yamane', 'defence-questions'],
+    title: 'Social and management sciences project guide',
+    published: '2026-12-22', updated: '2026-12-25',
+    answer: 'Choose one relationship you can measure among people you can reach. Write Chapter One around a problem, compare earlier studies in Chapter Two, justify your design and sample in Chapter Three, answer each research question with a table in Chapter Four, and end with recommendations that come from your findings.',
+    related: ['choosing-a-topic', 'sample-size-yamane', 'chapter-four-results'],
     who: 'Economics, accounting, business administration, mass communication, sociology, political science, psychology and education.',
     summary: 'Questionnaires, interviews and published figures: how to choose, how many people you need and which test to run.',
     note: CHECK_HANDBOOK,
@@ -108,7 +117,9 @@ export const FACULTY_GUIDES = [
   {
     slug: 'computing',
     name: 'How to write a computer science final year project',
-    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
+    published: '2026-12-22', updated: '2026-12-25',
+    answer: 'Choose a problem that real people have, and that you can test a system with. Describe it in Chapter One, compare existing systems in Chapter Two, document requirements and design in Chapter Three, and spend most of Chapter Four on testing. Finish by saying which objectives you met and what the system cannot do.',
+    related: ['choosing-a-topic', 'chapter-three-methodology', 'defence-questions'],
     who: 'Computer science, software engineering, information technology, cyber security and computer engineering.',
     summary: 'Building a system or training a model: what to document, which diagrams to draw and how to show that it works.',
     note: CHECK_HANDBOOK,
@@ -201,7 +212,10 @@ export const FACULTY_GUIDES = [
   {
     slug: 'science-and-engineering',
     name: 'How to write a science or engineering final year project',
-    related: ['statement-of-the-problem', 'chapter-three-methodology', 'defence-questions'],
+    title: 'Science and engineering project guide',
+    published: '2026-12-22', updated: '2026-12-25',
+    answer: 'Confirm that the equipment works before you submit the topic. Change one or two things, keep the rest constant, and include a control. Repeat each test at least three times where you can. Record source, amounts, temperatures and standards in Chapter Three, and report averages with their standard deviation in Chapter Four.',
+    related: ['choosing-a-topic', 'chapter-three-methodology', 'defence-questions'],
     who: 'Engineering, chemistry, physics, biology, microbiology, geology and agriculture.',
     summary: 'Laboratory work, field samples and designs: planning the experiment, keeping records and reporting results honestly.',
     note: CHECK_HANDBOOK,

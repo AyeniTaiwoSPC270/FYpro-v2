@@ -29,6 +29,16 @@ const QUESTIONS = [
   { q: 'What if my topic changes?',                  a: 'Start a new project for free. The old one stays in your account.' },
 ]
 
+// Only the links: the guides' text is too much for the home page to download.
+const GUIDE_LINKS = [
+  ['choosing-a-topic', 'How to choose a topic'],
+  ['chapter-two-literature-review', 'How to write a literature review'],
+  ['sample-size-yamane', 'How to work out your sample size'],
+  ['chapter-four-results', 'How to write Chapter Four'],
+  ['defence-questions', 'Defence questions and answers'],
+  ['using-ai', 'Can you use AI for your project?'],
+]
+
 const STUDENT_PRICE = PLANS.find(plan => plan.id === 'student_pack').price
 
 const WAVE = [8, 14, 22, 30, 18, 26, 34, 20, 12, 24, 32, 16, 10, 22, 28, 14, 8, 18, 26, 12, 20, 30, 16, 10]
@@ -238,6 +248,18 @@ export default function LandingPage() {
         <div className="fy-wrap lp-faq">
           <h2 className="fy-h2">Questions students ask</h2>
           <Faq items={QUESTIONS} />
+        </div>
+      </section>
+
+      <section className="lp-section lp-section--tint">
+        <div className="fy-wrap lp-faq">
+          <div>
+            <h2 className="fy-h2">Free guides, no account needed</h2>
+            <p className="lp-guides__more"><a className="fy-link" href="/guides">See every guide</a></p>
+          </div>
+          <ul className="lp-guides">
+            {GUIDE_LINKS.map(([slug, name]) => <li key={slug}><a href={`/guides/${slug}`}>{name}</a></li>)}
+          </ul>
         </div>
       </section>
 

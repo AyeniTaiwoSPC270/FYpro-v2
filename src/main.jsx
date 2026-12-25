@@ -4,7 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import { loadGuides } from './features/guides/ready'
+import { loadEarly } from './lib/earlyPages'
 import { startAnalytics } from './lib/analytics'
 import { tryChunkReload } from './lib/chunkReload'
 
@@ -40,7 +40,7 @@ const app = (
 )
 
 // The build-time prerender step (scripts/prerender.mjs) ships fully-rendered
-// static markup inside #root for /, /pricing, /about, /contact and the guides — every other
+// static markup inside #root for /, /pricing, /about, /contact and the pages in lib/earlyPages.js — every other
 // route falls back to the empty shell.html. createRoot() on a non-empty
 // container doesn't reconcile against existing DOM: it wipes it and mounts
 // fresh, which is exactly the blank-flash-then-repaint every prerendered page
@@ -56,7 +56,8 @@ if (container.hasChildNodes()) {
       captureException(error, { extra: { componentStack: errorInfo?.componentStack } })
     },
   })
-  if (window.location.pathname.startsWith('/guides')) loadGuides().then(hydrate)
+  const loading = loadEarly(window.location.pathname)
+  if (loading) loading.then(hydrate)
   else hydrate()
 } else {
   createRoot(container).render(app)

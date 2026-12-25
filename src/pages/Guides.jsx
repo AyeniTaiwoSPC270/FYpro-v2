@@ -14,6 +14,8 @@ function useTitle(title, description) {
   }, [title, description])
 }
 
+const niceDate = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
 const List = ({ title, guides }) => (
   <section>
     <h2 className="fy-h2">{title}</h2>
@@ -30,7 +32,7 @@ const List = ({ title, guides }) => (
 )
 
 function GuideList() {
-  useTitle('Final year project guides for Nigerian students | FYPro', 'Free guides: defence questions, statement of the problem, sample size, Chapter Three, supervisor corrections, and every chapter for your faculty.')
+  useTitle('Final year project guides for Nigerian students | FYPro', 'Free guides for every chapter: choosing a topic, literature review, methodology, sample size, results, abstract, corrections and defence questions.')
   return (
     <PublicLayout>
       <div className="fy-wrap gd-list">
@@ -52,7 +54,7 @@ function Part({ id, title, text, points, table, example }) {
         <div className="gd-table">
           <table className="fy-table">
             <thead><tr>{table[0].map(cell => <th key={cell} scope="col">{cell}</th>)}</tr></thead>
-            <tbody>{table.slice(1).map(row => <tr key={row[0]}>{row.map(cell => <td key={cell}>{cell}</td>)}</tr>)}</tbody>
+            <tbody>{table.slice(1).map(row => <tr key={row[0]}>{row.map((cell, i) => <td key={table[0][i]}>{cell}</td>)}</tr>)}</tbody>
           </table>
         </div>
       )}
@@ -64,7 +66,7 @@ function Part({ id, title, text, points, table, example }) {
 
 function GuidePage({ guide }) {
   const { hash } = useLocation()
-  useTitle(`${guide.name} | FYPro`, guide.summary)
+  useTitle(`${guide.title ?? guide.name} | FYPro`, guide.summary)
   // The page loads after the browser has already looked for the #part.
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' }) }, [hash])
 
@@ -78,8 +80,16 @@ function GuidePage({ guide }) {
         <article className="fy-prose">
           <h1 className="fy-h1">{guide.name}</h1>
           <p className="fy-lead">{guide.summary}</p>
+          <p className="gd-date">By <a className="fy-link" href="/about">FYPro</a>. Updated <time dateTime={guide.updated}>{niceDate(guide.updated)}</time></p>
+          <div className="gd-example gd-answer"><h2>In short</h2><p>{guide.answer}</p></div>
           <p className="fy-note">{guide.note}</p>
           {guide.parts.map(p => <Part key={p.id} {...p} />)}
+          {guide.sources && (
+            <section id="sources-used">
+              <h2>Sources</h2>
+              <ul>{guide.sources.map(({ name, url }) => <li key={name}>{url ? <a className="fy-link" href={url} target="_blank" rel="noopener">{name}</a> : name}</li>)}</ul>
+            </section>
+          )}
           {guide.related && (
             <section className="gd-related">
               <h2>Read next</h2>

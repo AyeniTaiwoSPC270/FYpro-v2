@@ -189,6 +189,12 @@
 .lp-plan--main .fy-h3, .lp-plan--main li, .lp-plan--main .lp-plan__note { color: #fff; }
 .lp-plan--main li::before { border-color: #fff; }
 
+.lp-guides { display: grid; column-gap: 32px; }
+.lp-guides li { border-top: 1px solid var(--rule); }
+.lp-guides a { display: block; padding: 18px 0; font-size: 1.0625rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.lp-guides a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
+.lp-guides__more { margin-top: 16px; }
+@media (min-width: 640px) { .lp-guides { grid-template-columns: 1fr 1fr; } }
 .lp-faq { display: grid; gap: 32px; }
 @media (min-width: 960px) { .lp-faq { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 72px; } .lp-faq > .fy-h2 { position: sticky; top: 110px; align-self: start; } }
 

@@ -27,35 +27,11 @@
     { "source": "/fypro-og-image.png", "destination": "/og/home.png", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/((?!api/|assets/|.*\\.(?:png|jpe?g|gif|webp|svg|ico|html)$).*)", "destination": "/shell.html" }
+    { "source": "/((?:login|signup|forgot-password|reset-password|verify-email|auth|maintenance|verify|dashboard|start|profile|settings|account|payment-success|admin|app|slides|write)(?:/.*)?)", "destination": "/shell.html" }
   ],
   "headers": [
     {
-      "source": "/login",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/signup",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/forgot-password",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/reset-password",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/verify-email",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/payment-success",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/dashboard",
+      "source": "/((?:login|signup|forgot-password|reset-password|verify-email|auth|maintenance|verify|dashboard|start|profile|settings|account|payment-success|admin|app|slides|write)(?:/.*)?)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
