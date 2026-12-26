@@ -704,6 +704,21 @@ async function handleDeleteUser(req, res) {
   }
 }
 
+// auth_attempts has no user id, only the email each sign-in used
+async function lastSignInIp(userId) {
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const email = data?.user?.email;
+  if (!email) return null;
+  const { data: attempts } = await supabaseAdmin
+    .from('auth_attempts')
+    .select('ip')
+    .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
+    .eq('success', true)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  return attempts?.[0]?.ip ?? null;
+}
+
 // action: "reset-usage" — clears Upstash rate limit keys for a user so they can make requests again
 // Clears both user-day keys (matched by userId) and IP keys (matched by last known IP from auth_attempts)
 async function handleResetUsage(req, res) {
@@ -728,13 +743,7 @@ async function handleResetUsage(req, res) {
 
     // 2. IP rate limit keys — look up last known IP from auth_attempts
     let ipRlKeys = [];
-    const { data: attempts } = await supabaseAdmin
-      .from('auth_attempts')
-      .select('ip')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    const lastIp = attempts?.[0]?.ip ?? null;
+    const lastIp = await lastSignInIp(userId);
     if (lastIp) {
       const ipFound = await redis.keys(`*${lastIp}*`);
       // Only clear Claude-API IP keys, not auth login keys
@@ -772,13 +781,7 @@ async function handleDiagnoseUser(req, res) {
     const userRlKeys  = ((await redis.keys(`*${userId}*`)) || []).filter(k => k.startsWith('rl:'));
 
     // 2. Find user's last known IP from auth_attempts, then check IP limit keys
-    const { data: attempts } = await supabaseAdmin
-      .from('auth_attempts')
-      .select('ip, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    const lastIp   = attempts?.[0]?.ip ?? null;
+    const lastIp   = await lastSignInIp(userId);
     let   ipRlKeys = [];
     if (lastIp) {
       ipRlKeys = ((await redis.keys(`*${lastIp}*`)) || []).filter(k => k.startsWith('rl:'));
