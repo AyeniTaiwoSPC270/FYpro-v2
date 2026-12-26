@@ -344,7 +344,9 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
   // "(P13)" is a paper number an older draft left behind.
   const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
   const gaps = countGaps(text)
-  const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
+  const usual = countWords(doc) > 0 ? missingSections(doc, title) : []
+  const empty = countWords(doc) > 0 ? docHeadings(doc).filter(h => sectionOf(doc, h.text).words === 0 && !usual.some(part => EXPECTED[part].test(h.text))) : []
+  const missing = [...usual, ...empty.map(h => h.text)]
   const repeats = repeatedBlocks(doc).length + reworded
   return [
     corrections > 0 && `${name}: ${corrections} ${corrections === 1 ? 'correction' : 'corrections'} from your supervisor not done yet`,

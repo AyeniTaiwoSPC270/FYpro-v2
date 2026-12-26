@@ -175,3 +175,8 @@ it('writes a paper that is the subject of its sentence by name', () => {
   expect(named('Prices rose [P1]. They fell again [P2] and stayed low.')).toEqual([false, false])
   expect(named('Tests on blocks [P1] showed little.')).toEqual([false])
 })
+
+it('leftToDo names any heading with nothing under it', () => {
+  const d = doc(heading('Conclusion'), paragraph('Words.'), heading('Suggestions for Further Study'), paragraph(''))
+  expect(leftToDo(d, 'X')).toEqual(['X: nothing yet for Suggestions for Further Study'])
+})

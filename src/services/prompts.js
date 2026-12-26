@@ -242,7 +242,7 @@ Return ONLY this exact JSON structure:
       "title": "Short name for this specific weakness",
       "description": "Why this is a vulnerability in THIS exact project",
       "likely_question": "The exact question an examiner will ask about this specific weakness",
-      "advice": "One sentence on what the student should prepare before entering Defense Mode"
+      "advice": "One sentence on what the student should prepare before the defence"
     },
     {
       "rank": 2,
@@ -250,7 +250,7 @@ Return ONLY this exact JSON structure:
       "title": "Short name for this specific weakness",
       "description": "Why this is a vulnerability in THIS exact project",
       "likely_question": "The exact question an examiner will ask about this specific weakness",
-      "advice": "One sentence on what the student should prepare before entering Defense Mode"
+      "advice": "One sentence on what the student should prepare before the defence"
     },
     {
       "rank": 3,
@@ -258,7 +258,7 @@ Return ONLY this exact JSON structure:
       "title": "Short name for this specific weakness",
       "description": "Why this is a vulnerability in THIS exact project",
       "likely_question": "The exact question an examiner will ask about this specific weakness",
-      "advice": "One sentence on what the student should prepare before entering Defense Mode"
+      "advice": "One sentence on what the student should prepare before the defence"
     }
   ]
 }
@@ -295,7 +295,7 @@ ${wrapUserInput('STUDENT ANSWER', studentAnswer)}
 
 CRITICAL GRADING RULE: Grade ONLY what the student actually wrote above. If they wrote nothing or very little, all scores must be 0–1. Do not assume, infer, or invent answers on the student's behalf.
 
-All three examiners must now score this answer independently using the scoring rubric.
+All three examiners must now score this answer independently, using the scoring rubric, against the last question that was asked.
 Then the examiner with the strongest remaining challenge asks the next question.
 
 Return ONLY this exact JSON structure:

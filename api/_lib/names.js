@@ -4,7 +4,8 @@ const INITIALS = /^(?:\p{Lu}\.?|(?:\p{Lu}\.-?)+\p{Lu}?\.?)$/u;
 
 /**
  * Some databases put the initials last ("Raheem S.B"), which makes "S.B" look like the surname.
- * Those come back as "Raheem, S.B". Any other name stays as it is.
+ * Whoever writes them last also writes the surname first ("Afolayan Taiye J."). Those come back as
+ * "Raheem, S.B" and "Afolayan, Taiye J.". Any other name stays as it is.
  */
 export function initialsLast(name) {
   const clean = String(name ?? '').replace(/\s+/g, ' ').trim();
@@ -13,6 +14,6 @@ export function initialsLast(name) {
   let end = parts.length;
   while (end > 0 && INITIALS.test(parts[end - 1])) end--;
   if (end === parts.length || end === 0 || !/\p{L}{2}/u.test(parts[end - 1])) return clean;
-  const [surname, before, initials] = [parts[end - 1].replace(/\.$/, ''), parts.slice(0, end - 1), parts.slice(end)];
-  return `${surname}, ${[...before, ...initials].join(' ')}`;
+  if (INITIALS.test(parts[0])) return clean;
+  return `${parts[0].replace(/\.$/, '')}, ${parts.slice(1).join(' ')}`;
 }

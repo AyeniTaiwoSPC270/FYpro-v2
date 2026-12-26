@@ -1,4 +1,5 @@
 import { initialsLast } from '../../../api/_lib/names.js'
+import { titleKey } from '../../../api/_lib/repeats.js'
 // Sources the student cites, and how each citation style writes them.
 
 const FIELDS = ['type', 'title', 'year', 'venue', 'volume', 'issue', 'pages', 'publisher', 'doi', 'url', 'accessed']
@@ -22,8 +23,11 @@ export function addSources(library, papers) {
   const items = [...library]
   const ids = papers.map(p => {
     const source = toSource(p)
-    if (!items.some(s => s.id === source.id)) items.push(source)
-    return source.id
+    // A database sometimes leaves out the DOI, so the same paper can arrive under another id.
+    const known = items.find(s => s.id === source.id)
+      ?? items.find(s => titleKey(s.title) === titleKey(source.title) && s.year === source.year && !(s.doi && source.doi))
+    if (!known) items.push(source)
+    return (known ?? source).id
   })
   return { items, ids }
 }
@@ -159,7 +163,7 @@ export const plainReference = pieces => pieces.map(p => (typeof p === 'string' ?
 export function citer(library, citedIds = [], style = 'apa') {
   const rules = RULES[style] ?? apa
   const byId = new Map(library.map(s => [s.id, s]))
-  const cited = citedIds.map(id => byId.get(id)).filter(Boolean)
+  const cited = [...new Set(citedIds)].map(id => byId.get(id)).filter(Boolean) // several chapters can cite one paper
   const number = s => { const at = cited.indexOf(s); return at === -1 ? cited.length + 1 : at + 1 }
   const name = (s, named) => {
     const names = surnames(s)

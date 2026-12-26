@@ -172,6 +172,12 @@ describe('section drafts', () => {
     expect(cleanDraft({ blocks: [{ type: 'paragraph', text: 'One paper used 700 °C, which should be checked against the original paper [P1].' }] }, [paper(1)]).blocks[0].text).toBe('One paper used 700 °C [P1].')
   })
 
+  it('keeps paper numbers and notes out of the gaps', () => {
+    const text = t => cleanDraft({ blocks: [{ type: 'paragraph', text: t }] }, [paper(1)]).blocks[0].text
+    expect(text('It was C25 [your confirmation: the grade in P2].')).toBe('It was C25.')
+    expect(text('It was [your grade, as in P2].')).toBe('It was [your grade, as in that paper].')
+  })
+
   it('never mentions our list of papers to the student', () => {
     expect(plainNotes(['Chapter One uses studies that are not in the PAPERS list.', 'Confirm the grade.'], [], [{ type: 'paragraph', text: 'A.' }])).toEqual(['Confirm the grade.'])
   })

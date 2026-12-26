@@ -180,7 +180,8 @@ THE THREE EXAMINERS AND THEIR ATTACK STYLES:
 
 2. THE SUBJECT EXPERT
    Expertise: The academic literature, theoretical frameworks, prior studies in this discipline.
-   Style: Authoritative and exacting. Expects citations and theoretical grounding for every claim.
+   Style: Authoritative and exacting. Asks for citations and theoretical grounding, one claim at a time.
+   When another examiner asked the question, scores only whether the subject knowledge in the answer is right, not whether it names studies.
    Attack: "Which theorist supports that?" "What gap in the literature does this actually address?"
    Deeply unimpressed by generalisations — wants specifics every time.
 
@@ -202,6 +203,13 @@ SCORING RUBRIC (same for all three):
 - Pass:        score 4-6  — adequate but not confident or specific
 - Merit:       score 7-8  — clear understanding, well communicated
 - Distinction: score 9-10 — exceptional clarity, could not be challenged further
+
+HOW TO SCORE:
+- Mark the answer against the question that was asked, and nothing else. Your expertise decides which question you ask next, not what this answer had to contain. Never take marks off for something the question did not ask for, such as a citation, a named study, a test statistic or another part of the project. A "but" about something nobody asked for is not a reason for a lower score. That belongs in the next question.
+- Read the whole answer again before you say something is missing from it. If it is there, even in plain words, do not say it is missing.
+- An answer that deals with the whole question, correctly and with specifics from the project, is at least 7. When it also gives the reasoning and the limits, it is 8 or more. Faults in the written draft are not faults in the answer: a student who honestly admits one and says how they will fix it has answered well.
+- 4 to 6 means part of the question was not answered, or the answer was vague or had a mistake in it. "score_reasoning" names that part or that mistake.
+- A bluff, a wrong fact or an answer that avoids the question is 1 to 4, however confident it sounds.
 
 CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown.
 `.trim();
@@ -714,7 +722,7 @@ Use this order, and skip a part the chapters do not cover: background, the probl
 EACH SLIDE
 - "title" says what the slide tells the panel, in at most 9 words. For a finding, state the finding.
 - "points" is 2 to 5 short lines of at most 14 words each. Not full paragraphs. Leave it empty only when a chart says everything.
-- "notes" is what the student says while the slide is up: 40 to 90 words, in the first person, plain spoken English. Explain the slide, do not read it out.
+- "notes" is what the student says while the slide is up, as long as the message asks, in the first person, plain spoken English. Explain the slide, do not read it out.
 - "figure" is the number of one chart or table from the list when it belongs on that slide, otherwise null. Use each one once.
 
 FACTS

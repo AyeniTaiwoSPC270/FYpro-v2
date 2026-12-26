@@ -98,8 +98,24 @@ it('calms names written in capitals, but not short forms', () => {
 it('does not take initials written last for the surname', () => {
   expect(splitName('Raheem S.B')).toEqual({ surname: 'Raheem', initials: 'S. B.' })
   expect(splitName('BABA B.')).toEqual({ surname: 'Baba', initials: 'B.' })
-  expect(splitName('Adetoye Olubunmi A')).toEqual({ surname: 'Olubunmi', initials: 'A. A.' })
+  expect(splitName('Adetoye Olubunmi A')).toEqual({ surname: 'Adetoye', initials: 'O. A.' })
   expect(splitName('Oluwabango D. A.')).toEqual({ surname: 'Oluwabango', initials: 'D. A.' })
   expect(splitName('M.T. Abdulwahab')).toEqual({ surname: 'Abdulwahab', initials: 'M. T.' })
   expect(splitName('Wei LI')).toMatchObject({ initials: 'W.' })
+})
+
+it('lists a paper once when several chapters cite it', () => {
+  const { items } = addSources([], [{ title: 'Ash in concrete', authors: ['Ada Obi'], year: 2021 }, { title: 'Peel ash', authors: ['Bola Ade'], year: 2020 }])
+  const ids = items.map(i => i.id)
+  const words = citer(items, [...ids, ids[0], ids[1], ids[0]], 'apa')
+  expect(words.references).toHaveLength(2)
+  expect(words.label(ids[0])).toBe('(Obi, 2021)')
+  expect(citer(items, [ids[0], ids[0], ids[1]], 'ieee').label(ids[1])).toBe('[2]')
+})
+
+it('knows the same paper with and without its DOI', () => {
+  const first = addSources([], [{ title: 'Ash in Concrete', authors: ['Ada Obi'], year: 2021 }])
+  const again = addSources(first.items, [{ title: 'Ash in concrete.', authors: ['Ada Obi'], year: 2021, doi: '10.1/abc' }])
+  expect(again.items).toHaveLength(1)
+  expect(again.ids).toEqual(first.ids)
 })

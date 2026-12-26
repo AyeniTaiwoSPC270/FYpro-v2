@@ -275,7 +275,7 @@ const NOTE_TO_SELF = /,?\s+(?:which|and|but|although|though|this)\s+(?:this\s+|i
 export function cleanDraft(parsed, papers, work = null, own = '') {
   const used = [];
   const clean = value => {
-    const result = cleanCitations(str(value, 6000).replace(NOTE_TO_SELF, '').replace(GAPS, ADD_SOURCE), papers.length, own);
+    const result = cleanCitations(str(value, 6000).replace(NOTE_TO_SELF, '').replace(/\s*\[your confirmation[^\]]*\]/gi, '').replace(/(\[(?:your|confirm|insert|add the)\b[^\]]*?)\bP\d+\b/gi, '$1that paper').replace(GAPS, ADD_SOURCE), papers.length, own);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
     return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
@@ -369,7 +369,7 @@ ${otherChapters(body.others, 60000)}
 CHARTS AND TABLES THE STUDENT MADE
 ${figures.length ? figures.map((f, i) => `[${i + 1}] ${f}`).join('\n\n') : 'None.'}
 
-The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON.`;
+The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON. Write notes of about ${Math.round((body.minutes * 115) / SLIDE_COUNT[body.minutes] / 5) * 5} words for each slide, so that they fill the time.`;
 }
 
 /** Slides short enough to read across a room, each chart used once and only if it exists. */
@@ -643,7 +643,7 @@ export function plainNotes(notes, papers, blocks) {
   const used = citedIn(draft);
   return notes.filter(note => {
     const named = [...note.matchAll(NUMBERED_PAPER)].map(m => Number(m[1]));
-    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note)) && !/\bPAPERS\b|\bnot listed\b|\blisted papers\b/.test(note);
+    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note)) && !/\bPAPERS\b|\bnot listed\b|\blisted papers\b|\bpapers? in the list\b/.test(note);
   }).map(note => note
     .replace(/\b(?:the\s+)?(?:paper|study|source)\s+(?=\[?P\d)/gi, '')
     .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? authorAndYear(p) : 'the paper'; })
