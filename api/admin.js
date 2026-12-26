@@ -251,7 +251,7 @@ async function handleDashboard(req, res) {
       readCacheHits(),
       supabaseAdmin.from('payments').select('*', { count: 'exact', head: true }).neq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', yesterdayStart).lt('created_at', todayStart),
-      supabaseAdmin.from('project_steps').select('user_id, step_name, completed_at').not('completed_at', 'is', null).order('completed_at', { ascending: false }).limit(20),
+      supabaseAdmin.from('project_steps').select('user_id, step_type, updated_at').is('result_json->>skipped', null).order('updated_at', { ascending: false }).limit(20),
     ]);
 
     const payments     = paymentsRes.data    || [];
@@ -474,9 +474,9 @@ async function handleDashboard(req, res) {
         })),
       ...recentSteps.map(s => ({
         type: 'feature',
-        label: (s.step_name || 'step').replace(/_/g, ' '),
+        label: (s.step_type || 'step').replace(/_/g, ' '),
         user_prefix: (userEmailMap[s.user_id] || '…').split('@')[0],
-        time: s.completed_at,
+        time: s.updated_at,
       })),
     ]
       .sort((a, b) => new Date(b.time) - new Date(a.time))
@@ -1621,9 +1621,9 @@ async function handleDailyReport(req, res) {
       supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
       supabaseAdmin.from('generation_failures').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
+      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('completed_at', todayStart),
       supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('project_steps').select('step_name').gte('completed_at', todayStart),
+      supabaseAdmin.from('project_steps').select('step_type').is('result_json->>skipped', null).gte('updated_at', todayStart),
       readCacheHits(),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
@@ -1661,11 +1661,11 @@ async function handleDailyReport(req, res) {
     const stepRows   = stepFeaturesRes.data || [];
     const stepCounts = {};
     for (const row of stepRows) {
-      if (row.step_name) stepCounts[row.step_name] = (stepCounts[row.step_name] || 0) + 1;
+      if (row.step_type) stepCounts[row.step_type] = (stepCounts[row.step_type] || 0) + 1;
     }
     const topEntry = Object.entries(stepCounts).sort((a, b) => b[1] - a[1])[0];
     const topFeatureLabel = topEntry
-      ? `${topEntry[0].replace(/_/g, ' ')} (${topEntry[1]} runs)`
+      ? `${topEntry[0].replace(/_/g, ' ')} (${topEntry[1]} saved)`
       : 'None yet';
 
     const orphanedRows = orphanedPaymentsRes.data || [];
