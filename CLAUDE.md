@@ -155,6 +155,7 @@ fypro-v2/
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
+│   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
@@ -569,6 +570,11 @@ Actions handled by /api/ai:
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
   Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
+
+Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the question that was asked. Before
+December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing
+answers (should stay at 1 to 4) with strong ones (7 or more).
+A workspace answer that comes back broken is asked for once more when there is time.
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.

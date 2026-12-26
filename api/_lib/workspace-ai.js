@@ -23,6 +23,7 @@ import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
+import { initialsLast } from './names.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
@@ -54,6 +55,7 @@ const MAX_CLAIMS = 8;
 // Last, read the draft again looking for mistakes.
 const SECOND_READ_NEEDS_MS = 6000;
 const SECOND_READ_MS = 18000;
+const TRY_AGAIN_NEEDS_MS = 22000; // long enough to write the whole answer a second time
 const REASONING_MS = 45000; // beside the Supervisor, not after it
 export const ADD_SOURCE = '[add a source]';
 
@@ -267,10 +269,13 @@ export function dropSpill(blocks, heading, sections) {
  * @param {string|null} [work] - the student's own work. When given, a number must be in it, or in a paper cited in
  *   the same paragraph.
  */
+// "…around 700 °C, which should be checked against the original paper" is a note to the student, not a line of their chapter.
+const NOTE_TO_SELF = /,?\s+(?:which|and|but|although|though|this)\s+(?:this\s+|it\s+)?(?:should|must|needs? to)\s+be\s+(?:checked|confirmed|verified)\s+(?:against|in|with)\s+the\s+(?:original|full|source)(?:\s+(?:paper|text|study|source|article))?/gi;
+
 export function cleanDraft(parsed, papers, work = null, own = '') {
   const used = [];
   const clean = value => {
-    const result = cleanCitations(str(value, 6000).replace(GAPS, ADD_SOURCE), papers.length, own);
+    const result = cleanCitations(str(value, 6000).replace(NOTE_TO_SELF, '').replace(/\s*\[your confirmation[^\]]*\]/gi, '').replace(/(\[(?:your|confirm|insert|add the)\b[^\]]*?)\bP\d+\b/gi, '$1that paper').replace(GAPS, ADD_SOURCE), papers.length, own);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
     return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
@@ -294,7 +299,7 @@ export function cleanDraft(parsed, papers, work = null, own = '') {
       return reference;
     }),
     readInside: used.map(i => Boolean(papers[i].passages?.length)),
-    check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => str(c, 240)).filter(Boolean).slice(0, 4),
+    check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => whole(c, 300)).filter(Boolean).slice(0, 4),
   };
 }
 
@@ -364,7 +369,7 @@ ${otherChapters(body.others, 60000)}
 CHARTS AND TABLES THE STUDENT MADE
 ${figures.length ? figures.map((f, i) => `[${i + 1}] ${f}`).join('\n\n') : 'None.'}
 
-The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON.`;
+The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON. Write notes of about ${Math.round((body.minutes * 90) / SLIDE_COUNT[body.minutes] / 5) * 5} words for each slide, so that they fill the time.`;
 }
 
 /** Slides short enough to read across a room, each chart used once and only if it exists. */
@@ -522,7 +527,7 @@ function rewrite(blocks, change) {
  * comes out of the draft when none does. If there is no time, or the search is down, the gaps stay for the student.
  * @returns {Promise<{ blocks: Array, papers: Array, leftOut: string[] }>}
  */
-export async function fillGaps(blocks, papers, { ask, timeLeft }) {
+export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
   const asItWas = { blocks, papers, leftOut: [] };
   const claims = [...new Set(blocks.flatMap(b => (b?.type === 'heading' ? [] : parts(b).flatMap(sentences))).filter(s => GAP.test(s)))].slice(0, MAX_CLAIMS);
   if (!claims.length || timeLeft() < FILL_NEEDS_MS) return asItWas;
@@ -541,7 +546,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft }) {
   let answers = [];
   if (choices.some(c => c.length)) {
     if (timeLeft() < 4000) return asItWas;
-    const listed = claims.map((c, i) => `CLAIM ${i + 1}: ${c.trim()}\n${choices[i].map(n => `[P${n}] ${paperBlock(all[n - 1])}`).join('\n') || 'No papers found.'}`).join('\n\n');
+    const listed = `${topic ? `THE PROJECT: ${topic}\n\n` : ''}` + claims.map((c, i) => `CLAIM ${i + 1}: ${c.trim()}\n${choices[i].map(n => `[P${n}] ${paperBlock(all[n - 1])}`).join('\n') || 'No papers found.'}`).join('\n\n');
     answers = await ask(listed, Math.min(CLAIM_CHECK_MS, timeLeft()));
     if (!answers) return asItWas;
   }
@@ -608,10 +613,10 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft }) {
   const changes = new Map();
   const corrected = [];
   const doubts = [];
-  const doubt = (line, why) => doubts.push(`“${line.replace(/\s*\[P\d+\]/g, '').trim().slice(0, 220)}” ${why}`);
+  const doubt = (line, why) => doubts.push(`“${whole(line.replace(/\s*\[P\d+\]/g, '').trim(), 260)}” ${why}`);
   for (const p of problems.slice(0, MAX_PROBLEMS)) {
     const line = lines[Number(p?.n) - 1];
-    const why = str(p?.why, 260);
+    const why = whole(p?.why, 300);
     if (!line || !why || changes.has(line)) continue;
     const text = cleanCitations(str(p.text, 1500).replace(/\s+/g, ' '), papers.length).text;
     // New wording may not bring in a paper, a number or a gap of its own.
@@ -638,10 +643,11 @@ export function plainNotes(notes, papers, blocks) {
   const used = citedIn(draft);
   return notes.filter(note => {
     const named = [...note.matchAll(NUMBERED_PAPER)].map(m => Number(m[1]));
-    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note));
+    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note)) && !/\bPAPERS\b|\bnot listed\b|\blisted papers\b|\bpapers? in the list\b/.test(note);
   }).map(note => note
     .replace(/\b(?:the\s+)?(?:paper|study|source)\s+(?=\[?P\d)/gi, '')
     .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? authorAndYear(p) : 'the paper'; })
+    .replace(/(\(\d{4}\))(?=\p{Lu})/gu, '$1 and ')
     .replace(/\bsentences?\s+\d+(?:\s*(?:,|and)\s*\d+)*/gi, found => (found[0] === 'S' ? 'An earlier line' : 'an earlier line')));
 }
 
@@ -662,7 +668,8 @@ async function findPapers(body) {
   return readPapers(papers, `${body.heading ?? body.passage} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
 }
 
-const authorAndYear = p => `${String(p.authors?.[0] ?? '').split(' ').pop()}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
+const surnameOf = name => { const full = initialsLast(name); return full.includes(',') ? full.split(',')[0] : full.split(' ').pop(); };
+const authorAndYear = p => `${surnameOf(p.authors?.[0])}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
 
 /** Leaves out a drafted paragraph that nearly copies one already in the chapter or earlier in the draft, and a first heading that repeats the section's own. */
 export function dropCopies(blocks, chapter, heading) {
@@ -698,7 +705,7 @@ async function finish(body, parsed, papers, kind, tools) {
     : dropSpill((Array.isArray(parsed?.blocks) ? parsed.blocks : []).filter(b => b && typeof b === 'object'), body.heading, body.sections);
   // Citations written from memory become gaps first, so they are searched for too.
   blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
-  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, tools);
+  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
   let result;
   if (body.mode === 'fix') result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
   else {
@@ -818,12 +825,13 @@ export async function handleWorkspace(req, res) {
       }
     };
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
-    const { response, data } = await callAnthropic({
+    const write = timeoutMs => callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
       messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
-      ...(writes && { timeoutMs: DRAFT_WAIT_MS }),
+      ...(timeoutMs && { timeoutMs }),
     });
+    const { response, data } = await write(writes ? DRAFT_WAIT_MS : undefined);
 
     if (!response.ok) {
       await run.refund();
@@ -832,7 +840,13 @@ export async function handleWorkspace(req, res) {
       return res.status(response.status === 429 ? 429 : 503).json({ error: 'FYPro is busy right now. Please try again in a minute.' });
     }
 
-    const json = extractModelJson(data);
+    let json = extractModelJson(data);
+    // Now and then a long answer comes back broken. Asking once more usually works, if there is time.
+    if (!json.ok && timeLeft() > TRY_AGAIN_NEEDS_MS) {
+      traceLog(traceId, 'warn', `[ai/workspace] ${body.mode} came back ${json.reason}, trying again`);
+      const second = await write(timeLeft()).catch(() => null);
+      if (second?.response.ok) json = extractModelJson(second.data);
+    }
     const ask = checker('claim-check', CLAIM_CHECK_SYSTEM, 'claims', 'low');
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
     const result = !json.ok ? null

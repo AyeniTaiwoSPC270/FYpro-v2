@@ -192,15 +192,22 @@ export function citedIds(doc) {
 
 const INLINE = new RegExp(`((?:\\[P\\d+\\]\\s*)+|\\[S\\d+\\]|\\[add a source[^\\]]*\\]|${GAP.source})`, 'i')
 
+// "…, and [P1] estimates that" needs "Obi (2021) estimates", not "(Obi, 2021) estimates".
+const IS_SUBJECT = /(?:^|[.!?;:]\s+|\b(?:and|but|while|whereas|although|that|because|where|when)\s+|,\s+)$/i
+const DOES = /^\s+(?:also |further |both |later )?(?:report|find|found|show|estimate|note|argue|state|recommend|observe|suggest|conclude|describe|test|stud|use|compare|measure|examine|investigate|identif|attribute|propose|demonstrate|record|obtain|warn|achieve|explain|is |was |are |were |did |does |do |has |have )/i
+const AFTER_BY = /\b(?:by|according to)\s+$/i
+
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.
 // In new wording for a passage, "[S1]" is a source it already cited.
 export function draftInline(text, ids, cites = []) {
-  return text.split(INLINE).flatMap(part => {
+  const all = text.split(INLINE)
+  return all.flatMap((part, i) => {
     if (!part) return []
     const old = /^\[S(\d+)\]$/.exec(part)
     if (old) return cites[old[1] - 1] ? [{ type: 'cite', attrs: cites[old[1] - 1] }] : []
     const cited = [...part.matchAll(/\[P(\d+)\]/g)].map(m => ids[Number(m[1]) - 1]).filter(Boolean)
-    if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(',') } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
+    const named = IS_SUBJECT.test(all.slice(0, i).join('')) && DOES.test(`${/\s*$/.exec(part)[0]}${all[i + 1] ?? ''}`) || AFTER_BY.test(all.slice(0, i).join(''))
+    if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(','), ...(named && { named }) } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
     if (/^\[P\d/.test(part)) return []
     return [textNode(part, part.startsWith('[') && INLINE.test(part) ? [{ type: 'highlight' }] : undefined)]
   })
@@ -337,7 +344,9 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
   // "(P13)" is a paper number an older draft left behind.
   const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
   const gaps = countGaps(text)
-  const missing = countWords(doc) > 0 ? missingSections(doc, title) : []
+  const usual = countWords(doc) > 0 ? missingSections(doc, title) : []
+  const empty = countWords(doc) > 0 ? docHeadings(doc).filter(h => sectionOf(doc, h.text).words === 0 && !usual.some(part => EXPECTED[part].test(h.text))) : []
+  const missing = [...usual, ...empty.map(h => h.text)]
   const repeats = repeatedBlocks(doc).length + reworded
   return [
     corrections > 0 && `${name}: ${corrections} ${corrections === 1 ? 'correction' : 'corrections'} from your supervisor not done yet`,

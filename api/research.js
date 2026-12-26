@@ -388,7 +388,7 @@ async function handleLitMap(req, res) {
 
     const augmentedSystem = LITERATURE_MAP_SYSTEM +
       `\n\nReal papers in this area:\n${papersList}\n\n` +
-      `Cluster these real papers into 4–6 themes. Use ONLY the papers provided. ` +
+      `Cluster these real papers into 3 to 6 themes. Use ONLY the papers provided. ` +
       `Do NOT invent papers or add citations not in this list. ` +
       `Each theme should contain the paper numbers (1-based indices) that belong to it — ` +
       `include a "paper_indices" array of integers in each thematic_area object.` +

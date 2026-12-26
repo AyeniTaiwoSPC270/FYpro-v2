@@ -4,7 +4,7 @@ import {
   Paragraph, Table, TableCell, TableOfContents, TableRow, TextRun, WidthType,
 } from 'docx'
 import { figureNumbers, figureTable } from './chart.js'
-import { chapterLabel, docFigures, docHeadings, headingNumbers } from './doc.js'
+import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText } from './doc.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 
@@ -146,7 +146,10 @@ export async function toWord({ sections, label, references, page = DEFAULT_PAGE,
   }
   sections.forEach((section, i) => {
     if (i > 0) children.push(newPage())
-    children.push(chapterTop(section), ...wordBlocks(section.content, { number: section.number, label, lists, pictures }))
+    // A draft of the abstract comes with the heading "Abstract", which the page already has at the top.
+    const [first, ...rest] = section.content?.content ?? []
+    const twice = first?.type === 'heading' && inlineText(first).trim().toLowerCase() === section.title.trim().toLowerCase()
+    children.push(chapterTop(section), ...wordBlocks(twice ? { ...section.content, content: rest } : section.content, { number: section.number, label, lists, pictures }))
   })
   if (references.length) {
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
