@@ -136,6 +136,11 @@
 .fy-btn + .wr-hint { margin-top: 8px; }
 .fy-input + .wr-hint { margin-top: 6px; text-align: left; }
 .wr-summary p { margin-top: 6px; }
+.wr-summary .is-ready { color: var(--green); }
+.wr-fixed { padding: 14px 17px; border-radius: 14px; background: var(--green-wash); }
+.wr-fixed h3 { margin: 0 0 6px; }
+.wr-fixed ul { padding-left: 18px; list-style: disc; }
+.wr-fixed li { color: var(--ink); }
 .wr-wait { display: grid; justify-items: center; gap: 12px; padding: 40px 10px; text-align: center; color: var(--blue); }
 .wr-comments { display: grid; gap: 12px; }
 .wr-comments li { --dot: var(--dot-amber); padding: 15px 17px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
@@ -201,6 +206,7 @@
 .wr-more summary { min-height: 44px; display: flex; align-items: center; color: var(--blue-dark); font-weight: 600; cursor: pointer; }
 .wr-more summary::before { content: '+'; width: 22px; font-size: 1.25rem; }
 .wr-more[open] summary::before { content: '\2212'; }
+.wr-more .wr-comments { margin-top: 8px; }
 
 /* Dialogs */
 .wr-chart { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; margin-top: 18px; }

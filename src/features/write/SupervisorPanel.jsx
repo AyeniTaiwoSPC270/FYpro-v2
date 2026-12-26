@@ -5,6 +5,8 @@ import Spinner from '../../components/Spinner'
 import { trackEvent } from '../../lib/analytics'
 import { askWorkspace } from './ai.js'
 import { isCorrection } from './corrections.js'
+import { lastCheck } from './memory.js'
+import { fingerprint, isMust } from '../../../api/_lib/ready.js'
 
 const MIN_WORDS = 50
 const KINDS = { problem: 'Needs fixing', source: 'Needs a source', panel: 'Your panel will ask', good: 'Strong point', repeat: 'Said twice', supervisor: 'Your supervisor wrote' }
@@ -32,21 +34,31 @@ function Proposal({ comment, preview, onAccept, onKeep }) {
 export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare, onPaste, onDraft }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [same, setSame] = useState(false) // nothing has changed since the last check
+  const [showCould, setShowCould] = useState(false)
   const [fixing, setFixing] = useState([]) // ids of comments being fixed
   const [fixErrors, setFixErrors] = useState({})
   const all = review.items ?? []
   const corrections = all.filter(isCorrection)
   const comments = all.filter(c => !isCorrection(c))
+  const must = comments.filter(isMust)
+  const could = comments.filter(c => !isMust(c) && c.kind !== 'good')
+  const good = comments.filter(c => c.kind === 'good')
   const settled = corrections.filter(c => c.done).length
 
   async function check() {
     if (busy) return
-    setBusy(true)
+    const body = request()
+    const asked = fingerprint(JSON.stringify(body))
+    const last = lastCheck(review)
     setError(null)
+    setSame(Boolean(last) && review.asked === asked)
+    if (last && review.asked === asked) return
+    setBusy(true)
     try {
-      const out = await askWorkspace({ mode: 'review', ...request() })
-      onReview({ summary: out.summary, items: out.comments.map(c => ({ ...c, id: crypto.randomUUID() })) })
-      trackEvent('chapter_checked', { comments: out.comments.length })
+      const out = await askWorkspace({ mode: 'review', ...body, ...(last && { last }) })
+      onReview({ summary: out.summary, items: out.comments.map(c => ({ ...c, id: crypto.randomUUID() })), fixed: out.fixed, ready: out.ready, seen: out.seen, asked })
+      trackEvent('chapter_checked', { comments: out.comments.length, must: out.comments.filter(isMust).length, again: Boolean(last), ready: out.ready })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -81,7 +93,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
       {isCorrection(c) && <><small>{KINDS.supervisor}</small><q>{c.original}</q></>}
       {c.quote ? (
         <button type="button" className="wr-comments__pick" onClick={() => onPick(c.id)} aria-label={`Show in the text: ${c.title}`}>
-          {!isCorrection(c) && <small>{KINDS[c.kind]}</small>}
+          {!isCorrection(c) && <small>{KINDS[c.kind]}{c.still && ', still open'}</small>}
           <b>{c.title}</b>
           {stale.has(c.id) && <em>You have changed this line</em>}
         </button>
@@ -125,13 +137,21 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
         <div className="wr-wait" role="status"><Spinner size={28} /><LoadingMessages messages={READING} /><p>You can keep writing.</p></div>
       ) : (
         <>
-          {review.summary && <div className="wr-summary"><h2>{comments.length ? `${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}` : 'Nothing left to fix'}</h2><p>{review.summary}</p></div>}
+          {review.summary && (
+            <div className="wr-summary">
+              <h2 className={!must.length && review.ready ? 'is-ready' : undefined}>{must.length ? `${must.length} to fix` : review.ready ? 'Ready' : 'All dealt with'}</h2>
+              {must.length === 0 && <p>{review.ready ? 'FYPro found nothing you must fix when it last read this chapter.' : 'Check it again to see if this chapter is ready.'}</p>}
+              {(must.length > 0 || review.ready) && <p>{review.summary}</p>}
+            </div>
+          )}
+          {review.fixed?.length > 0 && <div className="wr-fixed"><h3>Fixed since the check before</h3><ul>{review.fixed.map(title => <li key={title}>{title}</li>)}</ul></div>}
           {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
+          {same && <p className="fy-note" role="status">Nothing has changed since the last check, so the answer would be the same. No check was used.</p>}
           {runs.over
             ? <LimitNote stepKey="chapter_check" features={features} />
             : (
               <div>
-                <button type="button" className={`fy-btn fy-btn--wide ${comments.length ? 'fy-btn--line' : 'fy-btn--blue'}`} onClick={check} disabled={words < MIN_WORDS}>
+                <button type="button" className={`fy-btn fy-btn--wide ${must.length || review.ready ? 'fy-btn--line' : 'fy-btn--blue'}`} onClick={check} disabled={words < MIN_WORDS}>
                   {review.summary ? 'Check it again' : 'Check this chapter'}
                 </button>
                 <p className="wr-hint">{words < MIN_WORDS ? `Write at least ${MIN_WORDS} words first.` : runs.left !== null ? `${runs.left} of ${runs.limit} checks left.` : ''}</p>
@@ -153,11 +173,14 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
         </ul>
       )}
 
-      {comments.length > 0 && (
-        <ul className="wr-comments">
-          {comments.map(comment)}
-        </ul>
+      {must.length > 0 && <ul className="wr-comments" aria-label="Must fix">{must.map(comment)}</ul>}
+      {could.length > 0 && (
+        <details className="wr-more" open={showCould || could.some(c => c.id === active)} onToggle={e => setShowCould(e.currentTarget.open)}>
+          <summary>Could improve ({could.length})</summary>
+          <ul className="wr-comments">{could.map(comment)}</ul>
+        </details>
       )}
+      {good.length > 0 && <ul className="wr-comments" aria-label="Strong points">{good.map(comment)}</ul>}
       {all.length > 0 && fixRuns.over && <LimitNote stepKey="comment_fix" features={features} />}
       {all.length > 0 && !fixRuns.over && fixRuns.left !== null && <p className="wr-hint">{fixRuns.left} of {fixRuns.limit} fixes left. You see the new wording before anything changes.</p>}
       {review.summary && <p className="wr-hint">AI can be wrong. Your real supervisor has the last word.</p>}

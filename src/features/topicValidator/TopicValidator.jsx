@@ -13,6 +13,7 @@ import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
+import { keepCheck, knownAnswer } from './lastCheck.js'
 
 const LOADING_MESSAGES = [
   'Reading your topic',
@@ -94,6 +95,16 @@ export default function TopicValidator() {
     }
 
     setError(null)
+    // Our own suggestion, or the same words again: no need to ask the AI, and no run is used.
+    const known = knownAnswer(trimmed, state.topicValidation)
+    if (known) {
+      set({ roughTopic: trimmed, topicValidation: known })
+      setData(known)
+      setIsEditing(false)
+      setSection('result')
+      saveStep('topic_validator', known, trimmed, { keepTitle: Boolean(state.validatedTopic) })
+      return
+    }
     inflightRef.current = true
     setBtnDisabled(true)
 
@@ -117,11 +128,12 @@ export default function TopicValidator() {
     setHasSubmitted(true)
     setSection('loading')
 
-    validateTopic(studentContext, trimmed)
-      .then(result => {
+    validateTopic(studentContext, trimmed, state.topicValidation)
+      .then(answer => {
         if (timedOutRef.current) return
         inflightRef.current = false
         trackEvent('workflow_step_completed', { step: 'topic_validator' })
+        const result = keepCheck(answer, trimmed, state.topicValidation)
         set({ topicValidation: result })
         setData(result)
         setSection('result')
@@ -199,7 +211,8 @@ export default function TopicValidator() {
 
   if (section === 'result' && data) {
     const verdict = VERDICTS[data.verdict] ?? { tone: 'mid', title: data.verdict }
-    const problems = Array.isArray(data.problems) ? data.problems.filter(p => typeof p === 'string') : []
+    const works = data.verdict === 'Researchable'
+    const problems = !works && Array.isArray(data.problems) ? data.problems.filter(p => typeof p === 'string') : []
     return (
       <div className="st">
         <div className={`st-lead st-lead--${verdict.tone}`}>
@@ -208,7 +221,7 @@ export default function TopicValidator() {
         </div>
 
         <section className="st-card">
-          <h2>{data.verdict === 'Not Suitable' ? 'A version that could work' : 'Your topic, sharpened'}</h2>
+          <h2>{data.verdict === 'Not Suitable' ? 'A version that could work' : works ? 'Your topic' : 'Your topic, sharpened'}</h2>
           {isEditing ? (
             <textarea
               className="fy-input" style={{ marginTop: 14 }} rows={3} aria-label="Edit your topic" autoFocus

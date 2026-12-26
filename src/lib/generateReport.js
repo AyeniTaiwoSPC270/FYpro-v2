@@ -4,6 +4,7 @@
 import { jsPDF } from 'jspdf'
 import { STEPS } from '../data/steps'
 import { scoreBand } from '../data/defence'
+import { isMust } from '../../api/_lib/ready.js'
 import {
   addOnest, cleanText, drawLogo,
   AMBER, AMBER_WASH, BLUE, BLUE_DARK, BLUE_WASH, GREEN, GREEN_WASH, INK, INK_2, INK_3, RED, RED_WASH, RULE, WHITE,
@@ -208,9 +209,12 @@ function reviewStep(w, review, fileName) {
   if (fileName) w.text(`File: ${fileName}`, { colour: INK_3 })
   w.text(review?.grade_justification)
   if (review?.grade) w.text('This is FYPro’s estimate. Your department gives the real grade.', { size: 9, colour: INK_3 })
-  const fixes = list(review?.weaknesses)
-  if (fixes.length) w.label('Fix these')
+  const fixes = list(review?.weaknesses).filter(isMust)
+  if (fixes.length) w.label('Must fix')
   fixes.forEach(item => w.point(item.title, [item.detail, item.fix && `What to do: ${item.fix}`], AMBER))
+  const could = list(review?.weaknesses).filter(item => !isMust(item))
+  if (could.length) w.label('Could improve')
+  could.forEach(item => w.point(item.title, [item.detail, item.fix && `What to do: ${item.fix}`], AMBER))
   const missing = list(review?.missing_parts).filter(part => typeof part === 'string')
   if (missing.length) { w.label('Parts we could not find'); missing.forEach(part => w.text(part)) }
   const strengths = list(review?.strengths)

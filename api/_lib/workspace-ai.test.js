@@ -311,7 +311,7 @@ describe('reasoning and repeats', () => {
       { first: 'Blistering began at 490 °C', second: 'The safe range therefore starts', why: 'Same paragraph.' },
       { first: 'Not in the chapter', second: 'found everywhere', why: 'Made up.' },
     ]
-    expect(cleanReview({ comments: [], repeats }, text).comments).toEqual([{ quote: 'Old engines cost little', other: 'Scrap engines are cheap', kind: 'repeat', title: 'Says the same thing twice', body: 'Both say scrap is cheap.', fix: '' }])
+    expect(cleanReview({ comments: [], repeats }, text).comments).toEqual([{ quote: 'Old engines cost little', other: 'Scrap engines are cheap', kind: 'repeat', level: 'could', title: 'Says the same thing twice', body: 'Both say scrap is cheap.', fix: '' }])
   })
   it('still returns the comments when the reasoning check fails', async () => {
     h.claude = vi.fn(async ({ feature }) => { if (feature === 'reasoning-check') throw new Error('slow'); return reply({ summary: 'Fine.', comments: [] }) })
@@ -432,7 +432,7 @@ describe('helpers', () => {
     const text = words(80)
     const comments = Array.from({ length: 12 }, (_, i) => ({ quote: `word${i} word${i + 1}`, kind: 'odd', title: 'T', body: 'B' }))
     const out = cleanReview({ comments: [comments[0], ...comments] }, text)
-    expect(out.comments).toHaveLength(8)
+    expect(out.comments).toHaveLength(10)
     expect(out.comments[0].kind).toBe('problem')
   })
   it('cleanDraft survives junk', () => {

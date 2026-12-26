@@ -410,9 +410,9 @@ async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra 
 }
 
 // ── Step 1: Topic Validator ──────────────────────────────────────────────────
-export async function validateTopic(studentCtx, roughTopic) {
+export async function validateTopic(studentCtx, roughTopic, last = null) {
   return callTopicValidator(
-    [{ role: 'user', content: buildTopicValidatorPrompt(studentCtx, roughTopic) }],
+    [{ role: 'user', content: buildTopicValidatorPrompt(studentCtx, roughTopic, last) }],
     roughTopic
   );
 }
@@ -456,11 +456,14 @@ export async function checkDocumentRelevance(studentCtx, extractedText) {
 }
 
 // ── Step 4: Project Reviewer ────────────────────────────
+// Room for ten points and a thinking pause before them. The server allows up to 6,000.
+const REVIEW_TOKENS = 5500;
+
 export async function reviewProjectStream(studentCtx, validatedTopic, extractedText, previousSteps = {}, onChunk) {
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [{ role: 'user', content: buildProjectReviewerPrompt(studentCtx, extractedText) }],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review', previousSteps },
     onChunk
   );
@@ -470,7 +473,7 @@ export async function reviewProjectDOCXStream(studentCtx, base64Data, previousSt
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review', previousSteps, docx_base64: base64Data, student_context: studentCtx },
     onChunk
   );
@@ -515,7 +518,7 @@ export async function reviewProjectPDFStream(studentCtx, pdfStoragePath, previou
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review-with-relevance', previousSteps, pdf_storage_path: pdfStoragePath, student_context: studentCtx },
     onChunk
   );

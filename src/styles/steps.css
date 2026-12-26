@@ -99,6 +99,15 @@
 .st-note b::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dot-green); }
 .st-note--bad b::before { background: var(--dot-amber); }
 .st-note p { margin-top: 6px; }
+.st-note b .st-tag { margin-left: auto; }
+.st-card .st-ready { color: var(--green); }
+.st-more { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.st-more summary { min-height: 44px; display: flex; align-items: center; color: var(--blue-dark); font-weight: 600; cursor: pointer; }
+.st-more summary::before { content: '+'; width: 22px; font-size: 1.25rem; }
+.st-more[open] summary::before { content: '\2212'; }
+.st-fixed { margin-top: 20px; padding: 16px 20px; border-radius: 16px; background: var(--green-wash); }
+.st-fixed h3 { font-size: 1rem; font-weight: 700; color: var(--ink); }
+.st-fixed ul { margin-top: 6px; padding-left: 20px; list-style: disc; color: var(--ink); }
 .st-note .st-fix { margin-top: 12px; border-radius: 10px; background: var(--ground); padding: 11px 14px; color: var(--ink); }
 .st-asks { counter-reset: ask; margin-top: 12px; }
 .st-asks li { counter-increment: ask; display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; padding: 16px 0; }

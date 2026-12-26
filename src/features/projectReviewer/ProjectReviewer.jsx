@@ -13,6 +13,7 @@ import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { useWritten } from '../write/useWritten'
 import { notifyStepCompleted } from '../../lib/notifications'
+import { isMust } from '../../../api/_lib/ready.js'
 
 const LOADING_MESSAGES = [
   'Reading your draft',
@@ -66,6 +67,28 @@ function extractTextFromFile(file) {
   if (ext === 'pdf') return Promise.resolve({ pdf: true })
   if (ext === 'docx') return encodeDOCX(file)
   return extractTXT(file)
+}
+
+// So the same draft gets the same review. Null on the few browsers that can't do it, and then it is simply read again.
+async function fileMark(file) {
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    return Array.from(new Uint8Array(hash).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')
+  } catch { return null }
+}
+
+function Points({ items }) {
+  return (
+    <div className="st-notes">
+      {items.map((item, i) => (
+        <div key={i} className="st-note st-note--bad">
+          <b>{item.title}{item.still && <span className="st-tag">Still open</span>}</b>
+          <p>{item.detail}</p>
+          {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function stripScoreRange(raw) {
@@ -212,6 +235,16 @@ export default function ProjectReviewer() {
     inflightRef.current = true
     setIsProcessing(true)
 
+    const mark = await fileMark(selectedFile)
+    if (mark && savedData?.file_mark === mark) {
+      inflightRef.current = false
+      setIsProcessing(false)
+      setReviewData(savedData)
+      setTruncationWarning('Nothing has changed in this file since the last review, so the answer is the same. It did not use a review.')
+      setSection('result')
+      return
+    }
+
     trackEvent('workflow_step_started', { step: 'project_reviewer' })
     processingFileNameRef.current = selectedFile?.name || ''
     setHasSubmitted(true)
@@ -259,6 +292,7 @@ export default function ProjectReviewer() {
         chapterStructure:  state.chapterStructure,
         chosenMethodology: state.chosenMethodology,
         methodology:       state.methodology,
+        ...(savedData && { lastReview: { grade: savedData.grade, score_estimate: savedData.score_estimate, weaknesses: savedData.weaknesses } }),
       }
       const onChunk = () => {}
 
@@ -298,6 +332,7 @@ export default function ProjectReviewer() {
         return
       }
 
+      if (mark) data.file_mark = mark
       // Counted only now, so a review that fails never uses one up.
       recordStepRun('project_reviewer')
       trackEvent('workflow_step_completed', { step: 'project_reviewer' })
@@ -340,14 +375,8 @@ export default function ProjectReviewer() {
       : (state.uploadedProject?.fileType || 'unknown')
     completeStep(3, { uploadedProject: { fileName, fileType, reviewData } })
     await saveStep('project_reviewer', {
+      ...reviewData,
       fileName,
-      grade:               reviewData.grade,
-      score_estimate:      reviewData.score_estimate,
-      grade_justification: reviewData.grade_justification,
-      strengths:           reviewData.strengths,
-      weaknesses:          reviewData.weaknesses,
-      missing_parts:       reviewData.missing_parts,
-      examiner_questions:  reviewData.examiner_questions,
     })
     showToast('Review saved')
   }
@@ -379,6 +408,9 @@ export default function ProjectReviewer() {
     const score = stripScoreRange(reviewData.score_estimate)
     const missing = (Array.isArray(reviewData.missing_parts) ? reviewData.missing_parts : []).filter(part => typeof part === 'string' && part.trim()).slice(0, 8)
     const { strengths = [], weaknesses = [], examiner_questions: questions = [] } = reviewData
+    const must = weaknesses.filter(isMust)
+    const could = weaknesses.filter(item => !isMust(item))
+    const fixed = Array.isArray(reviewData.fixed) ? reviewData.fixed : []
     return (
       <div className="st">
         <div className="st-lead">
@@ -389,18 +421,34 @@ export default function ProjectReviewer() {
         {truncationWarning && <p className="st-limit"><span>{truncationWarning}</span></p>}
 
         <section className="st-card">
-          <h2>Fix these first</h2>
-          {weaknesses.length === 0 ? (
-            <p>No big problems found. Read the examiner questions below and prepare your answers.</p>
+          {must.length > 0 ? (
+            <>
+              <h2>Must fix ({must.length})</h2>
+              <p>Your supervisor would send it back for {must.length === 1 ? 'this' : 'these'}.</p>
+              <Points items={must} />
+            </>
+          ) : reviewData.ready === false ? (
+            <>
+              <h2>Nothing stands out on its own</h2>
+              <p>The grade is low because of the draft as a whole. Start with the points below.</p>
+            </>
           ) : (
-            <div className="st-notes">
-              {weaknesses.map((item, i) => (
-                <div key={i} className="st-note st-note--bad">
-                  <b>{item.title}</b>
-                  <p>{item.detail}</p>
-                  {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
-                </div>
-              ))}
+            <>
+              <h2 className="st-ready">Ready</h2>
+              <p>FYPro found nothing you must fix in this draft.{missing.length > 0 && ' Check the parts listed below against your department’s format.'} Your supervisor still has the last word.</p>
+            </>
+          )}
+          {could.length > 0 && (
+            <details className="st-more">
+              <summary>Could improve ({could.length})</summary>
+              <p>Better with these, fine without them.</p>
+              <Points items={could} />
+            </details>
+          )}
+          {fixed.length > 0 && (
+            <div className="st-fixed">
+              <h3>Fixed since your last review</h3>
+              <ul>{fixed.map(title => <li key={title}>{title}</li>)}</ul>
             </div>
           )}
         </section>
@@ -441,7 +489,7 @@ export default function ProjectReviewer() {
   return (
     <div className="st">
       <StepHead title="Find the weak spots before your supervisor does">
-        Upload one chapter or the whole project. You get a likely grade, what to fix first, and five questions your panel could ask.
+        Upload one chapter or the whole project. You get a likely grade, what you must fix, and five questions your panel could ask.
       </StepHead>
       <div className="st-card st-form">
         {selectedFile ? (

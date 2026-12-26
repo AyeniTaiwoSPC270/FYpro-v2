@@ -57,6 +57,11 @@ export const WorkspaceSchema = z.object({
   passage: z.string().max(4000, 'That passage is too long to fix in one go. Split the sentence first.').optional(),
   cited:   z.array(z.string().max(500)).max(40).optional(), // what [S1], [S2] in the passage look like on the page
   comment: z.object({ kind: shortText(20), title: shortText(80), body: shortText(600), fix: shortText(400) }).optional(),
+  // The last check of this chapter: what it said, and a fingerprint of every sentence it read.
+  last: z.object({
+    items: z.array(z.object({ kind: shortText(20), level: shortText(10), title: shortText(80), body: shortText(600), fix: shortText(400), quote: shortText(400), other: shortText(400), closed: z.boolean().optional(), final: z.boolean().optional(), gaps: z.boolean().optional() })).max(60).optional(),
+    seen: z.array(z.string().max(16)).max(6000).optional(),
+  }).optional(),
   corrections: z.string().max(CORRECTIONS_MAX, 'That is too much to read in one go. Paste it in two parts.').optional(), // what their supervisor wrote
   chapters: z.array(z.object({ key: z.string().regex(/^(abstract|chapter-\d{1,2})$/), title: z.string().max(300), text: z.string().max(100000) })).max(14).optional(),
   minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
