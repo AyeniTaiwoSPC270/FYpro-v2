@@ -23,6 +23,7 @@ import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
+import { initialsLast } from './names.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
@@ -267,10 +268,13 @@ export function dropSpill(blocks, heading, sections) {
  * @param {string|null} [work] - the student's own work. When given, a number must be in it, or in a paper cited in
  *   the same paragraph.
  */
+// "…around 700 °C, which should be checked against the original paper" is a note to the student, not a line of their chapter.
+const NOTE_TO_SELF = /,?\s+(?:which|and|but|although|though|this)\s+(?:this\s+|it\s+)?(?:should|must|needs? to)\s+be\s+(?:checked|confirmed|verified)\s+(?:against|in|with)\s+the\s+(?:original|full|source)(?:\s+(?:paper|text|study|source|article))?/gi;
+
 export function cleanDraft(parsed, papers, work = null, own = '') {
   const used = [];
   const clean = value => {
-    const result = cleanCitations(str(value, 6000).replace(GAPS, ADD_SOURCE), papers.length, own);
+    const result = cleanCitations(str(value, 6000).replace(NOTE_TO_SELF, '').replace(GAPS, ADD_SOURCE), papers.length, own);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
     return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
@@ -294,7 +298,7 @@ export function cleanDraft(parsed, papers, work = null, own = '') {
       return reference;
     }),
     readInside: used.map(i => Boolean(papers[i].passages?.length)),
-    check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => str(c, 240)).filter(Boolean).slice(0, 4),
+    check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => whole(c, 300)).filter(Boolean).slice(0, 4),
   };
 }
 
@@ -608,10 +612,10 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft }) {
   const changes = new Map();
   const corrected = [];
   const doubts = [];
-  const doubt = (line, why) => doubts.push(`“${line.replace(/\s*\[P\d+\]/g, '').trim().slice(0, 220)}” ${why}`);
+  const doubt = (line, why) => doubts.push(`“${whole(line.replace(/\s*\[P\d+\]/g, '').trim(), 260)}” ${why}`);
   for (const p of problems.slice(0, MAX_PROBLEMS)) {
     const line = lines[Number(p?.n) - 1];
-    const why = str(p?.why, 260);
+    const why = whole(p?.why, 300);
     if (!line || !why || changes.has(line)) continue;
     const text = cleanCitations(str(p.text, 1500).replace(/\s+/g, ' '), papers.length).text;
     // New wording may not bring in a paper, a number or a gap of its own.
@@ -642,6 +646,7 @@ export function plainNotes(notes, papers, blocks) {
   }).map(note => note
     .replace(/\b(?:the\s+)?(?:paper|study|source)\s+(?=\[?P\d)/gi, '')
     .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? authorAndYear(p) : 'the paper'; })
+    .replace(/(\(\d{4}\))(?=\p{Lu})/gu, '$1 and ')
     .replace(/\bsentences?\s+\d+(?:\s*(?:,|and)\s*\d+)*/gi, found => (found[0] === 'S' ? 'An earlier line' : 'an earlier line')));
 }
 
@@ -662,7 +667,8 @@ async function findPapers(body) {
   return readPapers(papers, `${body.heading ?? body.passage} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
 }
 
-const authorAndYear = p => `${String(p.authors?.[0] ?? '').split(' ').pop()}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
+const surnameOf = name => { const full = initialsLast(name); return full.includes(',') ? full.split(',')[0] : full.split(' ').pop(); };
+const authorAndYear = p => `${surnameOf(p.authors?.[0])}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
 
 /** Leaves out a drafted paragraph that nearly copies one already in the chapter or earlier in the draft, and a first heading that repeats the section's own. */
 export function dropCopies(blocks, chapter, heading) {

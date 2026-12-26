@@ -94,3 +94,12 @@ it('calms names written in capitals, but not short forms', () => {
   expect(splitName('NAFDAC').surname).toBe('NAFDAC')
   expect(splitName('John McDonald').surname).toBe('McDonald')
 })
+
+it('does not take initials written last for the surname', () => {
+  expect(splitName('Raheem S.B')).toEqual({ surname: 'Raheem', initials: 'S. B.' })
+  expect(splitName('BABA B.')).toEqual({ surname: 'Baba', initials: 'B.' })
+  expect(splitName('Adetoye Olubunmi A')).toEqual({ surname: 'Olubunmi', initials: 'A. A.' })
+  expect(splitName('Oluwabango D. A.')).toEqual({ surname: 'Oluwabango', initials: 'D. A.' })
+  expect(splitName('M.T. Abdulwahab')).toEqual({ surname: 'Abdulwahab', initials: 'M. T.' })
+  expect(splitName('Wei LI')).toMatchObject({ initials: 'W.' })
+})

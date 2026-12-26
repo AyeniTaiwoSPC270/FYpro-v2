@@ -421,14 +421,14 @@ Return ONLY this exact JSON structure:
     {
       "type": "Source type name e.g. Peer-reviewed Journal Articles",
       "rationale": "One sentence on why this source type is particularly relevant for this exact topic",
-      "access": "Where a Nigerian undergraduate can realistically access this"
+      "access": "Where to look or who to ask. Never say that a library has it"
     }
   ],
   "synthesis_guide": "One substantial paragraph (100–140 words) explaining HOW to build an argument across multiple papers for this specific topic."
 }
 
 RULES:
-- thematic_areas: exactly 4 to 6 objects
+- thematic_areas: 3 to 6 objects, fewer when the papers do not fill more
 - Each search_terms array: exactly 3 to 5 strings
 - Each paper_indices array: integers (1-based) referencing the real papers provided — only include indices for papers actually belonging to that theme
 - source_types: exactly 3 to 5 objects

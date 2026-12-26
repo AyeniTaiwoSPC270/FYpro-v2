@@ -158,6 +158,10 @@ describe('section drafts', () => {
     expect(said).toContain('no research questions yet')
   })
 
+  it('keeps notes to the student out of the chapter', () => {
+    expect(cleanDraft({ blocks: [{ type: 'paragraph', text: 'One paper used 700 °C, which should be checked against the original paper [P1].' }] }, [paper(1)]).blocks[0].text).toBe('One paper used 700 °C [P1].')
+  })
+
   it('needs a section name', async () => {
     h.claude = vi.fn()
     expect((await call({ ...draft, heading: ' ' })).code).toBe(400)

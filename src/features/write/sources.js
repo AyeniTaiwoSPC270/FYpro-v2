@@ -1,3 +1,4 @@
+import { initialsLast } from '../../../api/_lib/names.js'
 // Sources the student cites, and how each citation style writes them.
 
 const FIELDS = ['type', 'title', 'year', 'venue', 'volume', 'issue', 'pages', 'publisher', 'doi', 'url', 'accessed']
@@ -38,9 +39,10 @@ const calmName = name => name.split(' ').map(calm).join(' ')
 
 /** Splits "Adaeze N. Okonkwo" or "Okonkwo, A. N." into a surname and initials. An organisation stays whole. */
 export function splitName(name) {
-  const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
+  const whole = String(name ?? '').replace(/\s+/g, ' ').trim()
   let surname, given
-  if (ORGANISATION.test(clean)) return { surname: clean, initials: '' }
+  if (ORGANISATION.test(whole)) return { surname: whole, initials: '' }
+  const clean = initialsLast(whole)
   if (clean.includes(',')) {
     [surname, given = ''] = clean.split(/,\s*/)
   } else {

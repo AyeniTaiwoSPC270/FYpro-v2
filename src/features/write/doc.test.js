@@ -167,3 +167,11 @@ describe('removalWarning', () => {
     expect(removalWarning(doc('One.'), 4)).toBeNull()
   })
 })
+
+it('writes a paper that is the subject of its sentence by name', () => {
+  const named = text => draftInline(text, ['a', 'b']).filter(n => n.type === 'cite').map(n => Boolean(n.attrs.named))
+  expect(named('Cement is dear, and [P1] estimates that it will rise.')).toEqual([true])
+  expect(named('[P1] found this. It was seen by [P2].')).toEqual([true, true])
+  expect(named('Prices rose [P1]. They fell again [P2] and stayed low.')).toEqual([false, false])
+  expect(named('Tests on blocks [P1] showed little.')).toEqual([false])
+})
