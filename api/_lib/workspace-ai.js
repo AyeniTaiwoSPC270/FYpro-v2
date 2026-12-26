@@ -22,7 +22,7 @@ import { validate, WorkspaceSchema } from './validate.js';
 import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
-import { isNearCopy } from './repeats.js';
+import { isNearCopy, titleKey } from './repeats.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
@@ -117,8 +117,14 @@ export function cleanReview(parsed, text, reasoning = null) {
     seen.add(quote);
     return [{ quote, other, kind: 'repeat', title: 'Says the same thing twice', body: str(r?.why, 300) || 'Another paragraph in this chapter makes the same points.', fix: '' }];
   }).slice(0, MAX_REPEATS);
-  return { summary: str(parsed?.summary, 600), comments: [...comments, ...repeats] };
+  const plain = c => ({ ...c, title: noBrief(c.title), body: noBrief(c.body), fix: noBrief(c.fix) });
+  return { summary: noBrief(str(parsed?.summary, 600)), comments: [...comments.map(plain), ...repeats] };
 }
+
+// The student never sees our instructions, so a comment that quotes them makes no sense to them.
+const noBrief = text => text
+  .replace(/\bthe (?:brief|checklist|criteria|instructions?) (?:requires?|asks? for|calls? for|expects?|wants?)\b/gi, found => `${found[0]}his chapter needs`)
+  .replace(/\b(?:required|asked for|expected) (?:by|in) the (?:brief|checklist|criteria|instructions?)\b/gi, 'needed here');
 
 const hasWords = text => /[a-z]{3}/i.test(text);
 const CHAPTER_LINE = /^\W*(?:chapter|section|page|abstract)\b[^.!?]{0,40}$|:\s*$/i;
@@ -383,6 +389,32 @@ const paperBlock = p => `${p.title} (${p.year})${p.type === 'thesis' ? ' (thesis
 // Everything of the student's that a figure may be copied from.
 const studentWork = body => [projectBlock(body), body.text, body.replacing, body.passage, body.notes, body.heading, ...(body.others ?? []).map(o => o.text)].join('\n');
 
+/** The paragraph a passage sits in, without the passage. That part stays on the page when a fix is used. */
+export function aroundPassage(body) {
+  const shown = String(body.passage ?? '').replace(/\[S(\d+)\]/g, (_, n) => body.cited?.[n - 1] ?? '');
+  for (const p of String(body.text ?? '').split(/\n+/)) {
+    const at = findQuote(p, shown);
+    if (at) return { before: p.slice(0, at.from).trim(), after: p.slice(at.to).trim() };
+  }
+  return { before: '', after: '' };
+}
+
+const contentWords = text => new Set((text.toLowerCase().replace(/\[[^\]]*\]|\([^)]*\d{4}[a-z]?\)/g, ' ').match(/\d+(?:\.\d+)?|\p{L}{4,}/gu) ?? []).map(w => w.slice(0, 7)));
+
+/** Takes out of a fix any sentence that only says again what the rest of the paragraph says. Two shared figures and most of the words. */
+export function dropRestated(text, passage, around) {
+  const beside = contentWords(`${around.before} ${around.after}`);
+  const old = contentWords(passage);
+  const kept = sentences(text).filter(s => {
+    const own = [...contentWords(s)];
+    const shared = own.filter(w => beside.has(w));
+    const figures = shared.filter(w => /^\d/.test(w));
+    const fromPassage = own.filter(w => old.has(w)).length / own.length;
+    return figures.length < 2 || shared.length / own.length < 0.7 || fromPassage >= 0.5;
+  });
+  return kept.length ? kept.join('').trim() : text;
+}
+
 // Paper numbers left in a chapter belong to an older list, and would point at the wrong paper in this one.
 const noNumbers = text => String(text ?? '').replace(PAPER_CITATION, '');
 
@@ -423,7 +455,7 @@ Write the section "${str(body.heading, 200)}" in about ${body.length} words, as 
 export function citablePapers(...lists) {
   const seen = new Set();
   return lists.flat().filter(p => {
-    const key = String(p?.title ?? '').toLowerCase();
+    const key = titleKey(p?.title);
     if (!key || seen.has(key) || !p.abstract || !p.year || !p.authors?.length) return false;
     seen.add(key);
     return true;
@@ -435,6 +467,7 @@ const takeTurns = lists => [0, 1].flatMap(i => lists.map(l => l?.[i])).filter(Bo
 
 function fixMessage(body, papers) {
   const cited = body.cited ?? [];
+  const around = aroundPassage(body);
   return `PROJECT\n${projectBlock(body)}
 
 OTHER CHAPTERS
@@ -457,6 +490,14 @@ THE PASSAGE TO REWRITE
 ${body.passage}
 </passage>
 ${cited.length ? `In it, ${cited.map((c, i) => `[S${i + 1}] is ${str(c, 200)}`).join('; ')}.` : 'It cites nothing.'}
+
+THE REST OF ITS PARAGRAPH, which stays as it is. Do not say any of this again:
+<before>
+${around.before || 'Nothing. The passage opens the paragraph.'}
+</before>
+<after>
+${around.after || 'Nothing. The passage ends the paragraph.'}
+</after>
 
 Return the new wording as JSON.`;
 }
@@ -494,7 +535,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft }) {
 
   const all = [...papers];
   const choices = found.map(list => citablePapers(list ?? []).slice(0, 3).map(p => {
-    const same = all.findIndex(x => x.title.toLowerCase() === p.title.toLowerCase());
+    const same = all.findIndex(x => titleKey(x.title) === titleKey(p.title));
     return same === -1 ? all.push(p) : same + 1;
   }));
   let answers = [];
@@ -600,7 +641,7 @@ export function plainNotes(notes, papers, blocks) {
     return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note));
   }).map(note => note
     .replace(/\b(?:the\s+)?(?:paper|study|source)\s+(?=\[?P\d)/gi, '')
-    .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? `${String(p.authors?.[0] ?? '').split(' ').pop()}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})` : 'the paper'; })
+    .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? authorAndYear(p) : 'the paper'; })
     .replace(/\bsentences?\s+\d+(?:\s*(?:,|and)\s*\d+)*/gi, found => (found[0] === 'S' ? 'An earlier line' : 'an earlier line')));
 }
 
@@ -621,6 +662,35 @@ async function findPapers(body) {
   return readPapers(papers, `${body.heading ?? body.passage} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
 }
 
+const authorAndYear = p => `${String(p.authors?.[0] ?? '').split(' ').pop()}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
+
+/** Leaves out a drafted paragraph that nearly copies one already in the chapter or earlier in the draft, and a first heading that repeats the section's own. */
+export function dropCopies(blocks, chapter, heading) {
+  const name = text => String(text ?? '').toLowerCase().replace(/^[\d.\s]+/, '').replace(/\bof (?:the|this) (?:study|project|research)\b/, '').trim();
+  const seen = String(chapter ?? '').split(/\n+/);
+  const kept = blocks.filter((b, i) => {
+    if (b.type === 'heading') return !(i === 0 && name(b.text) === name(heading));
+    if (b.type === 'list') return true;
+    const text = String(b.text ?? '');
+    if (seen.some(p => isNearCopy(p, text))) return false;
+    seen.push(text);
+    return true;
+  });
+  const full = kept.filter((b, i) => b.type !== 'heading' || (kept[i + 1] && kept[i + 1].type !== 'heading'));
+  return full.some(b => b.type !== 'heading') ? full : blocks;
+}
+
+// Things the student can only see by reading across sections.
+function draftReminders(body, { blocks, sources }, kind) {
+  const out = [];
+  const cites = blocks.flatMap(parts).flatMap(sentences).flatMap(citedIn);
+  const most = sources.map((_, i) => cites.filter(n => n === i + 1).length);
+  const top = most.indexOf(Math.max(0, ...most));
+  if (most[top] >= 4 && most[top] > cites.length / 2) out.push(`Most of this section rests on ${authorAndYear(sources[top])}. Bring in another paper, or a panel will ask why.`);
+  if (kind === 'introduction' && /\bobjectives?\b/i.test(body.heading ?? '') && !/\b(research questions?|hypothes[ie]s)\b/i.test(body.text ?? '')) out.push('This chapter has no research questions yet. If your department asks for them, draft that section next, with one question for each objective.');
+  return out;
+}
+
 // From what the model wrote to what the student gets.
 async function finish(body, parsed, papers, kind, tools) {
   const own = body.mode === 'fix' ? `${body.text}\n${body.passage}` : '';
@@ -630,9 +700,10 @@ async function finish(body, parsed, papers, kind, tools) {
   blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
   const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, tools);
   let result;
-  if (body.mode === 'fix') result = cleanFix({ ...parsed, text: filled.blocks[0]?.text }, filled.papers, body);
+  if (body.mode === 'fix') result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
   else {
-    const said = dropNotStudied(filled.blocks, body.heading);
+    const fresh = dropCopies(filled.blocks, body.text, body.heading);
+    const said = dropNotStudied(fresh, body.heading);
     const usesResults = ['results', 'conclusion', 'abstract'].includes(kind);
     const facts = [projectBlock(body), str(body.notes, 6000), usesResults ? otherChapters(body.others, 40000) : ''].filter(Boolean).join('\n\n');
     const read = await secondRead(said.blocks, filled.papers, facts, { ask: tools.askAgain, timeLeft: tools.timeLeft });
@@ -640,9 +711,15 @@ async function finish(body, parsed, papers, kind, tools) {
     const notes = list => plainNotes(list, filled.papers, read.blocks);
     result.corrected = notes(read.corrected);
     result.check = [...notes(read.doubts.slice(0, MAX_DOUBTS)), ...(read.read ? [] : ['FYPro could not read this draft a second time. Check its conclusions, and what it says each paper found.']), ...notes(result.check)];
+    result.check = [...result.check, ...draftReminders(body, result, kind)];
     if (said.check) result.check = ['It says something has not been studied. Search for it yourself before you claim that.', ...result.check];
   }
   result.sources = await Promise.all(result.sources.map(s => within(completeReference(s), Math.min(REFERENCE_WAIT_MS, tools.timeLeft()), s)));
+  const bare = result.sources.filter(s => (s.type ?? 'article') === 'article' && !s.venue);
+  if (bare.length) {
+    const say = `We could not find the journal for ${bare.map(authorAndYear).join(' or ')}. Look up the title and add it in Sources, or cite another paper.`;
+    if (result.check) result.check.push(say); else result.note = `${result.note} ${say}`.trim();
+  }
   return result;
 }
 

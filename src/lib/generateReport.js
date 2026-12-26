@@ -211,6 +211,8 @@ function reviewStep(w, review, fileName) {
   const fixes = list(review?.weaknesses)
   if (fixes.length) w.label('Fix these')
   fixes.forEach(item => w.point(item.title, [item.detail, item.fix && `What to do: ${item.fix}`], AMBER))
+  const missing = list(review?.missing_parts).filter(part => typeof part === 'string')
+  if (missing.length) { w.label('Parts we could not find'); missing.forEach(part => w.text(part)) }
   const strengths = list(review?.strengths)
   if (strengths.length) w.label('What is working')
   strengths.forEach(item => w.point(item.title, [item.detail], GREEN))

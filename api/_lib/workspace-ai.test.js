@@ -14,11 +14,11 @@ vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async ()
 vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, aroundPassage, dropRestated, dropCopies, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
-const paper = (n, extra) => ({ title: `Paper ${n}`, authors: ['Ada Obi'], year: 2020 + n, abstract: 'Savings rose.', doi: `10.1/${n}`, url: null, citationCount: 5, ...extra })
+const paper = (n, extra) => ({ title: `Paper ${n}`, authors: ['Ada Obi'], year: 2020 + n, abstract: 'Savings rose.', doi: `10.1/${n}`, url: null, venue: 'Journal', citationCount: 5, ...extra })
 const reply = json => ({ response: { ok: true, status: 200 }, data: { content: [{ type: 'text', text: JSON.stringify(json) }] } })
 
 function call(body, token = 'good') {
@@ -140,6 +140,24 @@ describe('section drafts', () => {
     expect(dropSpill([{ type: 'paragraph', text: 'a' }, ...scope], 'Scope and Limitations', ['Scope'])).toHaveLength(3)
   })
 
+  it('leaves out a second copy of a paragraph and of the section heading', () => {
+    const aim = { type: 'paragraph', text: 'The aim of this study is to determine how mobile money changes the weekly savings of market traders in Ibadan over one year of steady trading.' }
+    const more = { type: 'paragraph', text: 'It has four objectives.' }
+    expect(dropCopies([{ type: 'heading', text: 'Aim and Objectives of the Study' }, aim, { type: 'heading', text: 'Aim' }, aim, more], '', 'Aim and Objectives')).toEqual([aim, { type: 'heading', text: 'Aim' }, more])
+    expect(dropCopies([aim, more], `Old.\n\n${aim.text}`, 'Scope')).toEqual([more])
+    expect(dropCopies([aim], aim.text, 'Scope')).toEqual([aim])
+  })
+
+  it('says when a section leans on one paper, has a paper with no journal, or still needs research questions', async () => {
+    h.papers = [paper(1, { venue: null }), paper(2)]
+    h.claude = vi.fn(async () => reply({ blocks: [{ type: 'paragraph', text: 'A rose [P1]. B rose [P1]. C rose [P1]. D rose [P1]. E rose [P2].' }], check: [] }))
+    const { out } = await call({ ...draft, section: 'chapter-1', title: 'Introduction', heading: 'Aim and Objectives' })
+    const said = out.check.join(' ')
+    expect(said).toContain('Most of this section rests on Obi (2021)')
+    expect(said).toContain('We could not find the journal for Obi (2021).')
+    expect(said).toContain('no research questions yet')
+  })
+
   it('needs a section name', async () => {
     h.claude = vi.fn()
     expect((await call({ ...draft, heading: ' ' })).code).toBe(400)
@@ -259,6 +277,10 @@ describe('reasoning and repeats', () => {
     const out = cleanReview({ comments: [c('starts at 490 °C'), c('Scrap engines are cheap')] }, text, [{ ...c('The safe range therefore starts'), title: 'Wrong range' }])
     expect(out.comments.map(x => [x.kind, x.title])).toEqual([['problem', 'Wrong range'], ['source', 'On Scrap']])
   })
+  it('never tells the student about our instructions', () => {
+    const { comments } = cleanReview({ comments: [{ quote: 'Traders save.', title: 'No scope', body: 'The brief requires a place and a date.', fix: 'Add the details required by the brief.' }] }, 'Traders save.')
+    expect([comments[0].body, comments[0].fix]).toEqual(['This chapter needs a place and a date.', 'Add the details needed here.'])
+  })
   it('keeps a repeat only when both quotes are there, in different paragraphs', () => {
     const repeats = [
       { first: 'Scrap engines are cheap', second: 'Old engines cost little', why: 'Both say scrap is cheap.' },
@@ -299,6 +321,20 @@ describe('fixes for comments', () => {
     }
     expect(h.refund).toHaveBeenCalledTimes(3)
     expect(h.synced).toBeNull()
+  })
+
+  it('shows the AI the rest of the paragraph, and cuts a sentence that says it again', async () => {
+    const before = 'One study of grade 20 blocks tested shell ash from 5% to 25% and found 10% best (Obi, 2021). Another found blocks at 5% and 10% reached 95% and 90% of the control (Bello, 2018).'
+    const body = { ...fix, text: `Intro.\n\n${before} The best level is between 5% and 20% (Obi, 2021). More work is needed.`, passage: 'The best level is between 5% and 20% [S1].' }
+    expect(aroundPassage(body)).toEqual({ before, after: 'More work is needed.' })
+    h.claude = vi.fn(async () => reply({ text: 'The best level is between 5% and 10% [S1]. Another study found blocks at 5% and 10% reached 95% and 90% of the control. The 20% level has no support.', note: 'Smaller claim.' }))
+    expect((await call(body)).out.text).toBe('The best level is between 5% and 10% [S1]. The 20% level has no support.')
+    expect(h.claude.mock.calls[0][0].messages[0].content).toContain(`<before>\n${before}\n</before>`)
+  })
+  it('leaves a fix alone when nothing in it is said beside it', () => {
+    const text = 'Of 120 traders, 71% save weekly. The rest save monthly.'
+    expect(dropRestated(text, 'Most save.', { before: 'Traders in Kano sell cloth.', after: '' })).toBe(text)
+    expect(dropRestated('Of 120 traders, 71% save.', 'Most save.', { before: 'Of 120 traders, 71% save.', after: '' })).toBe('Of 120 traders, 71% save.')
   })
 
   it('needs a passage and a comment', async () => {

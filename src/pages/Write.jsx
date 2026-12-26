@@ -26,7 +26,7 @@ import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -111,7 +111,7 @@ export default function Write() {
     handOver.current?.()
     const now = editor.state.doc
     const pair = c.kind === 'repeat' ? twoParagraphs(now, c, label) : { first: c.first, second: c.second }
-    const side = i => { const node = i < now.childCount ? now.child(i) : null; return node && { index: i, raw: node.textContent, text: inlineText(node.toJSON(), label) } }
+    const side = i => { const node = i < now.childCount ? now.child(i) : null; return node && { index: i, raw: node.textContent, text: inlineText(node.toJSON(), label), warning: removalWarning(now.toJSON(), i) } }
     const [first, second] = pair ? [side(pair.first), side(pair.second)] : []
     if (!first || !second) return
     setDialog({ twice: { first, second, why: c.kind === 'repeat' ? c.body : '', comment: c.kind === 'repeat' ? c.id : null, copy: c.kind === 'repeat' ? null : c.id } })
@@ -388,7 +388,7 @@ export default function Write() {
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
             <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} /></div>
-            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
+            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} chapter={{ words, target: section.target }} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
@@ -398,7 +398,7 @@ export default function Write() {
       {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
-      {dialog?.twice && <RepeatDialog first={dialog.twice.first.text} second={dialog.twice.second.text} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}
+      {dialog?.twice && <RepeatDialog first={dialog.twice.first} second={dialog.twice.second} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
       {dialog?.figure !== undefined && (
         <FigureDialog

@@ -27,3 +27,6 @@ export function nearCopies(paragraphs) {
     return first === -1 ? [] : [{ first, second }];
   });
 }
+
+/** A title with only its letters and numbers, so "cement- cassava" and "Cement-Cassava" are the same paper. */
+export const titleKey = title => String(title ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

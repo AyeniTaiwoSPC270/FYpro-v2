@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
+import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -149,4 +149,21 @@ it('counts a paper number an older draft left behind', () => {
 
 it('new wording puts their own citations back', () => {
   expect(draftInline('Rose [S1] and [P1].', ['new'], [{ ids: 'old', named: true }]).filter(n => n.type === 'cite').map(n => n.attrs)).toEqual([{ ids: 'old', named: true }, { ids: 'new' }])
+})
+
+describe('removalWarning', () => {
+  const doc = (...blocks) => ({ type: 'doc', content: blocks.map(b => (b.startsWith('#') ? heading(b.slice(1)) : paragraph(b))) })
+  it('warns when a heading would be left empty', () => {
+    expect(removalWarning(doc('#Cost', 'Cement is dear.', '', '#Waste', 'Peel.'), 1)).toContain('only paragraph under “Cost”')
+  })
+  it('warns when what follows points back to it', () => {
+    expect(removalWarning(doc('#Cost', 'Cement is dear.', 'The cost problem is linked to emissions.'), 1)).toContain('This opens “Cost”')
+    expect(removalWarning(doc('#Cost', 'One.', 'Two.', 'This is why.'), 2)).toContain('The next paragraph starts with “This is why.')
+  })
+  it('says nothing when nothing breaks', () => {
+    expect(removalWarning(doc('#Cost', 'One.', 'Lime is cheap.'), 1)).toBeNull()
+    expect(removalWarning(doc('#Cost', 'One.', 'The cost problem is old.', 'Two.'), 1)).not.toBeNull()
+    expect(removalWarning(doc('#Cost', 'One.', 'Two.', 'The cost problem is old.'), 2)).toBeNull()
+    expect(removalWarning(doc('One.'), 4)).toBeNull()
+  })
 })

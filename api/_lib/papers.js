@@ -3,6 +3,7 @@
 
 import { createHash } from 'crypto';
 import { getCached, setCached } from './cache.js';
+import { titleKey } from './repeats.js';
 
 // The findings come at the end of an abstract, so a short limit cuts off the part that matters.
 const ABSTRACT_MAX = 2500;
@@ -42,12 +43,22 @@ export async function fetchPapersForClaim(words) {
 
 /** Fills in the journal, volume and pages that a paper we found is missing. Returns the paper as it was if it can't. */
 export async function completeReference(paper) {
-  if (!paper.doi || paper.type === 'thesis' || (paper.venue && paper.volume && paper.pages)) return paper;
-  const [found] = await fetchPapersToCite(paper.doi);
+  if (paper.type === 'thesis' || (paper.venue && paper.volume && paper.pages)) return paper;
+  const found = paper.doi ? (await fetchPapersToCite(paper.doi))[0] : await sameWork(paper);
   if (!found) return paper;
   const out = { ...paper };
-  for (const f of ['venue', 'volume', 'issue', 'pages', 'publisher']) out[f] ??= found[f];
+  for (const f of ['doi', 'venue', 'volume', 'issue', 'pages', 'publisher']) out[f] ??= found[f];
   return Object.fromEntries(Object.entries(out).filter(([, value]) => value !== undefined));
+}
+
+// The same paper with its journal, for one that came without a DOI. The title, the year and an author all have to match.
+async function sameWork(paper) {
+  const last = name => String(name ?? '').toLowerCase().split(/[\s,]+/).filter(part => part.length > 2);
+  const authors = new Set((paper.authors ?? []).flatMap(last));
+  const same = p => p.venue && titleKey(p.title) === titleKey(paper.title) && Math.abs((p.year ?? 0) - (paper.year ?? 0)) <= 1 && p.authors.some(a => last(a).some(part => authors.has(part)));
+  const lists = [searchOpenAlex(sanitizeOutbound(paper.title), 5), tryCrossref(sanitizeOutbound(paper.title), 5)];
+  // OpenAlex answers sooner, so Crossref is only waited for when it has nothing.
+  return (await lists[0])?.find(same) ?? (await lists[1]).find(same);
 }
 
 // For the editor's Sources panel. A DOI, or a link with one in it, finds that exact work.
@@ -99,7 +110,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:v3:${feature}:${hash}`;
+  const cacheKey = `papers:v4:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
@@ -107,7 +118,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   // In the Sources panel people paste whole titles, so search for exactly what they typed.
-  const result = await fetchPapers(topic, normalized, count, feature === 'cite' ? [topic] : searchQueries(topic));
+  const result = await fetchPapers(topic, normalized, count, feature === 'cite' ? null : searchQueries(topic));
 
   if (result.papers.length > 0) {
     setCached(cacheKey, result, ttl); // fire and forget
@@ -118,8 +129,9 @@ async function fetchWithCache(topic, count, feature, ttl) {
 
 // ── Core fallback chain ───────────────────────────────────────────────────────
 
-async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
+async function fetchPapers(rawTopic, normalizedTopic, count, searches) {
   const outbound = sanitizeOutbound(rawTopic);
+  const queries = searches ?? [rawTopic];
   if (!outbound) {
     return { papers: [], status: 'no_papers_found', sparse_literature: false };
   }
@@ -143,7 +155,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
     papers = dedupe([...papers, ...broadenedPapers, ...crPapers]);
   }
 
-  const final  = papers.slice(0, count);
+  const final  = (searches ? onTopic(papers, rawTopic, Math.min(count, 8)) : papers).slice(0, count);
   const sparse = final.length < 3;
   const allMetadataOnly = final.length > 0 && final.every(p => !p.abstract && p.source === 'crossref');
   const status = final.length === 0 ? 'no_papers_found'
@@ -182,7 +194,7 @@ async function trySemanticScholar(topic, count) {
     return json.data
       .filter(p => p && typeof p.title === 'string')
       .map(p => ({
-        title:         sanitizeString(p.title, 300),
+        title:         calmTitle(sanitizeString(p.title, 300)),
         authors:       (p.authors || []).map(a => sanitizeString(a.name, 100)).filter(Boolean),
         year:          typeof p.year === 'number' ? p.year : null,
         abstract:      sanitizeString(p.abstract || p.tldr?.text || null, ABSTRACT_MAX),
@@ -283,7 +295,7 @@ function freeCopies(links, pmcid) {
 }
 
 function fromOpenAlex(w) {
-  const title = typeof w?.title === 'string' ? sanitizeString(w.title, 300) : null;
+  const title = typeof w?.title === 'string' ? calmTitle(sanitizeString(w.title, 300)) : null;
   if (!title) return null;
   const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
   return {
@@ -302,7 +314,7 @@ function fromOpenAlex(w) {
 }
 
 function fromCrossref(item) {
-  const title = typeof item?.title?.[0] === 'string' ? sanitizeString(item.title[0], 300) : null;
+  const title = typeof item?.title?.[0] === 'string' ? calmTitle(sanitizeString(item.title[0], 300)) : null;
   if (!title) return null;
   const year = item.published?.['date-parts']?.[0]?.[0] ?? null;
   const kind = TYPES[item.type];
@@ -367,6 +379,28 @@ export function topicParts(topic) {
   return [...new Set(parts.map(p => [...key(p, 2), ...rest].join(' ')))].slice(0, 4);
 }
 
+const ON_TOPIC = 0.45;
+
+/**
+ * Leaves out papers that share only the topic's common words. For "cassava peel ash in concrete", a paper on brick
+ * concrete matches on "concrete", which every result has. A word counts for more the better it tells the results apart.
+ * @param {number} atLeast - the best this many stay, however thin the literature is
+ */
+export function onTopic(papers, topic, atLeast) {
+  const stem = w => (w.length > 5 ? w.replace(/(?:ations?|ings?|ies|es|s|ed|e)$/, '') : w);
+  const words = [...new Set((String(topic ?? '').toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(w => !FRAMING.has(w)).map(stem))];
+  const texts = papers.map(p => `${p.title} ${p.abstract ?? ''}`.toLowerCase());
+  const weights = words.map(w => { const share = texts.filter(t => t.includes(w)).length / texts.length; return share * (1 - share); });
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (papers.length <= atLeast || !total) return papers;
+  const score = texts.map((t, i) => {
+    const found = words.reduce((sum, w, n) => sum + (t.includes(w) ? weights[n] : 0), 0) / total;
+    return papers[i].abstract ? found : found * 1.5; // a title alone holds fewer words
+  });
+  const bar = Math.min(ON_TOPIC, [...score].sort((a, b) => b - a)[atLeast - 1]);
+  return papers.filter((_, i) => score[i] >= bar);
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function normalizeTopic(topic) {
@@ -428,6 +462,15 @@ function reconstructAbstract(invertedIndex) {
   return text.length >= 10 ? text : null;
 }
 
+const PLACE = /\b(nigeria\w*|africa\w*|lagos|abuja|kano|ibadan|kaduna|enugu|ogun|oyo|osun|ekiti|kwara|ghana|kenya|india|portland)\b/g;
+
+// Some journals send titles in capitals. Short forms in brackets, and anything with a number in it, stay as they are.
+function calmTitle(title) {
+  if (!title || !/\p{Lu}{4}/u.test(title) || /\p{Ll}{2}/u.test(title)) return title;
+  const calm = title.split(/(\([^)]*\)|\S*\d\S*)/).map((part, i) => (i % 2 && (/\d/.test(part) || part.length <= 8) ? part : part.toLowerCase())).join('');
+  return calm.replace(PLACE, w => w[0].toUpperCase() + w.slice(1)).replace(/^[^\p{L}]*\p{L}|[:?]\s+\p{L}/gu, start => start.toUpperCase());
+}
+
 // The services describe the same paper differently, so a repeat fills in what the first copy lacks.
 export function dedupe(papers) {
   const byDoi   = new Map();
@@ -436,7 +479,7 @@ export function dedupe(papers) {
 
   for (const p of papers) {
     const doi   = p.doi?.toLowerCase().trim();
-    const title = (p.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const title = titleKey(p.title);
     const seen  = (doi && byDoi.get(doi)) || byTitle.get(title);
     if (seen) {
       for (const f of ['doi', 'abstract', 'venue', 'volume', 'issue', 'pages', 'publisher', 'fullText']) seen[f] ??= p[f];
