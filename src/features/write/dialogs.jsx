@@ -5,18 +5,19 @@ import { chapterLabel, countWords } from './doc.js'
 
 const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
 
-/** Two paragraphs that say the same thing. The student keeps one, or both. */
+/** Two paragraphs that say the same thing. The student keeps one, or both. A side's warning is what breaks if it is removed. */
 export function RepeatDialog({ first, second, why, onKeep, onBoth, onClose }) {
-  const sides = [['Earlier in the chapter', first, 'first'], ['Later in the chapter', second, 'second']]
+  const sides = [['Earlier in the chapter', first.text, 'first', second.warning], ['Later in the chapter', second.text, 'second', first.warning]]
   return (
     <Dialog title="Which one do you want to keep?" onClose={onClose} wide>
       <p>{why || 'These two paragraphs use nearly the same words.'} If the one you remove has a point or a source the other lacks, copy it across first.</p>
       <div className="wr-twice">
-        {sides.map(([name, text, side]) => (
+        {sides.map(([name, text, side, breaks]) => (
           <section key={side}>
             <h3>{name}</h3>
             <p>{text}</p>
-            <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => onKeep(side)} aria-label={`Keep the ${side === 'first' ? 'earlier' : 'later'} one`}>Keep this one</button>
+            {breaks && <p className="fy-note wr-warn">If you keep this one, the other goes. {breaks}</p>}
+            <button type="button" className={`fy-btn fy-btn--small ${breaks ? 'fy-btn--line' : 'fy-btn--blue'}`} onClick={() => onKeep(side)} aria-label={`Keep the ${side === 'first' ? 'earlier' : 'later'} one`}>Keep this one</button>
           </section>
         ))}
       </div>

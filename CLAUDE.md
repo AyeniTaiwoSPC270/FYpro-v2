@@ -560,6 +560,9 @@ Actions handled by /api/ai:
   (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
   mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
   there is nothing to offer.
+  A fix is shown the rest of its paragraph, and dropRestated() cuts any sentence that says it again. dropCopies() does the
+  same for near-copy paragraphs in a draft. noBrief() keeps our own instructions out of comments.
+  Removing a repeat: removalWarning() in doc.js says when a section would lose its opening.
   mode 'corrections' = what a real supervisor wrote, pasted in, turned into a checklist (comment kind 'supervisor').
   cleanCorrections() drops any correction that is not in the pasted words and adds any the AI missed. The list is kept
   with the chapter's comments and survives a new check and a new import (keepCorrections). Paste only, no photos.
@@ -615,6 +618,9 @@ A title that studies several things ("... on the hardness, strength and corrosio
 Nigerian research quirk: Strip geographic modifiers like "in Nigeria" before OpenAlex
 fallback — broadens search and returns more results. Sparse local literature is framed
 as an originality opportunity in the UI, not a failure.
+
+onTopic() leaves out papers that share only the topic's common words (never below 8). It is not used in the Sources panel.
+A paper with no journal is looked up by title (sameWork). If that fails, the student is told to add the journal.
 
 Used in:
 - Topic Validator: fetch papers → pass as context to Claude

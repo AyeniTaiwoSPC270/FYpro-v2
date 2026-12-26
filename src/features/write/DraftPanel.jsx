@@ -11,7 +11,7 @@ const WRITING = ['Finding papers on your topic', 'Reading the papers', 'Reading 
 
 const NOTES_MAX = 6000 // same as api/_lib/validate.js
 
-export default function DraftPanel({ headings, missing = [], inSection, results = false, onDraft, request, runs, features }) {
+export default function DraftPanel({ headings, missing = [], chapter = {}, inSection, results = false, onDraft, request, runs, features }) {
   const [choice, setChoice] = useState('')
   const [other, setOther] = useState('')
   const [notes, setNotes] = useState('')
@@ -25,6 +25,10 @@ export default function DraftPanel({ headings, missing = [], inSection, results 
   const picked = headings.includes(choice) || choice === OTHER ? choice : headings[0] ?? OTHER
   const heading = (picked === OTHER ? other : picked).trim()
   const already = heading && !busy ? inSection(heading) : { words: 0 }
+
+  // Only a heads up. Some departments want long chapters.
+  const total = Math.round((chapter.words - (place === 'replace' ? already.words : 0) + length) / 100) * 100
+  const over = chapter.target > 0 && total > chapter.target * 1.15
 
   // Choosing doesn't use a run. They can add their own facts first.
   function choose(part) {
@@ -127,6 +131,7 @@ export default function DraftPanel({ headings, missing = [], inSection, results 
                 <label key={value} className="fy-choice"><input type="radio" name="draft-length" checked={length === value} onChange={() => setLength(value)} /><span>{name}</span></label>
               ))}
             </div>
+            <p className="wr-hint is-left">About {length} words for this section.{over ? ` That makes this chapter about ${total.toLocaleString()} words, and your plan aims for ${chapter.target.toLocaleString()}.` : ''}</p>
           </fieldset>
           <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={!heading}>Write a first draft</button>
           {runs.left !== null && <p className="wr-hint">{runs.left} of {runs.limit} drafts left.</p>}

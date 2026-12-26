@@ -54,7 +54,7 @@ Return ONLY this exact JSON structure:
     "Specific problem 2 if any"
   ],
   "refined_topic": "A specific, well-scoped, defensible version of their topic that IS researchable",
-  "refined_explanation": "One sentence explaining exactly why the refined version works better",
+  "refined_explanation": "One or two sentences explaining exactly why the refined version works better",
   "alternatives": [
     {
       "topic": "Alternative topic 1 — specific and scoped",
@@ -163,27 +163,27 @@ Return ONLY this exact JSON structure:
       "fit_score": "Strong" | "Moderate" | "Weak",
       "explanation": "Why quantitative does or does not suit THIS specific topic",
       "data_collection": ["Specific method 1 for this topic","Specific method 2 for this topic"],
-      "instruments": [{"name": "Specific instrument name","access": "Where to find or access this in a Nigerian university context"}],
-      "trade_offs": "What the student gives up by choosing this approach for this topic"
+      "instruments": [{"name": "Specific instrument name","access": "Who to ask, and what to check is available. Never say that it is"}],
+      "trade_offs": "What you give up by choosing this approach for this topic"
     },
     {
       "methodology": "Qualitative",
       "fit_score": "Strong" | "Moderate" | "Weak",
       "explanation": "Why qualitative does or does not suit THIS specific topic",
       "data_collection": ["Specific method 1 for this topic","Specific method 2 for this topic"],
-      "instruments": [{"name": "Specific instrument name","access": "Where to find or access this in a Nigerian university context"}],
-      "trade_offs": "What the student gives up by choosing this approach for this topic"
+      "instruments": [{"name": "Specific instrument name","access": "Who to ask, and what to check is available. Never say that it is"}],
+      "trade_offs": "What you give up by choosing this approach for this topic"
     },
     {
       "methodology": "Mixed Methods",
       "fit_score": "Strong" | "Moderate" | "Weak",
       "explanation": "Why mixed methods does or does not suit THIS specific topic",
       "data_collection": ["Specific method 1 for this topic","Specific method 2 for this topic"],
-      "instruments": [{"name": "Specific instrument name","access": "Where to find or access this in a Nigerian university context"}],
-      "trade_offs": "What the student gives up by choosing this approach for this topic"
+      "instruments": [{"name": "Specific instrument name","access": "Who to ask, and what to check is available. Never say that it is"}],
+      "trade_offs": "What you give up by choosing this approach for this topic"
     }
   ],
-  "defense_answer_template": "A complete word-for-word script the student memorises and delivers if asked 'Why did you choose this methodology?' in their defense. Opening sentence to closing sentence. Written in first person. 80-120 words.",
+  "defense_answer_template": "A complete word-for-word script to memorise and deliver if asked 'Why did you choose this methodology?' in the defence. Opening sentence to closing sentence. Written in first person. 80-120 words.",
   "watch_out": "The one thing about methodology choice that examiners at Nigerian universities most commonly challenge"
 }
 
@@ -466,6 +466,7 @@ Return ONLY this exact JSON structure:
     {"title": "Short name","detail": "What exactly needs improvement","fix": "One-sentence actionable instruction"},
     {"title": "Short name","detail": "What exactly needs improvement","fix": "One-sentence actionable instruction"}
   ],
+  "missing_parts": ["A part this chapter should have and does not"],
   "examiner_questions": [
     {"number": 1,"question": "Specific question from actual content","target": "The specific section or gap that makes this dangerous"},
     {"number": 2,"question": "...","target": "..."},

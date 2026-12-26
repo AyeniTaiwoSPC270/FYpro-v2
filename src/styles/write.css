@@ -176,6 +176,7 @@
 .wr-twice section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: 14px; background: var(--ground); }
 .wr-twice h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink-3); }
 .wr-twice p { flex: 1; margin: 0; color: var(--ink); }
+.wr-twice .wr-warn { flex: none; }
 @media (max-width: 720px) { .wr-twice { grid-template-columns: 1fr; } }
 .wr-missing { padding: 14px 17px 6px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
 .wr-missing h3 { margin: 0 0 4px; }

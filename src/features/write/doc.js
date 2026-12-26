@@ -301,6 +301,30 @@ export function repeatedBlocks(doc, label) {
   return nearCopies(texts).map(({ first, second }) => ({ first: at[first], second: at[second] }))
 }
 
+// Openings that only make sense after the sentence before them.
+const POINTS_BACK = /^(?:this|these|that|those|it|they|such|however|therefore|thus|hence|similarly|likewise|moreover|furthermore|in contrast|as a result|the (?:same|above|latter|former|other|second|third))\b/i
+// "The cost problem is linked to..." needs a cost problem before it.
+const NAMES_SOMETHING = /^the (?:[\w-]+ ){0,3}(?:problem|difficulty|challenge|issue|effect|result|finding|approach|figure|gap)\b/i
+
+/**
+ * What taking a paragraph out would do to the words around it, in a sentence for the student. Null when nothing breaks.
+ * @param {number} index - top-level block index of the paragraph
+ */
+export function removalWarning(doc, index) {
+  const blocks = (doc?.content ?? []).map((n, i) => ({ i, type: n.type, text: inlineText(n).trim() })).filter(b => b.text || b.type !== 'paragraph')
+  const at = blocks.findIndex(b => b.i === index)
+  if (at === -1) return null
+  const before = blocks[at - 1]
+  const after = blocks[at + 1]
+  const opens = !before || before.type === 'heading'
+  if (opens && before && (!after || after.type === 'heading')) return `This is the only paragraph under “${before.text}”. Without it, that heading has nothing under it.`
+  if (after?.type !== 'paragraph' || !(POINTS_BACK.test(after.text) || (opens && NAMES_SOMETHING.test(after.text)))) return null
+  const next = `${after.text.split(/\s+/).slice(0, 8).join(' ')}…`
+  return opens && before
+    ? `This opens “${before.text}”. Without it, that section would start with “${next}”, which points back to it.`
+    : `The next paragraph starts with “${next}”, which points back to this one.`
+}
+
 /**
  * What the student still has to do before handing this chapter in.
  * @param {number} [reworded] - repeats the Supervisor found that they haven't dealt with

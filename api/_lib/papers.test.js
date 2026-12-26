@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 
 vi.mock('./cache.js', () => ({ getCached: async () => null, setCached: () => {} }))
-const { topicParts, fetchPapersForClaim, completeReference } = await import('./papers.js')
+const { topicParts, fetchPapersForClaim, completeReference, dedupe, onTopic, fetchPapersToCite } = await import('./papers.js')
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 const answer = byHost => vi.fn(async url => {
@@ -47,4 +47,40 @@ describe('fetchPapersForClaim', () => {
 it('completeReference fills only what is missing', async () => {
   vi.stubGlobal('fetch', answer({ 'api.crossref.org': { message: { title: ['Rust'], 'container-title': ['Corrosion'], volume: '7', page: '1-9' } } }))
   expect(await completeReference({ title: 'Rust', doi: '10.1000/a', venue: 'Mine' })).toEqual({ title: 'Rust', doi: '10.1000/a', venue: 'Mine', volume: '7', pages: '1-9' })
+})
+
+it('completeReference finds the journal by title when there is no DOI, and only for the same paper', async () => {
+  const work = (title, year, name) => ({ title, publication_year: year, doi: 'https://doi.org/10.1/x', authorships: [{ author: { display_name: name } }], primary_location: { source: { type: 'journal', display_name: 'Corrosion' } }, biblio: { volume: '7' } })
+  const paper = { title: 'Rust in wet-dry cycles', year: 2018, authors: ['Ada Obi'] }
+  const search = results => vi.stubGlobal('fetch', answer({ 'api.openalex.org': { results }, 'api.crossref.org': { message: { items: [] } } }))
+  search([work('Rust in wet- dry Cycles', 2018, 'A. Obi')])
+  expect(await completeReference(paper)).toMatchObject({ venue: 'Corrosion', volume: '7', doi: '10.1/x' })
+  for (const other of [work('Rust in wet-dry cycles', 2011, 'A. Obi'), work('Rust in wet-dry cycles', 2018, 'B. Musa'), work('Rust in dry cycles', 2018, 'A. Obi')]) {
+    search([other])
+    expect(await completeReference(paper)).toEqual(paper)
+  }
+})
+
+it('dedupe treats titles that differ only in spaces and punctuation as one paper', () => {
+  expect(dedupe([{ title: 'Blended cement-snail shell ash', doi: '10.1/a' }, { title: 'Blended Cement- Snail Shell Ash.', venue: 'IOS' }])).toEqual([{ title: 'Blended cement-snail shell ash', doi: '10.1/a', venue: 'IOS' }])
+})
+
+it('titles in capitals are calmed, and short forms are kept', async () => {
+  vi.stubGlobal('fetch', answer({ 'api.crossref.org': { message: { title: ['STRENGTH OF M25 CONCRETE WITH SNAIL SHELL ASH (SSA) IN NIGERIA'] } } }))
+  expect((await fetchPapersToCite('10.1000/caps'))[0].title).toBe('Strength of M25 concrete with snail shell ash (SSA) in Nigeria')
+  vi.stubGlobal('fetch', answer({ 'api.crossref.org': { message: { title: ['Use of ICT in Nigeria'] } } }))
+  expect((await fetchPapersToCite('10.1000/mixed'))[0].title).toBe('Use of ICT in Nigeria')
+})
+
+describe('onTopic', () => {
+  const topic = 'Effect of snail shell ash on the compressive strength of concrete'
+  const ash = n => ({ title: `Snail shell ash in concrete ${n}`, abstract: 'Compressive strength rose.' })
+  const off = [{ title: 'Recycled brick concrete', abstract: 'Compressive strength fell.' }, { title: 'Sewage sludge ash concrete', abstract: 'Compressive strength.' }]
+  it('drops papers that share only the common words', () => {
+    expect(onTopic([ash(1), off[0], ash(2), ash(3), off[1], ash(4)], topic, 3)).toEqual([ash(1), ash(2), ash(3), ash(4)])
+  })
+  it('keeps the best few when little has been written', () => {
+    expect(onTopic([...off, ash(1)], topic, 3)).toHaveLength(3)
+    expect(onTopic([off[0], ash(1), off[1]], topic, 1)).toEqual([ash(1)])
+  })
 })

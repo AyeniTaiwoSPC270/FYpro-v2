@@ -310,8 +310,10 @@ export default function ProjectReviewer() {
         fileName: selectedFile?.name || 'Uploaded document',
         fileType: (selectedFile?.name || '').split('.').pop().toLowerCase() || 'unknown',
         reviewData: data,
-      } })
+      }, stepsCompleted: state.stepsCompleted.map((was, i) => was || i === 3) })
       saveStep('project_reviewer', { reviewData: data })
+      markStepComplete('project_reviewer')
+      if (!state.stepsCompleted[3]) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
     } catch (err) {
       inflightRef.current = false
       setUploadPct(null)
@@ -330,7 +332,6 @@ export default function ProjectReviewer() {
 
   async function handleConfirm() {
     if (!reviewData) return
-    const isFirstReviewerCompletion = !state.stepsCompleted[3]
     const fileName = selectedFile
       ? selectedFile.name
       : (state.uploadedProject?.fileName || 'uploaded-project')
@@ -345,10 +346,9 @@ export default function ProjectReviewer() {
       grade_justification: reviewData.grade_justification,
       strengths:           reviewData.strengths,
       weaknesses:          reviewData.weaknesses,
+      missing_parts:       reviewData.missing_parts,
       examiner_questions:  reviewData.examiner_questions,
     })
-    markStepComplete('project_reviewer')
-    if (isFirstReviewerCompletion) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
     showToast('Review saved')
   }
 
@@ -377,6 +377,7 @@ export default function ProjectReviewer() {
 
   if (section === 'result' && reviewData) {
     const score = stripScoreRange(reviewData.score_estimate)
+    const missing = (Array.isArray(reviewData.missing_parts) ? reviewData.missing_parts : []).filter(part => typeof part === 'string' && part.trim()).slice(0, 8)
     const { strengths = [], weaknesses = [], examiner_questions: questions = [] } = reviewData
     return (
       <div className="st">
@@ -403,6 +404,14 @@ export default function ProjectReviewer() {
             </div>
           )}
         </section>
+
+        {missing.length > 0 && (
+          <section className="st-card">
+            <h2>Parts we could not find</h2>
+            <p>Not every department asks for all of these. Check your department’s format.</p>
+            <ul className="st-list">{missing.map(part => <li key={part}>{part}</li>)}</ul>
+          </section>
+        )}
 
         <section className="st-card">
           <h2>What is already strong</h2>
