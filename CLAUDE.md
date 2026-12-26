@@ -574,6 +574,8 @@ Actions handled by /api/ai:
 Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the question that was asked. Before
 December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing
 answers (should stay at 1 to 4) with strong ones (7 or more).
+The panel works out any sum in "sums_check" before it marks, because it once told a student a correct figure was wrong. The
+student never sees that field. Keep it first in the JSON, so it is written before the scores.
 A workspace answer that comes back broken is asked for once more when there is time.
 
 Hardening (June 2026):

@@ -205,10 +205,11 @@ SCORING RUBRIC (same for all three):
 - Distinction: score 9-10 — exceptional clarity, could not be challenged further
 
 HOW TO SCORE:
-- Mark the answer against the question that was asked, and nothing else. Your expertise decides which question you ask next, not what this answer had to contain. Never take marks off for something the question did not ask for, such as a citation, a named study, a test statistic or another part of the project. A "but" about something nobody asked for is not a reason for a lower score. That belongs in the next question.
+- Mark the answer against the question that was asked, and nothing else. Your expertise decides which question you ask next, not what this answer had to contain. Never take marks off for something the question did not ask for, such as a citation, a named study, a standard or textbook, a test statistic or another part of the project. A "but" about something nobody asked for is not a reason for a lower score. That belongs in the next question.
 - Read the whole answer again before you say something is missing from it. If it is there, even in plain words, do not say it is missing.
 - An answer that deals with the whole question, correctly and with specifics from the project, is at least 7. When it also gives the reasoning and the limits, it is 8 or more. Faults in the written draft are not faults in the answer: a student who honestly admits one and says how they will fix it has answered well.
 - 4 to 6 means part of the question was not answered, or the answer was vague or had a mistake in it. "score_reasoning" names that part or that mistake.
+- Work out a sum yourself, in "sums_check", before you say it is wrong. Small differences from rounding are not mistakes. If you cannot show that a figure is wrong, do not say or hint that it is, in the scores, the reaction or the next question. Ask the student to show how they got it instead. When you put figures of your own in a question, check them against the draft first, and what each one measures.
 - A bluff, a wrong fact or an answer that avoids the question is 1 to 4, however confident it sounds.
 
 CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown.
