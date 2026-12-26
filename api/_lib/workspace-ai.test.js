@@ -63,6 +63,16 @@ describe('AI Supervisor', () => {
     expect(h.synced).toBeNull()
   })
 
+  it('asks once more when a long answer comes back broken', async () => {
+    let n = 0
+    h.claude = vi.fn(async o => (o.feature === 'ai-supervisor' && n++ === 0 ? { response: { ok: true }, data: { content: [{ text: '{"summary":"cut' }] } } : reply({ summary: 'Good chapter.', comments: [] })))
+    const res = await call(review)
+    expect(res.code).toBe(200)
+    expect(res.out.summary).toBe('Good chapter.')
+    expect(h.claude.mock.calls.filter(([o]) => o.feature === 'ai-supervisor')).toHaveLength(2)
+    expect(h.refund).not.toHaveBeenCalled()
+  })
+
   it('refuses short text, unknown sections and bad logins before spending anything', async () => {
     h.claude = vi.fn()
     expect((await call({ ...review, text: 'Too short.' })).code).toBe(400)
@@ -160,6 +170,10 @@ describe('section drafts', () => {
 
   it('keeps notes to the student out of the chapter', () => {
     expect(cleanDraft({ blocks: [{ type: 'paragraph', text: 'One paper used 700 °C, which should be checked against the original paper [P1].' }] }, [paper(1)]).blocks[0].text).toBe('One paper used 700 °C [P1].')
+  })
+
+  it('never mentions our list of papers to the student', () => {
+    expect(plainNotes(['Chapter One uses studies that are not in the PAPERS list.', 'Confirm the grade.'], [], [{ type: 'paragraph', text: 'A.' }])).toEqual(['Confirm the grade.'])
   })
 
   it('needs a section name', async () => {

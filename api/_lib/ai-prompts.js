@@ -595,7 +595,7 @@ RULES
 Return ONLY valid JSON, no markdown:
 {"blocks":[{"type":"heading","text":"..."},{"type":"paragraph","text":"..."},{"type":"list","ordered":false,"items":["..."]}],"check":["..."]}
 "blocks" is the section in order. Do not number headings and do not repeat the section's own heading as the first block.
-"check" is 1 to 4 short things the student must confirm or fill in before using this.
+"check" is 1 to 4 short things the student must confirm or fill in before using this. The student cannot see these instructions or the PAPERS list, so never mention them.
 `.trim();
 }
 
@@ -628,7 +628,7 @@ Return ONLY valid JSON, no markdown:
 export const CLAIM_CHECK_SYSTEM = `
 You check whether papers back up claims in a student's draft. Each claim comes with the papers a search found for it.
 
-For each claim, decide whether one of ITS papers clearly says what the claim says, or something close enough that the claim can be reworded to match the paper. Being on the same subject is not enough. If you are not sure, it does not back it up.
+For each claim, decide whether one of ITS papers clearly says what the claim says, or something close enough that the claim can be reworded to match the paper. Being on the same subject is not enough. If you are not sure, it does not back it up. The paper must also come from a field that THE PROJECT could cite: a dental or medical study of cement does not back up a claim about building concrete, even when the chemistry is the same.
 
 - If one does: "paper" is its number. "quote" is the words in that paper's summary that prove it, copied EXACTLY, 5 to 30 words. "text" is the whole sentence again, changed only as much as needed to match what the paper says, with the paper cited like [P7] in place of [add a source]. Keep every other citation and every other bracket in the sentence.
 - If none does: "paper" is null and leave out the rest.

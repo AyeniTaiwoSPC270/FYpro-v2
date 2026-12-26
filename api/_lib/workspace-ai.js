@@ -55,6 +55,7 @@ const MAX_CLAIMS = 8;
 // Last, read the draft again looking for mistakes.
 const SECOND_READ_NEEDS_MS = 6000;
 const SECOND_READ_MS = 18000;
+const TRY_AGAIN_NEEDS_MS = 22000; // long enough to write the whole answer a second time
 const REASONING_MS = 45000; // beside the Supervisor, not after it
 export const ADD_SOURCE = '[add a source]';
 
@@ -526,7 +527,7 @@ function rewrite(blocks, change) {
  * comes out of the draft when none does. If there is no time, or the search is down, the gaps stay for the student.
  * @returns {Promise<{ blocks: Array, papers: Array, leftOut: string[] }>}
  */
-export async function fillGaps(blocks, papers, { ask, timeLeft }) {
+export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
   const asItWas = { blocks, papers, leftOut: [] };
   const claims = [...new Set(blocks.flatMap(b => (b?.type === 'heading' ? [] : parts(b).flatMap(sentences))).filter(s => GAP.test(s)))].slice(0, MAX_CLAIMS);
   if (!claims.length || timeLeft() < FILL_NEEDS_MS) return asItWas;
@@ -545,7 +546,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft }) {
   let answers = [];
   if (choices.some(c => c.length)) {
     if (timeLeft() < 4000) return asItWas;
-    const listed = claims.map((c, i) => `CLAIM ${i + 1}: ${c.trim()}\n${choices[i].map(n => `[P${n}] ${paperBlock(all[n - 1])}`).join('\n') || 'No papers found.'}`).join('\n\n');
+    const listed = `${topic ? `THE PROJECT: ${topic}\n\n` : ''}` + claims.map((c, i) => `CLAIM ${i + 1}: ${c.trim()}\n${choices[i].map(n => `[P${n}] ${paperBlock(all[n - 1])}`).join('\n') || 'No papers found.'}`).join('\n\n');
     answers = await ask(listed, Math.min(CLAIM_CHECK_MS, timeLeft()));
     if (!answers) return asItWas;
   }
@@ -642,7 +643,7 @@ export function plainNotes(notes, papers, blocks) {
   const used = citedIn(draft);
   return notes.filter(note => {
     const named = [...note.matchAll(NUMBERED_PAPER)].map(m => Number(m[1]));
-    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note));
+    return !(named.length && named.every(n => !used.includes(n))) && (GAP.test(draft) || !/add a source|gap marker/i.test(note)) && !/\bPAPERS\b|\bnot listed\b|\blisted papers\b/.test(note);
   }).map(note => note
     .replace(/\b(?:the\s+)?(?:paper|study|source)\s+(?=\[?P\d)/gi, '')
     .replace(NUMBERED_PAPER, (found, n) => { const p = papers[n - 1]; return p ? authorAndYear(p) : 'the paper'; })
@@ -704,7 +705,7 @@ async function finish(body, parsed, papers, kind, tools) {
     : dropSpill((Array.isArray(parsed?.blocks) ? parsed.blocks : []).filter(b => b && typeof b === 'object'), body.heading, body.sections);
   // Citations written from memory become gaps first, so they are searched for too.
   blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
-  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, tools);
+  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
   let result;
   if (body.mode === 'fix') result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
   else {
@@ -824,12 +825,13 @@ export async function handleWorkspace(req, res) {
       }
     };
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
-    const { response, data } = await callAnthropic({
+    const write = timeoutMs => callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
       messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
-      ...(writes && { timeoutMs: DRAFT_WAIT_MS }),
+      ...(timeoutMs && { timeoutMs }),
     });
+    const { response, data } = await write(writes ? DRAFT_WAIT_MS : undefined);
 
     if (!response.ok) {
       await run.refund();
@@ -838,7 +840,13 @@ export async function handleWorkspace(req, res) {
       return res.status(response.status === 429 ? 429 : 503).json({ error: 'FYPro is busy right now. Please try again in a minute.' });
     }
 
-    const json = extractModelJson(data);
+    let json = extractModelJson(data);
+    // Now and then a long answer comes back broken. Asking once more usually works, if there is time.
+    if (!json.ok && timeLeft() > TRY_AGAIN_NEEDS_MS) {
+      traceLog(traceId, 'warn', `[ai/workspace] ${body.mode} came back ${json.reason}, trying again`);
+      const second = await write(timeLeft()).catch(() => null);
+      if (second?.response.ok) json = extractModelJson(second.data);
+    }
     const ask = checker('claim-check', CLAIM_CHECK_SYSTEM, 'claims', 'low');
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
     const result = !json.ok ? null
