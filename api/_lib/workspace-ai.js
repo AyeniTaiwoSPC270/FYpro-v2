@@ -369,7 +369,7 @@ ${otherChapters(body.others, 60000)}
 CHARTS AND TABLES THE STUDENT MADE
 ${figures.length ? figures.map((f, i) => `[${i + 1}] ${f}`).join('\n\n') : 'None.'}
 
-The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON. Write notes of about ${Math.round((body.minutes * 115) / SLIDE_COUNT[body.minutes] / 5) * 5} words for each slide, so that they fill the time.`;
+The student has ${body.minutes} minutes to present. Make ${SLIDE_COUNT[body.minutes]} slides at most, as JSON. Write notes of about ${Math.round((body.minutes * 90) / SLIDE_COUNT[body.minutes] / 5) * 5} words for each slide, so that they fill the time.`;
 }
 
 /** Slides short enough to read across a room, each chart used once and only if it exists. */
