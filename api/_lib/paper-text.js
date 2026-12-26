@@ -67,12 +67,12 @@ async function download(link, signal) {
 
 // ── From a file to plain text ─────────────────────────────────────────────────
 
-async function pdfText(bytes, signal) {
+export async function pdfText(bytes, signal, { pages = MAX_PAGES, chars = MAX_CHARS } = {}) {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   try {
     let text = '';
-    for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES) && text.length < MAX_CHARS; n++) {
+    for (let n = 1; n <= Math.min(pdf.numPages, pages) && text.length < chars; n++) {
       signal?.throwIfAborted();
       const { items } = await (await pdf.getPage(n)).getTextContent();
       text += `${items.map(i => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('')}\n`;

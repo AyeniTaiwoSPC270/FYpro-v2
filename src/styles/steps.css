@@ -105,6 +105,10 @@
 .st-more summary { min-height: 44px; display: flex; align-items: center; color: var(--blue-dark); font-weight: 600; cursor: pointer; }
 .st-more summary::before { content: '+'; width: 22px; font-size: 1.25rem; }
 .st-more[open] summary::before { content: '\2212'; }
+.st-late { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.st-late h3 { font-size: 1rem; font-weight: 700; color: var(--ink); }
+.st-late > p { margin-top: 4px; }
+.st-note__go { margin-top: 12px; }
 .st-fixed { margin-top: 20px; padding: 16px 20px; border-radius: 16px; background: var(--green-wash); }
 .st-fixed h3 { font-size: 1rem; font-weight: 700; color: var(--ink); }
 .st-fixed ul { margin-top: 6px; padding-left: 20px; list-style: disc; color: var(--ink); }

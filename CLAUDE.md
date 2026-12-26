@@ -156,6 +156,7 @@ fypro-v2/
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
 │   │   ├── ready.js               # When work is "Ready", must fix or could improve, and what the last check said (shared with the browser)
+│   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
@@ -576,6 +577,15 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
 - A point is "must" (a real supervisor would send it back) or "could". A must has to name one of six rules, or code makes it a
   "could". No must left means "Ready". There is no fixed number of points: up to 10, and none is a fine answer.
 - "Ready" means FYPro found nothing that must change, not that the supervisor will approve. The screens say so.
+- The first check is read by two readers at once (read-twice.js), so more comes out at the start. After that the list is locked.
+  On a later check only two things can block "Ready": a point still open, or a fault the student's own change caused. Code decides
+  that by comparing sentences (changeFinder in ready.js), not the AI. Anything else new is marked `late`, shown under "We missed
+  this last time" and doesn't block. A PDF scan has no text to compare, so there the AI's word is taken.
+- The Reviewer's score can't go down unless the student's changes brought in a new "must".
+- Reviewer points carry a `quote`. "Fix this" opens that chapter in the editor with the point beside it and asks for new wording
+  (withReviewPoint in memory.js). The student accepts or refuses. An uploaded file has to be imported into the editor first.
+- A whole project sometimes uses up the review's room. rescueReview() keeps what was finished, so weaknesses must stay ahead of
+  strengths and questions in REVIEW_SHAPE. Don't tell it to think less: it then invents faults and marks too low.
 - The Supervisor and Reviewer are sent their last check. Fixed points are listed, open ones keep their words, and unchanged
   text only gets a new point if it is a must. The reasoning check can't hold back lines it passed before.
 - The same text or file again gives the same answer, with no AI call and no run used. So does a topic FYPro suggested itself

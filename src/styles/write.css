@@ -137,6 +137,7 @@
 .fy-input + .wr-hint { margin-top: 6px; text-align: left; }
 .wr-summary p { margin-top: 6px; }
 .wr-summary .is-ready { color: var(--green); }
+.wr-late > p { margin: 4px 0 10px; }
 .wr-fixed { padding: 14px 17px; border-radius: 14px; background: var(--green-wash); }
 .wr-fixed h3 { margin: 0 0 6px; }
 .wr-fixed ul { padding-left: 18px; list-style: disc; }

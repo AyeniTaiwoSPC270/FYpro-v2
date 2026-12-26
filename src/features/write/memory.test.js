@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { afterCheck, afterImport, closeComment, lastCheck } from './memory.js'
+import { afterCheck, afterImport, closeComment, lastCheck, withReviewPoint } from './memory.js'
 
 const item = (id, over) => ({ id, kind: 'problem', level: 'must', title: id, body: 'b', fix: 'f', quote: 'q', ...over })
 
@@ -20,6 +20,13 @@ describe('what the Supervisor remembers', () => {
   it('has nothing to say about a chapter it has not read', () => {
     expect(lastCheck(undefined)).toBeNull()
     expect(lastCheck({ summary: 'Old check', items: [item('a')] })).toBeNull()
+  })
+
+  it('takes in a point from the reviewer once', () => {
+    const point = { title: 'Two sizes', detail: 'd', fix: 'f', quote: 'The sample is 120', level: 'must' }
+    const first = withReviewPoint(undefined, point, 'x')
+    expect(first).toMatchObject({ id: 'x', comments: { items: [{ id: 'x', review: true, level: 'must', body: 'd' }] } })
+    expect(withReviewPoint(first.comments, point, 'y')).toEqual({ id: 'x', comments: first.comments })
   })
 
   it('carries settled points through a check and everything through an import', () => {

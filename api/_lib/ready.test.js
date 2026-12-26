@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { changedSentences, isMust, joinChecks, sentenceMarks, tidyReview } from './ready.js'
+import { changedSentences, isMust, joinChecks, mostlyNew, rescueReview, sameWork, sentenceMarks, tidyReview } from './ready.js'
 
 const TEXT = 'Traders in Mushin rarely save. The sample is 120 traders.\nMost of them use mobile money. This proves that trust causes saving.'
 const point = (title, quote, over) => ({ kind: 'problem', level: 'must', title, body: 'Why.', fix: 'Do it.', quote, ...over })
@@ -38,12 +38,30 @@ describe('joinChecks', () => {
     expect(out.comments.map(c => c.title)).toEqual(['Contradiction', 'Vague amount'])
   })
 
-  it('does not let a late find by the logic check hold back lines it passed before', () => {
+  it('shows what it missed the first time, without holding the chapter back for it', () => {
     const logic = point('Does not follow', 'This proves that trust causes saving', { logic: true })
     expect(joinChecks(fresh(logic), {}, TEXT)).toMatchObject({ ready: false, summary: 'One thing must change before this chapter is ready. Start with “Does not follow”.' })
     const again = joinChecks(fresh(logic), {}, TEXT, memory([]))
-    expect(again).toMatchObject({ ready: true, summary: 'Fine.', comments: [{ level: 'could' }] })
-    expect(Object.keys(again.comments[0])).not.toContain('late')
+    expect(again).toMatchObject({ ready: true, summary: 'Fine.', comments: [{ level: 'could', late: true }] })
+    expect(again.comments[0]).not.toHaveProperty('logic')
+    const third = joinChecks(fresh(), { last: [{ n: 1, now: 'open' }] }, TEXT, { items: again.comments, seen: again.seen })
+    expect(third).toMatchObject({ ready: true, comments: [{ late: true, still: true }] })
+  })
+
+  it('holds it back for a problem the student brought in, wherever it shows', () => {
+    const text = TEXT.replace('120 traders', '150 traders')
+    const clash = over => fresh(point('Two samples', 'Most of them use mobile money', over))
+    expect(joinChecks(clash({ from_edit: 'The sample is 150 traders' }), {}, text, memory([]))).toMatchObject({ ready: false, comments: [{ level: 'must' }] })
+    expect(joinChecks(clash({ from_edit: 'Traders in Mushin rarely save' }), {}, text, memory([])).ready).toBe(true)
+    expect(joinChecks(fresh(point('Wrong number', 'The sample is 150 traders')), {}, text, memory([])).ready).toBe(false)
+  })
+
+  it('counts a change in another chapter as theirs too', () => {
+    const others = [{ title: 'Chapter Three', text: 'The sample is 120 traders.' }]
+    const first = joinChecks(fresh(), {}, TEXT, null, others)
+    const clash = fresh(point('Two samples', 'The sample is 120 traders', { from_edit: 'The sample is 90 traders' }))
+    expect(joinChecks(clash, {}, TEXT, { items: [], ...first }, [{ title: 'Chapter Three', text: 'The sample is 90 traders.' }]).ready).toBe(false)
+    expect(joinChecks(clash, {}, TEXT, { items: [], ...first }, others).ready).toBe(true)
   })
 
   it('brings back a must the student closed without fixing it, once', () => {
@@ -90,7 +108,7 @@ describe('tidyReview', () => {
 
   it('remembers the last review of the same work', () => {
     const last = { weaknesses: [w('No sample size'), w('Weak aim')] }
-    const out = tidyReview(review([w('weak aim.'), w('New taste', { level: 'could' }), w('From edit', { level: 'could', from_edit: true })], { same_work: true, last: [{ n: 1, now: 'fixed' }, { n: 2, now: 'open' }] }), last)
+    const out = tidyReview(review([w('weak aim.'), w('New taste', { level: 'could' }), w('From edit', { level: 'could', from_edit: 'a line' })], { same_work: true, last: [{ n: 1, now: 'fixed' }, { n: 2, now: 'open' }] }), last)
     expect(out.weaknesses.map(x => [x.title, x.level, Boolean(x.still)])).toEqual([['Weak aim', 'must', true], ['From edit', 'could', false]])
     expect(out.fixed).toEqual(['No sample size'])
     expect(out).not.toHaveProperty('last')
@@ -100,6 +118,57 @@ describe('tidyReview', () => {
   it('does not hold a draft back for a point that breaks no rule', () => {
     expect(tidyReview(review([w('Thin section', { rule: 'none' })])).ready).toBe(true)
     expect(tidyReview(review([w('Two dates', { rule: 'contradiction' })])).ready).toBe(false)
+  })
+
+  const reviewed = over => ({ grade: 'Merit', score_estimate: '66%', weaknesses: [w('Weak aim')], missing_parts: ['Scope'], seen: sentenceMarks(TEXT), ...over })
+
+  it('locks the list after the first review', () => {
+    const text = `${TEXT} Trust proves everything.`
+    const out = tidyReview(review([w('Missed before', { quote: 'The sample is 120 traders' }), w('Nowhere'), w('New claim', { quote: 'Trust proves everything' })], { last: [{ n: 1, now: 'fixed' }], missing_parts: ['scope', 'Ethics'] }), reviewed(), { text })
+    expect(out.weaknesses.map(x => [x.title, x.level, Boolean(x.late)])).toEqual([['New claim', 'must', false], ['Missed before', 'could', true], ['Nowhere', 'could', true]])
+    expect(out).toMatchObject({ ready: false, fixed: ['Weak aim'], missing_parts: ['scope'] })
+    expect(tidyReview(review([w('Missed before', { quote: 'The sample is 120 traders' })], { last: [{ n: 1, now: 'fixed' }] }), reviewed(), { text }).ready).toBe(true)
+  })
+
+  it('does not list an open point again under another name', () => {
+    const open = w('ANOVA results never reported', { detail: 'Section 3.5 promises a two-way ANOVA but Chapter Four gives no p-value.' })
+    const again = { ...open, title: 'ANOVA results not reported', detail: 'Section 3.5 says a two-way ANOVA was applied, but Section 4.3 gives no p-value.' }
+    const out = tidyReview(review([again], { last: [{ n: 1, now: 'open' }] }), reviewed({ weaknesses: [open] }), { text: TEXT })
+    expect(out.weaknesses.map(x => x.title)).toEqual([open.title])
+    // A must is never hidden behind a small point.
+    expect(tidyReview(review([again], { last: [{ n: 1, now: 'open' }] }), reviewed({ weaknesses: [{ ...open, level: 'could' }] }), { text: TEXT }).weaknesses).toHaveLength(2)
+  })
+
+  it('keeps the finished part of a review that ran out of room', () => {
+    const full = JSON.stringify(review([w('One', { detail: 'It says "a { b" here.' }), w('Two')], { missing_parts: [], strengths: [{ title: 's', detail: 'd' }] }))
+    const order = JSON.stringify({ grade: 'Merit', weaknesses: JSON.parse(full).weaknesses, missing_parts: [], strengths: [{ title: 's', detail: 'd' }], examiner_questions: [{ question: 'Why?' }] })
+    expect(rescueReview(order.slice(0, order.indexOf('"Why')))).toMatchObject({ grade: 'Merit', weaknesses: [{ title: 'One' }, { title: 'Two' }], strengths: [{ title: 's' }], examiner_questions: [], cut_short: true })
+    expect(rescueReview(order.slice(0, order.indexOf('"Two"')))).toMatchObject({ weaknesses: [{ title: 'One' }], strengths: [] })
+    expect(rescueReview(order.slice(0, order.indexOf('"One"')))).toBeNull()
+    expect(rescueReview('')).toBeNull()
+    // Never "Ready" on half a list.
+    const soft = order.replaceAll('"must"', '"could"')
+    expect(rescueReview(soft.slice(0, soft.indexOf('"Two"')))).toBeNull()
+    expect(rescueReview(soft.slice(0, soft.indexOf('"Why')))).not.toBeNull()
+  })
+
+  it('never lowers the score unless the student brought in a new fault', () => {
+    const text = `${TEXT} Trust proves everything.`
+    const lower = { score_estimate: '58%', grade: 'Pass', last: [{ n: 1, now: 'fixed' }] }
+    expect(tidyReview(review([], lower), reviewed(), { text })).toMatchObject({ grade: 'Merit', score_estimate: '66%' })
+    expect(tidyReview(review([w('New claim', { quote: 'Trust proves everything' })], lower), reviewed(), { text })).toMatchObject({ grade: 'Pass', score_estimate: '58%' })
+    expect(tidyReview(review([], { ...lower, score_estimate: '71%', grade: 'Distinction' }), reviewed(), { text }).score_estimate).toBe('71%')
+  })
+
+  it('adds what the second reader found, and only keeps quotes that are really there', () => {
+    const out = tidyReview(review([w('A', { quote: 'not in the work' })]), null, { text: TEXT, missed: [{ rule: 'sum', title: 'Wrong total', body: 'b', fix: 'f', quote: 'The sample is 120 traders' }] })
+    expect(out.weaknesses).toMatchObject([{ title: 'A', quote: '' }, { title: 'Wrong total', detail: 'b', level: 'must', quote: 'The sample is 120 traders' }])
+  })
+
+  it('tells a new version from a different piece of work', () => {
+    expect(sameWork(`${TEXT} One more line.`, sentenceMarks(TEXT))).toBe(true)
+    expect(sameWork('Concrete was cured in water. Cubes were crushed.', sentenceMarks(TEXT))).toBe(false)
+    expect([mostlyNew(TEXT, []), mostlyNew(TEXT, sentenceMarks(TEXT))]).toEqual([true, false])
   })
 
   it('forgets it for a different document, and leaves a refusal alone', () => {

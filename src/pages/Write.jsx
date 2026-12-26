@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { generateJSON } from '@tiptap/react'
 import { useApp } from '../context/AppContext'
 import { useUser } from '../hooks/useUser'
@@ -19,7 +19,7 @@ import PlanPanel from '../features/write/PlanPanel'
 import SourcesPanel from '../features/write/SourcesPanel'
 import { CorrectionsDialog } from '../features/write/Corrections'
 import { isCorrection, placeCorrections } from '../features/write/corrections'
-import { afterCheck, afterImport, closeComment } from '../features/write/memory'
+import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
 import FigureDialog from '../features/write/FigureDialog'
@@ -152,6 +152,23 @@ export default function Write() {
     const found = editor && !editor.isDestroyed ? passageAt(editor.state.doc, c.quote, label) : null
     return found && { passage: found.text, shown: found.shown, cites: found.cites, cited: found.cites.map(a => label(a.ids, a.named)) }
   }
+  // "Fix this" in the Project Reviewer opens the chapter with that point beside it.
+  const location = useLocation()
+  const [fromReview, setFromReview] = useState(null) // id of the point they came to fix
+  const reviewPoint = location.state?.reviewPoint
+  useEffect(() => {
+    if (!reviewPoint || !ready || !editor || params.get('section') !== key) return
+    const added = withReviewPoint(store.docs[key]?.comments, reviewPoint, crypto.randomUUID())
+    store.update(key, { title: section.title, comments: added.comments })
+    setParams({ section: key }, { replace: true, state: null })
+    requestAnimationFrame(() => {
+      setFromReview(added.id)
+      setActiveComment(added.id)
+      setPanel('comments')
+      setSheetOpen(true)
+      requestAnimationFrame(() => document.getElementById(`comment-${added.id}`)?.scrollIntoView({ block: 'start' }))
+    })
+  }, [reviewPoint, ready, editor]) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the chapter is on the page
   // The new wording as it will read on the page, and the papers it would add.
   function previewFix({ text, sources: papers, cites }) {
     const { items, ids } = addSources(sources, papers)
@@ -388,7 +405,7 @@ export default function Write() {
           </div>
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
-            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} /></div>
+            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} fixNow={fromReview} onBackToReview={fromReview ? () => { handOver.current?.(); openStep(3) } : null} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} chapter={{ words, target: section.target }} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
