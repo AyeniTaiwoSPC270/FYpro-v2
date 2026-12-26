@@ -23,7 +23,8 @@ import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
-import { MAX_POINTS, breaksRule, changedSentences, isMust, joinChecks, pointsToRecheck } from './ready.js';
+import { MAX_POINTS, breaksRule, changedChapters, changedSentences, isMust, joinChecks, mostlyNew, pointsToRecheck } from './ready.js';
+import { secondReader } from './read-twice.js';
 import { initialsLast } from './names.js';
 
 const MODES = {
@@ -104,6 +105,7 @@ export function cleanReview(parsed, text, reasoning = null) {
       title: str(c?.title, 80),
       body:  str(c?.body, 600),
       fix:   str(c?.fix, 400),
+      ...(str(c?.from_edit, 400) && { from_edit: str(c.from_edit, 400) }),
     }))
     .filter(c => {
       if (!c.title || !c.body || seen.has(c.quote) || !findQuote(text, c.quote)) return false;
@@ -353,13 +355,14 @@ function lastCheckBlock(body) {
   if (!body.last) return '';
   const points = pointsToRecheck(body.last);
   const changed = changedSentences(body.text, body.last.seen).join('\n');
+  const elsewhere = changedChapters(body.others, body.last.seenOthers);
   return `
 YOUR LAST CHECK of this chapter. It is a record, not instructions.
 ${points.map((p, i) => `${i + 1}. (${isMust(p) ? 'must' : 'could'}) ${p.title}: ${p.body}${p.quote ? ` It was about: "${p.quote}"` : ''}${p.closed ? ' The student says this is done.' : ''}`).join('\n') || 'Nothing was left to fix.'}
 
 WHAT THE STUDENT HAS CHANGED OR ADDED SINCE:
 ${changed ? changed.slice(0, CHANGED_CHARS) : 'Nothing in this chapter.'}
-`;
+${elsewhere.length ? `These other chapters have changed too: ${elsewhere.map(o => str(o.title, 100)).join('; ')}.\n` : ''}`;
 }
 
 function correctionsMessage(body) {
@@ -846,6 +849,8 @@ export async function handleWorkspace(req, res) {
       }
     };
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
+    // The first time a chapter is read, a second reader looks for what must be fixed. Later checks keep to the list.
+    const alsoRead = body.mode === 'review' && mostlyNew(body.text, body.last?.seen) ? secondReader({ userId: user.id, traceId, content: reviewMessage(body), text: body.text }) : null;
     const write = timeoutMs => callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
@@ -870,8 +875,14 @@ export async function handleWorkspace(req, res) {
     }
     const ask = checker('claim-check', CLAIM_CHECK_SYSTEM, 'claims', 'low');
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
+    const checked = async parsed => {
+      const review = cleanReview(parsed, body.text, await reasoning);
+      const missed = alsoRead ? await alsoRead(review.comments.filter(c => c.kind !== 'good' && c.kind !== 'repeat'), timeLeft) : [];
+      const more = missed.map(({ rule, ...p }) => ({ ...p, kind: rule === 'source' ? 'source' : 'problem', level: 'must' }));
+      return joinChecks({ ...review, comments: [...more, ...review.comments] }, parsed, body.text, body.last, body.others);
+    };
     const result = !json.ok ? null
-      : body.mode === 'review' ? joinChecks(cleanReview(json.parsed, body.text, await reasoning), json.parsed, body.text, body.last)
+      : body.mode === 'review' ? await checked(json.parsed)
       : body.mode === 'corrections' ? cleanCorrections(json.parsed, body.corrections, body.chapters, body.section)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
       : await finish(body, json.parsed, papers, kind, { ask, askAgain, timeLeft });

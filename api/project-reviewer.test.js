@@ -44,7 +44,7 @@ describe('the free review', () => {
     expect(second.code).toBe(403)
     expect(second.out.error).toContain('used your free review')
     expect(h.deleted).toBe(1)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2) // two readers for one review, and none for the one that was refused
   })
 
   it('gives it back when the review fails or the file is wrong', async () => {

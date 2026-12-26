@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LimitNote } from '../shell/StepParts'
 import LoadingMessages from '../../components/LoadingMessages'
 import Spinner from '../../components/Spinner'
@@ -31,7 +31,7 @@ function Proposal({ comment, preview, onAccept, onKeep }) {
   )
 }
 
-export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare, onPaste, onDraft }) {
+export default function SupervisorPanel({ words, review, stale, active, onPick, onReview, request, runs, fixRuns, features, passageFor, onComment, previewFix, onAccept, copies = [], onCompare, onPaste, onDraft, fixNow = null, onBackToReview = null }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [same, setSame] = useState(false) // nothing has changed since the last check
@@ -42,7 +42,8 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
   const corrections = all.filter(isCorrection)
   const comments = all.filter(c => !isCorrection(c))
   const must = comments.filter(isMust)
-  const could = comments.filter(c => !isMust(c) && c.kind !== 'good')
+  const late = comments.filter(c => c.late && !isMust(c))
+  const could = comments.filter(c => !isMust(c) && !c.late && c.kind !== 'good')
   const good = comments.filter(c => c.kind === 'good')
   const settled = corrections.filter(c => c.done).length
 
@@ -57,8 +58,8 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
     setBusy(true)
     try {
       const out = await askWorkspace({ mode: 'review', ...body, ...(last && { last }) })
-      onReview({ summary: out.summary, items: out.comments.map(c => ({ ...c, id: crypto.randomUUID() })), fixed: out.fixed, ready: out.ready, seen: out.seen, asked })
-      trackEvent('chapter_checked', { comments: out.comments.length, must: out.comments.filter(isMust).length, again: Boolean(last), ready: out.ready })
+      onReview({ summary: out.summary, items: out.comments.map(c => ({ ...c, id: crypto.randomUUID() })), fixed: out.fixed, ready: out.ready, seen: out.seen, seenOthers: out.seenOthers, asked })
+      trackEvent('chapter_checked', { comments: out.comments.length, must: out.comments.filter(isMust).length, late: out.comments.filter(c => c.late).length, again: Boolean(last), ready: out.ready })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -83,6 +84,12 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
     }
   }
 
+  // They pressed "Fix this" on a point in the Project Reviewer, so the new wording is asked for straight away.
+  useEffect(() => {
+    const c = fixNow && comments.find(x => x.id === fixNow)
+    if (c && !c.proposal && !c.cannot && !fixRuns.over) fix(c)
+  }, [fixNow]) // eslint-disable-line react-hooks/exhaustive-deps -- once for each point they open
+
   const comment = c => (c.done ? (
     <li key={c.id} id={`comment-${c.id}`} className="is-done">
       <b>{c.title}</b>
@@ -93,7 +100,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
       {isCorrection(c) && <><small>{KINDS.supervisor}</small><q>{c.original}</q></>}
       {c.quote ? (
         <button type="button" className="wr-comments__pick" onClick={() => onPick(c.id)} aria-label={`Show in the text: ${c.title}`}>
-          {!isCorrection(c) && <small>{KINDS[c.kind]}{c.still && ', still open'}</small>}
+          {!isCorrection(c) && <small>{c.review ? 'From your review' : KINDS[c.kind]}{c.still && ', still open'}</small>}
           <b>{c.title}</b>
           {stale.has(c.id) && <em>You have changed this line</em>}
         </button>
@@ -119,6 +126,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
 
   return (
     <div className="wr-panel">
+      {onBackToReview && <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={onBackToReview}>Back to your review</button>}
       <section className="wr-theirs">
         <h2>{corrections.length ? `${settled} of ${corrections.length} corrections done` : 'Did your supervisor send it back?'}</h2>
         {!corrections.length && <p>Paste their corrections. You get a checklist that says what each one means and where it goes.</p>}
@@ -174,6 +182,13 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
       )}
 
       {must.length > 0 && <ul className="wr-comments" aria-label="Must fix">{must.map(comment)}</ul>}
+      {late.length > 0 && (
+        <section className="wr-late">
+          <h3>We missed {late.length === 1 ? 'this' : 'these'} last time</h3>
+          <p>{late.length === 1 ? 'It was' : 'They were'} there before, so {late.length === 1 ? 'it does' : 'they do'} not stop this chapter being ready. Worth fixing if you can.</p>
+          <ul className="wr-comments" aria-label="Missed last time">{late.map(comment)}</ul>
+        </section>
+      )}
       {could.length > 0 && (
         <details className="wr-more" open={showCould || could.some(c => c.id === active)} onToggle={e => setShowCould(e.currentTarget.open)}>
           <summary>Could improve ({could.length})</summary>

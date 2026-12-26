@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import { reviewProjectStream, reviewProjectDOCXStream, reviewProjectPDFStream, uploadReviewerPdf, checkDocumentRelevance, handleApiError, logFailure } from '../../services/api'
 import { recordStepRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
@@ -77,7 +78,9 @@ async function fileMark(file) {
   } catch { return null }
 }
 
-function Points({ items }) {
+const EDITOR_FILE = 'What I wrote in FYPro.txt'
+
+function Points({ items, sectionWith, changed, onFix }) {
   return (
     <div className="st-notes">
       {items.map((item, i) => (
@@ -85,6 +88,9 @@ function Points({ items }) {
           <b>{item.title}{item.still && <span className="st-tag">Still open</span>}</b>
           <p>{item.detail}</p>
           {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
+          {sectionWith(item.quote)
+            ? <button type="button" className="fy-btn fy-btn--line fy-btn--small st-note__go" onClick={() => onFix(item)} aria-label={`Fix this: ${item.title}`}>Fix this</button>
+            : changed && item.quote && <p className="fy-small">You have changed this line since the review.</p>}
         </div>
       ))}
     </div>
@@ -104,7 +110,8 @@ export default function ProjectReviewer() {
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
-  const { written, text: writtenText } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
+  const navigate = useNavigate()
+  const { written, text: writtenText, sectionWith } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
 
   const { isOverLimit, getRemainingRuns } = useRunLimit(features, featuresLoading)
   const overLimit = isOverLimit('project_reviewer')
@@ -292,7 +299,7 @@ export default function ProjectReviewer() {
         chapterStructure:  state.chapterStructure,
         chosenMethodology: state.chosenMethodology,
         methodology:       state.methodology,
-        ...(savedData && { lastReview: { grade: savedData.grade, score_estimate: savedData.score_estimate, weaknesses: savedData.weaknesses } }),
+        ...(savedData && { lastReview: { grade: savedData.grade, score_estimate: savedData.score_estimate, weaknesses: savedData.weaknesses, missing_parts: savedData.missing_parts, seen: savedData.seen } }),
       }
       const onChunk = () => {}
 
@@ -333,6 +340,7 @@ export default function ProjectReviewer() {
       }
 
       if (mark) data.file_mark = mark
+      data.from_editor = selectedFile?.name === EDITOR_FILE
       // Counted only now, so a review that fails never uses one up.
       recordStepRun('project_reviewer')
       trackEvent('workflow_step_completed', { step: 'project_reviewer' })
@@ -381,6 +389,12 @@ export default function ProjectReviewer() {
     showToast('Review saved')
   }
 
+  // Opens the chapter in the editor with this point beside it. The new wording is offered there, and nothing changes until they accept.
+  function fixPoint(point) {
+    trackEvent('review_fix_opened', { level: point.level })
+    navigate(`/write?section=${sectionWith(point.quote).key}`, { state: { reviewPoint: point } })
+  }
+
   function reviewAnother() {
     clearFileSelection()
     setSection('input')
@@ -409,7 +423,10 @@ export default function ProjectReviewer() {
     const missing = (Array.isArray(reviewData.missing_parts) ? reviewData.missing_parts : []).filter(part => typeof part === 'string' && part.trim()).slice(0, 8)
     const { strengths = [], weaknesses = [], examiner_questions: questions = [] } = reviewData
     const must = weaknesses.filter(isMust)
-    const could = weaknesses.filter(item => !isMust(item))
+    const late = weaknesses.filter(item => item.late && !isMust(item))
+    const could = weaknesses.filter(item => !item.late && !isMust(item))
+    const fixing = { sectionWith, changed: Boolean(reviewData.from_editor && written), onFix: fixPoint }
+    const canFix = weaknesses.some(item => sectionWith(item.quote))
     const fixed = Array.isArray(reviewData.fixed) ? reviewData.fixed : []
     return (
       <div className="st">
@@ -425,7 +442,7 @@ export default function ProjectReviewer() {
             <>
               <h2>Must fix ({must.length})</h2>
               <p>Your supervisor would send it back for {must.length === 1 ? 'this' : 'these'}.</p>
-              <Points items={must} />
+              <Points items={must} {...fixing} />
             </>
           ) : reviewData.ready === false ? (
             <>
@@ -438,13 +455,21 @@ export default function ProjectReviewer() {
               <p>FYPro found nothing you must fix in this draft.{missing.length > 0 && ' Check the parts listed below against your department’s format.'} Your supervisor still has the last word.</p>
             </>
           )}
+          {late.length > 0 && (
+            <div className="st-late">
+              <h3>We missed {late.length === 1 ? 'this' : 'these'} last time</h3>
+              <p>{late.length === 1 ? 'It was' : 'They were'} there before, so {late.length === 1 ? 'it does' : 'they do'} not stop your draft being ready. Worth fixing if you can.</p>
+              <Points items={late} {...fixing} />
+            </div>
+          )}
           {could.length > 0 && (
             <details className="st-more">
               <summary>Could improve ({could.length})</summary>
               <p>Better with these, fine without them.</p>
-              <Points items={could} />
+              <Points items={could} {...fixing} />
             </details>
           )}
+          {weaknesses.length > 0 && !canFix && !reviewData.from_editor && written && <p className="fy-small">Want new wording for these? <Link to="/write?start=writing">Put this draft in the editor</Link>, then have it reviewed from there.</p>}
           {fixed.length > 0 && (
             <div className="st-fixed">
               <h3>Fixed since your last review</h3>
@@ -461,24 +486,26 @@ export default function ProjectReviewer() {
           </section>
         )}
 
-        <section className="st-card">
+        {strengths.length > 0 && <section className="st-card">
           <h2>What is already strong</h2>
           <div className="st-notes">
             {strengths.map((item, i) => <div key={i} className="st-note"><b>{item.title}</b><p>{item.detail}</p></div>)}
           </div>
-        </section>
+        </section>}
 
-        <section className="st-card">
+        {questions.length > 0 && <section className="st-card">
           <h2>What your panel could ask</h2>
           <p>These come from what you wrote. Prepare an answer for each.</p>
           <ol className="st-asks">
             {questions.map((q, i) => <li key={i}><b>{q.question}</b>{q.target && <small>Because of: {q.target}</small>}</li>)}
           </ol>
-        </section>
+        </section>}
+
+        {reviewData.cut_short && <p className="fy-note">This is a long draft, so the review stopped early. What you must fix comes first, but the strengths and panel questions may be missing. Review one chapter at a time to get everything.</p>}
 
         <div className="st-actions">
-          <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>Practise these questions</button>
-          {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review another draft</button>}
+          <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>{questions.length ? 'Practise these questions' : 'Go to defence practice'}</button>
+          {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review it again</button>}
         </div>
         {overLimit && <LimitNote stepKey="project_reviewer" features={features} />}
         <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
@@ -509,7 +536,7 @@ export default function ProjectReviewer() {
           </button>
         )}
         {!selectedFile && written?.length > 0 && (
-          <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={() => handleFileSelect(new File([writtenText()], 'What I wrote in FYPro.txt', { type: 'text/plain' }))}>
+          <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={() => handleFileSelect(new File([writtenText()], EDITOR_FILE, { type: 'text/plain' }))}>
             Use what I wrote in FYPro ({written.length} {written.length === 1 ? 'section' : 'sections'})
           </button>
         )}

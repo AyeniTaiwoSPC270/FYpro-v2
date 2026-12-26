@@ -15,12 +15,30 @@ import { setCorsHeaders } from './_lib/cors.js';
 import { sendTelegramAlert } from './_lib/telegram.js';
 import mammoth from 'mammoth';
 import { getReviewerSystemPrompt, buildDocxReviewerUserMessage, buildPdfReviewerUserTextBlock } from './_lib/ai-prompts.js';
-import { tidyReview } from './_lib/ready.js';
+import { mostlyNew, rescueReview, sameWork, tidyReview } from './_lib/ready.js';
+import { secondReader } from './_lib/read-twice.js';
+import { pdfText } from './_lib/paper-text.js';
 import { loadPdfFromStorage, deleteReviewerUpload, sweepStaleUploads } from './_lib/reviewer-storage.js';
 
 export const config = { maxDuration: 60 };
 
 const MAX_TOKENS_LIMIT = 6000;
+const ALL_DONE_MS = 55000; // Vercel stops at 60
+const PDF_TEXT_MS = 6000;
+
+// The student's own words, out of the message the browser or this file built around them.
+function documentText(messages) {
+  const content = messages?.[0]?.content;
+  return typeof content === 'string' ? /\[UPLOADED DOCUMENT CONTENT[^\]]*\]\n<user_input>\n([\s\S]*)\n<\/user_input>/.exec(content)?.[1] ?? null : null;
+}
+
+// Null for a scan, or when it takes too long. The review still runs, it only can't tell what changed since the last one.
+async function textOfPdf(base64) {
+  const read = pdfText(Buffer.from(base64, 'base64'), AbortSignal.timeout(PDF_TEXT_MS), { pages: 400, chars: 1000000 })
+    .then(raw => raw.replace(/([a-z])-\n(?=[a-z])/g, '$1').replace(/\s+/g, ' ').trim()).catch(() => null);
+  const text = await Promise.race([read, new Promise(resolve => setTimeout(() => resolve(null), PDF_TEXT_MS))]);
+  return text && text.length > 200 ? text : null;
+}
 
 /**
  * Project Reviewer — accepts a PDF (base64-encoded in the messages array) and returns
@@ -123,11 +141,13 @@ const handler = async (req, res) => {
     } = req.body || {};
 
     let messages = clientMessages;
+    let text = null; // the document as plain text
+    const started = Date.now();
 
     // System prompt resolved server-side from promptType + structured context.
     // The client can no longer send a raw system string — closes the loophole
     // where a Defense Pack user could use this endpoint as a general Claude proxy.
-    const system = getReviewerSystemPrompt(promptType, { previousSteps });
+    let system = getReviewerSystemPrompt(promptType, { previousSteps });
     if (!system) {
       return res.status(400).json({ error: 'Invalid or missing promptType.' });
     }
@@ -222,6 +242,7 @@ const handler = async (req, res) => {
           ? 'You do not have access to that upload.'
           : err.message });
       }
+      text = await textOfPdf(pdfBase64);
       messages = [{
         role: 'user',
         content: [
@@ -240,6 +261,13 @@ const handler = async (req, res) => {
       freeRun = run;
     }
 
+    // What the last review said only matters when this is the same work. We can see that ourselves when both have text.
+    text ??= documentText(messages);
+    const before = previousSteps?.lastReview;
+    const seen = Array.isArray(before?.seen) ? before.seen.filter(m => typeof m === 'string').slice(0, 6000) : [];
+    const last = before && !(text && seen.length && !sameWork(text, seen)) ? { ...before, seen } : null;
+    if (!isQuickCheck) system = getReviewerSystemPrompt(promptType, { previousSteps: { ...previousSteps, lastReview: last }, text });
+
     const start = Date.now();
 
     // ── Streaming path (?stream=1) ────────────────────────────────────────────
@@ -252,6 +280,11 @@ const handler = async (req, res) => {
 
       const send = (data) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(data)}\n\n`); };
 
+      // The first time a draft is read, a second reader looks for what must be fixed. Later reviews keep to the list.
+      const topic = String(previousSteps?.validatedTopic ?? '').slice(0, 500);
+      const work = text ? `TOPIC: ${topic}\n\n<work>\n${text}\n</work>` : [...(messages?.[0]?.content ?? []).filter?.(b => b?.type === 'document') ?? [], { type: 'text', text: `TOPIC: ${topic}` }];
+      const alsoRead = !isQuickCheck && (!last || (text && mostlyNew(text, last.seen))) ? secondReader({ userId: user.id, traceId, content: work, text }) : null;
+
       let anthropicRes;
       try {
         anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
@@ -262,7 +295,7 @@ const handler = async (req, res) => {
             'anthropic-version': '2023-06-01',
             'anthropic-beta': 'pdfs-2024-09-25',
           },
-          body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, stream: true, effort: 'medium' })),
+          body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, stream: true, effort: 'low' })),
           signal: AbortSignal.timeout(55000),
         });
       } catch (err) {
@@ -298,6 +331,7 @@ const handler = async (req, res) => {
       let inputTokens = 0;
       let outputTokens = 0;
       let stopReason = null;
+      let rescued = null; // a long review that ran out of time or room, up to the last finished point
 
       try {
         while (true) {
@@ -324,15 +358,18 @@ const handler = async (req, res) => {
           }
         }
       } catch (err) {
-        if (res.headersSent) {
+        rescued = rescueReview(fullText);
+        if (!rescued && res.headersSent) {
           const isTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
           send({ type: 'error', message: isTimeout
             ? 'This is taking too long — your document may be too large. Try uploading a shorter document or a .txt version.'
             : 'Connection dropped mid-review. Please try again.' });
           if (!res.writableEnded) res.end();
         }
-        await deleteReviewerUpload(supabaseAdmin, uploadedPath);
-        return;
+        if (!rescued) {
+          await deleteReviewerUpload(supabaseAdmin, uploadedPath);
+          return;
+        }
       }
 
       if (inputTokens || outputTokens) {
@@ -348,7 +385,9 @@ const handler = async (req, res) => {
         return;
       }
 
-      if (stopReason === 'max_tokens') {
+      if (stopReason === 'max_tokens') rescued = rescueReview(fullText);
+      if (rescued) traceLog(traceId, 'warn', '[project-reviewer] review cut short, kept what was finished');
+      if (stopReason === 'max_tokens' && !rescued) {
         send({ type: 'error', message: 'The review was too long to complete. Please try again or upload a shorter document.' });
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
         res.end();
@@ -359,7 +398,7 @@ const handler = async (req, res) => {
       try {
         const stripped = fullText.replace(/```json|```/g, '').trim();
         const jsonMatch = stripped.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
-        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : stripped);
+        parsed = rescued ?? JSON.parse(jsonMatch ? jsonMatch[0] : stripped);
       } catch {
         send({ type: 'error', message: 'Received an unexpected response. Please try again.' });
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
@@ -374,7 +413,9 @@ const handler = async (req, res) => {
 
       if (!wrongDocument && parsed?.grade) await keepFreeRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
-      send({ type: 'done', result: tidyReview(parsed, previousSteps?.lastReview) });
+      const found = (Array.isArray(parsed?.weaknesses) ? parsed.weaknesses : []).map(w => ({ title: String(w?.title ?? ''), body: String(w?.detail ?? ''), quote: typeof w?.quote === 'string' ? w.quote : '' }));
+      const missed = alsoRead && !wrongDocument && parsed?.grade ? await alsoRead(found, () => ALL_DONE_MS - (Date.now() - started)) : [];
+      send({ type: 'done', result: tidyReview(parsed, last, { text, missed }) });
       res.end();
       return;
     }
@@ -388,7 +429,7 @@ const handler = async (req, res) => {
         'anthropic-version': '2023-06-01',
         'anthropic-beta': 'pdfs-2024-09-25',
       },
-      body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, effort: 'medium' })),
+      body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, effort: 'low' })),
       signal: AbortSignal.timeout(50000),
     });
 

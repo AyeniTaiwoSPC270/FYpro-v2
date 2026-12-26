@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { countWords } from './doc.js'
 import { projectText, writtenSections } from './reading.js'
+import { findQuote } from '../../../api/_lib/quote.js'
 
 // Matches the prefix useWriting gives the store.
 const devicePrefix = (projectId, userId) => `fypro_write:${userId}:${projectId}:`
@@ -20,7 +21,7 @@ function deviceCopies(projectId, userId, storage = localStorage) {
 
 /**
  * The student's writing in this project. `written` is null while loading, then a list
- * of sections, empty when nothing is written or it can't be read.
+ * of sections, empty when nothing is written or it can't be read. `sectionWith` finds the section a quote is in.
  */
 export function useWritten(projectId, userId, planned) {
   const [docs, setDocs] = useState(null)
@@ -35,7 +36,7 @@ export function useWritten(projectId, userId, planned) {
     return () => { cancelled = true }
   }, [projectId, userId])
   const written = docs && writtenSections(planned, docs)
-  return { written, text: () => (written ? projectText(written, docs) : '') }
+  return { written, text: () => (written ? projectText(written, docs) : ''), sectionWith: quote => (quote ? written?.find(s => findQuote(s.text, quote)) ?? null : null) }
 }
 
 /** How many words are written in all, without downloading the chapters. Null while loading. */

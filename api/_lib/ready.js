@@ -37,7 +37,54 @@ export function changedSentences(text, seen) {
 }
 
 const key = title => String(title ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const mustFirst = items => [...items.filter(isMust), ...items.filter(i => !isMust(i))];
+/** The other chapters that are not as they were at the last check. */
+export const changedChapters = (others, seenOthers) => (seenOthers ? (others ?? []).filter(o => !seenOthers.includes(fingerprint(plain(o.text)))) : []);
+
+/**
+ * Tells whether a new point is the student's doing: it is about a line they changed, or a changed line caused it.
+ * Once work has been checked, only these can hold it back. Anything else is something we missed.
+ */
+function changeFinder(text, seen, others = [], seenOthers = null) {
+  const marks = new Set(seen);
+  const touched = (where, quote) => {
+    const at = quote && findQuote(where, quote);
+    if (!at) return false;
+    const r = sentenceRange(where, at);
+    return everySentence(where.slice(r.from, r.to)).some(s => !marks.has(fingerprint(plain(s))));
+  };
+  // Another chapter that changed can cause a problem in this one.
+  const changedOthers = changedChapters(others, seenOthers);
+  return item => touched(text, item.quote) || touched(text, item.from_edit) || changedOthers.some(o => Boolean(item.from_edit && findQuote(o.text, item.from_edit)));
+}
+
+/** True when the text is a later version of the work these fingerprints came from. */
+export function sameWork(text, seen) {
+  const now = sentenceMarks(text);
+  const before = new Set(seen);
+  const smaller = Math.min(now.length, before.size);
+  return smaller > 0 && now.filter(m => before.has(m)).length / smaller >= 0.3;
+}
+
+/** True when most of the text has not been read before, so it gets the careful first read. */
+export function mostlyNew(text, seen) {
+  if (!seen?.length) return true;
+  const before = new Set(seen);
+  const now = sentenceMarks(text);
+  return now.filter(m => before.has(m)).length < now.length / 2;
+}
+
+const wordsOf = p => new Set(`${p.title} ${p.body ?? p.detail ?? ''}`.toLowerCase().match(/[a-z0-9%]{4,}/g) ?? []);
+
+/** Two points about the same thing, judged by their words. */
+export function alike(a, b) {
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  const shared = [...x].filter(w => y.has(w)).length;
+  return shared / Math.max(1, Math.min(x.size, y.size)) >= 0.4;
+}
+// An open point that comes back under another name. A serious one is only dropped for another must, so nothing serious gets lost.
+const listedAlready = (item, open) => open.some(o => (isMust(o) || !(isMust(item) || item.late)) && alike(o, item));
+
+const mustFirst = items => [...items.filter(isMust), ...items.filter(i => i.late && !isMust(i)), ...items.filter(i => !i.late && !isMust(i))];
 
 /** What the AI said about each point from last time: a map from its number to { now, quote }. */
 function verdictsOf(parsed) {
@@ -63,15 +110,18 @@ export function gapComment(text) {
 }
 
 /**
- * Joins a fresh check of a chapter to the last one. What was open stays open in the same words until it is fixed. In text the
- * student has not touched, only something that must be fixed is added.
+ * Joins a fresh check of a chapter to the last one. What was open stays open in the same words until it is fixed. The list is
+ * locked after the first check: a new must-fix has to come from something the student changed. One that doesn't is something we
+ * missed. It is shown as that ("late") and does not hold the chapter back.
  * @param {{ summary: string, comments: object[] }} review - the fresh check, already cleaned
  * @param {object|null} parsed - the AI's raw answer, for what it said about the last check
  * @param {{ items?: object[], seen?: string[] }|null} last - the last check. An item with "closed" was marked done by the
  *   student, and "final" means they closed it a second time, so it is not raised again.
- * @returns {{ summary: string, comments: object[], fixed: string[], ready: boolean, seen: string[] }}
+ * @param {{ text: string }[]} [others] - the other chapters, as they were sent
+ * @returns {{ summary: string, comments: object[], fixed: string[], ready: boolean, seen: string[], seenOthers: string[] }}
  */
-export function joinChecks(review, parsed, text, last = null) {
+export function joinChecks(review, parsed, text, last = null, others = []) {
+  const theirDoing = changeFinder(text, last?.seen ?? [], others, last?.seenOthers);
   const seen = new Set(last?.seen ?? []);
   const sentenceAt = quote => { const at = quote && findQuote(text, quote); if (!at) return null; const r = sentenceRange(text, at); return text.slice(r.from, r.to); };
   const untouched = quote => { const s = sentenceAt(quote); return s !== null && everySentence(s).every(x => seen.has(fingerprint(plain(x)))); };
@@ -96,18 +146,18 @@ export function joinChecks(review, parsed, text, last = null) {
   if ((last?.items ?? []).some(i => i.gaps) && !gapComment(text)) fixed.push('Fill in the gaps');
 
   const same = (a, b) => key(a.title) === key(b.title) || (sentenceAt(a.quote) !== null && sentenceAt(a.quote) === sentenceAt(b.quote));
-  const fresh = review.comments.flatMap(({ logic, ...c }) => {
-    // The logic check reads on its own and finds something else each time. It read these lines before, so what it finds in
-    // them now is shown, but it does not hold the chapter back.
-    if (!logic || !last || !untouched(c.quote)) return [c];
-    return [{ ...c, level: 'could', late: true }];
+  const fresh = review.comments.map(({ from_edit, ...c }) => {
+    delete c.logic;
+    const theirs = !last || theirDoing({ ...c, from_edit });
+    return isMust(c) && !theirs ? { ...c, level: 'could', late: true } : c;
   }).filter(c => {
     if (!last) return true;
     if (open.some(o => (c.kind === 'repeat' ? untouched(c.quote) : same(o, c)))) return false;
     if (c.kind === 'good') return true;
-    if (settled.some(s => same(s, c)) && !(isMust(c) && !untouched(c.quote))) return false;
+    if (c.kind !== 'repeat' && listedAlready(c, open)) return false;
+    if (settled.some(s => same(s, c)) && !isMust(c)) return false;
     return c.late || !untouched(c.quote) || isMust(c);
-  }).map(c => { const kept = { ...c }; delete kept.late; return kept; });
+  });
   const gap = gapComment(text);
   const inGap = c => gap && new RegExp(GAP.source, 'i').test(c.quote);
   const all = [...open, ...fresh].filter(c => !inGap(c));
@@ -119,55 +169,110 @@ export function joinChecks(review, parsed, text, last = null) {
   // "Ready" and "fix this first" can't stand side by side.
   const calm = () => sentences(review.summary).filter(s => !/\b(?:fix|must|first|before)\b/i.test(s)).join('').trim();
   const summary = blocking.length === 0 ? calm() : unknown ? `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0].title}”.` : review.summary;
-  return { summary, comments, fixed: [...new Set(fixed)], ready: !comments.some(isMust), seen: sentenceMarks(text) };
+  return { summary, comments, fixed: [...new Set(fixed)], ready: !comments.some(isMust), seen: sentenceMarks(text), seenOthers: others.map(o => fingerprint(plain(o.text))) };
 }
 
+const GRADES = ['Distinction', 'Merit', 'Pass', 'Fail'];
 const words = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const objects = list => (Array.isArray(list) ? list : []).filter(i => i && typeof i === 'object' && words(i.title, 200));
 
+// "68%" → 68, and null when there is no number in it.
+const scoreOf = value => { const n = /\d+(?:\.\d+)?/.exec(String(value ?? '')); return n ? Number(n[0]) : null; };
+
 /**
  * Puts a project review in order: must-fix first, a safe number of points, and what became of the last review's points.
+ * The list is locked after the first review, in the same way as joinChecks. The score can't go down unless the student's own
+ * changes brought in something that must be fixed.
  * @param {object} parsed - the AI's answer
  * @param {object|null} last - the last review of this project, if there was one
+ * @param {{ text?: string|null, missed?: object[] }} [more] - the text of the document when we have it, and what the second
+ *   reader found that the first did not
  */
-export function tidyReview(parsed, last = null) {
+export function tidyReview(parsed, last = null, { text = null, missed = [] } = {}) {
   if (!parsed || typeof parsed !== 'object' || !parsed.grade) return parsed;
   const review = { ...parsed };
   delete review.last;
   delete review.same_work;
   const before = objects(last?.weaknesses).slice(0, MAX_POINTS);
-  const again = before.length > 0 && parsed.same_work === true && Array.isArray(parsed.last) && parsed.last.length > 0;
-  const found = objects(parsed.weaknesses).map(w => ({ title: words(w.title, 120), detail: words(w.detail, 900), fix: words(w.fix, 500), level: w.level === 'could' || !breaksRule(w) ? 'could' : 'must', ...(w.from_edit === true && { edit: true }) }));
+  const known = Boolean(text && last?.seen?.length); // we can see for ourselves what changed
+  const again = known ? sameWork(text, last.seen) : before.length > 0 && parsed.same_work === true && Array.isArray(parsed.last) && parsed.last.length > 0;
+  const theirDoing = known ? changeFinder(text, last.seen) : () => true;
+  const found = [...objects(parsed.weaknesses), ...missed.map(m => ({ ...m, detail: m.body, level: 'must' }))].map(w => {
+    const quote = words(w.quote, 400);
+    return { title: words(w.title, 120), detail: words(w.detail, 900), fix: words(w.fix, 500), quote: text && !findQuote(text, quote) ? '' : quote, level: w.level === 'could' || !breaksRule(w) ? 'could' : 'must', from_edit: words(w.from_edit, 400) };
+  });
+  const stillThere = quote => Boolean(quote && (!text || findQuote(text, quote)));
   const open = [];
   const fixed = [];
   if (again) {
     const verdicts = verdictsOf(parsed);
     before.forEach((item, i) => {
       if (verdicts.get(i + 1)?.now === 'fixed') fixed.push(item.title);
-      else open.push({ title: item.title, detail: item.detail, fix: item.fix, level: isMust(item) ? 'must' : 'could', still: true });
+      else open.push({ title: item.title, detail: item.detail, fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdicts.get(i + 1)?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
     });
   }
-  const known = new Set([...open.map(o => key(o.title)), ...fixed.map(key)]);
-  const fresh = found.filter(w => !again || (!known.has(key(w.title)) && (w.level === 'must' || w.edit))).map(({ title, detail, fix, level }) => ({ title, detail, fix, level }));
+  const named = new Set([...open.map(o => key(o.title)), ...fixed.map(key)]);
+  const fresh = found.filter(w => !again || (!named.has(key(w.title)) && (w.level === 'must' || w.from_edit)))
+    .map(({ from_edit, ...w }) => (again && isMust(w) && !theirDoing({ ...w, from_edit }) ? { ...w, level: 'could', late: true } : w))
+    .filter(w => !again || !listedAlready(w, open));
+  const worse = !again || fresh.some(isMust);
+  const [was, now] = [scoreOf(last?.score_estimate), scoreOf(parsed.score_estimate)];
+  const hold = !worse && was !== null && now !== null && now < was && GRADES.includes(last.grade);
+  const parts = list => (Array.isArray(list) ? list : []).map(part => words(part, 200)).filter(Boolean);
+  const listed = new Set(parts(last?.missing_parts).map(key));
   const weaknesses = mustFirst([...open, ...fresh]).slice(0, MAX_POINTS);
   return {
     ...review,
+    ...(hold && { grade: last.grade, score_estimate: words(last.score_estimate, 40) }),
+    ...(again && { missing_parts: parts(parsed.missing_parts).filter(part => listed.has(key(part))) }),
     strengths: objects(parsed.strengths).slice(0, 5),
     weaknesses, fixed,
-    ready: !weaknesses.some(isMust) && parsed.grade !== 'Fail',
+    ready: !weaknesses.some(isMust) && (hold ? last.grade : parsed.grade) !== 'Fail',
+    ...(text && { seen: sentenceMarks(text) }),
   };
 }
 
 /** The answer a review must come back in. Used by all three ways a draft can arrive. */
+/**
+ * A review that ran out of room before its last bracket. Everything that was finished is kept. The weaknesses come before the
+ * strengths and questions, so those are what goes missing.
+ * @returns {object|null} null when too little was written to stand behind
+ */
+export function rescueReview(raw) {
+  const text = String(raw ?? '');
+  const open = [];
+  let quoted = false;
+  let safe = null; // where the last finished piece ends, and what still has to be closed there
+  let listed = false; // the weaknesses are all there
+  const from = text.indexOf('{');
+  for (let i = from; i >= 0 && i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) { if (ch === '\\') i++; else if (ch === '"') quoted = false; continue; }
+    if (ch === '"') quoted = true;
+    else if (ch === '{' || ch === '[') open.push(ch === '{' ? '}' : ']');
+    else if (ch === '}' || ch === ']') {
+      open.pop();
+      if (open.length === 1 && ch === ']' && text.slice(0, i).includes('"weaknesses"')) listed = true;
+      if (open.length === 1 || open.length === 2) safe = { end: i + 1, close: [...open].reverse().join('') };
+    }
+  }
+  if (!safe) return null;
+  try {
+    const review = JSON.parse(text.slice(from, safe.end) + safe.close);
+    if (!review.grade || !Array.isArray(review.weaknesses) || !(listed || review.weaknesses.some(isMust))) return null;
+    return { ...review, strengths: review.strengths ?? [], examiner_questions: review.examiner_questions ?? [], cut_short: true };
+  } catch { return null; }
+}
+
 export const REVIEW_SHAPE = `{
   "same_work": true | false,
-  "last": [{"n": 1,"now": "fixed" | "open"}],
+  "last": [{"n": 1,"now": "fixed" | "open","quote": "Only when it is open and its line has changed: the line it is about now"}],
   "grade": "Distinction" | "Merit" | "Pass" | "Fail",
   "grade_justification": "One sentence explaining the grade, naming specific things in the document",
   "score_estimate": "Numeric estimate, e.g. '68%'",
-  "strengths": [{"title": "5 words or fewer","detail": "What exactly was done well, naming it"}],
-  "weaknesses": [{"rule": "contradiction" | "wrong" | "sum" | "source" | "missing" | "method" | "none","level": "must" | "could","title": "5 words or fewer","detail": "What exactly is wrong and where, naming it","fix": "One sentence telling the student what to do","from_edit": true | false}],
+  "weaknesses": [{"rule": "contradiction" | "wrong" | "sum" | "source" | "missing" | "method" | "none","level": "must" | "could","title": "5 words or fewer","detail": "What exactly is wrong and where, naming it","fix": "One sentence telling the student what to do","quote": "The one sentence to change, copied exactly from the document. When something is missing, the sentence it should follow","from_edit": "The changed line that caused this, copied exactly, or empty"}],
   "missing_parts": ["A part this chapter should have and does not"],
+  "strengths": [{"title": "5 words or fewer","detail": "What exactly was done well, naming it"}],
   "examiner_questions": [{"number": 1,"question": "Specific question from the document","target": "The section or gap it comes from"}]
 }
 Leave out "same_work", "last" and "from_edit" when you were not shown a last review.`;
