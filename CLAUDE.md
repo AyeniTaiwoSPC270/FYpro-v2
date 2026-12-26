@@ -300,10 +300,9 @@ All tables have RLS enabled. Zero tables with rowsecurity=false (verified).
 - id (uuid)
 - project_id (FK → projects)
 - user_id (FK → users)
-- step_name (text)
-- result (jsonb)
-- completed_at
-- updated_at (auto-updated via trigger — added migration 0022)
+- step_type (text) — one row per project and step
+- result_json (jsonb), input_summary (text, nullable)
+- created_at, updated_at (auto-updated via trigger — added migration 0022)
 
 ### defense_sessions
 - id (uuid)
