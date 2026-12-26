@@ -36,14 +36,14 @@ export default function MyCertificates() {
       ) : (
         <section className="ac-card">
           {certs.map(c => (
-            <div key={c.id} className="ac-row">
-              <p><b>{c.topic_title}</b>{Number(c.score)}/10 on {day(c.issued_at)}<br /><Link to={`/verify/${c.certificate_number}`} className="fy-link">{c.certificate_number}</Link></p>
+            <div key={c.defense_session_id} className="ac-row">
+              <p><b>{c.topic_title}</b>{Number(c.score)}/10 on {day(c.issued_at)}<br />{c.certificate_number ? <Link to={`/verify/${c.certificate_number}`} className="fy-link">{c.certificate_number}</Link> : 'Download it to get its number'}</p>
               <button type="button" className="fy-btn fy-btn--line" onClick={() => setDownloading(c.defense_session_id)}>Download</button>
             </div>
           ))}
         </section>
       )}
-      <CertificateDownloadModal isOpen={downloading !== null} onClose={() => setDownloading(null)} defenseSessionId={downloading ?? ''} />
+      <CertificateDownloadModal isOpen={downloading !== null} onClose={() => { setDownloading(null); setAttempt(a => a + 1) }} defenseSessionId={downloading ?? ''} />
     </AccountLayout>
   )
 }
