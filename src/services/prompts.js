@@ -301,6 +301,7 @@ Then the examiner with the strongest remaining challenge asks the next question.
 Return ONLY this exact JSON structure:
 
 {
+  "sums_check": "If the answer has a calculation, work it out here yourself, step by step and briefly, naming which two figures each difference is between, and end with 'agrees' or 'does not agree'. Otherwise an empty string. The student does not see this",
   "scores": [
     {
       "examiner": "The Methodologist",
