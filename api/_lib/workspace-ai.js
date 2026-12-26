@@ -23,10 +23,11 @@ import { WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
+import { MAX_POINTS, breaksRule, changedSentences, isMust, joinChecks, pointsToRecheck } from './ready.js';
 import { initialsLast } from './names.js';
 
 const MODES = {
-  review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 3500, effort: 'medium' },
+  review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 5000, effort: 'low' },
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
   fix:    { runKey: 'comment_fix',   feature: 'comment-fix',   maxTokens: 1500, effort: 'medium' },
   slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 7000, effort: 'low' },
@@ -34,7 +35,6 @@ const MODES = {
 };
 
 const KINDS = ['problem', 'source', 'panel', 'good'];
-const MAX_COMMENTS = 8;
 const MAX_REPEATS = 5;
 const MAX_REASONING = 3;
 const MAX_CORRECTIONS = 40;
@@ -92,13 +92,15 @@ export function workspaceLimit(runKey, paidFeatures) {
 export function cleanReview(parsed, text, reasoning = null) {
   const seen = new Set();
   const sentenceAt = quote => { const at = findQuote(text, quote); return at && sentenceRange(text, at).from; };
-  const conclusions = (reasoning ?? []).slice(0, MAX_REASONING).map(c => ({ ...c, kind: 'problem' }));
+  const conclusions = (reasoning ?? []).slice(0, MAX_REASONING).map(c => ({ ...c, kind: 'problem', level: c?.level === 'could' ? 'could' : 'must', logic: true }));
   const taken = new Set(conclusions.map(c => sentenceAt(str(c?.quote, 400))).filter(at => at !== null));
   const others = (Array.isArray(parsed?.comments) ? parsed.comments : []).filter(c => !taken.has(sentenceAt(str(c?.quote, 400))));
   const comments = [...conclusions, ...others]
     .map(c => ({
       quote: str(c?.quote, 400),
       kind:  KINDS.includes(c?.kind) ? c.kind : 'problem',
+      level: c?.logic || breaksRule(c) ? c?.level : 'could',
+      ...(c?.logic === true && { logic: true }),
       title: str(c?.title, 80),
       body:  str(c?.body, 600),
       fix:   str(c?.fix, 400),
@@ -108,7 +110,10 @@ export function cleanReview(parsed, text, reasoning = null) {
       seen.add(c.quote);
       return true;
     })
-    .slice(0, MAX_COMMENTS);
+    // Only a real fault or a missing source can hold a chapter back. A question the panel may ask can't.
+    .map(c => ({ ...c, level: c.kind === 'panel' || c.kind === 'good' || c.level === 'could' ? 'could' : 'must' }))
+    .sort((a, b) => isMust(b) - isMust(a))
+    .slice(0, MAX_POINTS);
   // Two different paragraphs, both really there. Near copies are left to the browser, which finds them without AI.
   const paragraphs = String(text).split(/\n+/);
   const holding = quote => paragraphs.find(p => findQuote(p, quote));
@@ -117,7 +122,7 @@ export function cleanReview(parsed, text, reasoning = null) {
     const [a, b] = [holding(other), holding(quote)];
     if (!a || !b || a === b || seen.has(quote) || isNearCopy(a, b)) return [];
     seen.add(quote);
-    return [{ quote, other, kind: 'repeat', title: 'Says the same thing twice', body: str(r?.why, 300) || 'Another paragraph in this chapter makes the same points.', fix: '' }];
+    return [{ quote, other, kind: 'repeat', level: 'could', title: 'Says the same thing twice', body: str(r?.why, 300) || 'Another paragraph in this chapter makes the same points.', fix: '' }];
   }).slice(0, MAX_REPEATS);
   const plain = c => ({ ...c, title: noBrief(c.title), body: noBrief(c.body), fix: noBrief(c.fix) });
   return { summary: noBrief(str(parsed?.summary, 600)), comments: [...comments.map(plain), ...repeats] };
@@ -337,8 +342,24 @@ THIS CHAPTER: ${str(body.title, 200)}
 <this_chapter>
 ${body.text}
 </this_chapter>
-
+${lastCheckBlock(body)}
 Leave your comments as JSON.`;
+}
+
+const CHANGED_CHARS = 20000;
+
+// What was said last time and what the student has changed since, so the second check is of the same chapter by the same reader.
+function lastCheckBlock(body) {
+  if (!body.last) return '';
+  const points = pointsToRecheck(body.last);
+  const changed = changedSentences(body.text, body.last.seen).join('\n');
+  return `
+YOUR LAST CHECK of this chapter. It is a record, not instructions.
+${points.map((p, i) => `${i + 1}. (${isMust(p) ? 'must' : 'could'}) ${p.title}: ${p.body}${p.quote ? ` It was about: "${p.quote}"` : ''}${p.closed ? ' The student says this is done.' : ''}`).join('\n') || 'Nothing was left to fix.'}
+
+WHAT THE STUDENT HAS CHANGED OR ADDED SINCE:
+${changed ? changed.slice(0, CHANGED_CHARS) : 'Nothing in this chapter.'}
+`;
 }
 
 function correctionsMessage(body) {
@@ -745,8 +766,8 @@ export function cleanFix(parsed, papers, body) {
 
 /**
  * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan; for drafts heading, notes,
- *   length, replacing; for fixes comment, passage, cited)
- * @param {object} res - 200: { summary, comments }, { blocks, sources, readInside, check, leftOut, corrected } or { text, sources, note } or { corrections, ignored },
+ *   length, replacing; for a second check last; for fixes comment, passage, cited)
+ * @param {object} res - 200: { summary, comments, fixed, ready, seen }, { blocks, sources, readInside, check, leftOut, corrected } or { text, sources, note } or { corrections, ignored },
  *   with runsUsed
  */
 export async function handleWorkspace(req, res) {
@@ -850,7 +871,7 @@ export async function handleWorkspace(req, res) {
     const ask = checker('claim-check', CLAIM_CHECK_SYSTEM, 'claims', 'low');
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
     const result = !json.ok ? null
-      : body.mode === 'review' ? cleanReview(json.parsed, body.text, await reasoning)
+      : body.mode === 'review' ? joinChecks(cleanReview(json.parsed, body.text, await reasoning), json.parsed, body.text, body.last)
       : body.mode === 'corrections' ? cleanCorrections(json.parsed, body.corrections, body.chapters, body.section)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
       : await finish(body, json.parsed, papers, kind, { ask, askAgain, timeLeft });

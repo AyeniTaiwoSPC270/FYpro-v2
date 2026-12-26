@@ -15,11 +15,12 @@ import { setCorsHeaders } from './_lib/cors.js';
 import { sendTelegramAlert } from './_lib/telegram.js';
 import mammoth from 'mammoth';
 import { getReviewerSystemPrompt, buildDocxReviewerUserMessage, buildPdfReviewerUserTextBlock } from './_lib/ai-prompts.js';
+import { tidyReview } from './_lib/ready.js';
 import { loadPdfFromStorage, deleteReviewerUpload, sweepStaleUploads } from './_lib/reviewer-storage.js';
 
 export const config = { maxDuration: 60 };
 
-const MAX_TOKENS_LIMIT = 4096;
+const MAX_TOKENS_LIMIT = 6000;
 
 /**
  * Project Reviewer — accepts a PDF (base64-encoded in the messages array) and returns
@@ -368,26 +369,12 @@ const handler = async (req, res) => {
 
       const wrongDocument = parsed && parsed.relevant === false;
 
-      // Safety-net log only — the system prompt now instructs 1-3 genuine
-      // weaknesses (never fabricated to hit exactly 3), never 0. This never
-      // blocks or retries the response; it exists purely so system_logs shows
-      // whether the model ever actually violates that floor in practice.
-      if (!wrongDocument && Array.isArray(parsed?.weaknesses) && parsed.weaknesses.length === 0) {
-        writeSystemLog({
-          severity: 'warning',
-          feature: 'Project Reviewer',
-          source: 'ai',
-          plain_message: 'Reviewer returned 0 weaknesses despite 1-3 floor instruction',
-          raw_detail: { userId: user.id },
-        });
-      }
-
       const streamDuration = Date.now() - start;
       supabaseAdmin.from('response_times').insert({ feature: 'project-reviewer', duration_ms: streamDuration, user_id: user.id }).then(() => {}, () => {});
 
       if (!wrongDocument && parsed?.grade) await keepFreeRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
-      send({ type: 'done', result: parsed });
+      send({ type: 'done', result: tidyReview(parsed, previousSteps?.lastReview) });
       res.end();
       return;
     }
@@ -437,17 +424,7 @@ const handler = async (req, res) => {
         nsParsed = JSON.parse(nsMatch ? nsMatch[0] : nsStripped);
       } catch { /* unparseable output is surfaced by the client's shape validation */ }
 
-      // Same safety-net log as the streaming path above.
       const nsWrongDocument = nsParsed && nsParsed.relevant === false;
-      if (!nsWrongDocument && Array.isArray(nsParsed?.weaknesses) && nsParsed.weaknesses.length === 0) {
-        writeSystemLog({
-          severity: 'warning',
-          feature: 'Project Reviewer',
-          source: 'ai',
-          plain_message: 'Reviewer returned 0 weaknesses despite 1-3 floor instruction',
-          raw_detail: { userId: user.id },
-        });
-      }
 
       const duration = Date.now() - start;
       const insertPromise  = supabaseAdmin.from('response_times').insert({ feature: 'project-reviewer', duration_ms: duration, user_id: user.id });

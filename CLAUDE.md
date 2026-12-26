@@ -102,6 +102,7 @@ fypro-v2/
 │   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
 │   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
 │   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
+│   │   │                          #   memory.js (pure: what a check remembers for the next one)
 │   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
 │   │   ├── guides/                # guides.js + questions.js + chapterGuides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
@@ -154,6 +155,7 @@ fypro-v2/
 │   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
+│   │   ├── ready.js               # When work is "Ready", must fix or could improve, and what the last check said (shared with the browser)
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
@@ -569,6 +571,16 @@ Actions handled by /api/ai:
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
   Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
+
+One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared by the Supervisor, Reviewer and drafts):
+- A point is "must" (a real supervisor would send it back) or "could". A must has to name one of six rules, or code makes it a
+  "could". No must left means "Ready". There is no fixed number of points: up to 10, and none is a fine answer.
+- "Ready" means FYPro found nothing that must change, not that the supervisor will approve. The screens say so.
+- The Supervisor and Reviewer are sent their last check. Fixed points are listed, open ones keep their words, and unchanged
+  text only gets a new point if it is a must. The reasoning check can't hold back lines it passed before.
+- The same text or file again gives the same answer, with no AI call and no run used. So does a topic FYPro suggested itself
+  (topicValidator/lastCheck.js). A topic is a title: missing levels, mixes or sample sizes are not faults in it.
+- When changing a prompt, check a sound chapter several times (it should be "Ready"), then the same one with a false claim added.
 
 Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the question that was asked. Before
 December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing

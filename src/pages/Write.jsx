@@ -18,7 +18,8 @@ import DraftPanel from '../features/write/DraftPanel'
 import PlanPanel from '../features/write/PlanPanel'
 import SourcesPanel from '../features/write/SourcesPanel'
 import { CorrectionsDialog } from '../features/write/Corrections'
-import { isCorrection, keepCorrections, placeCorrections } from '../features/write/corrections'
+import { isCorrection, placeCorrections } from '../features/write/corrections'
+import { afterCheck, afterImport, closeComment } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
 import FigureDialog from '../features/write/FigureDialog'
@@ -141,11 +142,11 @@ export default function Write() {
   })
   const setReview = next => store.update(key, { title: section.title, comments: next })
   // A check can take half a minute, so what is there now is read when it lands.
-  const newReview = next => setReview(keepCorrections(store.docs[key]?.comments, next))
+  const newReview = next => setReview(afterCheck(store.docs[key]?.comments, next))
   // Reads the latest, because several fixes can be on their way at once.
   const setComment = (id, change) => {
     const now = store.docs[key]?.comments
-    if (now?.items) setReview({ ...now, items: now.items.flatMap(c => (c.id !== id ? [c] : change ? [{ ...c, ...change }] : [])) })
+    if (now?.items) setReview(change ? { ...now, items: now.items.map(c => (c.id === id ? { ...c, ...change } : c)) } : closeComment(now, id))
   }
   const passageFor = c => {
     const found = editor && !editor.isDestroyed ? passageAt(editor.state.doc, c.quote, label) : null
@@ -262,7 +263,7 @@ export default function Write() {
     return fromWord(file, html => generateJSON(html, extensions()))
   }
   function importParts(parts) {
-    parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: keepCorrections(store.docs[p.key]?.comments) }, { outside: true }))
+    parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: afterImport(store.docs[p.key]?.comments) }, { outside: true }))
     trackEvent('word_imported', { sections: parts.length })
     if (!parts.some(p => p.key === key)) open(parts[0].key)
     showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
