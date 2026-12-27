@@ -653,7 +653,8 @@ Rate limits (enforced via Upstash Redis):
 - Defense: 5 sessions/user/day (50 requests, because one defence takes up to 8)
 - ipDay limits are several times userDay on purpose: a campus Wi-Fi or a mobile network is one address for many students
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
-- Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
+- Project Reviewer: 1 free review, 10 on the Student Plan, no total on the Defence Plan. Counted on the server only when it succeeds (REVIEW_LIMITS).
+  10 requests a day for everyone. A failed try is given back (giveBackRequest, up to 10 a day), and the quick check on a text file is counted apart
 - Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes, 1 free set of slides and 2 free correction lists; 40, 40, 100, 10 and 20 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
