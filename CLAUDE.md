@@ -162,6 +162,7 @@ fypro-v2/
 │   │   ├── exact-lines.js         # The paper's own words behind each citation in a draft or a fix
 │   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
 │   │   ├── founders.js            # Where well-known theories, formulas and scales come from, with checked references
+│   │   ├── sums.js                # Works out the sums behind an AI comment (shared with the browser)
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
@@ -598,7 +599,9 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
   When part of it is fixed, "left" says what remains.
 - On a first review, code also looks for a paragraph used twice across chapters (usedTwice).
 - A review that ran out of room before its first point is asked for again by the page. It uses no review.
-- The Reviewer's score can't go down unless the student's changes brought in a new "must".
+- The Reviewer's score can't go down unless the student's changes brought in a new "must". It climbs towards 68 as the musts are fixed
+  (earnedScore in ready.js), because the AI only moved it by a mark or so. The AI is not shown its old grade.
+- Any point that says a figure is wrong comes with its working. sums.js does the arithmetic and drops the point when the draft is right.
 - Reviewer points carry a `quote`. "Fix this" opens that chapter in the editor with the point beside it and asks for new wording
   (withReviewPoint in memory.js). The student accepts or refuses. An uploaded file has to be imported into the editor first.
 - A whole project sometimes uses up the review's room. rescueReview() keeps what was finished, so weaknesses must stay ahead of
