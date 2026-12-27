@@ -100,7 +100,7 @@ const handler = async (req, res) => {
   try {
     [entResult, rl] = await Promise.all([
       supabaseAdmin.from('user_entitlements').select('paid_features').eq('user_id', user.id).maybeSingle(),
-      rateLimitCheck(req, { userDay: 30, ipDay: 60, prefix: 'speak' }).catch(rlErr => {
+      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'speak' }).catch(rlErr => {
         console.error('[speak] rate limiter threw (failing open):', rlErr.message);
         return { allowed: true, reason: '' };
       }),
@@ -117,7 +117,7 @@ const handler = async (req, res) => {
   }
   const paidFeatures = Array.isArray(entResult.data?.paid_features) ? entResult.data.paid_features : [];
   if (!paidFeatures.includes('defense_pack') && !paidFeatures.includes('express_defense')) {
-    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+    return res.status(403).json({ error: 'This needs the Defence Plan.' });
   }
 
   // Guard: EL_API_KEY must be set in Vercel environment variables.

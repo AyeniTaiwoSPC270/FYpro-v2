@@ -27,6 +27,7 @@ import { MAX_POINTS, breaksRule, changedChapters, changedSentences, isMust, join
 import { secondReader } from './read-twice.js';
 import { initialsLast } from './names.js';
 import { exactLines, lineIn, placeLines } from './exact-lines.js';
+import { citeFounders, clearFounders } from './founders.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 5000, effort: 'low' },
@@ -127,8 +128,11 @@ export function cleanReview(parsed, text, reasoning = null) {
     seen.add(quote);
     return [{ quote, other, kind: 'repeat', level: 'could', title: 'Says the same thing twice', body: str(r?.why, 300) || 'Another paragraph in this chapter makes the same points.', fix: '' }];
   }).slice(0, MAX_REPEATS);
+  // The same repeat, raised again as an ordinary point.
+  const again = c => c.level === 'could' && /\brepeat|\btwice\b|\balready (?:said|given|stated|made)\b/i.test(`${c.title} ${c.body}`)
+    && repeats.some(r => [r.quote, r.other].some(q => holding(q) === holding(c.quote)));
   const plain = c => ({ ...c, title: noBrief(c.title), body: noBrief(c.body), fix: noBrief(c.fix) });
-  return { summary: noBrief(str(parsed?.summary, 600)), comments: [...comments.map(plain), ...repeats] };
+  return { summary: noBrief(str(parsed?.summary, 600)), comments: [...comments.filter(c => !again(c)).map(plain), ...repeats] };
 }
 
 // The student never sees our instructions, so a comment that quotes them makes no sense to them.
@@ -278,12 +282,14 @@ export function dropSpill(blocks, heading, sections) {
  *   the same paragraph.
  */
 // "…around 700 °C, which should be checked against the original paper" is a note to the student, not a line of their chapter.
+const NOTE_IN_TEXT = /\s*\[(?:(?:check|note|confirm|verify)\s*:\s*|your (?:figure|note|date|table)s?\s*:\s*(?=confirm|check|verify))([^\]]+)\]/gi;
 const NOTE_TO_SELF = /,?\s+(?:which|and|but|although|though|this)\s+(?:this\s+|it\s+)?(?:should|must|needs? to)\s+be\s+(?:checked|confirmed|verified)\s+(?:against|in|with)\s+the\s+(?:original|full|source)(?:\s+(?:paper|text|study|source|article))?/gi;
 
 export function cleanDraft(parsed, papers, work = null, own = '') {
   const used = [];
+  const asides = [];
   const clean = value => {
-    const result = cleanCitations(str(value, 6000).replace(NOTE_TO_SELF, '').replace(/\s*\[your confirmation[^\]]*\]/gi, '').replace(/(\[(?:your|confirm|insert|add the)\b[^\]]*?)\bP\d+\b/gi, '$1that paper').replace(GAPS, ADD_SOURCE), papers.length, own);
+    const result = cleanCitations(str(value, 6000).replace(NOTE_IN_TEXT, (_, note) => { asides.push(note); return ''; }).replace(NOTE_TO_SELF, '').replace(/\s*\[your confirmation[^\]]*\]/gi, '').replace(/(\[(?:your|confirm|insert|add the)\b[^\]]*?)\bP\d+\b/gi, '$1that paper').replace(GAPS, ADD_SOURCE), papers.length, own);
     result.used.forEach(i => { if (!used.includes(i)) used.push(i); });
     return work === null ? result.text : cleanNumbers(result.text, [work, ...result.used.map(i => paperBlock(papers[i]))].join('\n'));
   };
@@ -307,7 +313,7 @@ export function cleanDraft(parsed, papers, work = null, own = '') {
       return reference;
     }),
     readInside: used.map(i => Boolean(papers[i].passages?.length)),
-    check: (Array.isArray(parsed?.check) ? parsed.check : []).map(c => whole(c, 300)).filter(Boolean).slice(0, 4),
+    check: [...asides.slice(0, 2).map(n => n[0].toUpperCase() + n.slice(1)), ...(Array.isArray(parsed?.check) ? parsed.check : [])].map(c => whole(c, 300)).filter(Boolean).slice(0, 3),
   };
 }
 
@@ -449,8 +455,10 @@ export function dropRestated(text, passage, around) {
 const noNumbers = text => String(text ?? '').replace(PAPER_CITATION, '');
 
 function draftMessage(body, papers) {
+  const rest = String(body.text ?? '').replace(str(body.replacing, 20000) || /$^/, '');
+  const told = p => rest.includes(surnameOf(p.authors?.[0])) && rest.includes(String(p.year));
   const list = papers.length
-    ? papers.map((p, i) => `[P${i + 1}] ${paperBlock(p)}`).join('\n\n')
+    ? papers.map((p, i) => `[P${i + 1}]${told(p) ? ' (this chapter already uses it)' : ''} ${paperBlock(p)}`).join('\n\n')
     : 'None found yet. Do not cite anything.';
   return `PROJECT\n${projectBlock(body)}
 
@@ -697,7 +705,7 @@ async function findPapers(body) {
 }
 
 const surnameOf = name => { const full = initialsLast(name); return full.includes(',') ? full.split(',')[0] : full.split(' ').pop(); };
-const authorAndYear = p => `${surnameOf(p.authors?.[0])}${p.authors?.length > 1 ? ' et al.' : ''} (${p.year})`;
+const authorAndYear = p => `${surnameOf(p.authors?.[0])}${p.authors?.length === 2 ? ` and ${surnameOf(p.authors[1])}` : p.authors?.length > 2 ? ' et al.' : ''} (${p.year})`;
 
 /** Leaves out a drafted paragraph that nearly copies one already in the chapter or earlier in the draft, and a first heading that repeats the section's own. */
 export function dropCopies(blocks, chapter, heading) {
@@ -726,13 +734,17 @@ function draftReminders(body, { blocks, sources }, kind) {
   return out;
 }
 
+// The model asks for the source of a theory because it doesn't know we add it.
+const ADD_A_SOURCE = /^(?:please )?(?:add|find|insert|cite|supply|provide)\b[^.]*\b(?:source|citation|reference|original)\b/i;
+
 // From what the model wrote to what the student gets.
 async function finish(body, parsed, papers, kind, tools) {
   const own = body.mode === 'fix' ? `${body.text}\n${body.passage}` : '';
   let blocks = body.mode === 'fix' ? [{ type: 'paragraph', text: str(parsed?.text, 3000).replace(/\s+/g, ' ') }]
     : dropSpill((Array.isArray(parsed?.blocks) ? parsed.blocks : []).filter(b => b && typeof b === 'object'), body.heading, body.sections);
   // Citations written from memory become gaps first, so they are searched for too.
-  blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
+  const naming = body.mode !== 'fix' && ['literature', 'method'].includes(kind);
+  blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(naming ? clearFounders(t) : t, papers.length, own).text))));
   const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [], lines: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
   const findLines = list => exactLines(list, filled.papers, { ask: tools.askLines, timeLeft: tools.timeLeft, show: paperBlock });
   let result, exact;
@@ -754,10 +766,21 @@ async function finish(body, parsed, papers, kind, tools) {
     result.check = [...result.check, ...draftReminders(body, result, kind)];
     if (said.check) result.check = ['It says something has not been studied. Search for it yourself before you claim that.', ...result.check];
   }
+  if (naming) {
+    const before = result.sources.length;
+    const rest = /theor|framework/i.test(body.heading ?? '') ? '' : String(body.text ?? '').replace(str(body.replacing, 20000) || /$^/, '');
+    const { names, ...founded } = citeFounders(result.blocks, result.sources, rest);
+    Object.assign(result, founded);
+    if (names.length) {
+      result.readInside.push(...names.map(() => null));
+      result.check = result.check.filter(c => !(names.some(n => c.includes(n)) && ADD_A_SOURCE.test(c)));
+      result.check.push(`We cited where ${names.length === 1 ? 'this comes' : 'these come'} from: ${names.map((n, i) => `${n}, ${authorAndYear(result.sources[before + i])}`).join('. ')}. FYPro has not read ${names.length === 1 ? 'it' : 'them'} for you, and a panel may ask.`);
+    }
+  }
   result.lines = placeLines(result.blocks ?? [{ type: 'paragraph', text: result.text }], result.sources, [...(exact ?? []), ...filled.lines]);
   if (exact && result.check) {
     const cites = result.blocks.flatMap(b => (b.type === 'heading' ? [] : parts(b))).flatMap(citesInOrder);
-    const missing = [...new Set(cites.filter((_, i) => !result.lines[i]))].map(n => authorAndYear(result.sources[n - 1]));
+    const missing = [...new Set(cites.filter((n, i) => !result.lines[i] && result.readInside[n - 1] !== null))].map(n => authorAndYear(result.sources[n - 1]));
     if (missing.length) result.check.push(`We could not find the exact line behind every citation of ${missing.join(' or ')}. Open ${missing.length === 1 ? 'the paper' : 'those papers'} and check the sentence says what ${missing.length === 1 ? 'it says' : 'they say'}.`);
   }
   result.sources = await Promise.all(result.sources.map(s => within(completeReference(s), Math.min(REFERENCE_WAIT_MS, tools.timeLeft()), s)));
@@ -807,7 +830,7 @@ export async function handleWorkspace(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 180, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 120, prefix: 'workspace' }),
+      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 600, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 400, prefix: 'workspace' }),
       checkDailyCap(),
     ]);
   } catch (err) {
@@ -837,7 +860,7 @@ export async function handleWorkspace(req, res) {
 
   const userCap = await checkUserCap(user.id, isPaid);
   if (!userCap.allowed) {
-    return res.status(429).json({ error: "You've reached today's usage limit. It resets at midnight UTC. Your writing is not affected." });
+    return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time. Your writing is not affected." });
   }
 
   const limit = workspaceLimit(runKey, paidFeatures);

@@ -37,7 +37,7 @@ export default function TopicValidator() {
   const { user } = useUser()
 
   // If already completed, restore straight to result section
-  const restored = Boolean(state.stepsCompleted[0] && state.topicValidation)
+  const restored = Boolean(state.topicValidation)
 
   const [section, setSection]           = useState(restored ? 'result' : 'input')
   const [topic, setTopic]               = useState(state.roughTopic || state.validatedTopic || '')
@@ -102,7 +102,7 @@ export default function TopicValidator() {
       setData(known)
       setIsEditing(false)
       setSection('result')
-      saveStep('topic_validator', known, trimmed, { keepTitle: Boolean(state.validatedTopic) })
+      saveStep('topic_validator', known, trimmed, { suggestion: true })
       return
     }
     inflightRef.current = true
@@ -138,8 +138,7 @@ export default function TopicValidator() {
         setData(result)
         setSection('result')
         setBtnDisabled(false)
-        // A topic they already have stays theirs until they choose the new one.
-        saveStep('topic_validator', result, trimmed, { keepTitle: Boolean(state.validatedTopic) })
+        saveStep('topic_validator', result, trimmed, { suggestion: true })
       })
       .catch(err => {
         inflightRef.current = false

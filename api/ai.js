@@ -33,11 +33,11 @@ const TTL_BY_STEP = {
 };
 
 // User-facing copy for the per-user daily spend ceiling (checkUserCap).
-// Free users are nudged to upgrade; paid users are told it resets at midnight UTC.
+// Free users are nudged to upgrade; paid users are told it resets at 1am in Nigeria, which is midnight UTC.
 function userCapMessage(isPaid) {
   return isPaid
-    ? "You've reached today's usage limit. It resets at midnight UTC."
-    : "You've reached today's free usage limit. Upgrade for more, or try again after midnight UTC.";
+    ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
+    : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.";
 }
 
 /**
@@ -80,7 +80,7 @@ async function handleGeneral(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 30, ipDay: 60, prefix: 'claude' }),
+      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'claude' }),
       checkDailyCap(),
     ]);
   } catch (authErr) {
@@ -134,7 +134,7 @@ async function handleGeneral(req, res) {
 
   if (isLimitedStep && serverCount >= SERVER_FREE_LIMITS[dbKey]) {
     return res.status(429).json({
-      error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.',
+      error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.',
     });
   }
 
@@ -183,7 +183,7 @@ async function handleGeneral(req, res) {
       if (reservedCount > SERVER_FREE_LIMITS[dbKey]) {
         // Over limit — no refund needed, the counter staying above the limit is harmless
         return res.status(429).json({
-          error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.',
+          error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.',
         });
       }
     } catch (redisErr) {
@@ -392,7 +392,7 @@ async function handleFinalizeDefense(req, res) {
   try {
     [authResult, rl] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 40, prefix: 'finalize-defense' }),
+      rateLimitCheck(req, { userDay: 20, ipDay: 200, prefix: 'finalize-defense' }),
     ]);
   } catch (authErr) {
     traceLog(traceId, 'error', '[ai/finalize-defense] auth threw:', authErr.message);
@@ -471,6 +471,10 @@ async function handleFinalizeDefense(req, res) {
   }
 }
 
+// The plan promises 5 defences a day. One takes up to 8 requests: the weak spots, the start, five answers and the verdict.
+// The rest is for retries on a bad connection.
+const DEFENCE_REQUESTS_A_DAY = 50;
+
 /**
  * Defense Simulator proxy. Requires defense_pack entitlement — enforced server-side.
  * Not cached (each turn is unique). Enforces a 300-word answer limit to prevent token abuse.
@@ -492,7 +496,7 @@ async function handleDefense(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 40, prefix: 'defense' }),
+      rateLimitCheck(req, { userDay: DEFENCE_REQUESTS_A_DAY, ipDay: 500, prefix: 'defense' }),
       checkDailyCap(),
     ]);
   } catch (authErr) {
@@ -529,7 +533,7 @@ async function handleDefense(req, res) {
 
     // Red flag scan: no free trial — paid access required
     if (promptType === 'red-flag') {
-      return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+      return res.status(403).json({ error: 'This needs the Defence Plan.' });
     }
 
     // Defense simulator (panel): allow if this is the user's first completed session

@@ -117,7 +117,7 @@ const handler = async (req, res) => {
   // PDF reviews are the heaviest calls — this stops one account running up the bill.
   const userCap = await checkUserCap(user.id, isPaid);
   if (!userCap.allowed) {
-    return res.status(429).json({ error: "You've reached today's usage limit. It resets at midnight UTC." });
+    return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time." });
   }
 
   let freeRun = null;        // the free review this request holds, given back unless it succeeds

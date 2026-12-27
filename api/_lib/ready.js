@@ -1,6 +1,7 @@
 // What "must fix" and "ready" mean, and what a tool remembers from its last check.
 // The reviewer and the AI Supervisor share it, on the server and in the browser, so it holds no prompts and no keys.
 import { findQuote, sentenceRange, sentences } from './quote.js';
+import { nearCopies } from './repeats.js';
 
 export const MAX_POINTS = 10;
 
@@ -57,6 +58,22 @@ function changeFinder(text, seen, others = [], seenOthers = null) {
   return item => touched(text, item.quote) || touched(text, item.from_edit) || changedOthers.some(o => Boolean(item.from_edit && findQuote(o.text, item.from_edit)));
 }
 
+/**
+ * The AI sometimes calls a point fixed when nothing about it has changed. It counts when the line it was about is gone or
+ * changed, or when the AI shows the changed line that settled it ("by").
+ */
+function reallyFixed(item, verdict, text, seen, others = [], seenOthers = null) {
+  if (item.closed || typeof verdict?.by !== 'string' || !text || !seen?.length) return true;
+  if (!item.quote || !findQuote(text, item.quote)) return true;
+  const changed = changeFinder(text, seen, others, seenOthers);
+  if (changed({ quote: item.quote }) || changed({ from_edit: verdict.by })) return true;
+  const now = new Set(sentenceMarks(text));
+  return /^removed\b/i.test(verdict.by.trim()) && seen.some(m => !now.has(m));
+}
+
+/** What an open point says now. Its words only change when the line it was about did, and then to say what is left. */
+const whatIsLeft = (verdict, was, gone) => (gone && typeof verdict?.left === 'string' && verdict.left.trim() ? `Part of this is fixed. ${verdict.left.trim().slice(0, 500)}` : was);
+
 /** True when the text is a later version of the work these fingerprints came from. */
 export function sameWork(text, seen) {
   const now = sentenceMarks(text);
@@ -86,7 +103,7 @@ const listedAlready = (item, open) => open.some(o => (isMust(o) || !(isMust(item
 
 const mustFirst = items => [...items.filter(isMust), ...items.filter(i => i.late && !isMust(i)), ...items.filter(i => !i.late && !isMust(i))];
 
-/** What the AI said about each point from last time: a map from its number to { now, quote }. */
+/** What the AI said about each point from last time: a map from its number to { now, quote, by, left }. */
 function verdictsOf(parsed) {
   const list = Array.isArray(parsed?.last) ? parsed.last : [];
   return new Map(list.filter(v => v?.now === 'fixed' || v?.now === 'open').map(v => [Number(v.n), v]));
@@ -95,6 +112,7 @@ function verdictsOf(parsed) {
 /** The points from last time that the AI is asked about, in the order it is given them. Repeats are settled in code. */
 export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps);
 
+const COUNTS = /\b(?:one|two|three|four|five|six|seven|eight|\d+)\s+(?:[\w-]+\s+){0,2}(?:things?|points?|problems?|issues?|faults?|fixes|gaps?)\b|\bfix (?:those|these|both)\b/i;
 const GAP = /\[(?:your|add a source|insert|confirm)\b[^\]]*\]/gi;
 
 /** Gaps a draft left for the student. Counted here, because no chapter with one in it is ready. */
@@ -134,9 +152,9 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
   pointsToRecheck(last).forEach((item, i) => {
     const verdict = verdicts.get(i + 1);
     const there = sentenceAt(item.quote);
-    if ((verdict?.now ?? (there || !item.quote ? 'open' : 'fixed')) === 'fixed') { fixed.push(item.title); settled.push(item); return; }
+    if ((verdict?.now ?? (there || !item.quote ? 'open' : 'fixed')) === 'fixed' && reallyFixed(item, verdict, text, last?.seen, others, last?.seenOthers)) { fixed.push(item.title); settled.push(item); return; }
     if (item.closed && (item.final || !isMust(item))) { settled.push(item); return; }
-    carry(item, there ? item.quote : sentenceAt(verdict?.quote) ? verdict.quote : '');
+    carry({ ...item, body: whatIsLeft(verdict, item.body, !there) }, there ? item.quote : sentenceAt(verdict?.quote) ? verdict.quote : '');
   });
   for (const item of (last?.items ?? []).filter(i => i.kind === 'repeat')) {
     if (!sentenceAt(item.quote) || !sentenceAt(item.other)) fixed.push(item.title);
@@ -168,7 +186,11 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
   const unknown = blocking.length > 0 && !blocking.some(c => c.still || review.comments.some(r => !r.logic && isMust(r) && r.title === c.title));
   // "Ready" and "fix this first" can't stand side by side.
   const calm = () => sentences(review.summary).filter(s => !/\b(?:fix|must|first|before)\b/i.test(s)).join('').trim();
-  const summary = blocking.length === 0 ? calm() : unknown ? `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0].title}”.` : review.summary;
+  const count = `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0]?.title}”.`;
+  // The other readers add to the list, so "two things to fix" in the reader's own words may not match it.
+  const counts = x => COUNTS.test(x) && !/\b(?:earlier|closed?s?|now)\b/i.test(x);
+  const uncounted = sentences(review.summary).filter(x => !counts(x)).join('').trim();
+  const summary = blocking.length === 0 ? calm() : unknown ? count : sentences(review.summary).some(counts) ? [uncounted, count].filter(Boolean).join(' ') : review.summary;
   return { summary, comments, fixed: [...new Set(fixed)], ready: !comments.some(isMust), seen: sentenceMarks(text), seenOthers: others.map(o => fingerprint(plain(o.text))) };
 }
 
@@ -178,6 +200,21 @@ const objects = list => (Array.isArray(list) ? list : []).filter(i => i && typeo
 
 // "68%" → 68, and null when there is no number in it.
 const scoreOf = value => { const n = /\d+(?:\.\d+)?/.exec(String(value ?? '')); return n ? Number(n[0]) : null; };
+
+// The AI often reads past a paragraph that comes back in a later chapter, so it is looked for without AI.
+function usedTwice(text, found) {
+  if (!text || found.some(w => /\brepeat|\btwice\b|\bduplicat/i.test(`${w.title} ${w.detail}`))) return [];
+  const paragraphs = text.split(/\n+/).map(p => p.trim());
+  const pair = nearCopies(paragraphs)[0];
+  if (!pair) return [];
+  const start = p => `“${p.split(/\s+/).slice(0, 12).join(' ')}...”`;
+  const quote = sentences(paragraphs[pair.second])[0]?.trim() ?? '';
+  return [{
+    title: 'Same paragraph used twice', level: 'could', quote: quote.length <= 400 && findQuote(text, quote) ? quote : '',
+    detail: `Two paragraphs say nearly the same thing in the same words. One begins ${start(paragraphs[pair.first])} and the other begins ${start(paragraphs[pair.second])}`,
+    fix: 'Keep it where it matters most. In the other place, refer back to it in half a sentence or take it out.',
+  }];
+}
 
 /**
  * Puts a project review in order: must-fix first, a safe number of points, and what became of the last review's points.
@@ -201,14 +238,16 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
     const quote = words(w.quote, 400);
     return { title: words(w.title, 120), detail: words(w.detail, 900), fix: words(w.fix, 500), quote: text && !findQuote(text, quote) ? '' : quote, level: w.level === 'could' || !breaksRule(w) ? 'could' : 'must', from_edit: words(w.from_edit, 400) };
   });
+  if (!again) found.push(...usedTwice(text, found));
   const stillThere = quote => Boolean(quote && (!text || findQuote(text, quote)));
   const open = [];
   const fixed = [];
   if (again) {
     const verdicts = verdictsOf(parsed);
     before.forEach((item, i) => {
-      if (verdicts.get(i + 1)?.now === 'fixed') fixed.push(item.title);
-      else open.push({ title: item.title, detail: item.detail, fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdicts.get(i + 1)?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
+      const verdict = verdicts.get(i + 1);
+      if (verdict?.now === 'fixed' && (!known || reallyFixed(item, verdict, text, last.seen))) fixed.push(item.title);
+      else open.push({ title: item.title, detail: whatIsLeft(verdict, item.detail, Boolean(item.quote) && !stillThere(item.quote)), fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdict?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
     });
   }
   const named = new Set([...open.map(o => key(o.title)), ...fixed.map(key)]);
@@ -266,7 +305,7 @@ export function rescueReview(raw) {
 
 export const REVIEW_SHAPE = `{
   "same_work": true | false,
-  "last": [{"n": 1,"now": "fixed" | "open","quote": "Only when it is open and its line has changed: the line it is about now"}],
+  "last": [{"n": 1,"now": "fixed" | "open","quote": "Only when it is open and its line has changed: the line it is about now","by": "Only when it is fixed: the changed or added line that fixed it, copied exactly, or 'removed' when they took the problem out. Empty when nothing they changed fixed it","left": "Only when it is open and they fixed part of it: what is still wrong now, in one sentence"}],
   "grade": "Distinction" | "Merit" | "Pass" | "Fail",
   "grade_justification": "One sentence explaining the grade, naming specific things in the document",
   "score_estimate": "Numeric estimate, e.g. '68%'",

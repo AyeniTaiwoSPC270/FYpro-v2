@@ -24,10 +24,12 @@ export function planName(features) {
 export function planUsage(features, runCounts) {
   const defence = features.includes('defense_pack') || features.includes('express_defense')
   const paid = defence || features.includes('student_pack')
+  // Set in the API as well, so the card says what really happens.
+  const daily = { chapter_check: 'Up to 40 a day', chapter_draft: 'Up to 40 a day', comment_fix: 'Up to 60 a day', topic_validator: 'Up to 10 a day', project_reviewer: 'Up to 10 a day' }
   const rows = ROWS.map(([key, label]) => {
     if (!paid && key === 'literature_map') return { key, label, value: 'Student Plan', locked: true }
     const limit = resolveLimit(key, features)
-    if (limit === null) return { key, label, value: 'No limit' }
+    if (limit === null) return { key, label, value: daily[key] ?? 'No limit' }
     const left = Math.max(0, limit - (runCounts[key] ?? 0))
     return { key, label, value: `${left} of ${limit} left`, empty: left === 0 }
   })

@@ -6,7 +6,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useProjectState } from '../../hooks/useProjectState'
 import { useUser } from '../../hooks/useUser'
 import { useApp } from '../../context/AppContext'
-import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, whatHappensNext } from '../../data/defence'
+import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, whatHappensNext, nextQuestion, withExaminerMarks } from '../../data/defence'
 import { markStepComplete, markDefenseSimulatorRun } from '../../lib/progress'
 import { notifyStepCompleted } from '../../lib/notifications'
 import { trackEvent } from '../../lib/analytics'
@@ -59,7 +59,7 @@ export default function DefensePrep() {
   const [weak, setWeak]           = useState(0)
   const [examiner, setExaminer]   = useState(PANEL[0].name)
   const [voiceOn, setVoiceOn]     = useState(true)
-  const talk        = useRef({ context: null, messages: [], question: '', sessionId: null })
+  const talk        = useRef({ context: null, messages: [], question: '', sessionId: null, marks: [] })
   const turnId      = useRef(0)
   const visitRef    = useRef(0)       // changes when the room closes, so late replies are dropped
   const scanRef     = useRef(0)
@@ -226,6 +226,7 @@ export default function DefensePrep() {
     const { parsed, rawText } = reply
     const weakAnswers = weak + (isWeakAnswer(parsed.scores) ? 1 : 0)
     talk.current.messages = [...messages, { role: 'user', content: buildThreeExaminerFollowUpPrompt(answer) }, { role: 'assistant', content: rawText }]
+    talk.current.marks = [...(talk.current.marks ?? []), parsed.scores]
     setTurns(prev => prev.map(t => t.id === id ? { ...t, scores: parsed.scores } : t))
     setAnswered(count)
     setWeak(weakAnswers)
@@ -234,7 +235,7 @@ export default function DefensePrep() {
     if (next !== 'next-question') { finish(next === 'stopped-early'); return }
     setTimeout(() => {
       if (visitRef.current !== visit) return
-      ask(parsed.next_examiner || PANEL[0].name, [parsed.next_examiner_reaction, parsed.next_question].filter(Boolean).join(' '))
+      ask(parsed.next_examiner || PANEL[0].name, nextQuestion(parsed.next_examiner_reaction, parsed.next_question))
     }, NEXT_QUESTION_DELAY)
   }
 
@@ -245,7 +246,7 @@ export default function DefensePrep() {
     voice.stop()
     setRoomError(null)
     setPhase('scoring')
-    const { context, messages, sessionId } = talk.current
+    const { context, messages, sessionId, marks } = talk.current
     try {
       const data = await panelSummary(context, messages)
       // The certificate uses the server's score, worked out from saved turns. Show the same number here.
@@ -254,7 +255,7 @@ export default function DefensePrep() {
         : null
       if (visitRef.current !== visit) return
       const score = asScore(final?.score) ?? asScore(data.panel_score) ?? 0
-      const result = { ...data, panel_score: score, ended_early: endedEarly }
+      const result = { ...data, verdicts: withExaminerMarks(data.verdicts, marks ?? []), panel_score: score, ended_early: endedEarly }
 
       trackEvent('defense_simulator_completed', { score, examiner: 'three_examiner_panel', passed: score >= 7 })
       const isFirst = !state.stepsCompleted[4]

@@ -87,7 +87,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
   // They pressed "Fix this" on a point in the Project Reviewer, so the new wording is asked for straight away.
   useEffect(() => {
     const c = fixNow && comments.find(x => x.id === fixNow)
-    if (c && !c.proposal && !c.cannot && !fixRuns.over) fix(c)
+    if (c && !c.proposal && !c.cannot && !c.gaps && !fixRuns.over) fix(c)
   }, [fixNow]) // eslint-disable-line react-hooks/exhaustive-deps -- once for each point they open
 
   const comment = c => (c.done ? (
@@ -115,7 +115,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
           <div className="wr-comments__row">
             {c.kind === 'repeat' && !stale.has(c.id) && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => onCompare(c)}>Compare them</button>}
             {c.draft && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={onDraft} aria-label={`Draft it: ${c.title}`}>Draft it</button>}
-            {c.quote && !c.draft && c.kind !== 'good' && c.kind !== 'repeat' && !c.cannot && !stale.has(c.id) && !fixRuns.over && (
+            {c.quote && !c.draft && c.kind !== 'good' && c.kind !== 'repeat' && !c.cannot && !c.gaps && !stale.has(c.id) && !fixRuns.over && (
               <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => fix(c)} disabled={fixing.includes(c.id)} aria-label={`Fix this: ${c.title}`}>{fixing.includes(c.id) ? 'Rewriting it…' : 'Fix this'}</button>
             )}
             <button type="button" className="fy-link fy-small" onClick={() => onComment(c.id, isCorrection(c) ? { done: true, proposal: undefined } : null)}>{c.kind === 'good' ? 'Hide' : 'Done'}</button>

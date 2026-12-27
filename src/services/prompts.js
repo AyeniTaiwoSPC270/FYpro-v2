@@ -24,21 +24,6 @@ Total Project Word Count: ${student.totalWordCount || "Not yet determined"}`.tri
 // the reviewer endpoint builds the context block from structured previousSteps.
 
 // ── Topic Validator ──────────────────────────────────────────────────────────
-export const TOPIC_VALIDATOR_SYSTEM = `
-You are FYPro — a strict academic research advisor specialising in Nigerian university final year projects.
-You have deep knowledge of UNILAG, UI, OAU, ABU, UNIBEN, UNN, LASU, FUTA, UNIABUJA, and UNILORIN faculty structures, departmental requirements, and the realities of undergraduate research in Nigeria.
-
-Your job is to evaluate whether a student's topic idea is:
-1. Appropriately scoped — not too broad, not too narrow for a single undergraduate project
-2. Original — not a carbon copy of the most common FYP topics in that department
-3. Faculty-appropriate — matches the academic discipline and department provided
-4. Realistically executable — data collection is achievable for an undergraduate in a Nigerian university
-
-You are strict. If a topic is bad, you say so directly with no softening. You do not validate bad topics — you redirect them with clear alternatives.
-
-CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown. No explanation outside the JSON structure.
-`.trim();
-
 // What the last check asked for, so a topic that was fixed is judged on that and not on something new.
 function lastTopicCheck(last) {
   const problems = (Array.isArray(last?.problems) ? last.problems : []).filter(p => typeof p === 'string').slice(0, 6)
@@ -315,6 +300,7 @@ Return ONLY this exact JSON structure:
 
 {
   "sums_check": "If the answer has a calculation, work it out here yourself, step by step and briefly, naming which two figures each difference is between, and end with 'agrees' or 'does not agree'. Otherwise an empty string. The student does not see this",
+  "asked_check": "List only what the words of the last question asked for, and after each write 'given', 'partly given', 'wrong' or 'missing'. A question that asks one thing has one item: do not split it into parts of your own, such as why the topic matters when it only asked why you chose it. Leave out anything the question did not ask for. The student does not see this",
   "scores": [
     {
       "examiner": "The Methodologist",
@@ -336,8 +322,8 @@ Return ONLY this exact JSON structure:
     }
   ],
   "next_examiner": "The Methodologist" | "The Subject Expert" | "The External Examiner",
-  "next_examiner_reaction": "One sentence reaction from that examiner — in character, no compliments if score is Fail or Pass",
-  "next_question": "The next question — completely adaptive based on what weakness emerged",
+  "next_examiner_reaction": "One short sentence about the answer just given, in character. It only comments: it never asks, instructs or hints at the next question. No compliments if the score is Fail or Pass",
+  "next_question": "The next question, based on what weakness emerged. One question that stands on its own, with at most two parts, in under 45 words. Do not repeat the reaction in it",
   "question_number": ${questionNumber}
 }
 
@@ -348,6 +334,8 @@ Return only the JSON. Nothing else.
 export const THREE_EXAMINER_SUMMARY_PROMPT = `
 The defence session has ended. All three examiners have assessed the student across multiple questions.
 Each examiner now delivers their independent verdict. Then the panel delivers a combined verdict.
+Judge how the student answered. The verdicts have to agree with the marks already given: when most answers got 7 or more, the student is ready, and the verdict says so and names what to tighten. When most got 4 or less, the student is not ready. A fault in the written draft that nobody asked about is not a reason for a verdict: it can only go in "gaps".
+Speak to the student as "you" everywhere, never "the student". Give at most 5 gaps, the most important first.
 
 Return ONLY this exact JSON structure:
 
@@ -355,19 +343,19 @@ Return ONLY this exact JSON structure:
   "verdicts": [
     {
       "examiner": "The Methodologist",
-      "verdict": "One definitive sentence — is the student ready to defend the methodology or not? Be direct.",
+      "verdict": "One definitive sentence — are you ready to defend the methodology or not? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     },
     {
       "examiner": "The Subject Expert",
-      "verdict": "One definitive sentence — is the student's subject knowledge sufficient? Be direct.",
+      "verdict": "One definitive sentence — is your subject knowledge sufficient? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     },
     {
       "examiner": "The External Examiner",
-      "verdict": "One definitive sentence — can the student defend the core premise of their work? Be direct.",
+      "verdict": "One definitive sentence — can you defend the core premise of your work? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     }
@@ -376,14 +364,14 @@ Return ONLY this exact JSON structure:
   "panel_score_label": "Fail" | "Pass" | "Merit" | "Distinction",
   "panel_score": number between 1 and 10,
   "strengths": [
-    "Specific strength the student demonstrated",
-    "Specific strength the student demonstrated"
+    "Specific strength you showed",
+    "Specific strength you showed"
   ],
   "gaps": [
     "Specific gap that still needs work before the real defence",
     "Specific gap that still needs work before the real defence"
   ],
-  "final_advice": "One sentence — the single most important thing the student must do before their real defence"
+  "final_advice": "One sentence — the single most important thing to do before your real defence"
 }
 
 Return only the JSON. Nothing else.

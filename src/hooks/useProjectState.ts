@@ -108,7 +108,8 @@ export function hydrateSteps(steps: Pick<ProjectStep, 'step_type' | 'result_json
     const key = STEP_TO_STATE[step.step_type]
     if (key) fields[key] = resolveStepResult(step.step_type, step.result_json)
     const idx = STEP_TO_IDX[step.step_type]
-    if (idx !== undefined) { completed[idx] = true; skipped[idx] = Boolean(step.result_json?.skipped) }
+    // A suggestion they haven't chosen yet is shown again, but the step isn't done.
+    if (idx !== undefined && !step.result_json?.not_chosen) { completed[idx] = true; skipped[idx] = Boolean(step.result_json?.skipped) }
     if (step.step_type === 'methodology_advisor' && step.result_json?.chosen_methodology) {
       fields.chosenMethodology = step.result_json.chosen_methodology
     }
@@ -159,7 +160,7 @@ interface ProjectStateValue {
   showMigrationModal: boolean
   dismissMigrationModal: () => void
   confirmMigration: () => void
-  saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string, options?: { keepTitle?: boolean }) => Promise<void>
+  saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string, options?: { suggestion?: boolean }) => Promise<void>
   haveAlready: (have: Have, profile?: Profile) => Promise<void>
   ensureProject: (profile?: Profile) => Promise<string | null>
   resetProject: () => Promise<void>
@@ -380,10 +381,14 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
 
   const saveStep = useCallback(async (
     stepType: string,
-    resultJson: Record<string, unknown>,
+    result: Record<string, unknown>,
     inputSummary?: string,
-    { keepTitle = false }: { keepTitle?: boolean } = {}
+    { suggestion = false }: { suggestion?: boolean } = {}
   ): Promise<void> => {
+    // Kept so a reload doesn't lose it. The step, and the project's name, only change when the student chooses.
+    const done = (stateRef.current.stepsCompleted as boolean[] | undefined)?.[STEP_TO_IDX[stepType]]
+    const { not_chosen: _, ...chosen } = result
+    const resultJson: Record<string, unknown> = suggestion && !done ? { ...chosen, not_chosen: true } : chosen
     const pid = projectId ?? await ensureProject()
 
     // Update offline snapshot immediately — result is available regardless of network
@@ -400,11 +405,11 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     if (isOnline) {
       try {
         await withRetry(() => supabaseSaveStep(pid, stepType, resultJson, inputSummary))
-        if (NEXT_STEP[stepType]) {
+        if (NEXT_STEP[stepType] && !suggestion) {
           const projectUpdates: Partial<Pick<import('../lib/db').Project, 'title' | 'current_step' | 'status'>> = {
             current_step: NEXT_STEP[stepType],
           }
-          if (stepType === 'topic_validator' && resultJson.refined_topic && !keepTitle) {
+          if (stepType === 'topic_validator' && resultJson.refined_topic) {
             projectUpdates.title = resultJson.refined_topic as string
           }
           updateProject(pid, projectUpdates).catch(() => {})

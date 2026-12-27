@@ -77,7 +77,7 @@ export default function DraftPanel({ headings, missing = [], chapter = {}, inSec
               <p>Click any citation in the text to see the paper’s own words behind it. It cites these:</p>
               <ul>{result.sources.map((s, i) => {
                 const link = s.doi ? `https://doi.org/${s.doi}` : s.url
-                return <li key={s.title}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} ({s.year}). {result.readInside[i] ? 'FYPro read parts of this one.' : 'FYPro only saw its summary.'}</li>
+                return <li key={s.title}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} ({s.year}). {result.readInside[i] === null ? 'This is the original. FYPro has not read it.' : result.readInside[i] ? 'FYPro read parts of this one.' : 'FYPro only saw its summary.'}</li>
               })}</ul>
             </>
           )}

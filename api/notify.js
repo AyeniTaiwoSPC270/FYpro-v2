@@ -174,8 +174,8 @@ async function cmdRevenue() {
 
   return `💰 <b>Revenue Breakdown</b>
 
-✅ Student Pack: <b>${tiers.student_pack.count}x</b> → ${ngn(tiers.student_pack.kobo)}
-🛡️ Defense Pack: <b>${tiers.defense_pack.count}x</b> → ${ngn(tiers.defense_pack.kobo)}
+✅ Student Plan: <b>${tiers.student_pack.count}x</b> → ${ngn(tiers.student_pack.kobo)}
+🛡️ Defence Plan: <b>${tiers.defense_pack.count}x</b> → ${ngn(tiers.defense_pack.kobo)}
 🔄 Project Reset: <b>${tiers.project_reset.count}x</b> → ${ngn(tiers.project_reset.kobo)}
 
 💵 Total: <b>${ngn(totalKobo)}</b>`
@@ -281,8 +281,8 @@ async function cmdPayments() {
   )
 
   const TIER = {
-    student_pack:  'Student Pack',
-    defense_pack:  'Defense Pack',
+    student_pack:  'Student Plan',
+    defense_pack:  'Defence Plan',
     project_reset: 'Project Reset',
   }
 

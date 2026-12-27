@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
+import { usualHeadings, sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -67,7 +67,44 @@ describe('draftToNodes', () => {
   })
 })
 
+describe('usualHeadings', () => {
+  it('gives a project that builds something no questionnaire headings', () => {
+    expect(usualHeadings('System Analysis, Design and Methodology')).toContain('System Architecture')
+    expect(usualHeadings('Implementation, Results and Discussion')).toContain('System Implementation')
+    expect(usualHeadings('Materials and Methods')).toContain('Sample Preparation')
+    expect(usualHeadings('Research Methodology')).toContain('Instrument for Data Collection')
+    expect(usualHeadings('Results and Discussion')).toContain('Presentation of Data')
+    expect(usualHeadings('Literature Review on Hospital System Design')).toContain('Conceptual Review')
+  })
+})
+
+describe('where a heading of their own goes', () => {
+  const put = (title, name) => addDraft(headingsDoc(title), name, [{ type: 'paragraph', text: 'Drafted.' }], [], { order: usualHeadings(title) }).content
+    .flatMap(n => (n.type === 'heading' ? [`h${n.attrs.level} ${n.content[0].text}`] : n.content ? ['x'] : []))
+  it('puts a concept inside the Conceptual Review, and a theory inside the framework', () => {
+    expect(put('Literature Review', 'Mobile Money')).toEqual(['h2 Introduction', 'h2 Conceptual Review', 'h3 Mobile Money', 'x', 'h2 Theoretical Framework', 'h2 Empirical Review', 'h2 Gap in the Literature'])
+    expect(put('Literature Review', 'Health Belief Model').slice(2, 4)).toEqual(['h2 Theoretical Framework', 'h3 Health Belief Model'])
+    expect(put('Literature Review', 'Conceptual Framework').slice(-3)).toEqual(['h2 Conceptual Framework', 'x', 'h2 Gap in the Literature'])
+    expect(put('Literature Review', 'Summary of the Chapter').slice(-2)).toEqual(['h2 Summary of the Chapter', 'x'])
+  })
+  it('puts anything else before the parts that close the chapter', () => {
+    expect(put('Introduction', 'Research Hypotheses').slice(3, 6)).toEqual(['h2 Research Questions', 'h2 Research Hypotheses', 'x'])
+    expect(put('Research Methodology', 'Study Area').slice(-3)).toEqual(['h2 Study Area', 'x', 'h2 Ethical Considerations'])
+    expect(put('Results and Discussion', 'Test of Hypotheses').slice(-3)).toEqual(['h2 Test of Hypotheses', 'x', 'h2 Discussion of Findings'])
+    expect(put('Introduction', 'Organisation of the Study').slice(-2)).toEqual(['h2 Organisation of the Study', 'x'])
+  })
+})
+
 describe('addDraft', () => {
+  it('treats an abstract as one piece, so a new one can take its place', () => {
+    const old = { type: 'doc', content: [paragraph('Old abstract.')] }
+    const put = (d, options) => addDraft(d, 'Abstract', [{ type: 'paragraph', text: 'New.' }], [], options).content.map(n => n.content?.[0].text)
+    expect(sectionOf(old, 'Abstract').words).toBe(2)
+    expect(sectionOf(undefined, 'Abstract')).toMatchObject({ words: 0, parts: 0 })
+    expect(put(undefined)).toEqual(['New.'])
+    expect(put(old, { replace: true })).toEqual(['New.'])
+    expect(put(EMPTY_DOC)).toEqual(['New.'])
+  })
   const blocks = [{ type: 'heading', text: 'Inner' }, { type: 'paragraph', text: 'Drafted.' }]
   const shape = d => d.content.map(n => (n.type === 'heading' ? `h${n.attrs.level} ` : '') + (n.content?.[0].text ?? '_'))
   it('goes under its own heading, over the blank line, before the next one', () => {

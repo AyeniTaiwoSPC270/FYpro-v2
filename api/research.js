@@ -58,8 +58,8 @@ async function userCapBlocked(userId, res, knownIsPaid) {
   if (!userCap.allowed) {
     res.status(429).json({
       error: isPaid
-        ? "You've reached today's usage limit. It resets at midnight UTC."
-        : "You've reached today's free usage limit. Upgrade for more, or try again after midnight UTC.",
+        ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
+        : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.",
     });
     return true;
   }
@@ -106,7 +106,7 @@ async function handleValidate(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 30, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: 10, ipDay: 200, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -158,7 +158,7 @@ async function handleValidate(req, res) {
   const serverCount = typeof dbRunCounts.topic_validator === 'number' ? dbRunCounts.topic_validator : 0;
 
   if (!isPaidUser && serverCount >= freeLimit) {
-    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
   }
 
   // Atomic run reservation — closes the concurrency race where N parallel requests
@@ -174,7 +174,7 @@ async function handleValidate(req, res) {
       reservedCount = await redis.incr(key);
       runKey = key;
       if (reservedCount > freeLimit) {
-        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
       }
     } catch (redisErr) {
       traceLog(traceId, 'error', '[research/validate] run reservation failed (failing open):', redisErr?.message);
@@ -333,7 +333,7 @@ async function handleLitMap(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 60, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: 20, ipDay: 200, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -472,7 +472,7 @@ async function handleCite(req, res) {
 
   const [{ data, error }, rl] = await Promise.all([
     supabaseAdmin.auth.getUser(token),
-    rateLimitCheck(req, { userDay: 100, ipDay: 300, prefix: 'cite' }),
+    rateLimitCheck(req, { userDay: 100, ipDay: 1000, prefix: 'cite' }),
   ]);
   if (error || !data?.user) return res.status(401).json({ error: 'Please log in again.' });
   if (!rl.allowed) return res.status(429).json({ error: rl.reason });

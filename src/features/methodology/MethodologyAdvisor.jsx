@@ -101,7 +101,7 @@ export default function MethodologyAdvisor() {
         setMaData(data)
         setMaSection('result')
         setMaBtnDisabled(false)
-        saveStep('methodology_advisor', data)
+        saveStep('methodology_advisor', data, undefined, { suggestion: true })
       })
       .catch(err => {
         maInflightRef.current = false

@@ -94,6 +94,14 @@ describe('joinChecks', () => {
 })
 
 describe('tidyReview', () => {
+  it('says when a paragraph comes back in a later chapter, but only on the first review', () => {
+    const para = 'Many owners bought advert slots without a plan. The price of a slot rose from N2,000 to N5,000 within the year, and owners who paid it could not say how many orders it brought them.'
+    const text = `CHAPTER TWO\n${para}\nCHAPTER FIVE\n${para}`
+    const [found] = tidyReview({ grade: 'Merit', weaknesses: [] }, null, { text }).weaknesses
+    expect(found).toMatchObject({ title: 'Same paragraph used twice', level: 'could', quote: 'Many owners bought advert slots without a plan.' })
+    expect(tidyReview({ grade: 'Merit', weaknesses: [{ title: 'Repeated paragraph', detail: 'x', rule: 'none', level: 'could' }] }, null, { text }).weaknesses).toHaveLength(1)
+    expect(tidyReview({ grade: 'Merit', weaknesses: [] }, null, { text: `One.\n${para}` }).weaknesses).toEqual([])
+  })
   const w = (title, over) => ({ title, detail: 'd', fix: 'f', level: 'must', ...over })
   const review = (weaknesses, over) => ({ grade: 'Merit', strengths: [], weaknesses, examiner_questions: [], ...over })
 
@@ -179,4 +187,38 @@ describe('tidyReview', () => {
 
 it('reads comments saved before there were levels', () => {
   expect([{ kind: 'problem' }, { kind: 'source' }, { title: 'review point' }, { kind: 'panel' }, { kind: 'good' }, { kind: 'repeat' }].map(isMust)).toEqual([true, true, true, false, false, false])
+})
+
+describe('what counts as fixed', () => {
+  const old = 'The sample is 120 traders. No test was used. Trust matters here.'
+  const last = { grade: 'Pass', score_estimate: '54%', seen: sentenceMarks(old), weaknesses: [{ title: 'No test named', detail: 'Two places disagree.', level: 'must', quote: 'No test was used.' }] }
+  const again = (text, verdict) => tidyReview({ grade: 'Pass', score_estimate: '55%', weaknesses: [], last: [{ n: 1, ...verdict }] }, last, { text })
+  it('is not enough for the AI to say so when nothing about it changed', () => {
+    const out = again(`${old} We asked 12 people more.`, { now: 'fixed', by: '' })
+    expect(out.fixed).toEqual([])
+    expect(out.weaknesses[0]).toMatchObject({ title: 'No test named', detail: 'Two places disagree.', still: true })
+    expect(again(`${old} We asked 12 people more.`, { now: 'fixed', by: 'Trust matters here.' }).fixed).toEqual([])
+  })
+  it('counts when the line changed, went, or was settled by a new line somewhere else', () => {
+    expect(again('The sample is 120 traders. A t-test was used. Trust matters here.', { now: 'fixed', by: '' }).fixed).toEqual(['No test named'])
+    expect(again(`${old} The other section now says so too.`, { now: 'fixed', by: 'The other section now says so too.' }).fixed).toEqual(['No test named'])
+    expect(again('The sample is 120 traders. No test was used.', { now: 'fixed', by: 'removed: Trust matters here.' }).fixed).toEqual(['No test named'])
+    expect(again(old, { now: 'fixed' }).fixed).toEqual(['No test named'])
+  })
+  it('says what is left when part of it was fixed', () => {
+    const left = 'Section 3.7 still says no test was used.'
+    expect(again('The sample is 120 traders. A t-test was used. Trust matters here.', { now: 'open', quote: 'Trust matters here.', left }).weaknesses[0].detail).toBe(`Part of this is fixed. ${left}`)
+    expect(again(old, { now: 'open', left }).weaknesses[0].detail).toBe('Two places disagree.')
+  })
+})
+
+describe('the summary', () => {
+  it('never gives another number than the list', () => {
+    const three = ['One', 'Two', 'Three'].map((t, i) => point(t, ['Traders in Mushin rarely save.', 'The sample is 120 traders.', 'Most of them use mobile money.'][i]))
+    const out = joinChecks({ summary: 'The method is clear. Two things must be fixed first: the sample and the aim. Fix those two, then the rest.', comments: three }, {}, TEXT)
+    expect(out.summary).toBe('The method is clear. 3 things must change before this chapter is ready. Start with “One”.')
+    expect(joinChecks({ summary: 'The design is now stated, which closes two earlier gaps. There are still two must-fix gaps: the aim and the sample.', comments: three }, {}, TEXT).summary)
+      .toBe('The design is now stated, which closes two earlier gaps. 3 things must change before this chapter is ready. Start with “One”.')
+    expect(joinChecks({ summary: 'The aim is not clear. Fix it first.', comments: three }, {}, TEXT).summary).toBe('The aim is not clear. Fix it first.')
+  })
 })

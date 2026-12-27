@@ -74,6 +74,7 @@ export async function rateLimitCheck(req, limits) {
 async function rateLimitCheckUnguarded(req, limits) {
   const { userDay, ipDay, prefix = 'default' } = limits;
 
+  // Many students share one address (campus Wi-Fi, MTN and other mobile networks), so ipDay has to be several times userDay.
   const ip = String(
     req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
   ).split(',')[0].trim();
@@ -89,7 +90,7 @@ async function rateLimitCheckUnguarded(req, limits) {
 
   const ipResult = await ipLimiter.limit(ip);
   if (!ipResult.success) {
-    return { allowed: false, reason: 'Rate limit exceeded. Try again tomorrow.' };
+    return { allowed: false, reason: 'Too many people on your network have used this today. Try mobile data or another network, or come back after 1am.' };
   }
 
   // User check — fixed calendar-day key resets at UTC midnight.
@@ -104,7 +105,7 @@ async function rateLimitCheckUnguarded(req, limits) {
     const dateKey = `${userId}:${utcDateKey()}`;
     const userResult = await userLimiter.limit(dateKey);
     if (!userResult.success) {
-      return { allowed: false, reason: 'Daily limit reached. Your allowance resets at midnight UTC.' };
+      return { allowed: false, reason: 'Daily limit reached. It resets at 1am, Nigerian time.' };
     }
   }
 
