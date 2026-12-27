@@ -188,3 +188,26 @@ describe('tidyReview', () => {
 it('reads comments saved before there were levels', () => {
   expect([{ kind: 'problem' }, { kind: 'source' }, { title: 'review point' }, { kind: 'panel' }, { kind: 'good' }, { kind: 'repeat' }].map(isMust)).toEqual([true, true, true, false, false, false])
 })
+
+describe('what counts as fixed', () => {
+  const old = 'The sample is 120 traders. No test was used. Trust matters here.'
+  const last = { grade: 'Pass', score_estimate: '54%', seen: sentenceMarks(old), weaknesses: [{ title: 'No test named', detail: 'Two places disagree.', level: 'must', quote: 'No test was used.' }] }
+  const again = (text, verdict) => tidyReview({ grade: 'Pass', score_estimate: '55%', weaknesses: [], last: [{ n: 1, ...verdict }] }, last, { text })
+  it('is not enough for the AI to say so when nothing about it changed', () => {
+    const out = again(`${old} We asked 12 people more.`, { now: 'fixed', by: '' })
+    expect(out.fixed).toEqual([])
+    expect(out.weaknesses[0]).toMatchObject({ title: 'No test named', detail: 'Two places disagree.', still: true })
+    expect(again(`${old} We asked 12 people more.`, { now: 'fixed', by: 'Trust matters here.' }).fixed).toEqual([])
+  })
+  it('counts when the line changed, went, or was settled by a new line somewhere else', () => {
+    expect(again('The sample is 120 traders. A t-test was used. Trust matters here.', { now: 'fixed', by: '' }).fixed).toEqual(['No test named'])
+    expect(again(`${old} The other section now says so too.`, { now: 'fixed', by: 'The other section now says so too.' }).fixed).toEqual(['No test named'])
+    expect(again('The sample is 120 traders. No test was used.', { now: 'fixed', by: 'removed: Trust matters here.' }).fixed).toEqual(['No test named'])
+    expect(again(old, { now: 'fixed' }).fixed).toEqual(['No test named'])
+  })
+  it('says what is left when part of it was fixed', () => {
+    const left = 'Section 3.7 still says no test was used.'
+    expect(again('The sample is 120 traders. A t-test was used. Trust matters here.', { now: 'open', quote: 'Trust matters here.', left }).weaknesses[0].detail).toBe(`Part of this is fixed. ${left}`)
+    expect(again(old, { now: 'open', left }).weaknesses[0].detail).toBe('Two places disagree.')
+  })
+})

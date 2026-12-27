@@ -58,6 +58,22 @@ function changeFinder(text, seen, others = [], seenOthers = null) {
   return item => touched(text, item.quote) || touched(text, item.from_edit) || changedOthers.some(o => Boolean(item.from_edit && findQuote(o.text, item.from_edit)));
 }
 
+/**
+ * The AI sometimes calls a point fixed when nothing about it has changed. It counts when the line it was about is gone or
+ * changed, or when the AI shows the changed line that settled it ("by").
+ */
+function reallyFixed(item, verdict, text, seen, others = [], seenOthers = null) {
+  if (item.closed || typeof verdict?.by !== 'string' || !text || !seen?.length) return true;
+  if (!item.quote || !findQuote(text, item.quote)) return true;
+  const changed = changeFinder(text, seen, others, seenOthers);
+  if (changed({ quote: item.quote }) || changed({ from_edit: verdict.by })) return true;
+  const now = new Set(sentenceMarks(text));
+  return /^removed\b/i.test(verdict.by.trim()) && seen.some(m => !now.has(m));
+}
+
+/** What an open point says now. Its words only change when the line it was about did, and then to say what is left. */
+const whatIsLeft = (verdict, was, gone) => (gone && typeof verdict?.left === 'string' && verdict.left.trim() ? `Part of this is fixed. ${verdict.left.trim().slice(0, 600)}` : was);
+
 /** True when the text is a later version of the work these fingerprints came from. */
 export function sameWork(text, seen) {
   const now = sentenceMarks(text);
@@ -87,7 +103,7 @@ const listedAlready = (item, open) => open.some(o => (isMust(o) || !(isMust(item
 
 const mustFirst = items => [...items.filter(isMust), ...items.filter(i => i.late && !isMust(i)), ...items.filter(i => !i.late && !isMust(i))];
 
-/** What the AI said about each point from last time: a map from its number to { now, quote }. */
+/** What the AI said about each point from last time: a map from its number to { now, quote, by, left }. */
 function verdictsOf(parsed) {
   const list = Array.isArray(parsed?.last) ? parsed.last : [];
   return new Map(list.filter(v => v?.now === 'fixed' || v?.now === 'open').map(v => [Number(v.n), v]));
@@ -135,9 +151,9 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
   pointsToRecheck(last).forEach((item, i) => {
     const verdict = verdicts.get(i + 1);
     const there = sentenceAt(item.quote);
-    if ((verdict?.now ?? (there || !item.quote ? 'open' : 'fixed')) === 'fixed') { fixed.push(item.title); settled.push(item); return; }
+    if ((verdict?.now ?? (there || !item.quote ? 'open' : 'fixed')) === 'fixed' && reallyFixed(item, verdict, text, last?.seen, others, last?.seenOthers)) { fixed.push(item.title); settled.push(item); return; }
     if (item.closed && (item.final || !isMust(item))) { settled.push(item); return; }
-    carry(item, there ? item.quote : sentenceAt(verdict?.quote) ? verdict.quote : '');
+    carry({ ...item, body: whatIsLeft(verdict, item.body, !there) }, there ? item.quote : sentenceAt(verdict?.quote) ? verdict.quote : '');
   });
   for (const item of (last?.items ?? []).filter(i => i.kind === 'repeat')) {
     if (!sentenceAt(item.quote) || !sentenceAt(item.other)) fixed.push(item.title);
@@ -224,8 +240,9 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   if (again) {
     const verdicts = verdictsOf(parsed);
     before.forEach((item, i) => {
-      if (verdicts.get(i + 1)?.now === 'fixed') fixed.push(item.title);
-      else open.push({ title: item.title, detail: item.detail, fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdicts.get(i + 1)?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
+      const verdict = verdicts.get(i + 1);
+      if (verdict?.now === 'fixed' && (!known || reallyFixed(item, verdict, text, last.seen))) fixed.push(item.title);
+      else open.push({ title: item.title, detail: whatIsLeft(verdict, item.detail, Boolean(item.quote) && !stillThere(item.quote)), fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdict?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
     });
   }
   const named = new Set([...open.map(o => key(o.title)), ...fixed.map(key)]);
@@ -283,7 +300,7 @@ export function rescueReview(raw) {
 
 export const REVIEW_SHAPE = `{
   "same_work": true | false,
-  "last": [{"n": 1,"now": "fixed" | "open","quote": "Only when it is open and its line has changed: the line it is about now"}],
+  "last": [{"n": 1,"now": "fixed" | "open","quote": "Only when it is open and its line has changed: the line it is about now","by": "Only when it is fixed: the changed or added line that fixed it, copied exactly, or 'removed' when they took the problem out. Empty when nothing they changed fixed it","left": "Only when it is open and they fixed part of it: what is still wrong now, in one sentence"}],
   "grade": "Distinction" | "Merit" | "Pass" | "Fail",
   "grade_justification": "One sentence explaining the grade, naming specific things in the document",
   "score_estimate": "Numeric estimate, e.g. '68%'",
