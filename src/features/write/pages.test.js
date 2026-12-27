@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices } from './endMatter.js'
+import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices, PAGE_KEYS } from './endMatter.js'
 import { addChapter, headingSections, placeImport, removeChapter, renameChapter, restoreChapter, sectionList } from './doc.js'
 import { inlineText } from './doc.js'
 
@@ -136,5 +136,17 @@ describe('sections inside a chapter', () => {
     const h = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
     const found = headingSections(doc(h(2, 'One'), p('a b'), h(3, 'Inside'), p('c'), h(2, 'Two'), p('d')).content)
     expect(found.map(s => [s.title, s.start, s.end, s.words])).toEqual([['One', 0, 4, 3], ['Inside', 2, 4, 1], ['Two', 4, 6, 1]])
+  })
+})
+
+describe('the database takes every part the editor saves', () => {
+  it('has a rule that matches each key', async () => {
+    const fs = await import('fs')
+    const files = fs.readdirSync('migrations').filter(f => f.endsWith('.sql')).sort()
+    const rules = files.flatMap(f => [...fs.readFileSync(`migrations/${f}`, 'utf8').matchAll(/CHECK \(section_key ~ '([^']+)'\)/g)].map(m => m[1]))
+    const rule = new RegExp(rules.at(-1))
+    const keys = [...PAGE_KEYS, 'front-1', 'front-99', 'abstract', 'chapter-1', 'chapter-12', 'settings', 'sources', 'slides', 'endmatter']
+    expect(keys.filter(k => !rule.test(k))).toEqual([])
+    expect(rule.test('front-0') || rule.test('anything')).toBe(false)
   })
 })

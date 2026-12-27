@@ -179,3 +179,21 @@ it('sameJson ignores key order', () => {
   expect(sameJson([1, 2], [2, 1])).toBe(false)
   expect(sameJson({ a: undefined }, {})).toBe(true)
 })
+
+describe('one part that will not save', () => {
+  it('does not hold back the others', async () => {
+    const saved = []
+    const db = { list: async () => [], save: async key => { if (key === 'dedication') throw new Error('refused'); saved.push(key); return { version: 1 } } }
+    const kept = new Map()
+    const storage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k), key: i => [...kept.keys()][i] ?? null, get length() { return kept.size } }
+    const store = new WritingStore({ db, storage, prefix: 't', saveDelay: 1e6, retryDelay: 1e6 })
+    await store.load()
+    store.update('dedication', { content: { type: 'doc', content: [] } })
+    store.update('chapter-1', { content: { type: 'doc', content: [] } })
+    await store.flush()
+    expect(saved).toEqual(['chapter-1'])
+    expect(store.status()).toBe('waiting')
+    expect([...kept.keys()]).toEqual(['t:dedication'])
+    store.close()
+  })
+})
