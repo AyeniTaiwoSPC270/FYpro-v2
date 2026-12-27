@@ -37,3 +37,12 @@ describe('citation points', () => {
     expect(exists).toHaveBeenCalledWith(references[0])
   })
 })
+
+describe('a summary that belongs to another article', () => {
+  it('is caught when it shares almost nothing with the title', async () => {
+    const { wrongSummary } = await import('./papers.js')
+    const water = 'Most urban poor in Kenya rely on overstressed shared standpipes and other sources. This paper explores whether water vending machines could be a solution to cope with water insecurity, drawing from ethnographic research in Nairobi.'
+    expect(wrongSummary('Stadt- und Regionalplanung in Entwicklungsländern [Urban and regional planning in developing countries]', water)).toBe(true)
+    expect(wrongSummary('Water vending machines and water insecurity in informal settlements of Nairobi', water)).toBe(false)
+  })
+})

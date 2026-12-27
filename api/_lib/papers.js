@@ -65,7 +65,7 @@ async function sameWork(paper) {
  * Does a typed reference turn up? The title has to be inside the entry. Null when we couldn't look, which is not the same as no.
  * @param {string} entry - one whole reference, in any style
  */
-export async function referenceExists(entry, timeoutMs = 6000) {
+export async function referenceExists(entry, timeoutMs = 20000) {
   const flat = t => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const whole = flat(entry);
   const inside = title => flat(title).length > 14 && whole.includes(flat(title).slice(0, 80));
@@ -319,20 +319,38 @@ function freeCopies(links, pmcid) {
   return fullText.length ? { fullText } : {};
 }
 
+// Words too common in titles to show that a summary belongs to one.
+const ANY_TITLE = new Set('study studies effect effects impact impacts analysis among between case from with their using based approach role review evidence selected towards into some factors this that what nigeria nigerian state'.split(' '));
+
+/**
+ * OpenAlex sometimes gives one article the summary of another, mostly from a whole journal issue. A summary that shares
+ * fewer than two real words with a long title is not trusted, so nothing is ever cited for what it says.
+ */
+export function wrongSummary(title, abstract) {
+  if (!abstract || abstract.length < 200) return false;
+  const stems = t => new Set((String(t).toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter(w => !ANY_TITLE.has(w)).map(w => w.slice(0, 5)));
+  const asked = stems(title);
+  if (asked.size < 4) return false;
+  const there = stems(abstract);
+  return [...asked].filter(w => there.has(w)).length < 2;
+}
+
 function fromOpenAlex(w) {
   const title = typeof w?.title === 'string' ? calmTitle(sanitizeString(w.title, 300)) : null;
   if (!title) return null;
   const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
+  const abstract = sanitizeString(reconstructAbstract(w.abstract_inverted_index), ABSTRACT_MAX);
+  const mixedUp = wrongSummary(title, abstract);
   return {
     title,
     authors:       (w.authorships || []).map(a => sanitizeString(a.author?.display_name, 100)).filter(Boolean),
     year:          typeof w.publication_year === 'number' ? w.publication_year : null,
-    abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), ABSTRACT_MAX),
+    abstract:      mixedUp ? '' : abstract,
     doi:           w.doi ? w.doi.replace('https://doi.org/', '') : null,
     url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
     source:        'openalex',
-    ...freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid),
+    ...(!mixedUp && freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid)),
     ...details({ type: /\((?:[\w' ]+ )?(?:thesis|dissertation)\)/i.test(title) ? 'dissertation' : w.type, venue: w.primary_location?.source?.type === 'repository' ? null : w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first,
       publisher: w.type === 'dissertation' ? w.authorships?.[0]?.institutions?.[0]?.display_name : null }),
   };
