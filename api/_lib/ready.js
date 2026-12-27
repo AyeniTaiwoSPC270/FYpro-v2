@@ -72,7 +72,7 @@ function reallyFixed(item, verdict, text, seen, others = [], seenOthers = null) 
 }
 
 /** What an open point says now. Its words only change when the line it was about did, and then to say what is left. */
-const whatIsLeft = (verdict, was, gone) => (gone && typeof verdict?.left === 'string' && verdict.left.trim() ? `Part of this is fixed. ${verdict.left.trim().slice(0, 600)}` : was);
+const whatIsLeft = (verdict, was, gone) => (gone && typeof verdict?.left === 'string' && verdict.left.trim() ? `Part of this is fixed. ${verdict.left.trim().slice(0, 500)}` : was);
 
 /** True when the text is a later version of the work these fingerprints came from. */
 export function sameWork(text, seen) {
