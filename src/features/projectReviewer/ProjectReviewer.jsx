@@ -564,7 +564,7 @@ export default function ProjectReviewer() {
         ) : (
           <div className="st-actions" style={{ marginTop: 0 }}>
             <button type="button" id="pr-btn-review" className="fy-btn fy-btn--blue fy-btn--large" disabled={!selectedFile || isProcessing} onClick={handleReview}>Review my draft</button>
-            {remainingReviews !== null && <span className="st-hint">{remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left</span>}
+            {remainingReviews !== null && <span className="st-hint">{remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left on your plan</span>}
           </div>
         )}
       </div>

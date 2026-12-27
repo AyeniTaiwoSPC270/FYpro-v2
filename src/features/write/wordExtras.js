@@ -3,7 +3,7 @@
 // text, colour, page breaks, tabs, column widths, list lettering, equations, footnotes, Word
 // charts and SmartArt. restore() turns the markers back into the real thing afterwards.
 import JSZip from 'jszip'
-import { cleanFigure, MAX_ROWS, MAX_SERIES, MAX_SLICES, OURS } from './chart.js'
+import { chartIn, cleanFigure, MAX_ROWS, MAX_SERIES, MAX_SLICES, OURS } from './chart.js'
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const OPEN = '\uE000'
@@ -143,6 +143,8 @@ export async function prepare(buffer) {
     if ((breaks.length && !has) || (kid(pPr, 'w:sectPr') && val(kid(kid(pPr, 'w:sectPr'), 'w:type')) !== 'continuous')) broken = true
   }
 
+  const properties = new Map(all(await read('docProps/custom.xml'), 'property').map(p => [p.getAttribute('name'), p.textContent]))
+
   // Charts and SmartArt are drawings the reader skips. Text boxes and pictures it handles.
   for (const drawing of all(doc, 'w:drawing')) {
     const chart = first(drawing, 'c:chart')
@@ -159,7 +161,8 @@ export async function prepare(buffer) {
     } else {
       const size = first(drawing, 'wp:extent')
       const props = first(drawing, 'wp:docPr')
-      const ours = props?.getAttribute('title')?.startsWith(OURS) && ourFigure(props.getAttribute('title').slice(OURS.length))
+      const old = props?.getAttribute('title') ?? ''
+      const ours = ourFigure(old.startsWith(OURS) ? old.slice(OURS.length) : chartIn(properties, props?.getAttribute('name')))
       if (ours) {
         run.appendChild(textNode(doc, mark('chart', keep({ figure: ours, ours: true }))))
         run.removeChild(drawing)

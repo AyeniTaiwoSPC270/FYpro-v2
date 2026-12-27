@@ -25,6 +25,7 @@ import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
 import { MAX_POINTS, breaksRule, changedChapters, changedSentences, isMust, joinChecks, mostlyNew, pointsToRecheck } from './ready.js';
 import { secondReader } from './read-twice.js';
+import { checkSums } from './sums.js';
 import { initialsLast } from './names.js';
 import { exactLines, lineIn, placeLines } from './exact-lines.js';
 import { citeFounders, clearFounders } from './founders.js';
@@ -97,7 +98,7 @@ export function cleanReview(parsed, text, reasoning = null) {
   const sentenceAt = quote => { const at = findQuote(text, quote); return at && sentenceRange(text, at).from; };
   const conclusions = (reasoning ?? []).slice(0, MAX_REASONING).map(c => ({ ...c, kind: 'problem', level: c?.level === 'could' ? 'could' : 'must', logic: true }));
   const taken = new Set(conclusions.map(c => sentenceAt(str(c?.quote, 400))).filter(at => at !== null));
-  const others = (Array.isArray(parsed?.comments) ? parsed.comments : []).filter(c => !taken.has(sentenceAt(str(c?.quote, 400))));
+  const others = checkSums(parsed?.comments, 'body').filter(c => !taken.has(sentenceAt(str(c?.quote, 400))));
   const comments = [...conclusions, ...others]
     .map(c => ({
       quote: str(c?.quote, 400),

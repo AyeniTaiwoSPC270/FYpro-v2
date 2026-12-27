@@ -4,8 +4,9 @@ import {
   LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, TableRow,
   TextRun, WidthType,
 } from 'docx'
-import { figureNumbers, figureTable, OURS } from './chart.js'
+import { chartName, chartProperties, figureNumbers, figureTable } from './chart.js'
 import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText, PRELIM } from './doc.js'
+import { blankPages } from './endMatter.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 
@@ -117,7 +118,7 @@ const caption = (text, extra = {}) => new Paragraph({ alignment: AlignmentType.C
 const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }
 const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
 
-function figureBlocks(figure, numbers, picture) {
+function figureBlocks(figure, numbers, picture, charts) {
   const out = []
   if (numbers.table) {
     const rows = figureTable(figure)
@@ -138,7 +139,7 @@ function figureBlocks(figure, numbers, picture) {
   if (numbers.chart && picture) {
     out.push(new Paragraph({
       alignment: AlignmentType.CENTER, keepNext: true, spacing: { line: 240, lineRule: LineRuleType.AUTO },
-      children: [new ImageRun({ type: 'png', data: picture.data, transformation: { width: picture.width, height: picture.height }, altText: { name: figure.title, title: `${OURS}${JSON.stringify(figure)}`, description: figureTable(figure).map(r => r.join(', ')).join('; ') } })],
+      children: [new ImageRun({ type: 'png', data: picture.data, transformation: { width: picture.width, height: picture.height }, altText: { name: chartName(charts.push(figure)), title: figure.title, description: figureTable(figure).map(r => r.join(', ')).join('; ') } })],
     }), caption(figure.caption || `Figure ${numbers.chart}: ${figure.title}`))
   }
   return out
@@ -146,10 +147,10 @@ function figureBlocks(figure, numbers, picture) {
 
 /**
  * Word blocks for one document. `lists` collects a numbering setup for every numbered list, so each
- * starts at 1, and `notes` collects the footnotes. `front` is for the pages before Chapter One,
+ * starts at 1, `notes` collects the footnotes and `charts` the charts. `front` is for the pages before Chapter One,
  * whose titles stay out of the contents list and aren't numbered.
  */
-export function wordBlocks(doc, { number, label, lists, notes = [], pictures = new Map(), front = false }) {
+export function wordBlocks(doc, { number, label, lists, notes = [], charts = [], pictures = new Map(), front = false }) {
   const figures = docFigures(doc)
   const named = figureNumbers(figures, number)
   let f = 0
@@ -200,7 +201,7 @@ export function wordBlocks(doc, { number, label, lists, notes = [], pictures = n
       case 'picture':
         return picture(node)
       case 'figure':
-        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${number}:${f++}`)) : []
+        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${number}:${f++}`), charts) : []
       default:
         return []
     }
@@ -221,6 +222,14 @@ function chapterTop(section) {
 }
 
 /**
+ * Works out the page each heading falls on, so the contents page has numbers in every app. Word still counts them again when the
+ * student lets it update. The file is large, so it loads only for a whole project, and without it Word fills the numbers in.
+ */
+async function pageCounter() {
+  try { return (await import('docx/layout')).estimatePageNumbersWith({ guess: true }) } catch { return null }
+}
+
+/**
  * @param {object} o
  * @param {Array<{key, number, title, content}>} o.sections - in order, only the ones to include
  * @param {(ids: string, named: boolean) => string} o.label - what a citation says
@@ -237,11 +246,13 @@ export async function toWord({ sections, label, references, front = [], appendic
   for (const s of draw ? sections : []) {
     for (const [i, figure] of docFigures(s.content).entries()) if (figure.show !== 'table') pictures.set(`${s.number}:${i}`, await draw(figure, page.font))
   }
+  const pageNumbers = cover ? await pageCounter() : null
   const lists = []
   const gap = Math.round(240 * page.spacing)
   const children = []
 
   const notes = []
+  const charts = []
   // An imported file usually brings its own title page. Ours is only made when it doesn't.
   const titled = front.length > 0 && !PRELIM.test(inlineText(front[0]).trim())
 
@@ -250,8 +261,9 @@ export async function toWord({ sections, label, references, front = [], appendic
     children.push(centred([cover.department && `DEPARTMENT OF ${cover.department.toUpperCase()}`, cover.university?.toUpperCase()].filter(Boolean).join(', '), { spacing: { before: 1800 } }))
     children.push(centred(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()))
   }
-  if (front.length) children.push(...(cover && !titled ? [newPage()] : []), ...wordBlocks({ type: 'doc', content: front }, { number: null, label, lists, notes, front: true }))
+  if (front.length) children.push(...(cover && !titled ? [newPage()] : []), ...wordBlocks({ type: 'doc', content: front }, { number: null, label, lists, notes, charts, front: true }))
   if (cover) {
+    children.push(...wordBlocks({ type: 'doc', content: blankPages(front, cover) }, { number: null, label, lists, front: true }))
     children.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
   }
   sections.forEach((section, i) => {
@@ -259,7 +271,7 @@ export async function toWord({ sections, label, references, front = [], appendic
     // A draft of the abstract comes with the heading "Abstract", which the page already has at the top.
     const [first, ...rest] = section.content?.content ?? []
     const twice = first?.type === 'heading' && inlineText(first).trim().toLowerCase() === section.title.trim().toLowerCase()
-    children.push(chapterTop(section), ...wordBlocks(twice ? { ...section.content, content: rest } : section.content, { number: section.number, label, lists, notes, pictures }))
+    children.push(chapterTop(section), ...wordBlocks(twice ? { ...section.content, content: rest } : section.content, { number: section.number, label, lists, notes, charts, pictures }))
   })
   if (references.length) {
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
@@ -273,6 +285,8 @@ export async function toWord({ sections, label, references, front = [], appendic
   const file = new Document({
     creator: cover?.name || 'FYPro',
     title: cover?.topic || sections[0]?.title,
+    customProperties: chartProperties(charts),
+    ...(pageNumbers && { pageNumbers }),
     features: { updateFields: Boolean(cover) },
     styles: {
       default: {

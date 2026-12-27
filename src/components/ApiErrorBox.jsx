@@ -11,6 +11,9 @@ export default function ApiErrorBox({ error, onRetry, stepName }) {
 
   if (!error) return null
 
+  // Trying again before the limit resets only gives the same answer.
+  const canRetry = onRetry && !/\b1am\b|limit reached/i.test(error)
+
   function handleRetry() {
     setRetryCount(c => c + 1)
     onRetry?.()
@@ -19,7 +22,7 @@ export default function ApiErrorBox({ error, onRetry, stepName }) {
   return (
     <div className="fy-note fy-note--bad fy-error" role="alert">
       <p>{error}</p>
-      {onRetry && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={handleRetry}>Try again</button>}
+      {canRetry && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={handleRetry}>Try again</button>}
       {retryCount >= 2 && (
         <ReportButton
           type="error" label="Still not working? Tell us"

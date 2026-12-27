@@ -138,6 +138,31 @@ describe('tidyReview', () => {
     expect(tidyReview(review([w('Missed before', { quote: 'The sample is 120 traders' })], { last: [{ n: 1, now: 'fixed' }] }), reviewed(), { text }).ready).toBe(true)
   })
 
+  it('lifts the mark when the only thing left was a placeholder and it was filled in', () => {
+    const last = reviewed({ grade: 'Pass', score_estimate: '57%', weaknesses: [w('Fill in the gap', { gaps: true })] })
+    const out = tidyReview(review([], { grade: 'Pass', score_estimate: '58%', last: [{ n: 1, now: 'fixed' }] }), last, { text: `${TEXT} More.` })
+    expect(out).toMatchObject({ grade: 'Merit', score_estimate: '68%', ready: true, fixed: ['Fill in the gaps'] })
+    expect(out.grade_justification).toMatch(/^Up from 57%\. You fixed 1 point /)
+  })
+
+  it('lifts the mark as the must-fix points go', () => {
+    const last = reviewed({ grade: 'Pass', score_estimate: '57%', weaknesses: [w('One'), w('Two'), w('Three'), w('Four')] })
+    const verdicts = (...now) => now.map((n, i) => ({ n: i + 1, now: n }))
+    const mark = (parsed, was = last) => { const { grade, score_estimate, grade_justification } = tidyReview(review([], { grade: 'Pass', score_estimate: '58%', grade_justification: 'AI', ...parsed }), was, { text: `${TEXT} More.` }); return [grade, score_estimate, grade_justification] }
+    expect(mark({ last: verdicts('fixed', 'fixed', 'fixed', 'open') })).toEqual(['Merit', '65%', 'Up from 57%. You fixed 3 points that had to change. One thing must still change, starting with “Four”.'])
+    expect(mark({ last: verdicts('fixed', 'fixed', 'fixed', 'fixed') })).toEqual(['Merit', '68%', 'Up from 57%. You fixed 4 points that had to change. Nothing that must change is left.'])
+    // Nothing fixed, a small point fixed, or work the AI fails: its own mark stands. So does a higher one.
+    expect(mark({ last: verdicts('open', 'open', 'open', 'open') })).toEqual(['Pass', '58%', 'AI'])
+    expect(mark({ last: verdicts('fixed') }, reviewed({ grade: 'Pass', score_estimate: '57%', weaknesses: [w('One', { level: 'could' })] }))).toEqual(['Pass', '58%', 'AI'])
+    expect(mark({ grade: 'Fail', score_estimate: '45%', last: verdicts('fixed', 'fixed', 'fixed', 'open') })[0]).not.toBe('Merit')
+    expect(mark({ grade: 'Distinction', score_estimate: '72%', last: verdicts('fixed', 'fixed', 'fixed', 'fixed') })).toEqual(['Distinction', '72%', 'AI'])
+  })
+
+  it('drops a point about a sum that was right, and what it said about the mark', () => {
+    const wrong = w('Correction miscalculated', { rule: 'wrong', working: '384.16/(1+383.16/3200)', stated: '343' })
+    expect(tidyReview(review([wrong], { score_estimate: '63%', grade_justification: 'The correction is miscalculated.' }))).toMatchObject({ weaknesses: [], ready: true, grade_justification: 'Nothing that must change is left.' })
+  })
+
   it('does not list an open point again under another name', () => {
     const open = w('ANOVA results never reported', { detail: 'Section 3.5 promises a two-way ANOVA but Chapter Four gives no p-value.' })
     const again = { ...open, title: 'ANOVA results not reported', detail: 'Section 3.5 says a two-way ANOVA was applied, but Section 4.3 gives no p-value.' }
@@ -163,7 +188,7 @@ describe('tidyReview', () => {
   it('never lowers the score unless the student brought in a new fault', () => {
     const text = `${TEXT} Trust proves everything.`
     const lower = { score_estimate: '58%', grade: 'Pass', last: [{ n: 1, now: 'fixed' }] }
-    expect(tidyReview(review([], lower), reviewed(), { text })).toMatchObject({ grade: 'Merit', score_estimate: '66%' })
+    expect(tidyReview(review([], lower), reviewed({ grade: 'Distinction', score_estimate: '72%' }), { text })).toMatchObject({ grade: 'Distinction', score_estimate: '72%' })
     expect(tidyReview(review([w('New claim', { quote: 'Trust proves everything' })], lower), reviewed(), { text })).toMatchObject({ grade: 'Pass', score_estimate: '58%' })
     expect(tidyReview(review([], { ...lower, score_estimate: '71%', grade: 'Distinction' }), reviewed(), { text }).score_estimate).toBe('71%')
   })
@@ -220,5 +245,26 @@ describe('the summary', () => {
     expect(joinChecks({ summary: 'The design is now stated, which closes two earlier gaps. There are still two must-fix gaps: the aim and the sample.', comments: three }, {}, TEXT).summary)
       .toBe('The design is now stated, which closes two earlier gaps. 3 things must change before this chapter is ready. Start with “One”.')
     expect(joinChecks({ summary: 'The aim is not clear. Fix it first.', comments: three }, {}, TEXT).summary).toBe('The aim is not clear. Fix it first.')
+  })
+})
+
+describe('placeholders in a project review', () => {
+  const work = ref => `Traders in Lagos were asked about saving. Ethical approval was given with the number ${ref} before any data were collected. The results are in Chapter Four.`
+  const review = (weaknesses = [], more = {}) => ({ grade: 'Merit', score_estimate: '64%', weaknesses, strengths: [], ...more })
+  it('are a must, whatever the AI said about them', () => {
+    const quote = 'Ethical approval was given with the number SAMPLE/2026/014 before any data were collected.'
+    const out = tidyReview(review([{ title: 'Approval number unclear', detail: 'It looks odd.', level: 'could', rule: 'none', quote }]), null, { text: work('SAMPLE/2026/014') })
+    expect(out.ready).toBe(false)
+    expect(out.weaknesses).toHaveLength(1)
+    expect(out.weaknesses[0]).toMatchObject({ title: 'Fill in the gap', level: 'must', gaps: true, quote: 'SAMPLE/2026/014' })
+    expect(out.weaknesses[0].detail).toContain('“SAMPLE/2026/014” is a placeholder')
+  })
+  it('stay until the real detail is in, and are then listed as fixed', () => {
+    const first = tidyReview(review(), null, { text: work('SAMPLE/2026/014') })
+    const same = { same_work: true, last: [{ n: 1, now: 'fixed', by: 'removed' }] }
+    const still = tidyReview(review([], same), first, { text: work('SAMPLE/2026/014') })
+    expect(still).toMatchObject({ ready: false, fixed: [] })
+    expect(still.weaknesses).toHaveLength(1)
+    expect(tidyReview(review([], same), first, { text: work('UI/EC/26/0412') })).toMatchObject({ ready: true, fixed: ['Fill in the gaps'], weaknesses: [] })
   })
 })

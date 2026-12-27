@@ -1,7 +1,9 @@
 // What "must fix" and "ready" mean, and what a tool remembers from its last check.
 // The reviewer and the AI Supervisor share it, on the server and in the browser, so it holds no prompts and no keys.
+import { findPlaceholders } from './placeholders.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { nearCopies } from './repeats.js';
+import { checkSums, disproved } from './sums.js';
 
 export const MAX_POINTS = 10;
 
@@ -113,18 +115,27 @@ function verdictsOf(parsed) {
 export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps);
 
 const COUNTS = /\b(?:one|two|three|four|five|six|seven|eight|\d+)\s+(?:[\w-]+\s+){0,2}(?:things?|points?|problems?|issues?|faults?|fixes|gaps?)\b|\bfix (?:those|these|both)\b/i;
-const GAP = /\[(?:your|add a source|insert|confirm)\b[^\]]*\]/gi;
 
-/** Gaps a draft left for the student. Counted here, because no chapter with one in it is ready. */
+/** Gaps a draft left for the student, and placeholders they left themselves. Counted here, because no work with one in it is ready. */
 export function gapComment(text) {
-  const gaps = [...String(text ?? '').matchAll(GAP)];
+  const gaps = findPlaceholders(text);
   if (!gaps.length) return null;
   return {
-    quote: gaps[0][0], kind: 'problem', level: 'must', gaps: true,
+    quote: gaps[0].words, kind: 'problem', level: 'must', gaps: true,
     title: gaps.length === 1 ? 'Fill in the gap' : `Fill in ${gaps.length} gaps`,
-    body: gaps.length === 1 ? 'This is still waiting for something only you can add.' : 'The square brackets in this chapter are still waiting for things only you can add. This is the first one.',
+    body: gaps.length === 1 ? 'This is still waiting for something only you can add.' : 'Some places here are still waiting for things only you can add. This is the first one.',
     fix: 'Replace it with your own fact, figure or source, or take the sentence out.',
   };
+}
+
+/** The same for a project review, which names what it found because the student may be reading it beside a Word file. */
+function unfilled(text) {
+  const gap = gapComment(text);
+  if (!gap) return null;
+  const names = [...new Set(findPlaceholders(text).map(g => g.words))];
+  const shown = names.slice(0, 3).map(n => `“${n.slice(0, 80)}”`);
+  const list = names.length > 3 ? `${shown.join(', ')} and ${names.length - 3} more` : [shown.slice(0, -1).join(', '), shown.at(-1)].filter(Boolean).join(' and ');
+  return { title: gap.title, detail: `${list} ${names.length === 1 ? 'is a placeholder, not a real detail' : 'are placeholders, not real details'}. A supervisor will send this back.`, fix: 'Put in the real detail. If you don’t have it yet, get it before you submit. Never make one up.', quote: gap.quote, level: 'must', gaps: true };
 }
 
 /**
@@ -177,7 +188,7 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
     return c.late || !untouched(c.quote) || isMust(c);
   });
   const gap = gapComment(text);
-  const inGap = c => gap && new RegExp(GAP.source, 'i').test(c.quote);
+  const inGap = c => gap && findPlaceholders(c.quote).length > 0;
   const all = [...open, ...fresh].filter(c => !inGap(c));
   const points = mustFirst([...(gap ? [gap] : []), ...all.filter(c => c.kind !== 'good' && c.kind !== 'repeat')]).slice(0, MAX_POINTS);
   const comments = [...points, ...all.filter(c => c.kind === 'repeat'), ...all.filter(c => c.kind === 'good').slice(0, 1)];
@@ -201,6 +212,17 @@ const objects = list => (Array.isArray(list) ? list : []).filter(i => i && typeo
 // "68%" → 68, and null when there is no number in it.
 const scoreOf = value => { const n = /\d+(?:\.\d+)?/.exec(String(value ?? '')); return n ? Number(n[0]) : null; };
 
+const gradeFor = score => (score >= 70 ? 'Distinction' : score >= 60 ? 'Merit' : score >= 50 ? 'Pass' : 'Fail');
+
+// The AI moves a mark by one or two however much was fixed. So a mark also climbs towards this one as the must-fix points
+// go: half of them fixed is half the way. It stops at a strong Merit. Only the AI's own reading can call work a Distinction.
+const CLEAN_SCORE = 68;
+function earnedScore(was, before, left) {
+  if (was === null || was >= CLEAN_SCORE || !before || left >= before) return null;
+  return Math.round(was + (CLEAN_SCORE - was) * (before - left) / before);
+}
+const stillToDo = left => (left.length === 0 ? 'Nothing that must change is left.' : `${left.length === 1 ? 'One thing' : `${left.length} things`} must still change, starting with “${left[0].title}”.`);
+
 // The AI often reads past a paragraph that comes back in a later chapter, so it is looked for without AI.
 function usedTwice(text, found) {
   if (!text || found.some(w => /\brepeat|\btwice\b|\bduplicat/i.test(`${w.title} ${w.detail}`))) return [];
@@ -219,7 +241,7 @@ function usedTwice(text, found) {
 /**
  * Puts a project review in order: must-fix first, a safe number of points, and what became of the last review's points.
  * The list is locked after the first review, in the same way as joinChecks. The score can't go down unless the student's own
- * changes brought in something that must be fixed.
+ * changes brought in something that must be fixed, and it goes up as the must-fix points are fixed (earnedScore).
  * @param {object} parsed - the AI's answer
  * @param {object|null} last - the last review of this project, if there was one
  * @param {{ text?: string|null, missed?: object[] }} [more] - the text of the document when we have it, and what the second
@@ -231,20 +253,25 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   delete review.last;
   delete review.same_work;
   const before = objects(last?.weaknesses).slice(0, MAX_POINTS);
+  const claimed = objects(parsed.weaknesses);
+  const checked = checkSums(claimed);
   const known = Boolean(text && last?.seen?.length); // we can see for ourselves what changed
   const again = known ? sameWork(text, last.seen) : before.length > 0 && parsed.same_work === true && Array.isArray(parsed.last) && parsed.last.length > 0;
   const theirDoing = known ? changeFinder(text, last.seen) : () => true;
-  const found = [...objects(parsed.weaknesses), ...missed.map(m => ({ ...m, detail: m.body, level: 'must' }))].map(w => {
+  const found = [...checked, ...missed.map(m => ({ ...m, detail: m.body, level: 'must' }))].map(w => {
     const quote = words(w.quote, 400);
     return { title: words(w.title, 120), detail: words(w.detail, 900), fix: words(w.fix, 500), quote: text && !findQuote(text, quote) ? '' : quote, level: w.level === 'could' || !breaksRule(w) ? 'could' : 'must', from_edit: words(w.from_edit, 400) };
   });
   if (!again) found.push(...usedTwice(text, found));
   const stillThere = quote => Boolean(quote && (!text || findQuote(text, quote)));
+  const gap = unfilled(text);
   const open = [];
   const fixed = [];
   if (again) {
     const verdicts = verdictsOf(parsed);
     before.forEach((item, i) => {
+      if (item.gaps) { if (!gap) fixed.push('Fill in the gaps'); return; } // counted again below
+      if (disproved(item)) return; // we were wrong about this one, so there is nothing to fix
       const verdict = verdicts.get(i + 1);
       if (verdict?.now === 'fixed' && (!known || reallyFixed(item, verdict, text, last.seen))) fixed.push(item.title);
       else open.push({ title: item.title, detail: whatIsLeft(verdict, item.detail, Boolean(item.quote) && !stillThere(item.quote)), fix: item.fix, quote: stillThere(item.quote) ? item.quote : words(verdict?.quote, 400), level: isMust(item) ? 'must' : 'could', ...(item.late && { late: true }), still: true });
@@ -259,14 +286,24 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   const hold = !worse && was !== null && now !== null && now < was && GRADES.includes(last.grade);
   const parts = list => (Array.isArray(list) ? list : []).map(part => words(part, 200)).filter(Boolean);
   const listed = new Set(parts(last?.missing_parts).map(key));
-  const weaknesses = mustFirst([...open, ...fresh]).slice(0, MAX_POINTS);
+  const inGap = w => gap && findPlaceholders(w.quote).length > 0;
+  const weaknesses = mustFirst([...(gap ? [gap] : []), ...[...open, ...fresh].filter(w => !inGap(w))]).slice(0, MAX_POINTS);
+  const mark = hold ? { grade: last.grade, score_estimate: words(last.score_estimate, 40) } : { grade: parsed.grade, score_estimate: parsed.score_estimate };
+  const left = weaknesses.filter(isMust);
+  const sorted = before.filter(item => isMust(item) && (item.gaps ? !gap : fixed.includes(item.title))).length;
+  const earned = again && parsed.grade !== 'Fail' ? earnedScore(was, before.filter(isMust).length, left.length) : null;
+  const raise = sorted > 0 && earned !== null && earned > (scoreOf(mark.score_estimate) ?? 0);
+  if (raise) Object.assign(mark, { grade: gradeFor(earned), score_estimate: `${earned}%` });
+  // The AI's sentence was written for its own mark, and may still talk about a sum that turned out to be right.
+  const why = raise ? `Up from ${was}%. You fixed ${sorted} ${sorted === 1 ? 'point' : 'points'} that had to change. ${stillToDo(left)}` : checked.length < claimed.length ? stillToDo(left) : null;
   return {
     ...review,
-    ...(hold && { grade: last.grade, score_estimate: words(last.score_estimate, 40) }),
+    ...mark,
+    ...(why && { grade_justification: why }),
     ...(again && { missing_parts: parts(parsed.missing_parts).filter(part => listed.has(key(part))) }),
     strengths: objects(parsed.strengths).slice(0, 5),
     weaknesses, fixed,
-    ready: !weaknesses.some(isMust) && (hold ? last.grade : parsed.grade) !== 'Fail',
+    ready: !weaknesses.some(isMust) && mark.grade !== 'Fail',
     ...(text && { seen: sentenceMarks(text) }),
   };
 }
@@ -309,7 +346,7 @@ export const REVIEW_SHAPE = `{
   "grade": "Distinction" | "Merit" | "Pass" | "Fail",
   "grade_justification": "One sentence explaining the grade, naming specific things in the document",
   "score_estimate": "Numeric estimate, e.g. '68%'",
-  "weaknesses": [{"rule": "contradiction" | "wrong" | "sum" | "source" | "missing" | "method" | "none","level": "must" | "could","title": "5 words or fewer","detail": "What exactly is wrong and where, naming it","fix": "One sentence telling the student what to do","quote": "The one sentence to change, copied exactly from the document. When something is missing, the sentence it should follow","from_edit": "The changed line that caused this, copied exactly, or empty"}],
+  "weaknesses": [{"working": "Only when you say a figure is wrong: the sum in figures and signs alone, such as (12+8)/40*100. Otherwise leave it out","stated": "The figure the document gives for that sum. Otherwise leave it out","rule": "contradiction" | "wrong" | "sum" | "source" | "missing" | "method" | "none","level": "must" | "could","title": "5 words or fewer","detail": "What exactly is wrong and where, naming it","fix": "One sentence telling the student what to do","quote": "The one sentence to change, copied exactly from the document. When something is missing, the sentence it should follow","from_edit": "The changed line that caused this, copied exactly, or empty"}],
   "missing_parts": ["A part this chapter should have and does not"],
   "strengths": [{"title": "5 words or fewer","detail": "What exactly was done well, naming it"}],
   "examiner_questions": [{"number": 1,"question": "Specific question from the document","target": "The section or gap it comes from"}]
