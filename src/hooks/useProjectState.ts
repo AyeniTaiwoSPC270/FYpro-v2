@@ -109,7 +109,7 @@ export function hydrateSteps(steps: Pick<ProjectStep, 'step_type' | 'result_json
     if (key) fields[key] = resolveStepResult(step.step_type, step.result_json)
     const idx = STEP_TO_IDX[step.step_type]
     // A suggestion they haven't chosen yet is shown again, but the step isn't done.
-    if (idx !== undefined && !step.result_json?.suggested) { completed[idx] = true; skipped[idx] = Boolean(step.result_json?.skipped) }
+    if (idx !== undefined && !step.result_json?.not_chosen) { completed[idx] = true; skipped[idx] = Boolean(step.result_json?.skipped) }
     if (step.step_type === 'methodology_advisor' && step.result_json?.chosen_methodology) {
       fields.chosenMethodology = step.result_json.chosen_methodology
     }
@@ -387,8 +387,8 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
   ): Promise<void> => {
     // Kept so a reload doesn't lose it. The step, and the project's name, only change when the student chooses.
     const done = (stateRef.current.stepsCompleted as boolean[] | undefined)?.[STEP_TO_IDX[stepType]]
-    const { suggested: _, ...chosen } = result
-    const resultJson: Record<string, unknown> = suggestion && !done ? { ...chosen, suggested: true } : chosen
+    const { not_chosen: _, ...chosen } = result
+    const resultJson: Record<string, unknown> = suggestion && !done ? { ...chosen, not_chosen: true } : chosen
     const pid = projectId ?? await ensureProject()
 
     // Update offline snapshot immediately — result is available regardless of network

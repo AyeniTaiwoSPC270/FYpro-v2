@@ -19,8 +19,8 @@ describe('hydrateSteps', () => {
 
   it('shows a suggestion again without counting the step as done', () => {
     const fields = hydrateSteps([
-      { step_type: 'topic_validator', result_json: { refined_topic: 'My topic' } },
-      { step_type: 'chapter_architect', result_json: { chapters: [], suggested: true } },
+      { step_type: 'topic_validator', result_json: { refined_topic: 'My topic', suggested: [{ title: 'A paper' }] } },
+      { step_type: 'chapter_architect', result_json: { chapters: [], not_chosen: true } },
     ])
     expect(fields.chapterStructure).toBeTruthy()
     expect(fields.stepsCompleted).toEqual([true, false, false, false, false])
