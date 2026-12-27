@@ -475,7 +475,7 @@ No longer read by the app: old express projects show in My Projects like any oth
 - section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
   'titlepage', 'declaration', 'certification', 'dedication', 'acknowledgements', 'abbreviations', 'appendices', and 'front-1'..'front-99'
   (pages the student added; an empty title means removed). These are the pages around the chapters;
-  never in sectionList, so no AI check or draft reads them), 'endmatter' (what an imported file had around its chapters),
+  never in sectionList, so no AI check or draft reads them),
   'slides' ({ minutes, items }), 'endmatter' (preliminary pages, reference list and appendices of an imported Word file, put back by the whole-project download)
 - title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words
 - version (integer) — a save only lands if the row still has the version the browser started from
