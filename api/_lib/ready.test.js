@@ -217,6 +217,8 @@ describe('the summary', () => {
     const three = ['One', 'Two', 'Three'].map((t, i) => point(t, ['Traders in Mushin rarely save.', 'The sample is 120 traders.', 'Most of them use mobile money.'][i]))
     const out = joinChecks({ summary: 'The method is clear. Two things must be fixed first: the sample and the aim. Fix those two, then the rest.', comments: three }, {}, TEXT)
     expect(out.summary).toBe('The method is clear. 3 things must change before this chapter is ready. Start with “One”.')
+    expect(joinChecks({ summary: 'The design is now stated, which closes two earlier gaps. There are still two must-fix gaps: the aim and the sample.', comments: three }, {}, TEXT).summary)
+      .toBe('The design is now stated, which closes two earlier gaps. 3 things must change before this chapter is ready. Start with “One”.')
     expect(joinChecks({ summary: 'The aim is not clear. Fix it first.', comments: three }, {}, TEXT).summary).toBe('The aim is not clear. Fix it first.')
   })
 })
