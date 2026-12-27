@@ -24,6 +24,14 @@ async function getAccessToken() {
   return session?.access_token ?? null;
 }
 
+// A refusal for too many requests. Only a busy moment is worth counting down for. A limit for the day or the plan says so itself.
+async function tooMany(res) {
+  const body = await res.json().catch(() => ({}));
+  const says = typeof body?.error === 'string' ? body.error : '';
+  const busy = !says || /in a moment/i.test(says);
+  return Object.assign(new Error(busy ? 'Rate limited' : says), { code: busy ? 'RATE_LIMIT' : 'LIMIT_REACHED' });
+}
+
 async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
@@ -45,11 +53,7 @@ async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
   const traceId = res.headers.get('X-Trace-Id');
   if (traceId) setTraceId(traceId);
 
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 503) {
     const err = new Error('Service temporarily unavailable. Please try again.');
     err.code = 'SERVICE_UNAVAILABLE';
@@ -125,11 +129,7 @@ async function callTopicValidator(messages, topic) {
     err.code = 'UNAUTHORIZED';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -189,11 +189,7 @@ async function callLiteratureMap(messages, topic) {
     err.code = 'NO_PAPERS';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -251,11 +247,7 @@ async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) 
     err.code = serverCode === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -314,11 +306,7 @@ async function callClaudeAuthRaw(endpoint, messages, maxTokens = 2000, extra = {
     err.code = serverCode === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -370,7 +358,7 @@ async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra 
     e.code = body?.error === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw e;
   }
-  if (res.status === 429) { const e = new Error('Rate limited'); e.code = 'RATE_LIMIT'; throw e; }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) { const e = new Error('Gateway timeout'); e.code = 'GATEWAY_TIMEOUT'; throw e; }
   if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.code = 'HTTP_ERROR'; e.status = res.status; throw e; }
 
@@ -639,6 +627,10 @@ export function handleApiError(err, showError) {
     showError(AI_ERRORS.unauthorized);
     return true;
   }
+  if (err.code === 'LIMIT_REACHED') {
+    showError(err.message);
+    return true;
+  }
   if (err.code === 'RATE_LIMIT') {
     clearInterval(_rateLimitInterval);
     let secs = 60;
@@ -698,7 +690,7 @@ export async function logFailure(feature, err, inputPreview = '') {
     await supabase.from('generation_failures').insert({
       user_id:       session?.user?.id || null,
       feature,
-      error_type:    err?.code === 'RATE_LIMIT'      ? 'rate_limit'
+      error_type:    err?.code === 'RATE_LIMIT' || err?.code === 'LIMIT_REACHED' ? 'rate_limit'
                    : err?.code === 'GATEWAY_TIMEOUT' ? 'timeout'
                    : 'generic',
       error_message: err?.message || 'Unknown error',
