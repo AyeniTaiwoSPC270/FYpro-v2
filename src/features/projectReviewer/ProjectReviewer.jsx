@@ -142,20 +142,26 @@ export default function ProjectReviewer() {
   // Safety timeout — extended to 120s for poor network conditions.
   // On slow connections, uploading a 4MB PDF as base64 alone can take 40-60s before
   // Anthropic even starts. A 35s slow-network reassurance fires first.
+  function startTimers() {
+    clearTimeout(loadingTimerRef.current)
+    clearTimeout(slowTimerRef.current)
+    timedOutRef.current = false
+    setSlowNetworkMessage(false)
+    slowTimerRef.current = setTimeout(() => setSlowNetworkMessage(true), 35000)
+    loadingTimerRef.current = setTimeout(() => {
+      timedOutRef.current = true
+      setSection('input')
+      setSlowNetworkMessage(false)
+      setIsProcessing(false)
+      setUploadPct(null)
+      setError('That took too long on your connection. Try one chapter, or a Word copy.')
+      logFailure('Project Reviewer', { message: 'Client timeout (120s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
+    }, 120000)
+  }
+
   useEffect(() => {
     if (section === 'loading') {
-      timedOutRef.current = false
-      setSlowNetworkMessage(false)
-      slowTimerRef.current = setTimeout(() => setSlowNetworkMessage(true), 35000)
-      loadingTimerRef.current = setTimeout(() => {
-        timedOutRef.current = true
-        setSection('input')
-        setSlowNetworkMessage(false)
-        setIsProcessing(false)
-        setUploadPct(null)
-        setError('That took too long on your connection. Try one chapter, or a Word copy.')
-        logFailure('Project Reviewer', { message: 'Client timeout (120s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
-      }, 120000)
+      startTimers()
     } else {
       clearTimeout(loadingTimerRef.current)
       clearTimeout(slowTimerRef.current)
@@ -303,19 +309,26 @@ export default function ProjectReviewer() {
       }
       const onChunk = () => {}
 
-      let data
-      if (result.pdf !== undefined || (selectedFile?.name || '').toLowerCase().endsWith('.pdf')) {
-        // Upload the raw PDF straight to storage (off the 60s function budget),
-        // then review by reference. Two-phase UI: upload % then analysis spinner.
-        setUploadPct(0)
-        const storagePath = await uploadReviewerPdf(selectedFile, (pct) => setUploadPct(pct))
-        setUploadPct(null)
-        data = await reviewProjectPDFStream(studentContext, storagePath, previousSteps, onChunk)
-      } else if (result.docx) {
-        data = await reviewProjectDOCXStream(studentContext, result.docx, previousSteps, onChunk)
-      } else {
-        data = await reviewProjectStream(studentContext, validatedTopic, result.text, previousSteps, onChunk)
+      const send = async () => {
+        if (result.pdf !== undefined || (selectedFile?.name || '').toLowerCase().endsWith('.pdf')) {
+          // Upload the raw PDF straight to storage (off the 60s function budget),
+          // then review by reference. Two-phase UI: upload % then analysis spinner.
+          setUploadPct(0)
+          const storagePath = await uploadReviewerPdf(selectedFile, (pct) => setUploadPct(pct))
+          setUploadPct(null)
+          return reviewProjectPDFStream(studentContext, storagePath, previousSteps, onChunk)
+        }
+        if (result.docx) return reviewProjectDOCXStream(studentContext, result.docx, previousSteps, onChunk)
+        return reviewProjectStream(studentContext, validatedTopic, result.text, previousSteps, onChunk)
       }
+
+      // A long draft sometimes runs out of room before the first point. It uses no review, and a second reading nearly
+      // always finishes, so the student is not asked to press the button again.
+      const data = await send().catch(err => {
+        if (!err.message?.startsWith('The review was too long') || timedOutRef.current) throw err
+        startTimers()
+        return send()
+      })
 
       if (timedOutRef.current) return
       // Merged relevance gate: the single PDF call can return a rejection instead
