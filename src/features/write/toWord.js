@@ -1,12 +1,12 @@
 // Turns the student's chapters into a Word file. Loaded only when they download.
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, ImageRun, ImportedXmlComponent,
-  LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, TableRow,
+  LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, StyleLevel, TableRow,
   TextRun, WidthType,
 } from 'docx'
 import { chartName, chartProperties, figureNumbers, figureTable } from './chart.js'
-import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText, PRELIM } from './doc.js'
-import { blankPages } from './endMatter.js'
+import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText } from './doc.js'
+import { frontForWord } from './endMatter.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 
@@ -122,7 +122,7 @@ function figureBlocks(figure, numbers, picture, charts) {
   const out = []
   if (numbers.table) {
     const rows = figureTable(figure)
-    out.push(caption(`Table ${numbers.table}: ${figure.title}`, { keepNext: true }))
+    out.push(caption(`Table ${numbers.table}: ${figure.title}`, { keepNext: true, style: 'TableTitle' }))
     out.push(new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       borders: { top: line, bottom: line, left: none, right: none, insideHorizontal: none, insideVertical: none },
@@ -140,7 +140,7 @@ function figureBlocks(figure, numbers, picture, charts) {
     out.push(new Paragraph({
       alignment: AlignmentType.CENTER, keepNext: true, spacing: { line: 240, lineRule: LineRuleType.AUTO },
       children: [new ImageRun({ type: 'png', data: picture.data, transformation: { width: picture.width, height: picture.height }, altText: { name: chartName(charts.push(figure)), title: figure.title, description: figureTable(figure).map(r => r.join(', ')).join('; ') } })],
-    }), caption(figure.caption || `Figure ${numbers.chart}: ${figure.title}`))
+    }), caption(figure.caption || `Figure ${numbers.chart}: ${figure.title}`, { style: 'FigureTitle' }))
   }
   return out
 }
@@ -150,7 +150,7 @@ function figureBlocks(figure, numbers, picture, charts) {
  * starts at 1, `notes` collects the footnotes and `charts` the charts. `front` is for the pages before Chapter One,
  * whose titles stay out of the contents list and aren't numbered.
  */
-export function wordBlocks(doc, { number, label, lists, notes = [], charts = [], pictures = new Map(), front = false }) {
+export function wordBlocks(doc, { number, label, lists, notes = [], charts = [], pictures = new Map(), pictureKey = number, front = false }) {
   const figures = docFigures(doc)
   const named = figureNumbers(figures, number)
   let f = 0
@@ -201,7 +201,7 @@ export function wordBlocks(doc, { number, label, lists, notes = [], charts = [],
       case 'picture':
         return picture(node)
       case 'figure':
-        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${number}:${f++}`), charts) : []
+        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${pictureKey}:${f++}`), charts) : []
       default:
         return []
     }
@@ -241,11 +241,17 @@ async function pageCounter() {
  * @param {Function} [o.draw]  - turns a chart into a picture: (figure, font) => { data, width, height }
  * @returns {Promise<Blob>}
  */
-export async function toWord({ sections, label, references, front = [], appendices = [], page = DEFAULT_PAGE, cover = null, draw = null }) {
+export async function toWord({ sections, label, references, front = [], appendices = [], edited = {}, page = DEFAULT_PAGE, cover = null, draw = null }) {
+  const before = cover ? frontForWord(front, cover, edited) : { cover: [], kept: front, added: [] }
   const pictures = new Map()
-  for (const s of draw ? sections : []) {
-    for (const [i, figure] of docFigures(s.content).entries()) if (figure.show !== 'table') pictures.set(`${s.number}:${i}`, await draw(figure, page.font))
+  const drawAll = async (key, content) => {
+    for (const [i, figure] of docFigures(content).entries()) if (draw && figure.show !== 'table') pictures.set(`${key}:${i}`, await draw(figure, page.font))
   }
+  for (const s of sections) await drawAll(s.number, s.content)
+  await drawAll('cover', { type: 'doc', content: before.cover })
+  await drawAll('kept', { type: 'doc', content: before.kept })
+  await drawAll('added', { type: 'doc', content: before.added })
+  for (const [i, { blocks }] of appendices.entries()) await drawAll(`appendix-${i}`, { type: 'doc', content: blocks })
   const pageNumbers = cover ? await pageCounter() : null
   const lists = []
   const gap = Math.round(240 * page.spacing)
@@ -253,18 +259,21 @@ export async function toWord({ sections, label, references, front = [], appendic
 
   const notes = []
   const charts = []
-  // An imported file usually brings its own title page. Ours is only made when it doesn't.
-  const titled = front.length > 0 && !PRELIM.test(inlineText(front[0]).trim())
-
-  if (cover && !titled) {
-    children.push(centred(cover.topic.toUpperCase(), { spacing: { before: 2400, after: 900 } }), centred('BY'), centred(cover.name.toUpperCase()), centred('MATRIC NUMBER: ....................'))
-    children.push(centred([cover.department && `DEPARTMENT OF ${cover.department.toUpperCase()}`, cover.university?.toUpperCase()].filter(Boolean).join(', '), { spacing: { before: 1800 } }))
-    children.push(centred(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()))
+  if (before.cover.length) children.push(...wordBlocks({ type: 'doc', content: before.cover }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'cover', front: true }))
+  if (before.kept.length) {
+    // A page from an imported file usually starts a new page by itself.
+    if (before.cover.length && !before.kept[0].attrs?.newPage) children.push(newPage())
+    children.push(...wordBlocks({ type: 'doc', content: before.kept }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'kept', front: true }))
   }
-  if (front.length) children.push(...(cover && !titled ? [newPage()] : []), ...wordBlocks({ type: 'doc', content: front }, { number: null, label, lists, notes, charts, front: true }))
   if (cover) {
-    children.push(...wordBlocks({ type: 'doc', content: blankPages(front, cover) }, { number: null, label, lists, front: true }))
+    children.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true }))
     children.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
+    // Word fills these from the captions, the same way it fills the contents page.
+    const numbered = sections.flatMap(s => figureNumbers(docFigures(s.content), s.number))
+    const has = name => front.some(node => inlineText(node).trim().toLowerCase() === name.toLowerCase())
+    for (const [name, style, kind] of [['List of Tables', 'TableTitle', 'table'], ['List of Figures', 'FigureTitle', 'chart']]) {
+      if (numbered.some(n => n[kind]) && !has(name)) children.push(centred(name.toUpperCase()), new TableOfContents(name, { hyperlink: true, stylesWithLevels: [new StyleLevel(style, 1)] }), newPage())
+    }
   }
   sections.forEach((section, i) => {
     if (i > 0) children.push(newPage())
@@ -277,8 +286,8 @@ export async function toWord({ sections, label, references, front = [], appendic
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
     children.push(...references.map(pieces => new Paragraph({ indent: { left: 720, hanging: 720 }, children: pieces.filter(Boolean).map(p => (typeof p === 'string' ? new TextRun(p) : new TextRun({ text: p.i, italics: true }))) })))
   }
-  for (const { title, blocks } of appendices) {
-    children.push(newPage(), chapterTop({ number: null, title }), ...wordBlocks({ type: 'doc', content: blocks }, { number: null, label, lists, notes }))
+  for (const [i, { title, blocks }] of appendices.entries()) {
+    children.push(newPage(), chapterTop({ number: null, title }), ...wordBlocks({ type: 'doc', content: blocks }, { number: null, label, lists, notes, charts, pictures, pictureKey: `appendix-${i}` }))
   }
 
   const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line: gap }, keepNext: true, ...extra } })
@@ -289,6 +298,7 @@ export async function toWord({ sections, label, references, front = [], appendic
     ...(pageNumbers && { pageNumbers }),
     features: { updateFields: Boolean(cover) },
     styles: {
+      paragraphStyles: ['TableTitle', 'FigureTitle'].map(id => ({ id, name: id, basedOn: 'Normal', next: 'Normal' })),
       default: {
         document: { run: { font: page.font, size: page.size * 2 }, paragraph: { spacing: { line: gap, lineRule: LineRuleType.AUTO, after: 120 } } },
         heading1: head(page.size + 2), heading2: head(page.size), heading3: head(page.size), heading4: head(page.size),

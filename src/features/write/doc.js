@@ -19,23 +19,106 @@ const STANDARD = [
 const chapterNumber = key => Number(/^chapter-(\d+)$/.exec(key)?.[1]) || null
 
 /**
- * The sections shown in the editor: the abstract, then the chapters from the Chapter
- * Architect (or the usual five). A chapter that has writing in it never disappears,
- * even if a newer plan has fewer chapters.
+ * The sections shown in the editor: the abstract, then the chapters. They come from the Chapter
+ * Architect (or the usual five) until the student adds, renames or deletes one; their own list is
+ * then kept in the settings document. Numbers follow the order, keys stay with their writing.
+ * A chapter that has writing in it never disappears unless the student deleted it.
  * @param {Array}  planned - state.chapterStructure.chapters
  * @param {Object} docs    - saved documents by section key
  */
 export function sectionList(planned, docs = {}) {
-  const chapters = planned?.length
-    ? planned.slice(0, 12).map(c => ({ title: c.title, target: c.word_count_target || 0, question: c.core_question || '', points: c.key_content || [] }))
+  const usual = planned?.length
+    ? planned.slice(0, MAX_CHAPTERS).map(c => ({ title: c.title, target: c.word_count_target || 0, question: c.core_question || '', points: c.key_content || [] }))
     : STANDARD.map(c => ({ ...c, question: '', points: [] }))
-  const sections = chapters.map((c, i) => ({ key: `chapter-${i + 1}`, number: i + 1, ...c }))
+  const { chapters: own, removed = [] } = docs.settings?.content ?? {}
+  const sections = own?.length
+    ? own.map(({ n, title }) => ({ key: `chapter-${n}`, ...(usual.find(c => c.title === title) ?? { target: 0, question: '', points: [] }), title }))
+    : usual.map((c, i) => ({ key: `chapter-${i + 1}`, ...c }))
+  const listed = new Set([...sections.map(s => chapterNumber(s.key)), ...removed.map(r => r.n)])
   Object.keys(docs)
     .map(chapterNumber)
-    .filter(n => n > sections.length && !isEmpty(docs[`chapter-${n}`].content))
+    .filter(n => n && !listed.has(n) && !isEmpty(docs[`chapter-${n}`].content))
     .sort((a, b) => a - b)
-    .forEach(n => sections.push({ key: `chapter-${n}`, number: n, title: docs[`chapter-${n}`].title || 'Untitled', target: 0, question: '', points: [] }))
-  return [{ key: 'abstract', number: null, title: 'Abstract', target: 250, question: '', points: [] }, ...sections]
+    .forEach(n => sections.push({ key: `chapter-${n}`, ...(!own?.length && { number: n }), title: docs[`chapter-${n}`].title || 'Untitled', target: 0, question: '', points: [] }))
+  return [{ key: 'abstract', number: null, title: 'Abstract', target: 250, question: '', points: [] }, ...sections.map((s, i) => ({ ...s, number: s.number ?? i + 1 }))]
+}
+
+// ── The student's own list of chapters ───────────────────────────────────────
+
+export const MAX_CHAPTERS = 12
+
+/** The list as it is saved, from what the editor is showing. */
+const listOf = sections => sections.filter(s => s.number).map(s => ({ n: chapterNumber(s.key), title: s.title }))
+
+/** A number no chapter is using, keeping clear of deleted ones while there is room. Null when the project is full. */
+function freeNumber(chapters, docs, removed) {
+  if (chapters.length >= MAX_CHAPTERS) return null
+  const free = Array.from({ length: MAX_CHAPTERS }, (_, i) => i + 1).filter(n => !chapters.some(c => c.n === n))
+  return free.find(n => !removed.some(r => r.n === n) && isEmpty(docs[`chapter-${n}`]?.content)) ?? free.find(n => isEmpty(docs[`chapter-${n}`]?.content)) ?? null
+}
+
+/** Each of these returns the settings to save: { chapters, removed }, or null when it can't be done. */
+export function addChapter(sections, docs, title) {
+  const chapters = listOf(sections)
+  const removed = docs.settings?.content?.removed ?? []
+  const n = freeNumber(chapters, docs, removed)
+  return n && { chapters: [...chapters, { n, title }], removed: removed.filter(r => r.n !== n), key: `chapter-${n}` }
+}
+
+export function renameChapter(sections, docs, key, title) {
+  return { chapters: listOf(sections).map(c => (c.n === chapterNumber(key) ? { ...c, title } : c)), removed: docs.settings?.content?.removed ?? [] }
+}
+
+/** Deleting sets a chapter aside. Its writing stays saved, so it can be brought back. The last one stays. */
+export function removeChapter(sections, docs, key) {
+  const chapters = listOf(sections)
+  const at = chapters.findIndex(c => c.n === chapterNumber(key))
+  if (at < 0 || chapters.length < 2) return null
+  const removed = (docs.settings?.content?.removed ?? []).filter(r => r.n !== chapters[at].n)
+  return { chapters: chapters.filter((_, i) => i !== at), removed: [...removed, { ...chapters[at], at }] }
+}
+
+export function restoreChapter(sections, docs, n) {
+  const chapters = listOf(sections)
+  const removed = docs.settings?.content?.removed ?? []
+  const back = removed.find(r => r.n === n)
+  if (!back || chapters.length >= MAX_CHAPTERS) return null
+  chapters.splice(Math.min(back.at, chapters.length), 0, { n, title: back.title })
+  return { chapters, removed: removed.filter(r => r.n !== n), key: `chapter-${n}` }
+}
+
+/**
+ * A Word file says "Chapter Three", which is whichever chapter is third now. One past the end
+ * gets a new place. Returns the parts under their real keys, and the list to save if it grew.
+ */
+export function placeImport(parts, sections, docs) {
+  const chapters = listOf(sections)
+  const removed = docs.settings?.content?.removed ?? []
+  const added = []
+  const placed = parts.flatMap(part => {
+    const number = chapterNumber(part.key)
+    if (!number) return [part]
+    if (number <= chapters.length) return [{ ...part, key: `chapter-${chapters[number - 1].n}`, number }]
+    const n = freeNumber([...chapters, ...added], docs, removed)
+    if (!n) return []
+    added.push({ n, title: part.title || 'Untitled' })
+    return [{ ...part, key: `chapter-${n}`, number: chapters.length + added.length }]
+  })
+  return { parts: placed, settings: added.length ? { chapters: [...chapters, ...added], removed: removed.filter(r => !added.some(a => a.n === r.n)) } : null }
+}
+
+// ── Sections inside a chapter ────────────────────────────────────────────────
+
+/** Where each heading's section starts and ends among the top blocks: up to the next heading as big or bigger. */
+export function headingSections(doc) {
+  const blocks = doc?.content ?? []
+  return blocks.flatMap((node, start) => {
+    if (node.type !== 'heading') return []
+    const level = node.attrs?.level ?? 2
+    let end = start + 1
+    while (end < blocks.length && !(blocks[end].type === 'heading' && (blocks[end].attrs?.level ?? 2) <= level)) end++
+    return [{ start, end, level, title: inlineText(node).trim(), words: countWords({ content: blocks.slice(start + 1, end) }) }]
+  })
 }
 
 // The headings most Nigerian departments expect, so a new chapter isn't a blank page.
