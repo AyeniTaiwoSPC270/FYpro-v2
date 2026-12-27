@@ -1,5 +1,6 @@
 // What "must fix" and "ready" mean, and what a tool remembers from its last check.
 // The reviewer and the AI Supervisor share it, on the server and in the browser, so it holds no prompts and no keys.
+import { findPlaceholders } from './placeholders.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { nearCopies } from './repeats.js';
 import { checkSums, disproved } from './sums.js';
@@ -114,18 +115,27 @@ function verdictsOf(parsed) {
 export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps);
 
 const COUNTS = /\b(?:one|two|three|four|five|six|seven|eight|\d+)\s+(?:[\w-]+\s+){0,2}(?:things?|points?|problems?|issues?|faults?|fixes|gaps?)\b|\bfix (?:those|these|both)\b/i;
-const GAP = /\[(?:your|add a source|insert|confirm)\b[^\]]*\]/gi;
 
-/** Gaps a draft left for the student. Counted here, because no chapter with one in it is ready. */
+/** Gaps a draft left for the student, and placeholders they left themselves. Counted here, because no work with one in it is ready. */
 export function gapComment(text) {
-  const gaps = [...String(text ?? '').matchAll(GAP)];
+  const gaps = findPlaceholders(text);
   if (!gaps.length) return null;
   return {
-    quote: gaps[0][0], kind: 'problem', level: 'must', gaps: true,
+    quote: gaps[0].words, kind: 'problem', level: 'must', gaps: true,
     title: gaps.length === 1 ? 'Fill in the gap' : `Fill in ${gaps.length} gaps`,
-    body: gaps.length === 1 ? 'This is still waiting for something only you can add.' : 'The square brackets in this chapter are still waiting for things only you can add. This is the first one.',
+    body: gaps.length === 1 ? 'This is still waiting for something only you can add.' : 'Some places here are still waiting for things only you can add. This is the first one.',
     fix: 'Replace it with your own fact, figure or source, or take the sentence out.',
   };
+}
+
+/** The same for a project review, which names what it found because the student may be reading it beside a Word file. */
+function unfilled(text) {
+  const gap = gapComment(text);
+  if (!gap) return null;
+  const names = [...new Set(findPlaceholders(text).map(g => g.words))];
+  const shown = names.slice(0, 3).map(n => `“${n.slice(0, 80)}”`);
+  const list = names.length > 3 ? `${shown.join(', ')} and ${names.length - 3} more` : [shown.slice(0, -1).join(', '), shown.at(-1)].filter(Boolean).join(' and ');
+  return { title: gap.title, detail: `${list} ${names.length === 1 ? 'is a placeholder, not a real detail' : 'are placeholders, not real details'}. A supervisor will send this back.`, fix: 'Put in the real detail. If you don’t have it yet, get it before you submit. Never make one up.', quote: gap.quote, level: 'must', gaps: true };
 }
 
 /**
@@ -178,7 +188,7 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
     return c.late || !untouched(c.quote) || isMust(c);
   });
   const gap = gapComment(text);
-  const inGap = c => gap && new RegExp(GAP.source, 'i').test(c.quote);
+  const inGap = c => gap && findPlaceholders(c.quote).length > 0;
   const all = [...open, ...fresh].filter(c => !inGap(c));
   const points = mustFirst([...(gap ? [gap] : []), ...all.filter(c => c.kind !== 'good' && c.kind !== 'repeat')]).slice(0, MAX_POINTS);
   const comments = [...points, ...all.filter(c => c.kind === 'repeat'), ...all.filter(c => c.kind === 'good').slice(0, 1)];
@@ -254,11 +264,13 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   });
   if (!again) found.push(...usedTwice(text, found));
   const stillThere = quote => Boolean(quote && (!text || findQuote(text, quote)));
+  const gap = unfilled(text);
   const open = [];
   const fixed = [];
   if (again) {
     const verdicts = verdictsOf(parsed);
     before.forEach((item, i) => {
+      if (item.gaps) { if (!gap) fixed.push('Fill in the gaps'); return; } // counted again below
       if (disproved(item)) return; // we were wrong about this one, so there is nothing to fix
       const verdict = verdicts.get(i + 1);
       if (verdict?.now === 'fixed' && (!known || reallyFixed(item, verdict, text, last.seen))) fixed.push(item.title);
@@ -274,10 +286,11 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   const hold = !worse && was !== null && now !== null && now < was && GRADES.includes(last.grade);
   const parts = list => (Array.isArray(list) ? list : []).map(part => words(part, 200)).filter(Boolean);
   const listed = new Set(parts(last?.missing_parts).map(key));
-  const weaknesses = mustFirst([...open, ...fresh]).slice(0, MAX_POINTS);
+  const inGap = w => gap && findPlaceholders(w.quote).length > 0;
+  const weaknesses = mustFirst([...(gap ? [gap] : []), ...[...open, ...fresh].filter(w => !inGap(w))]).slice(0, MAX_POINTS);
   const mark = hold ? { grade: last.grade, score_estimate: words(last.score_estimate, 40) } : { grade: parsed.grade, score_estimate: parsed.score_estimate };
   const left = weaknesses.filter(isMust);
-  const sorted = before.filter(item => isMust(item) && fixed.includes(item.title)).length;
+  const sorted = before.filter(item => isMust(item) && (item.gaps ? !gap : fixed.includes(item.title))).length;
   const earned = again && parsed.grade !== 'Fail' ? earnedScore(was, before.filter(isMust).length, left.length) : null;
   const raise = sorted > 0 && earned !== null && earned > (scoreOf(mark.score_estimate) ?? 0);
   if (raise) Object.assign(mark, { grade: gradeFor(earned), score_estimate: `${earned}%` });
