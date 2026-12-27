@@ -496,3 +496,46 @@ describe('initiate — retired tiers', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+// ─── helper codes never get in the way of a payment ──────────────────────────
+
+describe('initiate — helper code', () => {
+  function start({ code, enabled = 'true', helper = { id: 'h1', email: null }, saleError = null }) {
+    const saved = [];
+    h.from = vi.fn(table => {
+      const q = {
+        select: () => q, eq: () => q,
+        insert: row => { saved.push([table, row]); return Promise.resolve({ error: table === 'helper_sales' ? saleError : null }); },
+        maybeSingle: async () => ({ data: table === 'app_config' ? { value: enabled } : table === 'helpers' ? helper : null, error: null }),
+      };
+      return q;
+    });
+    const res = makeRes();
+    return handler(actionReq({ action: 'initiate', body: { tier: 'student_pack', helper_code: code } }), res)
+      .then(() => ({ res, sales: saved.filter(([t]) => t === 'helper_sales').map(([, row]) => row) }));
+  }
+
+  it('notes the sale at the full price', async () => {
+    const { res, sales } = await start({ code: 'tobi' });
+    expect(res.body.amount_kobo).toBe(200000);
+    expect(sales).toEqual([expect.objectContaining({ helper_id: 'h1', payment_reference: res.body.reference, amount_kobo: 200000, owed_kobo: 40000 })]);
+  });
+
+  it.each([
+    ['a wrong code', { code: 'NOBODY', helper: null }],
+    ['a code that is far too long', { code: 'A'.repeat(500) }],
+    ['something that is not text', { code: { $ne: 1 } }],
+    ['the switch being off', { code: 'TOBI', enabled: 'false' }],
+  ])('still lets them pay with %s', async (_, input) => {
+    const { res, sales } = await start(input);
+    expect(res.statusCode).toBe(200);
+    expect(sales).toEqual([]);
+  });
+
+  it('still lets them pay when saving the code fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { res } = await start({ code: 'TOBI', saleError: { message: 'down' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.reference).toMatch(/^FYP_/);
+  });
+});

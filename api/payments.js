@@ -4,6 +4,7 @@ import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { expectedAmountKobo } from './_lib/pricing.js';
 import { creditUser } from './_lib/credit-user.js';
+import { cleanCode, findHelper, helpersEnabled, noteHelperSale } from './_lib/helpers.js';
 import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
 import { Resend } from 'resend';
@@ -230,6 +231,10 @@ async function handleInitiate(req, res) {
       return res.status(500).json({ error: 'Failed to create payment record' });
     }
 
+    if (v.data.helper_code) {
+      await noteHelperSale({ code: v.data.helper_code, user, reference, tier: effectiveTier, amountKobo });
+    }
+
     return res.status(200).json({
       reference,
       amount_kobo: amountKobo,
@@ -239,6 +244,23 @@ async function handleInitiate(req, res) {
   } catch (err) {
     traceLog(traceId, 'error', '[payments/initiate] error:', err);
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
+  }
+}
+
+// Public. Without a code it says whether the box should show. With one, whether the code works.
+async function handleHelperCode(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (!(await helpersEnabled())) return res.status(200).json({ enabled: false });
+    const { code } = req.query;
+    if (!code) return res.status(200).json({ enabled: true });
+    const rl = await rateLimitCheck(req, { userDay: 60, ipDay: 300, prefix: 'helper_code' }).catch(() => ({ allowed: true, reason: '' }));
+    if (!rl.allowed) return res.status(429).json({ error: rl.reason });
+    return res.status(200).json({ enabled: true, valid: Boolean(cleanCode(code) && await findHelper(code)) });
+  } catch (err) {
+    console.error('[payments/helper-code]', err.message);
+    return res.status(200).json({ enabled: false });
   }
 }
 
@@ -370,6 +392,7 @@ export default async function handler(req, res) {
   if (!action) return res.status(400).json({ error: 'Missing action parameter' });
 
   if (action === 'check-status') return handleCheckStatus(req, res);
+  if (action === 'helper-code') return handleHelperCode(req, res);
   if (action === 'initiate') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleInitiate(req, res);

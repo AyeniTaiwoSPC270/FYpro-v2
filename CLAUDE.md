@@ -26,7 +26,7 @@ defence slides at /slides. Neither is a numbered step. Free project guides are p
 separate product, Defence Brief, Writing Planner, Abstract Generator, Instrument Builder,
 Supervisor Meeting Prep, Supervisor Email, achievements/ranks/badges/momentum ring, rating
 pop-ups, web push, referrals, share cards, changelog, roadmap, onboarding tour, paid Project Reset.
-Their database tables and rows were kept. The plan is docs/plans/2026-12-22-fypro-relaunch.md.
+Their database tables and rows were kept. Helper codes (section 7) are a different, smaller thing the owner asked for. The plan is docs/plans/2026-12-22-fypro-relaunch.md.
 
 **Past buyers keep access.** `express_defense` is no longer sold, but accounts that hold it get
 the Project Reviewer and Defense Simulator everywhere `defense_pack` does. Never drop it from an
@@ -94,7 +94,7 @@ fypro-v2/
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
-│   │                              #   Visits.jsx = the Visits tab (PostHog)
+│   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes
 │   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
@@ -173,7 +173,7 @@ fypro-v2/
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
-│   └── 0002 through 0044_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
+│   └── 0002 through 0045_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
 │                                  #  0026 user_achievements,
 │                                  #  0030 project_mode, 0031 achievements_project_scope,
 │                                  #  0032 onboarding_questions,
@@ -464,6 +464,11 @@ No longer read by the app: old express projects show in My Projects like any oth
 - UNIQUE (project_id, section_key). Own-row SELECT/INSERT/UPDATE/DELETE policies; the client writes it directly.
 - Until the table exists the editor saves on the device only and says so.
 
+### helpers and helper_sales (migration 0045)
+- helpers: name, whatsapp, email, code (unique), active. helper_sales: one row per payment started with a code, with the
+  20% worked out then (owed_kobo), confirmed_at once Paystack confirms, status 'owed' | 'paid' | 'cancelled'
+- Service-role only, no client policies. The switch is app_config 'helpers_enabled' (no row means off)
+
 ### ai_call_log (migration 0043)
 - id (uuid)
 - user_id (uuid, nullable — FK auth.users)
@@ -533,6 +538,11 @@ CRITICAL: bodyParser must be disabled in payments.js for raw body HMAC verificat
 Idempotency: paystack_reference UNIQUE constraint + .eq('status','pending') guard prevents double-crediting.
 Race condition: Both verify and webhook paths are safe due to idempotency guard.
 All payment actions are rate-limited.
+
+Helper codes (api/_lib/helpers.js): a student can enter the code of whoever told them about FYPro, or arrive by
+/?ref=CODE. It is optional, never changes the price and must never stop a payment, so nothing in it throws. A sale counts only
+after Paystack confirms, and nobody earns on their own payment. The owner pays helpers by bank transfer and marks it in the
+admin Helpers tab, which also has the switch for everyone and one for each helper.
 
 Checkout UX: PaidFeatureGate opens the Paystack inline popup DIRECTLY (no navigation
 to /pricing). PostHog paywall_shown event fires when the gate renders.

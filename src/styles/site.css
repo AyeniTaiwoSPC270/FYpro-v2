@@ -59,6 +59,9 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .fy-error p { flex: 1 1 240px; color: var(--ink) !important; }
 .fy-note--good { background: var(--green-wash); }
+.fy-code__says { min-height: 1.4em; font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
+.fy-code__says--good { color: var(--green); }
+.fy-code__says--bad { color: var(--red); }
 
 /* Public header */
 .fy-head { position: sticky; top: 0; z-index: 200; background: var(--surface); }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { trackEvent } from '../lib/analytics'
+import { helperCode } from '../lib/helperCode'
 
 export function resolveFailurePayload(data, { tier, reference }) {
   if (!data) return null
@@ -110,7 +111,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
       const res = await fetch('/api/payments?action=initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ tier }),
+        body: JSON.stringify({ tier, helper_code: helperCode() || undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to initiate payment')

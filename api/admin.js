@@ -13,6 +13,8 @@ import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
 import { siteNumbers } from './_lib/posthog.js';
+import { addHelper, listHelpers, setHelperActive, setHelpersEnabled, setSaleStatus } from './_lib/helpers.js';
+import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema } from './_lib/validate.js';
 
 const ALLOWED_TABLES = new Set([
   'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
@@ -2230,6 +2232,45 @@ async function handleUpdateFounderPhoto(req, res) {
   return res.status(200).json({ ok: true })
 }
 
+// ─── action: helpers ──────────────────────────────────────────────────────────
+// GET lists everything. POST makes one change, named in `change`.
+
+async function handleHelpers(req, res) {
+  if (!(await verifyAdmin(req, res))) return;
+  try {
+    if (req.method === 'GET') return res.status(200).json(await listHelpers());
+
+    const body = req.body || {};
+    if (body.change === 'switch') {
+      if (typeof body.enabled !== 'boolean') return res.status(400).json({ error: 'Say on or off.' });
+      await setHelpersEnabled(body.enabled);
+      return res.status(200).json({ ok: true });
+    }
+    if (body.change === 'add') {
+      const v = validate(HelperSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      const problem = await addHelper(v.data);
+      return problem ? res.status(409).json({ error: problem }) : res.status(200).json({ ok: true });
+    }
+    if (body.change === 'active') {
+      const v = validate(HelperActiveSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      await setHelperActive(v.data.id, v.data.active);
+      return res.status(200).json({ ok: true });
+    }
+    if (body.change === 'sale') {
+      const v = validate(HelperSaleSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      const done = await setSaleStatus(v.data.id, v.data.from, v.data.to);
+      return done ? res.status(200).json({ ok: true }) : res.status(409).json({ error: 'That sale has changed since this page loaded.' });
+    }
+    return res.status(400).json({ error: 'Unknown change' });
+  } catch (err) {
+    console.error('[admin/helpers]', err.message);
+    return res.status(500).json({ error: 'Please try again.' });
+  }
+}
+
 export default async function handler(req, res) {
   try {
   setCorsHeaders(req, res);
@@ -2296,6 +2337,7 @@ export default async function handler(req, res) {
     return handleSyncRunCounts(req, res);
   }
   if (action === 'visits')      return handleVisits(req, res);
+  if (action === 'helpers')     return handleHelpers(req, res);
   if (action === 'data-tab')    return handleDataTab(req, res);
   if (action === 'data-browse') return handleDataBrowse(req, res);
   if (action === 'get-founder-photo-upload-url') return handleGetFounderPhotoUploadUrl(req, res)
