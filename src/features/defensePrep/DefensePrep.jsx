@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { detectRedFlags, panelFirstQuestion, panelFollowUp, panelSummary, finalizeDefense, handleApiError, logFailure } from '../../services/api'
-import { THREE_EXAMINER_FIRST_QUESTION_PROMPT, buildThreeExaminerFollowUpPrompt } from '../../services/prompts.js'
+import { detectRedFlags, startPanel, answerPanel, panelVerdict, finalizeDefense, handleApiError, logFailure } from '../../services/api'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useProjectState } from '../../hooks/useProjectState'
@@ -32,7 +31,7 @@ const asScore = value => Number.isFinite(Number(value)) ? Math.round(Number(valu
 export default function DefensePrep() {
   const { state, studentContext, navigateStep, set } = useApp()
   const { saveStep, projectId, ensureProject } = useProjectState()
-  const { user, session } = useUser()
+  const { user } = useUser()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const voice = useExaminerVoice()
@@ -59,7 +58,8 @@ export default function DefensePrep() {
   const [weak, setWeak]           = useState(0)
   const [examiner, setExaminer]   = useState(PANEL[0].name)
   const [voiceOn, setVoiceOn]     = useState(true)
-  const talk        = useRef({ context: null, messages: [], question: '', sessionId: null, marks: [] })
+  const talk        = useRef(null)    // what the server needs back with every answer (services/api.js)
+  const marks       = useRef([])
   const turnId      = useRef(0)
   const visitRef    = useRef(0)       // changes when the room closes, so late replies are dropped
   const scanRef     = useRef(0)
@@ -143,7 +143,6 @@ export default function DefensePrep() {
   }
 
   function ask(name, text) {
-    talk.current.question = text
     setExaminer(name)
     addTurn({ type: 'question', examiner: name, text })
     setPhase('answer')
@@ -163,7 +162,8 @@ export default function DefensePrep() {
     trackEvent('workflow_step_started', { step: 'defense_prep' })
     trackEvent('defense_simulator_started')
     const visit = ++visitRef.current
-    talk.current = { context: null, messages: [], question: '', sessionId: null }
+    talk.current = null
+    marks.current = []
     setTurns([])
     setDraft('')
     setAnswered(0)
@@ -174,15 +174,10 @@ export default function DefensePrep() {
     set({ defenseStarted: true })
 
     try {
-      const [sessionId, { parsed, rawText, defenseContext }] = await Promise.all([
-        createSession(),
-        panelFirstQuestion(studentContext, redFlags || [], review, reading()),
-      ])
+      const sessionId = await createSession()
+      const { parsed, talk: opened } = await startPanel({ studentCtx: studentContext, redFlags: redFlags || [], uploadedReview: review, writing: reading() }, sessionId)
       if (visitRef.current !== visit) return
-      talk.current = {
-        context: defenseContext, sessionId, question: '',
-        messages: [{ role: 'user', content: THREE_EXAMINER_FIRST_QUESTION_PROMPT }, { role: 'assistant', content: rawText }],
-      }
+      talk.current = opened
       if (parsed.panel_intro) addTurn({ type: 'intro', text: parsed.panel_intro })
       ask(parsed.opening_examiner || PANEL[0].name, parsed.question || '')
     } catch (err) {
@@ -197,7 +192,6 @@ export default function DefensePrep() {
 
   async function send(answer) {
     const visit = visitRef.current
-    const { context, messages, question, sessionId } = talk.current
     const count = answered + 1
     voice.stop()
     setRoomError(null)
@@ -207,10 +201,7 @@ export default function DefensePrep() {
 
     let reply
     try {
-      // The server reads the scores from its own copy of the reply and saves the turn itself.
-      reply = await panelFollowUp(context, messages, answer, sessionId && user?.id
-        ? { sessionId, turnNumber: count, examinerQuestion: question, studentAnswer: answer }
-        : null)
+      reply = await answerPanel(talk.current, answer)
     } catch (err) {
       logFailure('Defence Simulator', err, state.validatedTopic || '')
       if (visitRef.current !== visit) return
@@ -218,15 +209,16 @@ export default function DefensePrep() {
       setTurns(prev => prev.filter(t => t.id !== id))
       setDraft(answer)
       setPhase('answer')
-      handleApiError(err, setRoomError)
+      if (err.code === 'FREE_TRIAL_USED') setRoomError('You have used up your free try. The Defence Plan gives you 5 defences a day.')
+      else handleApiError(err, setRoomError)
       return
     }
     if (visitRef.current !== visit) return
 
-    const { parsed, rawText } = reply
+    const { parsed } = reply
     const weakAnswers = weak + (isWeakAnswer(parsed.scores) ? 1 : 0)
-    talk.current.messages = [...messages, { role: 'user', content: buildThreeExaminerFollowUpPrompt(answer) }, { role: 'assistant', content: rawText }]
-    talk.current.marks = [...(talk.current.marks ?? []), parsed.scores]
+    talk.current = reply.talk
+    marks.current = [...marks.current, parsed.scores]
     setTurns(prev => prev.map(t => t.id === id ? { ...t, scores: parsed.scores } : t))
     setAnswered(count)
     setWeak(weakAnswers)
@@ -246,28 +238,21 @@ export default function DefensePrep() {
     voice.stop()
     setRoomError(null)
     setPhase('scoring')
-    const { context, messages, sessionId, marks } = talk.current
+    const { sessionId } = talk.current
     try {
-      const data = await panelSummary(context, messages)
+      const data = await panelVerdict(talk.current)
       // The certificate uses the server's score, worked out from saved turns. Show the same number here.
       const final = sessionId
         ? await finalizeDefense(sessionId).catch(err => { console.warn('[defense] finalize-defense failed:', err.message); return null })
         : null
       if (visitRef.current !== visit) return
       const score = asScore(final?.score) ?? asScore(data.panel_score) ?? 0
-      const result = { ...data, verdicts: withExaminerMarks(data.verdicts, marks ?? []), panel_score: score, ended_early: endedEarly }
+      const result = { ...data, verdicts: withExaminerMarks(data.verdicts, marks.current), panel_score: score, ended_early: endedEarly }
 
       trackEvent('defense_simulator_completed', { score, examiner: 'three_examiner_panel', passed: score >= 7 })
       const isFirst = !state.stepsCompleted[4]
       set({ stepsCompleted: state.stepsCompleted.map((done, i) => i === 4 || done), defenseSummary: result, currentStep: 4 })
       saveStep('defense_prep', result)
-      if (session?.access_token) {
-        fetch('/api/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ action: 'defense_completed', payload: { score } }),
-        }).catch(err => console.error('[notify] defense_completed failed:', err))
-      }
       markStepComplete('defense_prep').then(() => markDefenseSimulatorRun())
       if (isFirst) notifyStepCompleted(user?.id, 'defense_prep', 4).catch(() => {})
 

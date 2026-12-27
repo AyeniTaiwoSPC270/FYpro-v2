@@ -14,11 +14,6 @@
       "count": 2
     }
   },
-  "api/certificate.js": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
   "api/notify.js": {
     "no-empty": {
       "count": 6
