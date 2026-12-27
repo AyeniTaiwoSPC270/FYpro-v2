@@ -18,19 +18,16 @@
 
 /* Hero */
 .lp-hero { position: relative; padding: 28px 0 72px; overflow: clip; }
+.lp-hero::before { content: ''; position: absolute; inset: auto 0 0; height: 56%; background: var(--blue); }
 .lp-hero .fy-wrap { position: relative; }
-.lp-hero__head { display: grid; gap: 26px; margin-bottom: 26px; }
+.lp-hero__head { display: grid; gap: 26px; margin-bottom: 40px; }
 .lp-hero__head .fy-h1 { max-width: 11.5em; }
 .lp-hero__head .fy-lead { margin-top: 18px; }
 .lp-hero__start { display: grid; gap: 10px; text-align: center; color: var(--ink-3); font-size: 0.9375rem; }
 .lp-hero__start b { color: var(--ink); }
 .lp-hero__start .fy-btn + span { margin-top: 2px; }
 .lp-hero__start span + span { margin-top: -6px; }
-/* The student leans on the card: 82.4% of the picture's width is above the table line */
-.lp-hero__desk { --w: 264px; position: relative; padding-top: calc(var(--w) * 0.8); }
-.lp-hero__desk::before { content: ''; position: absolute; inset: calc(var(--w) * 0.824 - 46px) -50vw -88px; background: var(--blue); }
-.lp-hero__desk .lp-win { position: relative; }
-.lp-hero__student { position: absolute; top: calc(var(--w) * -0.024); left: calc(50% - var(--w) / 2); width: var(--w); height: auto; pointer-events: none; }
+.lp-hero__student { display: none; }
 .lp-win { margin: 0; background: var(--surface); border-radius: 20px; box-shadow: var(--lift-shadow); }
 .lp-win__top { display: flex; align-items: center; gap: 14px; padding: 15px 24px; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; color: var(--ink-3); }
 .lp-win__top b { color: var(--ink); }
@@ -40,15 +37,15 @@
 @media (min-width: 640px) {
   .lp-hero__head { grid-template-columns: 1fr auto; align-items: end; }
 }
-@media (max-width: 959px) {
-  .lp-win__top { padding-top: 48px; }
-}
 @media (min-width: 960px) {
   .lp-hero__head { grid-template-columns: 340px; margin-bottom: 66px; }
   .lp-hero__head > :first-child { width: min(660px, 55vw); }
-  .lp-hero__desk { --w: min(520px, 41vw); padding-top: 0; }
-  .lp-hero__desk::before { top: -34px; }
-  .lp-hero__student { top: calc(var(--w) * -0.824); left: auto; right: 20px; }
+  /* The student leans on the card: 82.4% of the picture's width is above the desk line */
+  .lp-hero::before { display: none; }
+  .lp-hero__desk { --w: min(520px, 41vw); position: relative; }
+  .lp-hero__desk::before { content: ''; position: absolute; inset: -34px -50vw -88px; background: var(--blue); }
+  .lp-hero__desk .lp-win { position: relative; }
+  .lp-hero__student { display: block; position: absolute; top: calc(var(--w) * -0.824); right: 20px; width: var(--w); height: auto; pointer-events: none; }
   .lp-win__top { padding-block: 18px; }
   .lp-win__count { margin-left: 0; }
   .lp-hero { padding: 36px 0 88px; }
@@ -57,6 +54,7 @@
   .lp-win .lp-notes { background: var(--ground); padding: 22px; align-content: start; border-radius: 0 0 20px 0; }
 }
 @media (max-width: 639px) {
+  .lp-hero::before { height: 62%; }
   .lp-win__top span:not(.lp-win__count) { display: none; }
 }
 
