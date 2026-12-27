@@ -4,6 +4,7 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { guardedCheck } from './failure-policy.js';
+import { clientIp } from './client-ip.js';
 
 export const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL,
@@ -72,7 +73,7 @@ export async function giveBackRequest(req, { userDay, prefix, giveBacks }) {
  * Call at the top of any serverless handler. Fails OPEN on any Redis error — a cache
  * outage must never lock out legitimate users; the trip is recorded via guardedCheck
  * (system_logs counter + deduplicated Sentry + Telegram alert). Never throws.
- * @param {object} req            - Vercel request object (reads x-forwarded-for and Authorization)
+ * @param {object} req            - Vercel request object (reads the address and Authorization)
  * @param {object} limits         - Rate limit configuration
  * @param {number} limits.userDay - Max requests per authenticated user per UTC calendar day
  * @param {number} limits.ipDay   - Max requests per IP per UTC calendar day
@@ -95,9 +96,7 @@ async function rateLimitCheckUnguarded(req, limits) {
   const { userDay, ipDay, prefix = 'default' } = limits;
 
   // Many students share one address (campus Wi-Fi, MTN and other mobile networks), so ipDay has to be several times userDay.
-  const ip = String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  ).split(',')[0].trim();
+  const ip = clientIp(req);
 
   const userId = extractUserId(req);
 

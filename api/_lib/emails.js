@@ -20,7 +20,11 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-const firstNameOf = (name) => (name ? String(name).trim().split(/\s+/)[0] : '') || 'there'
+// The name is whatever was typed at sign-up, so only a name gets in here, never a web address.
+const firstNameOf = (name) => {
+  const first = String(name ?? '').trim().split(/\s+/)[0]
+  return /^[\p{L}\p{M}'’-]{1,30}$/u.test(first) ? first : 'there'
+}
 const oneLine = (value, max = 80) => String(value).replace(/[\r\n]/g, ' ').slice(0, max)
 
 const p = (html) => `<p style="${FONT}font-size:16px;line-height:1.6;color:${INK_2};margin:0 0 16px;">${html}</p>`

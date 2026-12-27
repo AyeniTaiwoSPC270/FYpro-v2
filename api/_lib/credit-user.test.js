@@ -49,6 +49,7 @@ function makeSupabaseMock(queues = {}) {
       update(...a) { calls.push({ table, method: 'update', args: a }); return b },
       upsert(...a) { calls.push({ table, method: 'upsert', args: a }); return b },
       eq(...a)       { calls.push({ table, method: 'eq', args: a }); return b },
+      in(...a)       { calls.push({ table, method: 'in', args: a }); return b },
       contains(...a) { return b },
       order(...a)    { return b },
       limit(...a)    { return b },
@@ -168,6 +169,35 @@ describe('creditUser — rejection paths', () => {
 // ─── Idempotency / race safety ──────────────────────────────────────────────
 
 describe('creditUser — idempotency', () => {
+  it('credits a payment that arrived after the pay box was closed', async () => {
+    h.db = makeSupabaseMock({
+      payments: [{ data: pendingPayment({ status: 'failed' }) }, { data: [{ id: 'pay_1' }] }],
+      user_entitlements: [{ data: null }, { error: null }],
+    })
+    expect(await creditUser(validParams())).toMatchObject({ status: 'success' })
+    expect(h.db.calls).toContainEqual({ table: 'payments', method: 'in', args: ['status', ['pending', 'failed']] })
+    expect(findCall('upsert', 'user_entitlements').args[0].paid_features).toEqual(['student_pack'])
+  })
+
+  it('never marks a paid payment as failed', async () => {
+    h.db = makeSupabaseMock({ payments: [{ data: pendingPayment() }, { data: null }] })
+    await expect(creditUser(validParams({ paystackStatus: 'abandoned' }))).rejects.toMatchObject({ code: 'KNOWN_REJECTION' })
+    expect(h.db.calls).toContainEqual({ table: 'payments', method: 'eq', args: ['status', 'pending'] })
+  })
+
+  it.each([
+    ['read',  [{ data: null, error: { message: 'down' } }]],
+    ['saved', [{ data: { paid_features: ['student_pack'] } }, { error: { message: 'down' } }]],
+  ])('opens the payment again when the plan could not be %s, so the next try can give it', async (_, plans) => {
+    h.db = makeSupabaseMock({
+      payments: [{ data: pendingPayment() }, { data: [{ id: 'pay_1' }] }, { data: null }],
+      user_entitlements: plans,
+    })
+    await expect(creditUser(validParams())).rejects.toThrow('the plan')
+    const updates = h.db.calls.filter(c => c.table === 'payments' && c.method === 'update')
+    expect(updates.at(-1).args[0]).toEqual({ status: 'pending', webhook_verified_at: null })
+  })
+
   it('returns already_processed without re-granting when payment is already success + verified', async () => {
     h.db = makeSupabaseMock({
       payments: [{ data: pendingPayment({ status: 'success', webhook_verified_at: '2026-01-01T00:00:00Z' }) }],
@@ -182,7 +212,7 @@ describe('creditUser — idempotency', () => {
     h.db = makeSupabaseMock({
       payments: [
         { data: pendingPayment() }, // lookup: looks unprocessed
-        { data: [] },               // update ... .eq('status','pending').select('id') → another call won the race
+        { data: [] },               // the update → another call won the race
       ],
     })
     const res = await creditUser(validParams())

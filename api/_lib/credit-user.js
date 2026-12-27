@@ -22,11 +22,10 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
   }
 
   // 3. Paystack status must be 'success'
+  // Closing the pay box asks Paystack too, and a bank transfer can still land after that. So 'failed' here
+  // only means "not paid yet": step 6 still credits it when Paystack says success later.
   if (paystackStatus !== 'success') {
-    await supabaseAdmin
-      .from('payments')
-      .update({ status: 'failed' })
-      .eq('paystack_reference', reference);
+    await markFailed(reference);
     const e = new Error('Paystack status not success: ' + paystackStatus);
     e.code = 'KNOWN_REJECTION';
     e.reason = paystackGatewayResponse || null;
@@ -49,34 +48,41 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
       expected,
       received: paystackAmountKobo,
     });
-    await supabaseAdmin
-      .from('payments')
-      .update({ status: 'failed' })
-      .eq('paystack_reference', reference);
+    await markFailed(reference);
     const e = new Error(`Amount mismatch: expected ${expected}, got ${paystackAmountKobo}`);
     e.code = 'KNOWN_REJECTION';
     throw e;
   }
 
-  // 6. Mark payment success — .eq('status', 'pending') is the race-condition guard:
-  // if two concurrent calls both pass the idempotency check above, only one UPDATE
-  // will match 'pending'; the loser gets back an empty array and must not credit.
-  const { data: updated } = await supabaseAdmin
+  // 6. Mark payment success. The status filter is the race-condition guard: if two calls both pass
+  // the idempotency check above, only one UPDATE will match. The loser gets back an empty array and must not credit.
+  const { data: updated, error: updateErr } = await supabaseAdmin
     .from('payments')
     .update({
       status: 'success',
       webhook_verified_at: new Date().toISOString(),
     })
     .eq('paystack_reference', reference)
-    .eq('status', 'pending')
+    .in('status', ['pending', 'failed'])
     .select('id');
 
+  if (updateErr) throw new Error('Could not mark the payment as paid: ' + updateErr.message);
   if (!updated || updated.length === 0) {
     return { status: 'already_processed', reference, tier: payment.tier };
   }
 
   // 7. Grant entitlement
-  await grantEntitlement(payment.user_id, payment.tier, payment.amount_kobo);
+  try {
+    await grantEntitlement(payment.user_id, payment.tier, payment.amount_kobo);
+  } catch (err) {
+    // They paid and got nothing. Open the payment again, so that Paystack's next try gives them the plan.
+    await supabaseAdmin
+      .from('payments')
+      .update({ status: 'pending', webhook_verified_at: null })
+      .eq('paystack_reference', reference)
+      .eq('status', 'success');
+    throw err;
+  }
 
   // Only now does a helper's code count. This never throws.
   await confirmHelperSale(reference);
@@ -106,13 +112,24 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
   return { status: 'success', reference, tier: payment.tier };
 }
 
+// Never touches a payment that is already paid.
+async function markFailed(reference) {
+  await supabaseAdmin
+    .from('payments')
+    .update({ status: 'failed' })
+    .eq('paystack_reference', reference)
+    .eq('status', 'pending');
+}
+
 async function grantEntitlement(userId, tier, amountKobo) {
   // maybeSingle instead of single — avoids error when entitlements row doesn't exist yet
-  const { data: current } = await supabaseAdmin
+  const { data: current, error: readErr } = await supabaseAdmin
     .from('user_entitlements')
     .select('paid_features, defense_packs_remaining, total_lifetime_paid_ngn')
     .eq('user_id', userId)
     .maybeSingle();
+  // Going on without it would replace what they already have with this one plan.
+  if (readErr) throw new Error('Could not read the plan: ' + readErr.message);
 
   const currentFeatures = Array.isArray(current?.paid_features) ? current.paid_features : [];
   const currentDefensePacks = typeof current?.defense_packs_remaining === 'number' ? current.defense_packs_remaining : 0;
@@ -130,7 +147,7 @@ async function grantEntitlement(userId, tier, amountKobo) {
   if (tier === 'express_defense') features.add('express_defense');
 
   // upsert so a missing row is created rather than silently skipped
-  await supabaseAdmin
+  const { error: writeErr } = await supabaseAdmin
     .from('user_entitlements')
     .upsert({
       user_id: userId,
@@ -139,4 +156,5 @@ async function grantEntitlement(userId, tier, amountKobo) {
       total_lifetime_paid_ngn: currentTotal + Math.floor(amountKobo / 100),
       updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id' });
+  if (writeErr) throw new Error('Could not save the plan: ' + writeErr.message);
 }

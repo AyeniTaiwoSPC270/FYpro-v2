@@ -153,6 +153,10 @@ fypro-v2/
 │   │   ├── credit-user.js         # Grant entitlements after verified payment
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
+│   │   ├── client-ip.js           # The visitor's own address behind Cloudflare. Every per-address limit uses it, never the raw header
+│   │   ├── login-alert.js         # At most one login alert a day per address for one account
+│   │   ├── defence-rules.js       # Questions, answers and words in a defence (shared with the browser)
+│   │   ├── defence-talk.js        # The panel's prompts, and the seal that proves what was said was not changed
 │   │   ├── usage-tracker.js       # Daily token/cost tracking
 │   │   ├── emails.js              # Every email we send: layout, words, escaping
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
@@ -178,7 +182,7 @@ fypro-v2/
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
-│   └── 0002 through 0045_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
+│   └── 0002 through 0047_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
 │                                  #  0026 user_achievements,
 │                                  #  0030 project_mode, 0031 achievements_project_scope,
 │                                  #  0032 onboarding_questions,
@@ -338,7 +342,7 @@ All tables have RLS enabled. Zero tables with rowsecurity=false (verified).
 - id (uuid)
 - user_id (FK → users)
 - session_id (FK → defense_sessions)
-- certificate_number (text, unique — format: FYP-2026-XXXXXX)
+- certificate_number (text, unique — format: FYP-2026-XXXXXX, random letters and digits since migration 0046, never a counter)
 - issued_at
 - faculty (text, nullable — added migration 0033)
 - department (text, nullable — added migration 0033)
@@ -423,6 +427,13 @@ No longer read by the app: old express projects show in My Projects like any oth
 ### system_logs
 - General server-side event log (27 rows in prod)
 
+### What a browser may write (migrations 0046 and 0047)
+- Students write to projects, project_steps, workspace_documents, notifications, users and a few more tables directly, so limits live in the
+  database: rows a day, rows in all, row size, 50 MB of writing for one account, 20 waiting uploads. Errors use code 23514 (check_violation).
+- role, email, institution_id, referral_code, supervisor_id and created_at are put back to what they were if a browser changes them.
+- defense_turns, and any change to defense_sessions, are server only. New functions in public start closed: GRANT EXECUTE to who needs it.
+- A new table needs its own policies, and its own limit_client_rows trigger if a browser can write to it.
+
 ### user_progress
 - Tracks per-user workflow progress state (6 rows in prod)
 
@@ -447,7 +458,7 @@ No longer read by the app: old express projects show in My Projects like any oth
 - context (jsonb, default '{}')
 - status (text, CHECK IN ('open', 'acknowledged', 'resolved'), default 'open')
 - created_at
-- Users can INSERT and SELECT own rows. NO client UPDATE/DELETE — status managed server-side.
+- Users can SELECT own rows. NO client INSERT/UPDATE/DELETE — written and managed server-side.
 - Submitted via ReportButton → /api/notify?action=submit-report. Fires Telegram alert on insert.
 
 ### dead_letter_queue (migration 0042)
@@ -501,13 +512,13 @@ Key policy patterns:
 - users: SELECT/UPDATE own row only
 - user_entitlements: SELECT own row, NO client writes (service_role only)
 - projects: SELECT/INSERT/UPDATE/DELETE own rows only
-- project_steps: SELECT/INSERT/UPDATE own rows only
+- project_steps: SELECT/INSERT/UPDATE own rows only, inside own projects only
 - payments: SELECT own rows only (service_role writes via webhook)
 - institutions: readable by all authenticated users (reference data)
 - defense_certificates: service role inserts only
 - referrals/defense_credits: service role writes only
-- user_ratings: INSERT + SELECT own rows; admin reads all via service_role
-- user_reports: INSERT + SELECT own rows; service_role manages status field
+- defense_turns: SELECT own rows only. defense_sessions: SELECT, and INSERT of a new one in progress
+- user_ratings, user_reports, payment_issues: no client INSERT (reports go through /api/notify)
 
 The three mistakes this project has been designed to prevent:
 1. Storing subscription status on a user-writable table (leads to free premium exploit)
@@ -540,7 +551,9 @@ Payment flow:
 9. Telegram alert sent
 
 CRITICAL: bodyParser must be disabled in payments.js for raw body HMAC verification.
-Idempotency: paystack_reference UNIQUE constraint + .eq('status','pending') guard prevents double-crediting.
+Idempotency: paystack_reference UNIQUE constraint + a status guard (pending or failed) prevents double-crediting. A payment marked failed can
+still be credited, because a bank transfer can arrive after the student closes the pay box. If the plan can't be given, the payment goes back to
+pending and Paystack tries again.
 Race condition: Both verify and webhook paths are safe due to idempotency guard.
 All payment actions are rate-limited.
 
@@ -566,6 +579,9 @@ The ANTHROPIC_API_KEY is NEVER in the frontend.
 Actions handled by /api/ai:
 - general workflow (topic_validator, chapter_architect, etc.)
 - defense (Defense Simulator turns; reads the student's chapters from the editor)
+  The browser sends { stage, defenseContext, sessionId, said, seal, answer }, never a prompt, a message list, a turn number or a score. Each
+  reply comes with a seal over everything said (defence-talk.js). A changed word, project or session breaks it and the server answers 409. The
+  first mark for a question is the one that counts, and a final score needs 3 marked answers. A free account gets 14 panel replies in all.
 - workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft, 'slides' = defence
   slides from the chapters. Drafts cite only
   papers from our own search, and stay marked in the editor until the student says they checked them.
@@ -650,7 +666,7 @@ Hardening (June 2026):
 
 Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
-- Defense: 5 sessions/user/day (50 requests, because one defence takes up to 8)
+- Defense: 5 sessions/user/day, counted on the server from saved first answers (defencesToday in api/ai.js), and 50 requests
 - ipDay limits are several times userDay on purpose: a campus Wi-Fi or a mobile network is one address for many students
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
 - Project Reviewer: 1 free review, 10 on the Student Plan, no total on the Defence Plan. Counted on the server only when it succeeds (REVIEW_LIMITS).
@@ -811,6 +827,8 @@ Current script-src includes:
 Current style-src includes:
 - https://fonts.googleapis.com
 - https://paystack.com
+
+Also base-uri 'self' and frame-ancestors 'none' (nobody can put FYPro inside their own page).
 
 If adding a new third-party service, update vercel.json CSP before deploying.
 

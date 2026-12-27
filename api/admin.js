@@ -7,7 +7,7 @@ import { supabaseAdmin }       from './_lib/supabase-admin.js';
 import { writeSystemLog }      from './_lib/system-log.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }       from './_lib/cors.js';
-import { sendTelegramAlert }   from './_lib/telegram.js';
+import { escapeTgHtml, sendTelegramAlert } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
@@ -656,6 +656,7 @@ async function handleResetRunCounts(req, res) {
       freeRunKey('project_slides', userId),
       freeRunKey('supervisor_corrections', userId),
       freeRunKey('project_reviewer', userId),
+      freeRunKey('free_defence', userId),
     ).catch(err => console.error('[admin/reset-run-counts] redis del failed:', err?.message));
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -1036,7 +1037,16 @@ async function handleSelfDelete(req, res) {
       }
     }
 
-    // 3. Delete auth user — cascades through public.users to all dependent tables.
+    // 3. Their files: the profile photo, and any project that was uploaded and never reviewed.
+    try {
+      const { data: files } = await supabaseAdmin.storage.from('project-uploads').list(userId, { limit: 1000 });
+      if (files?.length) await supabaseAdmin.storage.from('project-uploads').remove(files.map(f => `${userId}/${f.name}`));
+      await supabaseAdmin.storage.from('avatars').remove([`${userId}.jpg`]);
+    } catch (fileErr) {
+      console.error('[admin/self-delete] file cleanup non-fatal:', fileErr.message);
+    }
+
+    // 4. Delete auth user — cascades through public.users to all dependent tables.
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (error) throw error;
 
@@ -1157,8 +1167,9 @@ async function handleReportPaymentIssue(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { transactionRef, description } = req.body || {};
-  const ref = transactionRef?.trim() ?? '';
+  const { transactionRef } = req.body || {};
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 2000) : '';
+  const ref = typeof transactionRef === 'string' ? transactionRef.trim() : '';
   if (!ref) return res.status(400).json({ error: 'Transaction reference is required.' });
   if (!/^[A-Za-z0-9_-]{8,100}$/.test(ref)) return res.status(400).json({ error: 'Transaction reference format is invalid.' });
 
@@ -1166,7 +1177,7 @@ async function handleReportPaymentIssue(req, res) {
     const { error: insertError } = await supabaseAdmin.from('payment_issues').insert({
       user_id:         userId,
       transaction_ref: ref,
-      description:     description?.trim() || null,
+      description:     description || null,
     });
     if (insertError) throw insertError;
   } catch (err) {
@@ -1183,12 +1194,12 @@ async function handleReportPaymentIssue(req, res) {
       html: inboxHtml({
         title: 'A student says they paid but have no access',
         facts: [['Email', userEmail], ['User ID', userId], ['Reference', ref], ['Reported at', new Date().toISOString()]],
-        message: description?.trim(),
+        message: description,
         footer: 'Resolve it in the <a href="https://www.fypro.com.ng/admin/health">admin dashboard</a>.',
       }),
     }).catch(e => console.error('[admin/report-payment-issue] resend error:', e.message)),
     sendTelegramAlert(
-      `🚨 Payment issue reported: ${userEmail} says they paid but don't have access.\nRef: ${ref}\nCheck Paystack dashboard.`
+      `🚨 Payment issue reported: ${escapeTgHtml(userEmail)} says they paid but don't have access.\nRef: ${ref}\nCheck Paystack dashboard.`
     ).catch(e => console.error('[admin/report-payment-issue] telegram error:', e.message)),
   ]);
 
@@ -1241,9 +1252,9 @@ async function handleSentryWebhook(req, res, rawBody) {
   });
 
   if (level === 'fatal' || level === 'error') {
-    await sendTelegramAlert(`🚨 Sentry ${level}: [${feature}]\n${title}`);
+    await sendTelegramAlert(`🚨 Sentry ${escapeTgHtml(level)}: [${escapeTgHtml(feature)}]\n${escapeTgHtml(title)}`);
   } else if (level === 'warning') {
-    await sendTelegramAlert(`⚠️ Sentry warning: [${feature}]\n${title}`);
+    await sendTelegramAlert(`⚠️ Sentry warning: [${escapeTgHtml(feature)}]\n${escapeTgHtml(title)}`);
   }
 
   return res.status(200).json({ ok: true });
@@ -1888,8 +1899,8 @@ async function handleSyncRunCounts(req, res) {
       : {};
 
     const merged = { ...serverCounts };
-    for (const k of Object.keys(run_counts)) {
-      if (k === '_reset_at') { merged[k] = run_counts[k]; continue; }
+    for (const k of Object.keys(run_counts).filter(k => /^[a-z_]{2,40}$/.test(k)).slice(0, 40)) {
+      if (k === '_reset_at') { if (typeof run_counts[k] === 'string' && run_counts[k].length <= 40) merged[k] = run_counts[k]; continue; }
       const clientVal = typeof run_counts[k] === 'number' ? run_counts[k] : 0;
       const serverVal = typeof serverCounts[k] === 'number' ? serverCounts[k] : 0;
       merged[k] = Math.max(clientVal, serverVal);
@@ -2164,7 +2175,7 @@ async function handleDataBrowse(req, res) {
 
     // Build orFilter once — used by both count and main query
     const orFilter = (search && textColumns.length > 0)
-      ? textColumns.map(col => `${col}.ilike.%${search}%`).join(',')
+      ? textColumns.map(col => `${col}.ilike."%${search.replace(/[\\"]/g, '\\$&')}%"`).join(',')
       : null
 
     // Get total count — with search filter applied when present

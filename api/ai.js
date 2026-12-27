@@ -10,13 +10,16 @@ import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
 import { supabaseAdmin }  from './_lib/supabase-admin.js';
 import { writeSystemLog } from './_lib/system-log.js';
 import { setCorsHeaders }  from './_lib/cors.js';
-import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
+import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { isAllowedGeneralStep, getGeneralSystemPrompt, getDefenseSystemPrompt } from './_lib/ai-prompts.js';
 import { callAnthropic } from './_lib/anthropic-proxy.js';
 import { logAiCall } from './_lib/ai-cost-log.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { Sentry }                   from './_lib/sentry-server.js';
-import { validate, AiMessagesSchema } from './_lib/validate.js';
+import { validate, AiMessagesSchema, DefencePanelSchema } from './_lib/validate.js';
+import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
+import { answersIn, panelMessages, sealFits, sealTalk } from './_lib/defence-talk.js';
+import { ANSWERS_FOR_A_SCORE, countWords, MAX_ANSWER_WORDS, nextQuestion, QUESTIONS_PER_DEFENCE } from './_lib/defence-rules.js';
 import { FREE_STEP_LIMITS as SERVER_FREE_LIMITS } from './_lib/free-limits.js';
 import { extractModelJson } from './_lib/parse-model-json.js';
 import { logServerGenerationFailure } from './_lib/generation-failure.js';
@@ -271,7 +274,7 @@ async function handleGeneral(req, res) {
       return res.status(500).json({ error: 'API key not configured on server.' });
     }
     traceLog(traceId, 'error', '[ai/general] error:', err.message);
-    await sendTelegramAlert(`🔴 Generation failed: ${step} for ${userId} - ${err.message}`);
+    await sendTelegramAlert(`🔴 Generation failed: ${step} for ${userId} - ${escapeTgHtml(err.message)}`);
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   }
 }
@@ -305,64 +308,58 @@ function normaliseScoreLabel(label) {
   return match || '';
 }
 
-// Parse the per-turn examiner scores out of a panel follow-up response. The scores
-// that feed total_score are extracted from Claude's output SERVER-side here — never
-// trusted from the client — then persisted so finalize-defense can average them.
-function parsePanelTurnScores(data) {
-  const text = data?.content?.[0]?.text ?? '';
+// Null when the panel's reply is not the JSON we asked for.
+function parsePanel(text) {
   try {
-    const stripped = String(text).replace(/```json|```/g, '').trim();
-    const match = stripped.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+    const stripped = String(text ?? '').replace(/```json|```/g, '').trim();
+    const match = stripped.match(/\{[\s\S]*\}/);
     const parsed = JSON.parse(match ? match[0] : stripped);
-    const arr = Array.isArray(parsed?.scores) ? parsed.scores : [];
-    return arr
-      .filter(s => s && typeof s === 'object')
-      .slice(0, 5)
-      .map(s => {
-        // The panel prompt returns `score_reasoning`; accept `reasoning` too in case
-        // the model shortens it. Field names match what the live simulator renders,
-        // so Past Sessions can replay a turn exactly as it appeared during the defence.
-        const reasoning = typeof s.score_reasoning === 'string' ? s.score_reasoning
-                        : typeof s.reasoning === 'string'       ? s.reasoning
-                        : '';
-        return {
-          examiner:        typeof s.examiner === 'string' ? s.examiner.slice(0, 60) : '',
-          score:           clampTurnScore(s.score),
-          score_label:     normaliseScoreLabel(s.score_label),
-          score_reasoning: reasoning.slice(0, 500),
-        };
-      });
+    return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-// Persist one answered panel turn (with server-parsed scores) via service role.
-// The DB trigger (migration 0037) blocks clients from writing defense_turns.scores,
-// so this is the only path that records the scores finalize-defense will average.
-// Verifies session ownership first — never writes into another user's session.
-async function persistDefenseTurn({ persistTurn, userId, data, traceId }) {
-  if (!persistTurn || typeof persistTurn !== 'object') return;
-  const sessionId  = typeof persistTurn.sessionId === 'string' ? persistTurn.sessionId : null;
-  const turnNumber = Number(persistTurn.turnNumber);
-  if (!sessionId || !Number.isFinite(turnNumber)) return;
+// The examiners' scores for one answer. They feed total_score, so they are read here, from the model's own reply,
+// and never taken from the browser.
+function panelScores(parsed) {
+  const arr = Array.isArray(parsed?.scores) ? parsed.scores : [];
+  return arr
+    .filter(s => s && typeof s === 'object')
+    .slice(0, 5)
+    .map(s => {
+      // The panel prompt returns `score_reasoning`; accept `reasoning` too in case
+      // the model shortens it. Field names match what the live simulator renders,
+      // so Past Sessions can replay a turn exactly as it appeared during the defence.
+      const reasoning = typeof s.score_reasoning === 'string' ? s.score_reasoning
+                      : typeof s.reasoning === 'string'       ? s.reasoning
+                      : '';
+      return {
+        examiner:        typeof s.examiner === 'string' ? s.examiner.slice(0, 60) : '',
+        score:           clampTurnScore(s.score),
+        score_label:     normaliseScoreLabel(s.score_label),
+        score_reasoning: reasoning.slice(0, 500),
+      };
+    });
+}
 
+// Saves one answered turn. Only the server can write scores (migration 0037), and this is the only place that does.
+// The session has to be the student's own and still open, and the first mark for a question is the one that counts,
+// so sending an answer again can't replace it.
+async function saveTurn({ userId, sessionId, turnNumber, question, answer, scores, traceId }) {
+  if (!sessionId) return;
   try {
-    const { data: sess } = await supabaseAdmin
-      .from('defense_sessions')
-      .select('id')
-      .eq('id', sessionId)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (!sess) return; // not the caller's session — refuse
-
-    const scores = parsePanelTurnScores(data);
+    const [{ data: session }, { data: saved }] = await Promise.all([
+      supabaseAdmin.from('defense_sessions').select('id').eq('id', sessionId).eq('user_id', userId).eq('status', 'in_progress').maybeSingle(),
+      supabaseAdmin.from('defense_turns').select('id').eq('session_id', sessionId).eq('turn_number', turnNumber).limit(1),
+    ]);
+    if (!session || saved?.length) return;
     const { error } = await supabaseAdmin.from('defense_turns').insert({
       session_id:        sessionId,
       user_id:           userId,
-      turn_number:       Math.trunc(turnNumber),
-      examiner_question: typeof persistTurn.examinerQuestion === 'string' ? persistTurn.examinerQuestion.slice(0, 2000) : '',
-      student_answer:    typeof persistTurn.studentAnswer === 'string'   ? persistTurn.studentAnswer.slice(0, 4000)   : '',
+      turn_number:       turnNumber,
+      examiner_question: question.slice(0, 2000),
+      student_answer:    answer,
       scores,
     });
     if (error) traceLog(traceId, 'error', '[ai/defense] turn persist failed:', error.message);
@@ -437,17 +434,12 @@ async function handleFinalizeDefense(req, res) {
       return res.status(503).json({ error: 'Service unavailable. Please try again.' });
     }
 
-    const allScores = [];
-    for (const t of (turns || [])) {
-      const arr = Array.isArray(t.scores) ? t.scores : [];
-      for (const s of arr) {
-        const v = Number(s?.score);
-        if (Number.isFinite(v)) allScores.push(v);
-      }
+    const marks = (turns || []).map(t => (Array.isArray(t.scores) ? t.scores : []).map(m => Number(m?.score)).filter(Number.isFinite)).filter(m => m.length);
+    if (marks.length < ANSWERS_FOR_A_SCORE) {
+      return res.status(409).json({ error: `Answer at least ${ANSWERS_FOR_A_SCORE} questions to get a score.` });
     }
-    const totalScore = allScores.length
-      ? Math.min(10, Math.max(0, Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)))
-      : 0;
+    const allScores = marks.flat();
+    const totalScore = Math.min(10, Math.max(0, Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)));
 
     const { error: updErr } = await supabaseAdmin
       .from('defense_sessions')
@@ -464,6 +456,7 @@ async function handleFinalizeDefense(req, res) {
       return res.status(500).json({ error: 'Failed to finalize defense session.' });
     }
 
+    await sendTelegramAlertOnce(`🎓 Defense completed: ${escapeTgHtml(user.email || 'unknown')} scored <b>${totalScore}/10</b>`, `tg:defence:${defense_session_id}`);
     return res.status(200).json({ score: totalScore, status: 'completed' });
   } catch (err) {
     traceLog(traceId, 'error', '[ai/finalize-defense] error:', err.message);
@@ -475,11 +468,32 @@ async function handleFinalizeDefense(req, res) {
 // The rest is for retries on a bad connection.
 const DEFENCE_REQUESTS_A_DAY = 50;
 
+// What the Defence Plan sells. A defence counts for the day once its first answer is marked, so a failed start costs nothing.
+const DEFENCES_A_DAY = 5;
+
+async function defencesToday(userId) {
+  const { count, error } = await supabaseAdmin
+    .from('defense_turns')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('turn_number', 1)
+    .gte('created_at', `${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  if (error) console.error('[ai/defense] could not count today\'s defences, letting it through:', error.message);
+  return count ?? 0;
+}
+
+// A free account gets one defence. It ends as a finished session, but someone could stop before the end every time, so the
+// panel's replies are counted too. One defence takes 6 and the verdict. The extra ones let a student start again after a
+// bad connection, and the verdict still comes when the count runs out half way.
+const FREE_PANEL_REPLIES = 14;
+const FREE_VERDICTS = 4;
+
 /**
- * Defense Simulator proxy. Requires defense_pack entitlement — enforced server-side.
- * Not cached (each turn is unique). Enforces a 300-word answer limit to prevent token abuse.
- * System prompt is resolved server-side from promptType + defenseContext (never client-supplied).
- * @param {object} req - Vercel request; expects Authorization header and JSON body with promptType, defenseContext, messages, max_tokens, answerWordCount
+ * Defense Simulator. Requires defense_pack (or the free try), enforced here.
+ * Not cached (each turn is unique). Enforces a 300-word answer limit.
+ * The browser sends the project, the answer and what was said so far with its seal. The prompts, the question number, the
+ * scores and what gets saved are all worked out here (see _lib/defence-talk.js).
+ * @param {object} req - Vercel request; Authorization header, and { promptType: 'panel', stage, defenseContext, sessionId, said, seal, answer } or { promptType: 'red-flag', messages }
  * @param {object} res - Vercel response
  * @returns {Promise<void>}
  */
@@ -516,7 +530,7 @@ async function handleDefense(req, res) {
   // Entitlements check requires user.id — runs after auth resolves
   const { data: entitlements, error: entError } = await supabaseAdmin
     .from('user_entitlements')
-    .select('paid_features')
+    .select('paid_features, run_counts')
     .eq('user_id', user.id)
     .maybeSingle();  // maybeSingle: returns null (not an error) when row doesn't exist
 
@@ -573,53 +587,85 @@ async function handleDefense(req, res) {
     return res.status(429).json({ error: userCapMessage(hasPaidAccess) });
   }
 
-  const {
-    promptType,
-    defenseContext,
-    messages,
-    max_tokens: rawMaxTokens = 2000,
-    answerWordCount,
-    persistTurn,
-  } = req.body || {};
+  const { promptType } = req.body || {};
+  const system = getDefenseSystemPrompt(promptType, req.body?.defenseContext || {});
+  if (!system) return res.status(400).json({ error: 'Invalid or missing promptType.' });
 
-  const v = validate(AiMessagesSchema, { messages });
-  if (!v.ok) return res.status(400).json({ error: v.error });
+  let messages, panel = null;
+  if (promptType === 'panel') {
+    // A tab opened before December 2026 sends the whole conversation and no stage.
+    if (!req.body.stage) return res.status(409).json({ error: 'FYPro has been updated. Refresh the page and start your defence again.' });
+    const v = validate(DefencePanelSchema, req.body);
+    if (!v.ok) return res.status(400).json({ error: v.error });
+    const { stage, sessionId = null, said, seal, answer = '' } = v.data;
+    panel = { stage, sessionId, said, answer, answered: answersIn(said), talk: { userId: user.id, sessionId, context: req.body.defenseContext } };
 
-  // System prompt resolved server-side from promptType + structured context.
-  // The client can no longer send a raw system string — closes the loophole
-  // where a paid user could use this endpoint as a general Claude proxy.
-  const system = getDefenseSystemPrompt(promptType, defenseContext || {});
-  if (!system) {
-    return res.status(400).json({ error: 'Invalid or missing promptType.' });
+    if (stage !== 'first') {
+      if (said.length % 2 === 0 || !sealFits(seal, { ...panel.talk, said })) {
+        return res.status(409).json({ error: 'This defence could not be continued. Start it again.' });
+      }
+      if (stage === 'answer' && !answer.trim()) return res.status(400).json({ error: 'Write your answer first.' });
+      if (stage === 'answer' && panel.answered >= QUESTIONS_PER_DEFENCE) return res.status(400).json({ error: 'You have answered every question.' });
+      if (stage === 'summary' && !panel.answered) return res.status(400).json({ error: 'Answer a question first.' });
+      if (countWords(answer) > MAX_ANSWER_WORDS) return res.status(400).json({ error: 'Input too long. Please shorten your text to continue.' });
+    }
+    if (stage === 'first' && hasPaidAccess && await defencesToday(user.id) >= DEFENCES_A_DAY) {
+      return res.status(429).json({ error: `You have done your ${DEFENCES_A_DAY} defences for today. You can start another one after 1am.` });
+    }
+    messages = panelMessages(stage === 'first' ? { stage } : { stage, said, answer });
+  } else {
+    const v = validate(AiMessagesSchema, { messages: req.body.messages });
+    if (!v.ok) return res.status(400).json({ error: v.error });
+    messages = v.data.messages.slice(0, 1);
   }
 
-  const max_tokens = Math.min(Number(rawMaxTokens) || 2000, MAX_TOKENS_LIMIT);
-
-  if (answerWordCount !== undefined && answerWordCount > 300) {
-    return res.status(400).json({ error: 'Input too long. Please shorten your text to continue.' });
+  let freeReply = null;
+  if (!hasPaidAccess) {
+    const dbRunCounts = entitlements?.run_counts ?? {};
+    freeReply = await reserveRun({ dbKey: 'free_defence', userId: user.id, limit: FREE_PANEL_REPLIES + (panel.stage === 'summary' ? FREE_VERDICTS : 0), dbRunCounts });
+    if (!freeReply.allowed) return res.status(403).json({ error: 'FREE_TRIAL_USED' });
   }
 
   try {
     const { response, data } = await callAnthropic({
       feature:    'defense-simulator',
       userId:     user.id,
-      max_tokens,
+      max_tokens: 2000,
       system,
       messages,
       traceId,
     });
-    if (!response.ok) return sendSanitizedAiError(res, response, data, traceId, 'defense');
+    if (!response.ok) {
+      await freeReply?.refund();
+      return sendSanitizedAiError(res, response, data, traceId, 'defense');
+    }
+    if (!panel) return res.status(200).json(data);
 
-    // Persist the answered turn with server-parsed scores (best-effort). The client
-    // sends only transcript metadata; the scores that drive total_score are extracted
-    // from Claude's output here, never trusted from the browser.
-    await persistDefenseTurn({ persistTurn, userId: user.id, data, traceId });
+    const text = data?.content?.[0]?.text ?? '';
+    const parsed = parsePanel(text);
+    const scores = panel.stage === 'answer' ? panelScores(parsed) : [];
+    if (!parsed || (panel.stage === 'answer' && !scores.length)) {
+      await freeReply?.refund();
+      return res.status(502).json({ error: 'The panel did not reply properly. Please try again.' });
+    }
 
-    return res.status(200).json(data);
+    if (freeReply) await syncRunCount({ userId: user.id, dbKey: 'free_defence', newCount: freeReply.reservedCount, dbRunCounts: entitlements?.run_counts });
+    if (panel.stage === 'summary') return res.status(200).json(data);
+
+    const said = panel.stage === 'first' ? [text] : [...panel.said, panel.answer, text];
+    if (panel.stage === 'answer') {
+      const asked = parsePanel(panel.said.at(-1));
+      await saveTurn({
+        userId: user.id, sessionId: panel.sessionId, turnNumber: panel.answered + 1, answer: panel.answer, scores, traceId,
+        question: nextQuestion(asked?.next_examiner_reaction, asked?.next_question ?? asked?.question),
+      });
+    }
+    return res.status(200).json({ ...data, seal: sealTalk({ ...panel.talk, said }) });
   } catch (err) {
+    await freeReply?.refund();
     traceLog(traceId, 'error', '[ai/defense] error:', err.message);
     await Promise.all([
-      sendTelegramAlert(`🔴 Generation failed: defense-simulator for user:${user.id.slice(0, 8)} - ${err.message}`),
+      sendTelegramAlert(`🔴 Generation failed: defense-simulator for user:${user.id.slice(0, 8)} - ${escapeTgHtml(err.message)}`),
       writeSystemLog({
         severity:      'error',
         feature:       'Defense Simulator',

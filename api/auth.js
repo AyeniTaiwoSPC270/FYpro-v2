@@ -10,6 +10,8 @@ import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { sendTelegramAlert, sendTelegramAlertOnce, escapeTgHtml } from './_lib/telegram.js';
 import { reliably } from './_lib/reliable-async.js';
+import { clientIp } from './_lib/client-ip.js';
+import { shouldAnnounceLogin } from './_lib/login-alert.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { validate, AuthLoginSchema, AuthSignupSchema, AuthForgotSchema } from './_lib/validate.js';
 
@@ -29,11 +31,8 @@ const supabaseAnon = createClient(SUPABASE_URL, SUPABASE_ANON, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-function getIp(req) {
-  return String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  ).split(',')[0].trim();
-}
+// Hash email so plaintext never lands in Redis keys
+const hashEmail = email => createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 16);
 
 function makeIpLimiter(requests, window, prefix) {
   return new Ratelimit({
@@ -61,9 +60,8 @@ async function handleLogin(req, res) {
   if (!v.ok) return res.status(400).json({ error: v.error });
 
   const { email, password } = req.body;
-  const ip = getIp(req);
-  // Hash email so plaintext never lands in Redis keys
-  const emailHash = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 16);
+  const ip = clientIp(req);
+  const emailHash = hashEmail(email);
 
   let rlIp, rlEmail;
   try {
@@ -84,7 +82,7 @@ async function handleLogin(req, res) {
   }
   if (!rlEmail.success) {
     const today = new Date().toISOString().slice(0, 10);
-    sendTelegramAlertOnce(`⚠️ Account targeted: 20+ login attempts on ${email}`, `tg:auth:acct:${emailHash}:${today}`).catch(() => null);
+    sendTelegramAlertOnce(`⚠️ Account targeted: 20+ login attempts on ${escapeTgHtml(email)}`, `tg:auth:acct:${emailHash}:${today}`).catch(() => null);
     return res.status(429).json({
       error: 'Too many login attempts on this account. Please wait 1 hour or use forgot password.',
     });
@@ -120,8 +118,9 @@ async function handleLogin(req, res) {
   // never throws and both calls are wrapped below, so this can't hang or fail
   // the login.
   try {
-    await sendTelegramAlert(`🔓 Login: ${escapeTgHtml(email)} (IP: ${escapeTgHtml(ip)})`);
-    if (process.env.CRON_SECRET) {
+    const announce = await shouldAnnounceLogin(data.user?.id || emailHash, ip);
+    if (announce) await sendTelegramAlert(`🔓 Login: ${escapeTgHtml(email)} (IP: ${escapeTgHtml(ip)})`);
+    if (announce && process.env.CRON_SECRET) {
       await fetch(`${APP_URL}/api/send-nurture-email`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CRON_SECRET}` },
@@ -157,7 +156,7 @@ async function handleSignup(req, res) {
   const v = validate(AuthSignupSchema, req.body || {});
   if (!v.ok) return res.status(400).json({ error: v.error });
 
-  const ip = getIp(req);
+  const ip = clientIp(req);
   let rl;
   try {
     rl = await makeIpLimiter(30, '1 h', 'signup').limit(ip);
@@ -192,7 +191,7 @@ async function handleSignup(req, res) {
 
   if (isNewUser) {
     await Promise.all([
-      sendTelegramAlert(`👤 New signup: ${email} (free)`),
+      sendTelegramAlert(`👤 New signup: ${escapeTgHtml(email)} (free)`),
       (async () => {
         try {
           const { count } = await supabaseAdmin
@@ -255,13 +254,17 @@ async function handleForgotPassword(req, res) {
   const v = validate(AuthForgotSchema, req.body || {});
   if (!v.ok) return res.status(400).json({ error: v.error });
 
-  const ip = getIp(req);
-  let rl;
+  const { email } = req.body;
+  const ip = clientIp(req);
+  let rl, rlEmail;
   try {
-    rl = await makeIpLimiter(5, '1 h', 'forgot').limit(ip);
+    [rl, rlEmail] = await Promise.all([
+      makeIpLimiter(5, '1 h', 'forgot').limit(ip),
+      new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(3, '1 h'), prefix: 'rl:email:forgot' }).limit(hashEmail(email)),
+    ]);
   } catch (rlErr) {
     traceLog(traceId, 'error', '[auth/forgot] rate limiter threw (failing open):', rlErr.message);
-    rl = { success: true };
+    rl = rlEmail = { success: true };
   }
   if (!rl.success) {
     return res.status(429).json({
@@ -269,12 +272,15 @@ async function handleForgotPassword(req, res) {
     });
   }
 
-  const { email } = req.body;
+  // Nobody can fill a student's inbox with reset emails. The answer is the same, so it doesn't show who has an account.
+  if (!rlEmail.success) return res.status(200).json({ ok: true });
 
-  fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+  // Waited for: Vercel can stop a request that is still going once the answer is sent, and the email would be lost.
+  await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON },
     body:    JSON.stringify({ email, redirect_to: `${APP_URL}/auth/confirm` }),
+    signal:  AbortSignal.timeout(10000),
   }).catch(e => traceLog(traceId, 'error', '[auth/forgot] recover error:', e.message));
 
   logAttempt(email, ip, 'forgot_password', true);
