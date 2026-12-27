@@ -99,7 +99,8 @@
 .fig :is(td, th):first-child { text-align: left; }
 .fig th { border-bottom: 1px solid var(--ink); }
 
-.wr-cite { color: var(--blue-dark); }
+.wr-cite { color: var(--blue-dark); cursor: pointer; }
+.wr-cite:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wr-cite.ProseMirror-selectednode { background: var(--mark-blue); border-radius: 3px; }
 
 .wr-mark { border-radius: 3px; cursor: pointer; background: var(--mark-amber); }
@@ -178,6 +179,7 @@
 .wr-fix ul { margin-top: 4px; font-size: 0.875rem; }
 .wr-comments .wr-fix li { padding: 0; border: 0; background: none; }
 .wr-fix a { color: var(--blue-dark); }
+.wr-fix q { display: block; margin-top: 6px; color: var(--ink); }
 .wr-twice { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
 .wr-twice section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: 14px; background: var(--ground); }
 .wr-twice h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--ink-3); }
@@ -204,6 +206,15 @@
 .wr-papers em { font-style: normal; color: var(--green); }
 .wr-papers span { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; font-size: 0.875rem; }
 .wr-papers span > * { min-height: 32px; display: inline-flex; align-items: center; font-weight: 600; }
+.wr-behind { scroll-margin-top: 16px; display: grid; gap: 8px; margin-bottom: 8px; padding: 16px 17px; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); overflow-wrap: anywhere; }
+.wr-behind .wr-row { margin: 0; padding: 0; border: 0; }
+.wr-behind h3 { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
+.wr-behind > div:not(.wr-row) { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.wr-behind .is-old, .wr-behind .is-new { margin: 0; padding: 10px 13px; border-radius: 10px; color: var(--ink); }
+.wr-behind .is-old { background: var(--ground); }
+.wr-behind .is-new { background: var(--blue-wash); }
+.wr-behind div > p, .wr-behind small { font-size: 0.875rem; color: var(--ink-2); }
+.wr-behind .fy-link { justify-self: start; min-height: 32px; font-size: 0.875rem; }
 .wr-more summary { min-height: 44px; display: flex; align-items: center; color: var(--blue-dark); font-weight: 600; cursor: pointer; }
 .wr-more summary::before { content: '+'; width: 22px; font-size: 1.25rem; }
 .wr-more[open] summary::before { content: '\2212'; }

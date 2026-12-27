@@ -30,7 +30,28 @@ function Papers({ papers, has, onPick }) {
   )
 }
 
-export default function SourcesPanel({ sources, style, cited, found, onStyle, onCite, onAdd, onChange }) {
+// What a citation rests on: the student's sentence beside the paper's own words.
+function Behind({ cite, sources, style, onClose }) {
+  const papers = cite.ids.map(id => ({ id, source: sources.find(s => s.id === id), line: cite.lines[id] }))
+  return (
+    <section id="this-citation" className="wr-behind" aria-label="This citation">
+      <div className="wr-row"><h3>Your sentence</h3><button type="button" className="fy-link fy-small" onClick={onClose}>Close</button></div>
+      <p className="is-old">{cite.said}</p>
+      {papers.map(({ id, source, line }) => (
+        <div key={id}>
+          <h3>{line ? 'What the paper says' : 'The paper'}</h3>
+          {line && <blockquote className="is-new">“{line.quote}”</blockquote>}
+          {source ? <p><Reference source={source} style={style} /></p> : <p>This source has been deleted.</p>}
+          <small>{!line ? 'FYPro has no exact line for this one. Open the paper and check that it says this.' : line.inside ? 'From inside the paper.' : 'From the paper’s summary.'}</small>
+          {source && linkTo(source) && <a className="fy-link" href={linkTo(source)} target="_blank" rel="noopener noreferrer">Read it</a>}
+        </div>
+      ))}
+      {papers.some(p => p.line) && <p className="wr-hint is-left">These are the author’s words. Say it in your own, or put them in quotation marks.</p>}
+    </section>
+  )
+}
+
+export default function SourcesPanel({ picked = null, onUnpick, sources, style, cited, found, onStyle, onCite, onAdd, onChange }) {
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -53,6 +74,7 @@ export default function SourcesPanel({ sources, style, cited, found, onStyle, on
 
   return (
     <div className="wr-panel">
+      {picked && <Behind cite={picked} sources={sources} style={style} onClose={onUnpick} />}
       <h2>Sources</h2>
       <p>Click where the citation goes in your chapter, then choose a source. Your reference list builds itself.</p>
 

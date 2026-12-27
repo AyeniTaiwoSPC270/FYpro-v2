@@ -74,7 +74,7 @@ export default function DraftPanel({ headings, missing = [], chapter = {}, inSec
           {result.check.length > 0 && <><p>Before you use it:</p><ul>{result.check.map(c => <li key={c}>{c}</li>)}</ul></>}
           {result.sources.length > 0 && (
             <>
-              <p>It cites these. Read them before you hand it in:</p>
+              <p>Click any citation in the text to see the paper’s own words behind it. It cites these:</p>
               <ul>{result.sources.map((s, i) => {
                 const link = s.doi ? `https://doi.org/${s.doi}` : s.url
                 return <li key={s.title}>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} ({s.year}). {result.readInside[i] ? 'FYPro read parts of this one.' : 'FYPro only saw its summary.'}</li>

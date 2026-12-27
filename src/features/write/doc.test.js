@@ -180,3 +180,15 @@ it('leftToDo names any heading with nothing under it', () => {
   const d = doc(heading('Conclusion'), paragraph('Words.'), heading('Suggestions for Further Study'), paragraph(''))
   expect(leftToDo(d, 'X')).toEqual(['X: nothing yet for Suggestions for Further Study'])
 })
+
+describe('the paper’s words behind a citation', () => {
+  const [a, b, c] = ['one', 'two', 'three'].map(quote => ({ quote, inside: true }))
+  const cites = nodes => JSON.stringify(nodes).match(/"type":"cite","attrs":\{.*?\}(?=\}[,\]])/g).map(t => JSON.parse(`{${t}}`).attrs)
+  it('go with the right citation, across paragraphs and lists', () => {
+    const nodes = draftToNodes([{ type: 'heading', text: 'H' }, { type: 'paragraph', text: 'X [P1][P2]. Y [P1].' }, { type: 'list', items: ['Z [P2].'] }], ['p', 'q'], 3, [a, null, b, c])
+    expect(cites(nodes)).toEqual([{ ids: 'p,q', lines: { p: a } }, { ids: 'p', lines: { p: b } }, { ids: 'q', lines: { q: c } }])
+  })
+  it('are not needed', () => {
+    expect(cites(draftToNodes([{ type: 'paragraph', text: 'X [P1].' }], ['p']))).toEqual([{ ids: 'p' }])
+  })
+})

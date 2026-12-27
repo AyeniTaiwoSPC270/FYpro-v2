@@ -10,15 +10,15 @@ export function insertDraft(editor, { heading, blocks, ids, ...options }) {
   const { from, to, level } = draftPlace(list, heading, options)
   const start = at(from)
   const kept = list.slice(from, to).filter(b => isOwnFigure(b.type)).map(b => doc.nodeAt(b.pos).toJSON())
-  editor.chain().insertContentAt({ from: start, to: at(to) }, [...draftSection(heading, blocks, ids, level), ...kept]).run()
+  editor.chain().insertContentAt({ from: start, to: at(to) }, [...draftSection(heading, blocks, ids, level, options.lines), ...kept]).run()
   scrollToPos(editor, start)
 }
 
 /** Puts new wording in place of the passage it was written for. False if the student has changed that passage since. */
-export function putFix(editor, { quote, passage, text }, ids, label) {
+export function putFix(editor, { quote, passage, text, lines = [] }, ids, label) {
   const now = passageAt(editor.state.doc, quote, label)
   if (now?.text !== passage) return false
-  editor.chain().insertContentAt({ from: now.from, to: now.to }, draftInline(text, ids, now.cites)).run()
+  editor.chain().insertContentAt({ from: now.from, to: now.to }, draftInline(text, ids, now.cites, [...lines])).run()
   scrollToPos(editor, now.from - 1)
   return true
 }

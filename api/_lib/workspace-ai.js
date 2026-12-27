@@ -16,7 +16,7 @@ import { extractModelJson } from './parse-model-json.js';
 import { logServerGenerationFailure } from './generation-failure.js';
 import { completeReference, fetchPapersForClaim, fetchPapersForValidation, fetchPapersForLitMap, topicParts } from './papers.js';
 import { readPapers } from './paper-text.js';
-import { CLAIM_CHECK_SYSTEM, REASONING_SYSTEM, SECOND_READ_SYSTEM, getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
+import { CLAIM_CHECK_SYSTEM, REASONING_SYSTEM, SECOND_READ_SYSTEM, EXACT_LINES_SYSTEM, getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
 import { isRefusal, REFUSAL_MESSAGE } from './claude-model.js';
 import { validate, WorkspaceSchema } from './validate.js';
 import { WORKSPACE_LIMITS } from './free-limits.js';
@@ -26,6 +26,7 @@ import { isNearCopy, titleKey } from './repeats.js';
 import { MAX_POINTS, breaksRule, changedChapters, changedSentences, isMust, joinChecks, mostlyNew, pointsToRecheck } from './ready.js';
 import { secondReader } from './read-twice.js';
 import { initialsLast } from './names.js';
+import { exactLines, lineIn, placeLines } from './exact-lines.js';
 
 const MODES = {
   review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 5000, effort: 'low' },
@@ -549,10 +550,10 @@ function rewrite(blocks, change) {
 /**
  * Searches for every claim a draft left without a source. A claim is cited when a paper really says it, and
  * comes out of the draft when none does. If there is no time, or the search is down, the gaps stay for the student.
- * @returns {Promise<{ blocks: Array, papers: Array, leftOut: string[] }>}
+ * @returns {Promise<{ blocks: Array, papers: Array, leftOut: string[], lines: Array }>} lines = the words that proved each claim
  */
 export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
-  const asItWas = { blocks, papers, leftOut: [] };
+  const asItWas = { blocks, papers, leftOut: [], lines: [] };
   const claims = [...new Set(blocks.flatMap(b => (b?.type === 'heading' ? [] : parts(b).flatMap(sentences))).filter(s => GAP.test(s)))].slice(0, MAX_CLAIMS);
   if (!claims.length || timeLeft() < FILL_NEEDS_MS) return asItWas;
 
@@ -575,6 +576,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
     if (!answers) return asItWas;
   }
 
+  const lines = [];
   const changes = new Map(claims.map((claim, i) => {
     if (found[i] === null) return [claim, claim]; // we could not look
     const a = answers.find(x => Number(x?.n) === i + 1);
@@ -582,9 +584,10 @@ export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
     const paper = choices[i].includes(n) ? all[n - 1] : null;
     const proven = paper && str(a.quote, 400).split(/\s+/).length >= 4 && findQuote([paper.abstract, ...(paper.passages ?? [])].join('\n'), a.quote);
     if (!proven) return [claim, ''];
+    const keep = said => { const line = lineIn(paper, a.quote); if (line) lines.push({ said, title: paper.title, ...line }); return [claim, said]; };
     const text = cleanCitations(str(a.text, 1500).replace(/\s+/g, ' '), all.length).text;
-    if (text.includes(`[P${n}]`) && !GAP.test(text)) return [claim, `${text} `];
-    return [claim, claim.match(GAPS).length === 1 ? claim.replace(GAP, `[P${n}]`) : ''];
+    if (text.includes(`[P${n}]`) && !GAP.test(text)) return keep(`${text} `);
+    return claim.match(GAPS).length === 1 ? keep(claim.replace(GAP, `[P${n}]`)) : [claim, ''];
   }));
   const size = list => list.flatMap(parts).reduce((sum, t) => sum + wordCount(t), 0);
   let out = rewrite(blocks, s => changes.get(s) ?? s);
@@ -592,7 +595,7 @@ export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
   const tooMuch = size(out) < size(blocks) / 2;
   if (tooMuch) out = rewrite(blocks, s => changes.get(s) || s);
   return {
-    blocks: out, papers: all,
+    blocks: out, papers: all, lines,
     leftOut: tooMuch ? [] : claims.filter(c => !changes.get(c)).map(c => tidy(c.replace(/\s*\[[^\]]*\]/g, ''))),
   };
 }
@@ -617,7 +620,8 @@ export function dropNotStudied(blocks, heading) {
 
 // ── The second read ───────────────────────────────────────────────────────────
 
-const citedIn = text => [...new Set([...text.matchAll(/\[P(\d+)\]/g)].map(m => Number(m[1])))];
+const citesInOrder = text => [...text.matchAll(/\[P(\d+)\]/g)].map(m => Number(m[1]));
+const citedIn = text => [...new Set(citesInOrder(text))];
 
 /**
  * Reads a finished draft again, only to find mistakes: claims their paper doesn't make and conclusions that don't
@@ -729,21 +733,32 @@ async function finish(body, parsed, papers, kind, tools) {
     : dropSpill((Array.isArray(parsed?.blocks) ? parsed.blocks : []).filter(b => b && typeof b === 'object'), body.heading, body.sections);
   // Citations written from memory become gaps first, so they are searched for too.
   blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(t, papers.length, own).text))));
-  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
-  let result;
-  if (body.mode === 'fix') result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
-  else {
+  const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [], lines: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
+  const findLines = list => exactLines(list, filled.papers, { ask: tools.askLines, timeLeft: tools.timeLeft, show: paperBlock });
+  let result, exact;
+  if (body.mode === 'fix') {
+    exact = await findLines(filled.blocks);
+    result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
+  } else {
     const fresh = dropCopies(filled.blocks, body.text, body.heading);
     const said = dropNotStudied(fresh, body.heading);
     const usesResults = ['results', 'conclusion', 'abstract'].includes(kind);
     const facts = [projectBlock(body), str(body.notes, 6000), usesResults ? otherChapters(body.others, 40000) : ''].filter(Boolean).join('\n\n');
-    const read = await secondRead(said.blocks, filled.papers, facts, { ask: tools.askAgain, timeLeft: tools.timeLeft });
+    // Side by side, so the lines cost no extra time.
+    const [read, found] = await Promise.all([secondRead(said.blocks, filled.papers, facts, { ask: tools.askAgain, timeLeft: tools.timeLeft }), findLines(said.blocks)]);
+    exact = found;
     result = { ...cleanDraft({ ...parsed, blocks: read.blocks }, filled.papers, usesResults ? studentWork(body) : null), leftOut: filled.leftOut };
     const notes = list => plainNotes(list, filled.papers, read.blocks);
     result.corrected = notes(read.corrected);
     result.check = [...notes(read.doubts.slice(0, MAX_DOUBTS)), ...(read.read ? [] : ['FYPro could not read this draft a second time. Check its conclusions, and what it says each paper found.']), ...notes(result.check)];
     result.check = [...result.check, ...draftReminders(body, result, kind)];
     if (said.check) result.check = ['It says something has not been studied. Search for it yourself before you claim that.', ...result.check];
+  }
+  result.lines = placeLines(result.blocks ?? [{ type: 'paragraph', text: result.text }], result.sources, [...(exact ?? []), ...filled.lines]);
+  if (exact && result.check) {
+    const cites = result.blocks.flatMap(b => (b.type === 'heading' ? [] : parts(b))).flatMap(citesInOrder);
+    const missing = [...new Set(cites.filter((_, i) => !result.lines[i]))].map(n => authorAndYear(result.sources[n - 1]));
+    if (missing.length) result.check.push(`We could not find the exact line behind every citation of ${missing.join(' or ')}. Open ${missing.length === 1 ? 'the paper' : 'those papers'} and check the sentence says what ${missing.length === 1 ? 'it says' : 'they say'}.`);
   }
   result.sources = await Promise.all(result.sources.map(s => within(completeReference(s), Math.min(REFERENCE_WAIT_MS, tools.timeLeft()), s)));
   const bare = result.sources.filter(s => (s.type ?? 'article') === 'article' && !s.venue);
@@ -770,7 +785,7 @@ export function cleanFix(parsed, papers, body) {
 /**
  * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan; for drafts heading, notes,
  *   length, replacing; for a second check last; for fixes comment, passage, cited)
- * @param {object} res - 200: { summary, comments, fixed, ready, seen }, { blocks, sources, readInside, check, leftOut, corrected } or { text, sources, note } or { corrections, ignored },
+ * @param {object} res - 200: { summary, comments, fixed, ready, seen }, { blocks, sources, readInside, lines, check, leftOut, corrected } or { text, sources, lines, note } or { corrections, ignored },
  *   with runsUsed
  */
 export async function handleWorkspace(req, res) {
@@ -838,9 +853,9 @@ export async function handleWorkspace(req, res) {
     const papers = writes ? await findPapers(body) : [];
     const kind = chapterKind(body.section, body.title);
     // A check on what the main call reads or writes. Null when it fails: the rest is still worth having.
-    const checker = (name, system, list, effort) => async (content, timeoutMs) => {
+    const checker = (name, system, list, effort, max_tokens = 2500) => async (content, timeoutMs) => {
       try {
-        const reply = await callAnthropic({ feature: name, userId: user.id, max_tokens: 2500, effort, traceId, system, messages: [{ role: 'user', content }], timeoutMs });
+        const reply = await callAnthropic({ feature: name, userId: user.id, max_tokens, effort, traceId, system, messages: [{ role: 'user', content }], timeoutMs });
         const found = reply.response.ok ? extractModelJson(reply.data) : { ok: false };
         return found.ok && Array.isArray(found.parsed?.[list]) ? found.parsed[list] : null;
       } catch (err) {
@@ -875,6 +890,7 @@ export async function handleWorkspace(req, res) {
     }
     const ask = checker('claim-check', CLAIM_CHECK_SYSTEM, 'claims', 'low');
     const askAgain = checker('second-read', SECOND_READ_SYSTEM, 'problems', 'low');
+    const askLines = checker('exact-lines', EXACT_LINES_SYSTEM, 'lines', 'low', 4000);
     const checked = async parsed => {
       const review = cleanReview(parsed, body.text, await reasoning);
       const missed = alsoRead ? await alsoRead(review.comments.filter(c => c.kind !== 'good' && c.kind !== 'repeat'), timeLeft) : [];
@@ -885,7 +901,7 @@ export async function handleWorkspace(req, res) {
       : body.mode === 'review' ? await checked(json.parsed)
       : body.mode === 'corrections' ? cleanCorrections(json.parsed, body.corrections, body.chapters, body.section)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
-      : await finish(body, json.parsed, papers, kind, { ask, askAgain, timeLeft });
+      : await finish(body, json.parsed, papers, kind, { ask, askAgain, askLines, timeLeft });
     const usable = result && (result.blocks?.length || result.note || result.text || result.slides?.length >= 3 || result.summary || result.comments?.length || result.corrections?.length || result.ignored?.length);
     if (!usable) {
       await run.refund();
