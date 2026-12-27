@@ -104,7 +104,7 @@ async function rateLimitCheckUnguarded(req, limits) {
     const dateKey = `${userId}:${utcDateKey()}`;
     const userResult = await userLimiter.limit(dateKey);
     if (!userResult.success) {
-      return { allowed: false, reason: 'Daily limit reached. Your allowance resets at midnight UTC.' };
+      return { allowed: false, reason: 'Daily limit reached. It resets at 1am, Nigerian time.' };
     }
   }
 

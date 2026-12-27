@@ -33,11 +33,11 @@ const TTL_BY_STEP = {
 };
 
 // User-facing copy for the per-user daily spend ceiling (checkUserCap).
-// Free users are nudged to upgrade; paid users are told it resets at midnight UTC.
+// Free users are nudged to upgrade; paid users are told it resets at 1am in Nigeria, which is midnight UTC.
 function userCapMessage(isPaid) {
   return isPaid
-    ? "You've reached today's usage limit. It resets at midnight UTC."
-    : "You've reached today's free usage limit. Upgrade for more, or try again after midnight UTC.";
+    ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
+    : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.";
 }
 
 /**

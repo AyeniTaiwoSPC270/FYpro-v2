@@ -58,8 +58,8 @@ async function userCapBlocked(userId, res, knownIsPaid) {
   if (!userCap.allowed) {
     res.status(429).json({
       error: isPaid
-        ? "You've reached today's usage limit. It resets at midnight UTC."
-        : "You've reached today's free usage limit. Upgrade for more, or try again after midnight UTC.",
+        ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
+        : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.",
     });
     return true;
   }

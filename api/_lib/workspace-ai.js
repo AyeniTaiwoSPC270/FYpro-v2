@@ -856,7 +856,7 @@ export async function handleWorkspace(req, res) {
 
   const userCap = await checkUserCap(user.id, isPaid);
   if (!userCap.allowed) {
-    return res.status(429).json({ error: "You've reached today's usage limit. It resets at midnight UTC. Your writing is not affected." });
+    return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time. Your writing is not affected." });
   }
 
   const limit = workspaceLimit(runKey, paidFeatures);
