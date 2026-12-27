@@ -205,7 +205,6 @@ fypro-v2/
 │   └── indexnow.mjs              # `npm run indexnow` after a release that changes public pages: tells Bing (ChatGPT search, Copilot)
 ├── supabase/
 │   ├── config.toml                # Local dev config — additional_redirect_urls set to www.fypro.com.ng
-│   ├── functions/                 # Supabase Edge Functions
 │   └── migrations/                # Supabase-managed migrations
 ├── public/
 │   ├── favicon.svg, favicon-*.png, icons/   # Current shield logo
@@ -666,7 +665,7 @@ Hardening (June 2026):
 
 Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
-- Defense: 5 sessions/user/day, counted on the server from saved first answers (defencesToday in api/ai.js), and 50 requests
+- Defense: 5 sessions/user/day, counted on the server from first answers (defencesToday in api/ai.js), and 50 requests
 - ipDay limits are several times userDay on purpose: a campus Wi-Fi or a mobile network is one address for many students
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
 - Project Reviewer: 1 free review, 10 on the Student Plan, no total on the Defence Plan. Counted on the server only when it succeeds (REVIEW_LIMITS).

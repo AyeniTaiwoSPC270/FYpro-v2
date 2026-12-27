@@ -471,15 +471,31 @@ const DEFENCE_REQUESTS_A_DAY = 50;
 // What the Defence Plan sells. A defence counts for the day once its first answer is marked, so a failed start costs nothing.
 const DEFENCES_A_DAY = 5;
 
+const defencesKey = userId => `defences:${userId}:${new Date().toISOString().slice(0, 10)}`;
+
+// Counted from the saved first answers, and from a list kept apart from them, because deleting a project deletes its defences.
 async function defencesToday(userId) {
-  const { count, error } = await supabaseAdmin
-    .from('defense_turns')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('turn_number', 1)
-    .gte('created_at', `${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  const [{ count, error }, started] = await Promise.all([
+    supabaseAdmin
+      .from('defense_turns')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('turn_number', 1)
+      .gte('created_at', `${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
+    redis.scard(defencesKey(userId)).catch(() => 0),
+  ]);
   if (error) console.error('[ai/defense] could not count today\'s defences, letting it through:', error.message);
-  return count ?? 0;
+  return Math.max(count ?? 0, started ?? 0);
+}
+
+// The seal of the opening is different for every defence, so answering the first question twice counts once.
+async function countDefence(userId, openingSeal) {
+  try {
+    await redis.sadd(defencesKey(userId), openingSeal);
+    await redis.expire(defencesKey(userId), 26 * 3600);
+  } catch (err) {
+    console.error('[ai/defense] could not count a defence:', err?.message);
+  }
 }
 
 // A free account gets one defence. It ends as a finished session, but someone could stop before the end every time, so the
@@ -655,6 +671,7 @@ async function handleDefense(req, res) {
     const said = panel.stage === 'first' ? [text] : [...panel.said, panel.answer, text];
     if (panel.stage === 'answer') {
       const asked = parsePanel(panel.said.at(-1));
+      if (!panel.answered) await countDefence(user.id, req.body.seal);
       await saveTurn({
         userId: user.id, sessionId: panel.sessionId, turnNumber: panel.answered + 1, answer: panel.answer, scores, traceId,
         question: nextQuestion(asked?.next_examiner_reaction, asked?.next_question ?? asked?.question),

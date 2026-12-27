@@ -481,20 +481,6 @@ async function handleCite(req, res) {
   return res.status(200).json({ papers });
 }
 
-async function handleUserCount(req, res) {
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=3600');
-  try {
-    const { count, error } = await supabaseAdmin
-      .from('users')
-      .select('*', { count: 'exact', head: true });
-    if (error) throw error;
-    return res.status(200).json({ count: count ?? 0 });
-  } catch (err) {
-    console.error('[research/user-count]', err.message);
-    return res.status(200).json({ count: 0 });
-  }
-}
-
 export default async function handler(req, res) {
   // Top-level catch-all so that any future bug in any action branch — including
   // bugs inside action handlers that escape their own try/catch — reaches Sentry,
@@ -506,14 +492,12 @@ export default async function handler(req, res) {
 
     const { action } = req.query;
 
-    if (action === 'user-count') return handleUserCount(req, res);
-
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     if (action === 'validate') return handleValidate(req, res);
     if (action === 'lit-map')  return handleLitMap(req, res);
     if (action === 'cite')     return await handleCite(req, res);
-    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, ?action=cite, or ?action=user-count' });
+    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, or ?action=cite' });
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });
     console.error('[api/research] unhandled error:', err);

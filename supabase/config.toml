@@ -35,8 +35,3 @@ enable_confirmations = true
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = true
-
-# Declare the function so `supabase functions deploy email-nurture` works from CLI.
-# The cron schedule is set in the Supabase dashboard (Database → Cron Jobs).
-[functions.email-nurture]
-verify_jwt = false
