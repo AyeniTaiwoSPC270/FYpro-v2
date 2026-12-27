@@ -4,6 +4,7 @@ import TopicStart from '../components/TopicStart'
 import Faq from '../components/Faq'
 import { saveReviewFirst } from '../lib/draftTopic'
 import { PLANS } from '../data/plans'
+import student from '../assets/hero-student.webp'
 
 const STAGES = [
   { title: 'You write or bring your draft', text: 'Type it in FYPro, or import the Word file you already have.' },
@@ -153,7 +154,14 @@ export default function LandingPage() {
               <span>Student Plan {STUDENT_PRICE}, one payment.</span>
             </div>
           </div>
-          <HeroDraft />
+          <div className="lp-hero__desk">
+            <HeroDraft />
+            <picture>
+              {/* Not shown on phones, so they get an empty picture instead of downloading it */}
+              <source media="(max-width: 959px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+              <img className="lp-hero__student" src={student} width="1040" height="1008" alt="" />
+            </picture>
+          </div>
         </div>
       </section>
 
