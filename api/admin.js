@@ -58,20 +58,23 @@ function mapSentryLevel(level) {
   return 'info';
 }
 
-const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL;
-const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
-
-async function readCacheHits() {
-  if (!UPSTASH_URL || !UPSTASH_TOKEN) return 0;
+// AI answers served from the cache today, out of all AI answers today. Counted from the
+// AI log: the Redis cache also holds paper searches, which never cost money.
+// Returns null when the log cannot be read.
+async function readAiReuse() {
+  const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const count = () => supabaseAdmin
+    .from('ai_call_log')
+    .select('*', { count: 'exact', head: true })
+    .gte('created_at', todayStart);
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const res  = await fetch(`${UPSTASH_URL}/get/stats:cache_hits:${today}`, {
-      headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-    });
-    const json = await res.json();
-    return parseInt(json.result || '0', 10);
+    const [all, reused] = await Promise.all([count(), count().eq('cache_hit', true)]);
+    if (all.error || reused.error) return null;
+    const total = all.count || 0;
+    const hits  = reused.count || 0;
+    return { hits, total, pct: total ? parseFloat(((hits / total) * 100).toFixed(1)) : 0 };
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -86,7 +89,7 @@ async function handleHealth(req, res) {
     const weekAgo    = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const cap        = parseFloat(process.env.DAILY_CAP_USD || '10');
 
-    const [usageRes, paymentsRes, signupsTodayRes, signupsWeekRes, cacheHits] = await Promise.all([
+    const [usageRes, paymentsRes, signupsTodayRes, signupsWeekRes, aiReuse] = await Promise.all([
       supabaseAdmin
         .from('daily_usage')
         .select('total_cost_usd, request_count, total_tokens_in, total_tokens_out')
@@ -109,7 +112,7 @@ async function handleHealth(req, res) {
         .select('*', { count: 'exact', head: true })
         .gte('created_at', weekAgo),
 
-      readCacheHits(),
+      readAiReuse(),
     ]);
 
     const usage           = usageRes.data;
@@ -135,7 +138,7 @@ async function handleHealth(req, res) {
         count_this_week: signupsWeekRes.count  || 0,
       },
       cache: {
-        hits_total: cacheHits,
+        hits_total: aiReuse?.hits ?? null,
       },
     });
   } catch (err) {
@@ -244,13 +247,13 @@ async function handleDashboard(req, res) {
     const threeDaysAgoISO = new Date(now - MS3).toISOString();
 
     // run_counts live in user_entitlements, not projects — fetch both
-    const [authUsers, paymentsRes, projectsRes, entitlementsRes, usageRes, cacheHits, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
+    const [authUsers, paymentsRes, projectsRes, entitlementsRes, usageRes, aiReuse, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
       listAllAuthUsers(),
       supabaseAdmin.from('payments').select('user_id, amount_kobo, status, created_at, tier').eq('status', 'success'),
       supabaseAdmin.from('projects').select('user_id, created_at, mode'),
       supabaseAdmin.from('user_entitlements').select('user_id, run_counts, paid_features, banned_until'),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
-      readCacheHits(),
+      readAiReuse(),
       supabaseAdmin.from('payments').select('*', { count: 'exact', head: true }).neq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', yesterdayStart).lt('created_at', todayStart),
       supabaseAdmin.from('project_steps').select('user_id, step_type, updated_at').is('result_json->>skipped', null).order('updated_at', { ascending: false }).limit(20),
@@ -268,16 +271,10 @@ async function handleDashboard(req, res) {
       remaining_usd: parseFloat(Math.max(0, cap - spentUsd).toFixed(4)),
       request_count: usageRow?.request_count || 0,
     };
-    // hit_rate = cached / (cached + fresh).  Both counters are now daily-scoped:
-    //   cacheHits        — daily Redis key stats:cache_hits:YYYY-MM-DD
-    //   request_count    — daily_usage rows (trackUsage only fires for fresh Anthropic calls)
-    const freshCalls    = usageRow?.request_count || 0;
-    const totalCalls    = cacheHits + freshCalls;
     const cacheHitRate = {
-      hits_total:   cacheHits,
-      hit_rate_pct: totalCalls > 0
-        ? Math.min(100, parseFloat(((cacheHits / totalCalls) * 100).toFixed(1)))
-        : 0,
+      hits_total:   aiReuse?.hits ?? null,
+      answers_total: aiReuse?.total ?? null,
+      hit_rate_pct: aiReuse?.pct ?? null,
     };
     const failedPaymentsToday = failedPaymentsRes.count || 0;
     const signupsYesterday    = signupsYesterdayRes.count || 0;
@@ -1627,7 +1624,7 @@ async function handleDailyReport(req, res) {
       defenseRes,
       projectsRes,
       stepFeaturesRes,
-      cacheHits,
+      aiReuse,
       newUsersRes,
       totalUsersRes,
       orphanedPaymentsRes,
@@ -1641,7 +1638,7 @@ async function handleDailyReport(req, res) {
       supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('completed_at', todayStart),
       supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
       supabaseAdmin.from('project_steps').select('step_type').is('result_json->>skipped', null).gte('updated_at', todayStart),
-      readCacheHits(),
+      readAiReuse(),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
       supabaseAdmin
@@ -1667,9 +1664,6 @@ async function handleDailyReport(req, res) {
     const spentUsd         = parseFloat(usageRow?.total_cost_usd || 0);
     const generationsToday = usageRow?.request_count || 0;
     const failedToday      = failedGenRes.count || 0;
-
-    const totalCalls  = cacheHits + generationsToday;
-    const cacheHitPct = totalCalls > 0 ? Math.round((cacheHits / totalCalls) * 100) : 0;
 
     const defensesToday = defenseRes.count  || 0;
     const projectsToday = projectsRes.count || 0;
@@ -1715,7 +1709,7 @@ async function handleDailyReport(req, res) {
       `- Today: ₦${todayRevNgn.toLocaleString()} | Total: ₦${totalRevNgn.toLocaleString()} | Payments: ${todayPayments.length}`,
       ``,
       `🤖 AI Usage`,
-      `- Runs: ${generationsToday} | Failed: ${failedToday} | Spend: $${spentUsd.toFixed(2)}/$${cap.toFixed(0)} | Cache: ${cacheHitPct}%`,
+      `- Runs: ${generationsToday} | Failed: ${failedToday} | Spend: $${spentUsd.toFixed(2)}/$${cap.toFixed(0)} | Reused: ${aiReuse ? `${Math.round(aiReuse.pct)}%` : 'not known'}`,
       ``,
       `🎓 Academic`,
       `- Defenses: ${defensesToday} | Projects: ${projectsToday}`,
