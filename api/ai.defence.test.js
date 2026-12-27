@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ getUser: null, rateLimit: null, alert: null, claude: null, reserve: null, refund: null, paid: true, session: true, turns: [] }));
+const h = vi.hoisted(() => ({ getUser: null, rateLimit: null, alert: null, claude: null, reserve: null, refund: null, paid: true, session: true, turns: [], started: new Set() }));
 
 vi.mock('./_lib/supabase-admin.js', () => ({
   supabaseAdmin: {
@@ -13,7 +13,7 @@ vi.mock('./_lib/supabase-admin.js', () => ({
 vi.mock('./_lib/rate-limit.js', () => ({
   rateLimitCheck: (...a) => h.rateLimit(...a),
   extractUserId: () => 'anon',
-  redis: { set: vi.fn(), incr: vi.fn(), decr: vi.fn() },
+  redis: { set: vi.fn(), incr: vi.fn(), decr: vi.fn(), sadd: async (_k, seal) => h.started.add(seal), scard: async () => h.started.size, expire: vi.fn() },
   freeRunKey: () => 'k',
 }));
 vi.mock('./_lib/run-reservation.js', () => ({ reserveRun: (...a) => h.reserve(...a), syncRunCount: vi.fn() }));
@@ -81,7 +81,7 @@ beforeEach(() => {
   h.claude = vi.fn();
   h.refund = vi.fn().mockResolvedValue();
   h.reserve = vi.fn().mockResolvedValue({ allowed: true, reservedCount: 1, refund: h.refund });
-  Object.assign(h, { today: 0, paid: true, session: true, turns: [] });
+  Object.assign(h, { today: 0, paid: true, session: true, turns: [], started: new Set() });
 });
 
 describe('a defence', () => {
@@ -163,6 +163,18 @@ describe('a defence', () => {
     expect(again.body.error).toContain('after 1am');
     says(marked(7));
     expect((await send({ stage: 'answer', ...talk, answer: 'An answer' })).statusCode).toBe(200);
+  });
+
+  it('still counts a defence after its project is deleted, and counts it once', async () => {
+    for (let i = 0; i < 5; i++) {
+      says({ ...opening, question: `Question ${i}?` });
+      const first = await send({ stage: 'first', defenseContext: context, sessionId: SESSION });
+      const talk = { defenseContext: context, sessionId: SESSION, said: [first.body.content[0].text], seal: first.body.seal };
+      for (let twice = 0; twice < 2; twice++) { says(marked(7)); await send({ stage: 'answer', ...talk, answer: 'Yes' }); }
+      expect(h.started.size).toBe(i + 1);
+    }
+    h.turns = []; // the project is gone and its answers with it
+    expect((await send({ stage: 'first', defenseContext: context, sessionId: SESSION })).statusCode).toBe(429);
   });
 
   it('asks an old open tab to refresh, and never sends its messages on', async () => {
