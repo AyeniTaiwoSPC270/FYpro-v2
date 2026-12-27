@@ -334,7 +334,8 @@ Return only the JSON. Nothing else.
 export const THREE_EXAMINER_SUMMARY_PROMPT = `
 The defence session has ended. All three examiners have assessed the student across multiple questions.
 Each examiner now delivers their independent verdict. Then the panel delivers a combined verdict.
-Judge how the student answered. A fault in the written draft that nobody asked about is not a reason for a verdict: it can only go in "gaps".
+Judge how the student answered. The verdicts have to agree with the marks already given: when most answers got 7 or more, the student is ready, and the verdict says so and names what to tighten. When most got 4 or less, the student is not ready. A fault in the written draft that nobody asked about is not a reason for a verdict: it can only go in "gaps".
+Speak to the student as "you" everywhere, never "the student". Give at most 5 gaps, the most important first.
 
 Return ONLY this exact JSON structure:
 
@@ -342,19 +343,19 @@ Return ONLY this exact JSON structure:
   "verdicts": [
     {
       "examiner": "The Methodologist",
-      "verdict": "One definitive sentence — is the student ready to defend the methodology or not? Be direct.",
+      "verdict": "One definitive sentence — are you ready to defend the methodology or not? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     },
     {
       "examiner": "The Subject Expert",
-      "verdict": "One definitive sentence — is the student's subject knowledge sufficient? Be direct.",
+      "verdict": "One definitive sentence — is your subject knowledge sufficient? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     },
     {
       "examiner": "The External Examiner",
-      "verdict": "One definitive sentence — can the student defend the core premise of their work? Be direct.",
+      "verdict": "One definitive sentence — can you defend the core premise of your work? Be direct.",
       "overall_score": number between 1 and 10,
       "overall_score_label": "Fail" | "Pass" | "Merit" | "Distinction"
     }
@@ -363,14 +364,14 @@ Return ONLY this exact JSON structure:
   "panel_score_label": "Fail" | "Pass" | "Merit" | "Distinction",
   "panel_score": number between 1 and 10,
   "strengths": [
-    "Specific strength the student demonstrated",
-    "Specific strength the student demonstrated"
+    "Specific strength you showed",
+    "Specific strength you showed"
   ],
   "gaps": [
     "Specific gap that still needs work before the real defence",
     "Specific gap that still needs work before the real defence"
   ],
-  "final_advice": "One sentence — the single most important thing the student must do before their real defence"
+  "final_advice": "One sentence — the single most important thing to do before your real defence"
 }
 
 Return only the JSON. Nothing else.
