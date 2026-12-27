@@ -20,9 +20,9 @@ if (!process.env.PAYSTACK_SECRET_KEY) throw new Error('Missing env var: PAYSTACK
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const PLAN_DISPLAY_NAMES = {
-  student_pack:          'Student Pack',
-  defense_pack:          'Defense Pack',
-  defense_pack_upgrade:  'Defense Pack (Upgrade)',
+  student_pack:          'Student Plan',
+  defense_pack:          'Defence Plan',
+  defense_pack_upgrade:  'Defence Plan (upgrade)',
   express_defense:       'Express Defence',
   project_reset:         'Project Reset',
 };

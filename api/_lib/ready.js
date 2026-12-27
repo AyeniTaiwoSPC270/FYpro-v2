@@ -112,6 +112,7 @@ function verdictsOf(parsed) {
 /** The points from last time that the AI is asked about, in the order it is given them. Repeats are settled in code. */
 export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps);
 
+const COUNTS = /\b(?:one|two|three|four|five|six|seven|eight|\d+)\s+(?:\w+\s+){0,2}(?:things?|points?|problems?|issues?|faults?|fixes)\b|\bfix (?:those|these|both)\b/i;
 const GAP = /\[(?:your|add a source|insert|confirm)\b[^\]]*\]/gi;
 
 /** Gaps a draft left for the student. Counted here, because no chapter with one in it is ready. */
@@ -185,7 +186,10 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
   const unknown = blocking.length > 0 && !blocking.some(c => c.still || review.comments.some(r => !r.logic && isMust(r) && r.title === c.title));
   // "Ready" and "fix this first" can't stand side by side.
   const calm = () => sentences(review.summary).filter(s => !/\b(?:fix|must|first|before)\b/i.test(s)).join('').trim();
-  const summary = blocking.length === 0 ? calm() : unknown ? `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0].title}”.` : review.summary;
+  const count = `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0]?.title}”.`;
+  // The other readers add to the list, so "two things to fix" in the reader's own words may not match it.
+  const uncounted = sentences(review.summary).filter(x => !COUNTS.test(x)).join('').trim();
+  const summary = blocking.length === 0 ? calm() : unknown ? count : COUNTS.test(review.summary) ? [uncounted, count].filter(Boolean).join(' ') : review.summary;
   return { summary, comments, fixed: [...new Set(fixed)], ready: !comments.some(isMust), seen: sentenceMarks(text), seenOthers: others.map(o => fingerprint(plain(o.text))) };
 }
 

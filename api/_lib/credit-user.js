@@ -79,9 +79,9 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
 
   // Notify user — best-effort
   const TIER_LABELS = {
-    student_pack:         'Student Pack',
-    defense_pack:         'Defense Pack',
-    defense_pack_upgrade: 'Defense Pack',
+    student_pack:         'Student Plan',
+    defense_pack:         'Defence Plan',
+    defense_pack_upgrade: 'Defence Plan',
     express_defense:      'Express Defence',
     project_reset:        'Project Reset',
   };

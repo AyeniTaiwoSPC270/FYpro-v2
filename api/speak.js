@@ -117,7 +117,7 @@ const handler = async (req, res) => {
   }
   const paidFeatures = Array.isArray(entResult.data?.paid_features) ? entResult.data.paid_features : [];
   if (!paidFeatures.includes('defense_pack') && !paidFeatures.includes('express_defense')) {
-    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+    return res.status(403).json({ error: 'This needs the Defence Plan.' });
   }
 
   // Guard: EL_API_KEY must be set in Vercel environment variables.

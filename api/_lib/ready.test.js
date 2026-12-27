@@ -211,3 +211,12 @@ describe('what counts as fixed', () => {
     expect(again(old, { now: 'open', left }).weaknesses[0].detail).toBe('Two places disagree.')
   })
 })
+
+describe('the summary', () => {
+  it('never gives another number than the list', () => {
+    const three = ['One', 'Two', 'Three'].map((t, i) => point(t, ['Traders in Mushin rarely save.', 'The sample is 120 traders.', 'Most of them use mobile money.'][i]))
+    const out = joinChecks({ summary: 'The method is clear. Two things must be fixed first: the sample and the aim. Fix those two, then the rest.', comments: three }, {}, TEXT)
+    expect(out.summary).toBe('The method is clear. 3 things must change before this chapter is ready. Start with “One”.')
+    expect(joinChecks({ summary: 'The aim is not clear. Fix it first.', comments: three }, {}, TEXT).summary).toBe('The aim is not clear. Fix it first.')
+  })
+})

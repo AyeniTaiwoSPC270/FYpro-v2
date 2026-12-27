@@ -158,7 +158,7 @@ async function handleValidate(req, res) {
   const serverCount = typeof dbRunCounts.topic_validator === 'number' ? dbRunCounts.topic_validator : 0;
 
   if (!isPaidUser && serverCount >= freeLimit) {
-    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
   }
 
   // Atomic run reservation — closes the concurrency race where N parallel requests
@@ -174,7 +174,7 @@ async function handleValidate(req, res) {
       reservedCount = await redis.incr(key);
       runKey = key;
       if (reservedCount > freeLimit) {
-        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
       }
     } catch (redisErr) {
       traceLog(traceId, 'error', '[research/validate] run reservation failed (failing open):', redisErr?.message);

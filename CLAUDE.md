@@ -158,6 +158,7 @@ fypro-v2/
 │   │   ├── ready.js               # When work is "Ready", must fix or could improve, and what the last check said (shared with the browser)
 │   │   ├── exact-lines.js         # The paper's own words behind each citation in a draft or a fix
 │   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
+│   │   ├── founders.js            # Where well-known theories, formulas and scales come from, with checked references
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
@@ -573,6 +574,11 @@ Actions handled by /api/ai:
   mode 'corrections' = what a real supervisor wrote, pasted in, turned into a checklist (comment kind 'supervisor').
   cleanCorrections() drops any correction that is not in the pasted words and adds any the AI missed. The list is kept
   with the chapter's comments and survives a new check and a new import (keepCorrections). Paste only, no photos.
+  founders.js cites the original of a well-known theory, formula or scale (TAM, Yamane, Cronbach's alpha and about 30 more). The student
+  is told FYPro has not read it. Check a new entry on Crossref before adding it.
+  A draft leaves at most 3 gaps, a fix at most 2, and none inside brackets as a note to the student: those go to "Before you use it".
+  A student's own heading goes where it belongs (draftPlace in doc.js): inside a review as a subheading, or before the closing sections.
+  An abstract has no headings, so sectionOf() treats all of it as one section. It may not exist yet: keep the doc?.content guards.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
   Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
@@ -585,6 +591,10 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
   On a later check only two things can block "Ready": a point still open, or a fault the student's own change caused. Code decides
   that by comparing sentences (changeFinder in ready.js), not the AI. Anything else new is marked `late`, shown under "We missed
   this last time" and doesn't block. A PDF scan has no text to compare, so there the AI's word is taken.
+- A point only counts as fixed when the student changed something about it. The AI names the line in "by" and code checks it (reallyFixed).
+  When part of it is fixed, "left" says what remains.
+- On a first review, code also looks for a paragraph used twice across chapters (usedTwice).
+- A review that ran out of room before its first point is asked for again by the page. It uses no review.
 - The Reviewer's score can't go down unless the student's changes brought in a new "must".
 - Reviewer points carry a `quote`. "Fix this" opens that chapter in the editor with the point beside it and asks for new wording
   (withReviewPoint in memory.js). The student accepts or refuses. An uploaded file has to be imported into the editor first.
@@ -600,7 +610,10 @@ Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the
 December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing
 answers (should stay at 1 to 4) with strong ones (7 or more).
 The panel works out any sum in "sums_check" before it marks, because it once told a student a correct figure was wrong. The
-student never sees that field. Keep it first in the JSON, so it is written before the scores.
+student never sees that field. Keep it first in the JSON, so it is written before the scores. "asked_check" comes next: what the
+question asked for and whether each part was given. An answer that gives every part gets at least 7.
+An examiner's reaction only comments. nextQuestion() in defence.js cuts any asking out of it, so nothing is asked twice.
+Each examiner's final mark is the average of the marks they gave (withExaminerMarks), like the overall score on the server.
 A workspace answer that comes back broken is asked for once more when there is time.
 
 Hardening (June 2026):
@@ -616,7 +629,8 @@ Hardening (June 2026):
 
 Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
-- Defense: 5 sessions/user/day
+- Defense: 5 sessions/user/day (50 requests, because one defence takes up to 8)
+- ipDay limits are several times userDay on purpose: a campus Wi-Fi or a mobile network is one address for many students
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
 - Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
 - Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes, 1 free set of slides and 2 free correction lists; 40, 40, 100, 10 and 20 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
@@ -720,6 +734,8 @@ Dashboard flow:
 - Steps 1 to 3 can be skipped by a student who already has a topic, chapters or a method. The project_steps row then has
   result_json { skipped: true, ... }, the step says "You already have this" (state.stepsSkipped), it uses no run and it
   does not count as done. Their topic is kept word for word, and checking it later never changes it.
+- A suggestion the student has not chosen yet is saved with result_json { not_chosen: true }. It shows again after a reload and does
+  not count as done. Don't call that field "suggested": topic results already have a `suggested` list of papers.
 - "New project" is free. It asks where the student is now. It archives the current project and starts another.
 - /account/email-preferences redirects to /settings#emails (old emails link to it).
 

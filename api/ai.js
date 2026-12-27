@@ -134,7 +134,7 @@ async function handleGeneral(req, res) {
 
   if (isLimitedStep && serverCount >= SERVER_FREE_LIMITS[dbKey]) {
     return res.status(429).json({
-      error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.',
+      error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.',
     });
   }
 
@@ -183,7 +183,7 @@ async function handleGeneral(req, res) {
       if (reservedCount > SERVER_FREE_LIMITS[dbKey]) {
         // Over limit — no refund needed, the counter staying above the limit is harmless
         return res.status(429).json({
-          error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.',
+          error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.',
         });
       }
     } catch (redisErr) {
@@ -533,7 +533,7 @@ async function handleDefense(req, res) {
 
     // Red flag scan: no free trial — paid access required
     if (promptType === 'red-flag') {
-      return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+      return res.status(403).json({ error: 'This needs the Defence Plan.' });
     }
 
     // Defense simulator (panel): allow if this is the user's first completed session
