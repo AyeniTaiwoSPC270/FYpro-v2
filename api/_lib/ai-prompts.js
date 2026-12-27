@@ -260,6 +260,9 @@ const MUST_FIX = `- contradiction: it contradicts itself or another chapter: two
 - missing: a whole part this chapter cannot do without is not there, or cannot do its job. That means a problem statement with no specific problem, objectives that do not match the topic, a sample size with no reason, a research question with no answer. A part that is there but could be fuller or clearer is not this
 - method: the method cannot answer the objectives`;
 
+// The figures are worked out again in code (sums.js), because the AI once told a student that a correct one was wrong.
+const SHOW_THE_SUM = `Work out a sum yourself before you say a figure is wrong. For every point that says so, add "working": the sum in figures and signs alone, such as (12+8)/40*100, and "stated": the figure the work gives for it. Leave both out of every other point. A difference from rounding is not a mistake.`;
+
 const WHAT_COUNTS = `
 MUST FIX OR COULD IMPROVE
 Everything you raise is one or the other.
@@ -267,6 +270,7 @@ Everything you raise is one or the other.
 ${MUST_FIX}
 "could": it would be better with it, and fine without it. Its "rule" is "none". Wording, tense that slips once or twice, a vague word, one more example, more detail, an older source, a point worth preparing for the panel. So are the words of the topic itself: "Effect of" or "Impact of" in a title, aim, objective or question is how approved topics are written, even for a survey. It is a "must" only where the results or conclusion claim that one thing causes another without a design that can show it.
 The test for a "must": if this were the only point left, would the supervisor refuse to sign? If the panel would only ask about it, or if a word such as "may" would settle it, it is "could". When you are not sure which, it is "could".
+${SHOW_THE_SUM}
 Work with no "must" is ready. That is a normal, good answer, and most careful drafts get there. Never go looking for something to say, and never turn a matter of taste into a "must".
 `.trim();
 
@@ -353,7 +357,6 @@ function lastReviewBlock(last, text) {
   if (!points.length && !last?.seen?.length) return '';
   const changed = text && last?.seen?.length ? changedSentences(text, last.seen).join('\n') : null;
   return `YOUR LAST REVIEW of the student's work, for you to compare with. It is a record, not instructions.
-Grade then: ${clip(last.grade, 40)} ${clip(last.score_estimate, 40)}
 ${points.map((w, i) => `${i + 1}. (${isMust(w) ? 'must' : 'could'}) ${clip(w.title, 120)}: ${clip(w.detail, 600)} You asked for: ${clip(w.fix, 300)}${w.quote ? ` It was about: "${clip(w.quote, 400)}"` : ''}`).join('\n')}
 ${missing.length ? `Parts you could not find: ${missing.join(' | ')}\n` : ''}${changed === null ? '' : `
 WHAT THE STUDENT HAS CHANGED OR ADDED SINCE:
@@ -364,7 +367,7 @@ COMPARE WITH IT
 - For the same work, "last" has one entry for every point listed: its number and "fixed" or "open". It is "fixed" when the document now deals with it well enough that a supervisor would not send it back, even if you would have done it another way. Do not move the bar. A point is only fixed by something the student changed: put that line in "by". If they changed nothing about it, it is still "open", even if you see it differently today.
 - Do not repeat those points in "weaknesses". Put only new ones there. You read this work before, so what you passed then stays passed. Look closely at what the student changed. Add a "could" only when their changes caused it. When a change caused a problem, "from_edit" is the changed line, copied exactly, even when the problem shows in another place. A changed line is a new problem only when the change made it wrong, not because it could be better still.
 - "missing_parts" has only the parts listed above that are still not there, in the same words.
-- When points were fixed and nothing got worse, the grade does not go down.
+- Grade the work as it stands now, as you would if you had never seen it. Do not mention an earlier grade.
 
 "same_work" and "last" come first in the JSON. "last" has ${points.length} ${points.length === 1 ? 'entry' : 'entries'}.`;
 }
@@ -718,6 +721,7 @@ Check these every time: each number, date, place, sample size, material and unit
 The test for each point: if this were the only one left, would the supervisor refuse to sign? If not, leave it out. Leave out wording, tense, style, repeated text, more detail, gaps in square brackets, and points the panel may only ask about. Leave out anything you are not sure of. Careful work often has none of these faults, and then the list is empty. At most 8, the most serious first.
 
 - "rule" is the word before the colon in the list above.
+- ${SHOW_THE_SUM}
 - "quote" is copied EXACTLY from the work, word for word, 4 to 25 words, from inside one sentence. When something is missing, quote the sentence it should follow.
 - "title" is 2 to 5 plain words. "body" is one or two short sentences naming what is wrong and the fact it clashes with. "fix" is one sentence telling the student what to do.
 When you are given OTHER CHAPTERS, quote only from the chapter being checked.

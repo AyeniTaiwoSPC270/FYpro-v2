@@ -4,6 +4,7 @@ import { callAnthropic } from './anthropic-proxy.js';
 import { extractModelJson } from './parse-model-json.js';
 import { SECOND_READER_SYSTEM, NEW_POINTS_SYSTEM } from './ai-prompts.js';
 import { alike, breaksRule } from './ready.js';
+import { checkSums } from './sums.js';
 import { findQuote, sentenceRange } from './quote.js';
 import { traceLog } from './trace.js';
 
@@ -15,7 +16,7 @@ const LONG_CHARS = 40000;
 const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 /** The points worth passing on: they name a rule, say something, and quote a line that is really there. */
 export function usablePoints(found, text) {
-  return (Array.isArray(found) ? found : [])
+  return checkSums(found, 'body')
     .map(p => ({ rule: p?.rule, quote: clip(p?.quote, 400), title: clip(p?.title, 80), body: clip(p?.body, 600), fix: clip(p?.fix, 400) }))
     .filter(p => p.rule && breaksRule(p) && p.title && p.body && (text ? findQuote(text, p.quote) : true))
     .slice(0, MAX_FOUND);
