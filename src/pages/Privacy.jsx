@@ -17,6 +17,7 @@ const SECTIONS = [
       'University, faculty, department, and academic level (provided during onboarding)',
       'Research topic and project content, including the chapters you write or import',
       'Payment information (processed by Paystack — we do not store card details)',
+      'The code of the person who told you about FYPro, if you enter one when you pay or open their link',
       'Usage data (pages visited, features used, session duration)',
       'Device and browser information for security purposes',
     ],
@@ -105,7 +106,7 @@ export default function Privacy() {
     <PublicLayout>
       <article className="fy-wrap fy-wrap--text fy-prose" style={{ paddingBlock: '64px 88px' }}>
         <h1 className="fy-h1">Privacy Policy</h1>
-        <p className="fy-small" style={{ margin: '12px 0 22px' }}>Last updated: April 25, 2026</p>
+        <p className="fy-small" style={{ margin: '12px 0 22px' }}>Last updated: December 27, 2026</p>
         <p>FYPro is committed to protecting your personal data in accordance with the Nigeria Data Protection Act 2023 (NDPA) and the General Application and Implementation Directive (GAID) 2025.</p>
         {SECTIONS.map(({ heading, paras, list, footer }) => (
           <section key={heading}>

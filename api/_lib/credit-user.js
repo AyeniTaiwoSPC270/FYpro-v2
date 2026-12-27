@@ -1,5 +1,6 @@
 import { supabaseAdmin } from './supabase-admin.js';
 import { expectedAmountKobo } from './pricing.js';
+import { confirmHelperSale } from './helpers.js';
 
 export async function creditUser({ reference, paystackAmountKobo, paystackStatus, paystackCurrency, paystackGatewayResponse, source }) {
   // 1. Look up payment row by reference
@@ -76,6 +77,9 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
 
   // 7. Grant entitlement
   await grantEntitlement(payment.user_id, payment.tier, payment.amount_kobo);
+
+  // Only now does a helper's code count. This never throws.
+  await confirmHelperSale(reference);
 
   // Notify user — best-effort
   const TIER_LABELS = {

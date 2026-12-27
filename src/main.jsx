@@ -6,9 +6,11 @@ import './index.css'
 import App from './App.jsx'
 import { loadEarly } from './lib/earlyPages'
 import { startAnalytics } from './lib/analytics'
+import { helperCodeFromLink } from './lib/helperCode'
 import { tryChunkReload } from './lib/chunkReload'
 
 startAnalytics()
+helperCodeFromLink(window.location.search)
 
 // A failed lazy-route chunk (stale index.html after a redeploy, or a network
 // blip mid-session) is recoverable by reloading — do it automatically instead

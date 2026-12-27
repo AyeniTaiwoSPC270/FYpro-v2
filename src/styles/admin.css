@@ -32,6 +32,9 @@
 .ad-section__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
 .ad-section__head p { margin-top: 2px; font-size: 0.9375rem; }
 .ad-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ad-row--tight { gap: 6px; }
+@media (min-width: 761px) { .ad-row--tight { flex-wrap: nowrap; } }
+@media (max-width: 760px) { .ad-row--tight { flex-direction: column; align-items: stretch; } }
 .ad-row > .fy-input { flex: 1 1 240px; width: auto; }
 .ad-row > select.fy-input { flex: 0 1 auto; }
 .ad-box { padding: 24px; }

@@ -19,7 +19,20 @@ export const AuthForgotSchema = z.object({
 
 export const PaymentInitiateSchema = z.object({
   tier: z.enum(['student_pack', 'defense_pack', 'defense_pack_upgrade']),
+  helper_code: z.string().max(40).optional().catch(undefined), // a wrong code is ignored, it never stops a payment
 });
+
+export const HelperSchema = z.object({
+  name:     z.string().trim().min(1, 'Add their name.').max(80),
+  whatsapp: z.string().trim().max(30).regex(/^[+\d\s-]*$/, 'Use only numbers in the WhatsApp number.').optional(),
+  email:    z.union([z.literal(''), z.string().trim().email('That email does not look right.').max(200)]).optional(),
+  code:     z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,12}$/, 'Use 3 to 12 letters or numbers for the code.'),
+});
+
+export const HelperActiveSchema = z.object({ id: z.string().uuid(), active: z.boolean() });
+
+const saleStatus = z.enum(['owed', 'paid', 'cancelled']);
+export const HelperSaleSchema = z.object({ id: z.string().uuid(), from: saleStatus, to: saleStatus });
 
 // Bounds are defence-in-depth against token/cost abuse. They are generous enough
 // for a full multi-turn defense transcript (history is resent every turn) while
@@ -99,7 +112,7 @@ export const CiteSearchSchema = z.object({
  */
 export function validate(schema, data) {
   const result = schema.safeParse(data);
-  if (result.success) return { ok: true };
+  if (result.success) return { ok: true, data: result.data };
   return {
     ok:    false,
     error: result.error.issues[0]?.message ?? 'Invalid request.',

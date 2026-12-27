@@ -5,6 +5,7 @@ import FyproLogo from '../../components/FyproLogo'
 import Dialog from '../../components/Dialog'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
 import Visits from './Visits'
+import Helpers from './Helpers'
 import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
 import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
@@ -1276,6 +1277,7 @@ function AdminHealth() {
     { id: 'visits',   label: 'Visits' },
     { id: 'users',    label: 'Students' },
     { id: 'payments', label: 'Payments' },
+    { id: 'helpers',  label: 'Helpers' },
     { id: 'vitals',   label: 'Health', count: health?.level ?? 0, bad: true },
     { id: 'logs',     label: 'Logs', count: unreadLogs },
     { id: 'reports',  label: 'Reports', count: openReportCount },
@@ -1417,6 +1419,9 @@ function AdminHealth() {
 
         {/* ═══════════ VISITS ═══════════ */}
         {activeTab === 'visits' && <Visits token={session?.access_token} />}
+
+        {/* ═══════════ HELPERS ═══════════ */}
+        {activeTab === 'helpers' && <Helpers token={session?.access_token} />}
 
         {/* ═══════════ OVERVIEW ═══════════ */}
         {activeTab === 'overview' && (
