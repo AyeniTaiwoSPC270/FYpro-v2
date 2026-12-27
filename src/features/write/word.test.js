@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { chapterIn, tidyBlocks, splitChapters, splitProject, fromWord } from './fromWord.js'
-import { allReferences, blankPages, endWords } from './endMatter.js'
-import { prepare } from './wordExtras.js'
+import { allReferences, endWords, frontForWord } from './endMatter.js'
+import { prepare, restore } from './wordExtras.js'
 import JSZip from 'jszip'
 import { projectText, writtenSections } from './reading.js'
 import { toWord, DEFAULT_PAGE } from './toWord.js'
@@ -142,9 +142,29 @@ describe('the whole project in one file', () => {
   it('has page numbers on the contents page before Word opens it', async () => {
     const { xml } = await make()
     const numbers = [...xml.matchAll(/PAGEREF .*?<w:t[^>]*>(\d+)<\/w:t>/gs)].map(m => Number(m[1]))
-    expect(numbers).toHaveLength(3)
-    expect(numbers[0]).toBe(6) // title, three pages to fill in, contents, then Chapter One
+    expect(numbers).toHaveLength(4) // three headings, and the one figure in the list of figures
+    expect(numbers[0]).toBe(8) // title, four pages to fill in, contents, list of figures, then Chapter One
     expect(numbers[2]).toBeGreaterThan(numbers[0])
+  })
+  it('lists the figures and tables after the contents, and only the kinds it has', async () => {
+    const text = async o => (await mammoth.extractRawText({ buffer: (await make(o)).buffer })).value
+    expect(await text()).toContain('LIST OF FIGURES')
+    expect(await text()).not.toContain('LIST OF TABLES')
+    expect((await make()).xml).toContain('FigureTitle')
+    expect(await text({ front: [p('LIST OF FIGURES')] })).not.toMatch(/LIST OF FIGURES[\s\S]*LIST OF FIGURES/)
+    expect(await text({ cover: null })).not.toContain('LIST OF FIGURES')
+  })
+  it('reads its own front pages and appendices back, without the lists it makes itself', async () => {
+    const { buffer } = await make({ appendices: [{ title: 'Appendix A: Questionnaire', blocks: [p('Question one')] }] })
+    const prepared = await prepare(buffer)
+    const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(prepared.buffer) })
+    const blocks = [...value.matchAll(/<(p|h\d)>(.*?)<\/\1>/gs)].map(m => p(m[2].replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '') || ' '))
+    const { end } = splitProject(tidyBlocks(restore(blocks, prepared.extras), true))
+    const front = end.front.map(n => (n.content ?? []).map(c => c.text).join(''))
+    expect(front).toContain('DECLARATION')
+    expect(front.join()).not.toContain('LIST OF')
+    expect(frontForWord(end.front, cover).added).toEqual([])
+    expect(end.appendices.map(a => a.title)).toEqual(['APPENDIX A: QUESTIONNAIRE'])
   })
   it('gives a chart back when it is imported again, with nothing about it in the picture’s description', async () => {
     const { buffer, xml } = await make()
@@ -162,12 +182,12 @@ describe('the whole project in one file', () => {
   })
   it('adds only the pages the student’s own file doesn’t have', async () => {
     const titles = pages => pages.filter(n => n.type === 'heading').map(n => n.content[0].text)
-    expect(titles(blankPages([], cover))).toEqual(['CERTIFICATION', 'DEDICATION', 'ACKNOWLEDGEMENTS'])
-    expect(titles(blankPages([p('MY TITLE'), p('Approval Page'), p('Acknowledgment')], cover))).toEqual(['DEDICATION'])
+    expect(titles(frontForWord([], cover).added)).toEqual(['DECLARATION', 'CERTIFICATION', 'DEDICATION', 'ACKNOWLEDGEMENTS'])
+    expect(titles(frontForWord([p('MY TITLE'), p('Approval Page'), p('Acknowledgment')], cover).added)).toEqual(['DECLARATION', 'DEDICATION'])
     const { value } = await mammoth.extractRawText({ buffer: (await make({ cover: null })).buffer })
     expect(value).not.toContain('CERTIFICATION')
     // Imported again, they count as the student's own.
-    const { end } = splitProject(tidyBlocks([p('MOBILE MONEY'), ...blankPages([], cover), p('CHAPTER ONE'), p('INTRODUCTION'), long], true))
-    expect(blankPages(end.front, cover)).toEqual([])
+    const { end } = splitProject(tidyBlocks([p('MOBILE MONEY'), ...frontForWord([], cover).added, p('CHAPTER ONE'), p('INTRODUCTION'), long], true))
+    expect(frontForWord(end.front, cover).added).toEqual([])
   })
 })

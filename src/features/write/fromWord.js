@@ -81,8 +81,15 @@ function frontPages(blocks) {
     if (isBlank(node) && (!out.length || out.slice(-4).every(isBlank))) continue
     out.push(title ? { ...node, attrs: { ...node.attrs, textAlign: 'center', ...(out.length && { newPage: true }) } } : node)
   }
-  while (out.length && isBlank(out.at(-1))) out.pop()
-  return out
+  // A list of tables or figures with its entries gone is one Word made. It is made again on download.
+  const emptyList = (node, i) => {
+    if (!isText(node) || !/^list of (?:tables|figures)$/i.test(plain(node).trim())) return false
+    const next = out.slice(i + 1).find(n => !isBlank(n))
+    return !next || (isText(next) && PRELIM.test(plain(next).trim()))
+  }
+  const found = out.filter((node, i) => !emptyList(node, i))
+  while (found.length && isBlank(found.at(-1))) found.pop()
+  return found
 }
 
 /** 'abstract', 'references' or 'appendix' when this line opens one. A sentence that starts with the word doesn't. */

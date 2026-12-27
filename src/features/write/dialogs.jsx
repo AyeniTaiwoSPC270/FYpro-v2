@@ -30,11 +30,10 @@ export function RepeatDialog({ first, second, why, onKeep, onBoth, onClose }) {
   )
 }
 
-export function DownloadDialog({ section, sections, warnings, kept, onDownload, onClose }) {
+export function DownloadDialog({ section, warnings, kept, onDownload, onClose }) {
   const [what, setWhat] = useState('chapter')
   const [state, setState] = useState(null) // null | 'busy' | 'failed'
-  const list = what === 'chapter' ? sections.filter(s => s.key === section.key) : sections
-  const notes = list.flatMap(s => warnings[s.key] ?? [])
+  const notes = what === 'chapter' ? warnings[section.key] ?? [] : Object.values(warnings).flat()
   async function go() {
     setState('busy')
     try { await onDownload(what); onClose() } catch (err) { console.error('[write] Word export failed:', err); setState('failed') }
@@ -45,7 +44,7 @@ export function DownloadDialog({ section, sections, warnings, kept, onDownload, 
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'chapter'} onChange={() => setWhat('chapter')} /><span>{nameOf(section)}</span></label>
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'all'} onChange={() => setWhat('all')} /><span>Whole project</span></label>
       </div>
-      {what === 'all' && <p>With a title page, a table of contents and your references.{kept && ` The ${kept} from your Word file go back in.`} You also get certification, dedication and acknowledgements pages to fill in{kept && ', unless your file already had them'}. Word may ask to update the contents page when it opens. Choose Yes.</p>}
+      {what === 'all' && <p>With a title page, a table of contents and your references.{kept && ` The ${kept} from your Word file go back in.`} Your declaration, certification, dedication and acknowledgements pages go in as you see them in the editor. Word may ask to update the contents page when it opens. Choose Yes.</p>}
       {notes.length > 0 && <div className="fy-note wr-warn"><b>Still to do</b><ul>{notes.map(n => <li key={n}>{n}</li>)}</ul></div>}
       {state === 'failed' && <p className="fy-note fy-note--bad" role="alert">The file could not be made. Your writing is safe. Check your connection and try again.</p>}
       <div className="fy-dialog__row">
@@ -109,7 +108,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
           )}
           <ul className="wr-found">{parts.map(p => <li key={p.key}><b>{label(p.key)}</b><span>{countWords(p.content).toLocaleString()} words</span></li>)}</ul>
           {replaced.length > 0 && <p className="fy-note wr-warn">This replaces what you have now in {replaced.map(p => label(p.key)).join(', ')}.</p>}
-          {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. You won’t see them in the editor, but they go back in when you download the whole project. ` : ''}The contents page is made again, so check its page numbers.</p>}
+          {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. Declaration, certification, dedication, acknowledgements and appendices get their own pages here, and everything goes back into your whole project download. ` : ''}The contents page is made again, so check its page numbers.</p>}
           {found.leftOut > 0 && <p className="fy-note wr-warn">{found.leftOut === 1 ? 'One picture is in a form we can’t read, or was too large, and was' : `${found.leftOut} pictures are in a form we can’t read, or were too large, and were`} left out. Add {found.leftOut === 1 ? 'it' : 'them'} again in Word after you download.</p>}
         </>
       )}

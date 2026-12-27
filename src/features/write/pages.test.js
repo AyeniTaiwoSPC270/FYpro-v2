@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, pageContent, splitAppendices } from './endMatter.js'
+import { inlineText, sectionList } from './doc.js'
+
+const p = text => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
+const h = text => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] })
+const doc = (...content) => ({ content: { type: 'doc', content } })
+const cover = { topic: 'Market traders', name: 'Ada Obi', department: 'Economics', university: 'University of Lagos' }
+const words = blocks => blocks.map(n => inlineText(n)).filter(Boolean)
+const titles = blocks => words(blocks).filter(t => /^[A-Z ]+$/.test(t))
+const imported = { front: [p('MY STUDY'), p('BY ADA'), p('APPROVAL PAGE'), p('Approved by Dr Bello.'), p('DEDICATION'), p('To my mother.')], appendices: [{ title: 'APPENDIX A', blocks: [h('Section A'), p('Question 1')] }] }
+
+describe('pages around the chapters', () => {
+  it('are kept apart from the chapters, so no check or draft reads them', () => {
+    const keys = sectionList(null, {}).map(s => s.key)
+    for (const page of [...FRONT_PAGES, ...END_PAGES]) expect(keys).not.toContain(page.key)
+  })
+  it('have keys the database accepts', () => {
+    for (const page of [...FRONT_PAGES, ...END_PAGES]) expect(page.key).toMatch(/^[a-z]{2,20}$/)
+  })
+  it('start with wording to fill in', () => {
+    expect(words(pageContent('certification', {}, null, cover))[0]).toContain('Market traders')
+    expect(words(pageContent('declaration', {}, null, cover))[0]).toContain('[')
+    expect(words(pageContent('abbreviations', {}, null, cover))).toEqual([])
+  })
+  it('show what an imported file had, without repeating its title', () => {
+    expect(words(pageContent('certification', {}, imported, cover))).toEqual(['Approved by Dr Bello.'])
+    expect(words(pageContent('dedication', {}, imported, cover))).toEqual(['To my mother.'])
+  })
+  it('show what the student typed over both', () => {
+    expect(words(pageContent('dedication', { dedication: doc(p('To my father.')) }, imported, cover))).toEqual(['To my father.'])
+  })
+})
+
+describe('front pages in the Word file', () => {
+  it('adds the four usual pages to a project that has none', () => {
+    expect(titles(frontForWord([], cover, {}).added)).toEqual(['DECLARATION', 'CERTIFICATION', 'DEDICATION', 'ACKNOWLEDGEMENTS'])
+  })
+  it('leaves an imported file as it was when nothing is changed', () => {
+    expect(words(frontForWord(imported.front, cover, {}).kept)).toEqual(words(imported.front))
+    expect(titles(frontForWord(imported.front, cover, {}).added)).toEqual(['DECLARATION', 'ACKNOWLEDGEMENTS'])
+  })
+  it('puts an edited page where the imported one was, under its own title', () => {
+    const out = frontForWord(imported.front, cover, { certification: doc(p('Signed by Dr Ade.')) })
+    expect(words(out.kept)).toEqual(['MY STUDY', 'BY ADA', 'APPROVAL PAGE', 'Signed by Dr Ade.', 'DEDICATION', 'To my mother.'])
+  })
+  it('leaves out a page the student cleared', () => {
+    const out = frontForWord(imported.front, cover, { dedication: doc(p('')), declaration: doc(p('')) })
+    expect(words(out.kept)).not.toContain('DEDICATION')
+    expect(titles(out.added)).toEqual(['ACKNOWLEDGEMENTS'])
+  })
+  it('adds the abbreviations only once something is listed', () => {
+    expect(titles(frontForWord([], cover, { abbreviations: doc(p('GDP: Gross Domestic Product')) }).added)).toContain('LIST OF ABBREVIATIONS')
+  })
+})
+
+describe('appendices', () => {
+  it('shows imported appendices as one page', () => {
+    expect(words(appendixDoc(imported.appendices).content)).toEqual(['APPENDIX A', 'Section A', 'Question 1'])
+  })
+  it('splits them again at each Appendix heading only', () => {
+    const out = splitAppendices(appendixDoc([...imported.appendices, { title: 'APPENDIX B', blocks: [p('Table')] }]))
+    expect(out.map(a => a.title)).toEqual(['APPENDIX A', 'APPENDIX B'])
+    expect(words(out[0].blocks)).toEqual(['Section A', 'Question 1'])
+  })
+  it('keeps writing that has no Appendix heading, and nothing for an empty page', () => {
+    expect(splitAppendices({ type: 'doc', content: [p('My questionnaire')] })).toEqual([{ title: 'Appendix', blocks: [p('My questionnaire')] }])
+    expect(splitAppendices({ type: 'doc', content: [p('')] })).toEqual([])
+  })
+})

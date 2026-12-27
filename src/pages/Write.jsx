@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { generateJSON } from '@tiptap/react'
 import { useApp } from '../context/AppContext'
@@ -22,13 +22,13 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
-import { allReferences, END_KEY, endWords, typedReferences } from '../features/write/endMatter'
+import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, PAGE_KEYS, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -42,6 +42,13 @@ function twoParagraphs(doc, { other, quote }, label) {
   const [a, b] = [paragraphOf(doc, other, label), paragraphOf(doc, quote, label)]
   return a === null || b === null || a === b ? null : { first: Math.min(a, b), second: Math.max(a, b) }
 }
+const PAGE_HINTS = {
+  abbreviations: 'One on each line, such as GDP: Gross Domestic Product.',
+  appendices: 'Start each one with a heading such as Appendix A: Questionnaire.',
+}
+const asPage = page => ({ ...page, number: null, target: 0, question: '', points: [] })
+const BEFORE = FRONT_PAGES.map(asPage)
+const AFTER = END_PAGES.map(asPage)
 const lastKey = projectId => `fypro_write_last:${projectId}`
 
 export default function Write() {
@@ -72,9 +79,19 @@ export default function Write() {
   const planned = state.chapterStructure?.chapters
   const sections = useMemo(() => sectionList(planned, docs), [planned, docs])
   const wanted = params.get('section') ?? localStorage.getItem(lastKey(projectId))
-  const section = sections.find(s => s.key === wanted) ?? sections[1]
+  // The pages around the chapters open here too. Checks and drafts only ever see `sections`.
+  const everything = useMemo(() => [...BEFORE, ...sections, ...AFTER], [sections])
+  const section = everything.find(s => s.key === wanted) ?? sections[1]
   const key = section.key
   const doc = docs[key]
+  const isPage = PAGE_KEYS.includes(key)
+  const cover = { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university }
+  const holds = k => {
+    if (!PAGE_KEYS.includes(k)) return docs[k]?.content
+    const content = pageContent(k, docs, docs[END_KEY]?.content, cover)
+    return content.length ? { type: 'doc', content } : EMPTY_DOC
+  }
+  const shown = holds(key)
 
   function open(next) {
     if (next === key) return
@@ -276,16 +293,17 @@ export default function Write() {
   const fileName = what => `${(what === 'all' ? state.validatedTopic || 'My project' : nameOf(section)).replace(/[^\w\s-]/g, '').trim().replace(/^(.{1,80})(?:\s.*)?$/s, '$1')}.docx`
   async function download(what) {
     handOver.current?.()
-    const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))
+    const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: PAGE_KEYS.includes(s.key) ? holds(s.key) : store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))
     // Numbered and lettered from what is in this file, so one chapter's references start at 1.
-    const ids = list.flatMap(s => citedIds(s.content))
+    const ids = [...list, ...(what === 'all' ? [...BEFORE, ...AFTER].map(s => ({ content: store.docs[s.key]?.content })) : [])].flatMap(s => citedIds(s.content))
     const words = citer(sources, ids, style)
     const end = what === 'all' ? store.docs[END_KEY]?.content : null
     const { toWord } = await import('../features/write/toWord')
     const blob = await toWord({
       sections: list, label: words.label, page, draw: drawPicture,
-      references: allReferences(end, words.references, sources.filter(s => ids.includes(s.id)), style), front: end?.front ?? [], appendices: end?.appendices ?? [],
-      cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
+      references: allReferences(end, words.references, sources.filter(s => ids.includes(s.id)), style), front: end?.front ?? [], edited: store.docs,
+      appendices: what !== 'all' ? [] : store.docs.appendices?.content ? splitAppendices(store.docs.appendices.content) : end?.appendices ?? [],
+      cover: what === 'all' ? cover : null,
     })
     const url = URL.createObjectURL(blob)
     Object.assign(document.createElement('a'), { href: url, download: fileName(what) }).click()
@@ -297,7 +315,15 @@ export default function Write() {
     return fromWord(file, html => generateJSON(html, extensions()))
   }
   function importParts(parts, end) {
-    if (endWords(end)) store.update(END_KEY, { title: 'References and appendices', content: end })
+    if (endWords(end)) {
+      store.update(END_KEY, { title: 'References and appendices', content: end }, { outside: true })
+      // A page they had typed on gives way to the one in the file they just brought in, like a chapter does.
+      for (const page of [...BEFORE, ...AFTER]) {
+        const content = pageContent(page.key, {}, end, cover)
+        const inFile = page.key === 'appendices' ? end.appendices?.length : end.front?.some(node => page.match.test(inlineText(node).trim()))
+        if (store.docs[page.key] && inFile) store.update(page.key, { title: page.title, content: { type: 'doc', content } }, { outside: true })
+      }
+    }
     parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: afterImport(store.docs[p.key]?.comments) }, { outside: true }))
     trackEvent('word_imported', { sections: parts.length })
     if (!parts.some(p => p.key === key)) open(parts[0].key)
@@ -329,11 +355,11 @@ export default function Write() {
     if (params.has('start')) setParams({}, { replace: true })
   }
   const runs = stepKey => ({ over: isOverLimit(stepKey), left: getRemainingRuns(stepKey), limit: resolveLimit(stepKey, features) })
-  const words = countWords(doc?.content)
-  const headings = docHeadings(doc?.content)
+  const words = countWords(shown)
+  const headings = docHeadings(shown)
   const numbers = headingNumbers(headings, section.number)
   const sectionNames = [...new Set([...headings.map(h => h.text.trim()), ...usualHeadings(section.title)])].filter(Boolean)
-  const missing = missingSections(doc?.content, section.title)
+  const missing = missingSections(shown, section.title)
   const clash = Object.keys(conflicts)[0]
 
   const goToHeading = index => {
@@ -358,19 +384,23 @@ export default function Write() {
       <div className="wr-body">
         <nav className="wr-nav" aria-label="Chapters">
           <ol>
-            {sections.map(s => {
-              const count = countWords(docs[s.key]?.content)
+            {everything.map(s => {
+              const count = countWords(holds(s.key))
+              const group = s.key === BEFORE[0].key ? 'Before Chapter One' : s.key === 'abstract' ? 'Your project' : s.key === AFTER[0].key ? 'After the references' : null
               return (
-                <li key={s.key}>
+                <Fragment key={s.key}>
+                {group && <li className="wr-nav__group">{group}</li>}
+                <li>
                   <button type="button" aria-current={s.key === key ? 'page' : undefined} onClick={() => open(s.key)}>
                     <b>{s.number ? `${s.number}. ${s.title}` : s.title}</b>
-                    <span>{count === 0 ? 'Not started' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
+                    <span>{count === 0 ? 'Not started' : PAGE_KEYS.includes(s.key) && !docs[s.key]?.content ? 'Ready to fill in' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
                     {s.target > 0 && count > 0 && <i style={{ transform: `scaleX(${Math.min(1, count / s.target)})` }} />}
                   </button>
                   {s.key === key && headings.some(h => h.text.trim()) && (
                     <ul>{headings.map((h, i) => h.text.trim() && <li key={i} className={`is-l${h.level}`}><button type="button" onClick={() => goToHeading(i)}>{numbers[i] ? `${numbers[i]} ` : ''}{h.text}</button></li>)}</ul>
                   )}
                 </li>
+                </Fragment>
               )
             })}
           </ol>
@@ -380,7 +410,7 @@ export default function Write() {
           <div className="wr-pick">
             <label className="sr-only" htmlFor="chapter-pick">Chapter</label>
             <select id="chapter-pick" value={key} onChange={e => open(e.target.value)}>
-              {sections.map(s => <option key={s.key} value={s.key}>{s.number ? `${s.number}. ${s.title}` : s.title}</option>)}
+              {everything.map(s => <option key={s.key} value={s.key}>{s.number ? `${s.number}. ${s.title}` : s.title}</option>)}
             </select>
           </div>
           {editor && !editor.isDestroyed && <Toolbar editor={editor} onChart={() => setDialog({ figure: null, pos: null })} onPage={() => setDialog('page')} />}
@@ -395,20 +425,22 @@ export default function Write() {
             )}
             <article className="wr-page">
               <h1>{section.number && <span>{chapterLabel(section.number)}</span>}{section.title}</h1>
-              {isEmpty(doc?.content) && (
+              {!isPage && isEmpty(doc?.content) && (
                 <div className="wr-start">
                   {usualHeadings(section.title).length > 0 && <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => store.update(key, { title: section.title, content: headingsDoc(section.title) }, { outside: true })}>Start with the usual headings</button>}
                   <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('import')}>Bring in my Word file</button>
                 </div>
               )}
               <ChapterEditor
-                key={`${key}:${revs[key] ?? 0}`}
-                section={section} content={doc?.content} label={label}
+                key={`${key}:${revs[key] ?? 0}:${isPage && !doc?.content ? revs[END_KEY] ?? 0 : ''}`}
+                section={section} content={isPage ? shown : doc?.content} label={label}
                 comments={openComments} activeComment={activeComment} onPickComment={pickFromText} onPickCite={pickCite}
                 onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
               />
             </article>
-            <p className="wr-count">{words.toLocaleString()} {words === 1 ? 'word' : 'words'}{section.target ? `, aim for about ${section.target.toLocaleString()}` : ''}</p>
+            <p className="wr-count">{isPage
+              ? `${PAGE_HINTS[key] ?? 'Change anything you like.'} It goes into your whole project download. Clear the page to leave it out.`
+              : `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}${section.target ? `, aim for about ${section.target.toLocaleString()}` : ''}`}</p>
           </div>
         </main>
 
@@ -423,15 +455,16 @@ export default function Write() {
           </div>
           <div className="wr-side__body">
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
-            <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} fixNow={fromReview} onBackToReview={fromReview ? () => { handOver.current?.(); openStep(3) } : null} /></div>
-            <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} chapter={{ words, target: section.target }} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
+            {isPage && panel !== 'sources' && <p className="fy-small fy-muted">The Supervisor, drafts and plan work on your abstract and chapters. This page is yours to write.</p>}
+            <div hidden={isPage || panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} fixNow={fromReview} onBackToReview={fromReview ? () => { handOver.current?.(); openStep(3) } : null} /></div>
+            <div hidden={isPage || panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} chapter={{ words, target: section.target }} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
             <div hidden={panel !== 'sources'}><SourcesPanel picked={pickedCite?.key === key ? pickedCite : null} onUnpick={() => setPickedCite(null)} sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
-            <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
+            <div hidden={isPage || panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
         </aside>
       </div>
 
-      {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} warnings={Object.fromEntries([...[...BEFORE, ...AFTER].map(s => [s.key, leftToDo(holds(s.key), s.title)]), ...sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)])])} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
       {dialog?.twice && <RepeatDialog first={dialog.twice.first} second={dialog.twice.second} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}
@@ -443,7 +476,7 @@ export default function Write() {
           onDelete={() => editor?.commands.deleteRange({ from: dialog.pos, to: dialog.pos + 1 })}
         />
       )}
-      {clash && <ConflictDialog section={sections.find(s => s.key === clash) ?? { key: clash, title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
+      {clash && <ConflictDialog section={everything.find(s => s.key === clash) ?? { key: clash, title: 'This section' }} mine={docs[clash]} theirs={conflicts[clash]} onChoose={choice => store.resolve(clash, choice)} />}
     </div>
   )
 }
