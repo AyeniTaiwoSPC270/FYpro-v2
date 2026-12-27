@@ -80,7 +80,7 @@ async function handleGeneral(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 30, ipDay: 60, prefix: 'claude' }),
+      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'claude' }),
       checkDailyCap(),
     ]);
   } catch (authErr) {
@@ -392,7 +392,7 @@ async function handleFinalizeDefense(req, res) {
   try {
     [authResult, rl] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 40, prefix: 'finalize-defense' }),
+      rateLimitCheck(req, { userDay: 20, ipDay: 200, prefix: 'finalize-defense' }),
     ]);
   } catch (authErr) {
     traceLog(traceId, 'error', '[ai/finalize-defense] auth threw:', authErr.message);
@@ -471,6 +471,10 @@ async function handleFinalizeDefense(req, res) {
   }
 }
 
+// The plan promises 5 defences a day. One takes up to 8 requests: the weak spots, the start, five answers and the verdict.
+// The rest is for retries on a bad connection.
+const DEFENCE_REQUESTS_A_DAY = 50;
+
 /**
  * Defense Simulator proxy. Requires defense_pack entitlement — enforced server-side.
  * Not cached (each turn is unique). Enforces a 300-word answer limit to prevent token abuse.
@@ -492,7 +496,7 @@ async function handleDefense(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 40, prefix: 'defense' }),
+      rateLimitCheck(req, { userDay: DEFENCE_REQUESTS_A_DAY, ipDay: 500, prefix: 'defense' }),
       checkDailyCap(),
     ]);
   } catch (authErr) {

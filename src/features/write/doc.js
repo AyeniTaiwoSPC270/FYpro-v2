@@ -258,14 +258,14 @@ function sectionRange(blocks, title) {
 /** What is already under a heading. */
 export function sectionOf(doc, title) {
   const range = sectionRange(outline(doc), title)
-  const content = range ? doc.content.slice(range.start + 1, range.end) : []
+  const content = range ? (doc?.content ?? []).slice(range.start + 1, range.end) : [] // an abstract nobody has started is still a section
   return { doc: { type: 'doc', content }, words: countWords({ content }), parts: content.filter(n => n.type === 'heading').length }
 }
 
 /** The chapter with nothing under that heading, for a draft that takes its place. */
 export function withoutSection(doc, title) {
   const range = sectionRange(outline(doc), title)
-  return range ? { ...doc, content: [...doc.content.slice(0, range.start + 1), ...doc.content.slice(range.end)] } : doc
+  return range ? { ...doc, content: [...(doc?.content ?? []).slice(0, range.start + 1), ...(doc?.content ?? []).slice(range.end)] } : doc
 }
 
 /** The expected parts of this chapter that have no writing yet, in order. */

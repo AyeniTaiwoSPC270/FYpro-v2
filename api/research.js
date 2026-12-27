@@ -106,7 +106,7 @@ async function handleValidate(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 30, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: 10, ipDay: 200, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -333,7 +333,7 @@ async function handleLitMap(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 60, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: 20, ipDay: 200, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -472,7 +472,7 @@ async function handleCite(req, res) {
 
   const [{ data, error }, rl] = await Promise.all([
     supabaseAdmin.auth.getUser(token),
-    rateLimitCheck(req, { userDay: 100, ipDay: 300, prefix: 'cite' }),
+    rateLimitCheck(req, { userDay: 100, ipDay: 1000, prefix: 'cite' }),
   ]);
   if (error || !data?.user) return res.status(401).json({ error: 'Please log in again.' });
   if (!rl.allowed) return res.status(429).json({ error: rl.reason });

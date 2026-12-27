@@ -734,6 +734,9 @@ function draftReminders(body, { blocks, sources }, kind) {
   return out;
 }
 
+// The model asks for the source of a theory because it doesn't know we add it.
+const ADD_A_SOURCE = /^(?:please )?(?:add|find|insert|cite|supply|provide)\b[^.]*\b(?:source|citation|reference|original)\b/i;
+
 // From what the model wrote to what the student gets.
 async function finish(body, parsed, papers, kind, tools) {
   const own = body.mode === 'fix' ? `${body.text}\n${body.passage}` : '';
@@ -770,6 +773,7 @@ async function finish(body, parsed, papers, kind, tools) {
     Object.assign(result, founded);
     if (names.length) {
       result.readInside.push(...names.map(() => null));
+      result.check = result.check.filter(c => !(names.some(n => c.includes(n)) && ADD_A_SOURCE.test(c)));
       result.check.push(`We cited where ${names.length === 1 ? 'this comes' : 'these come'} from: ${names.map((n, i) => `${n}, ${authorAndYear(result.sources[before + i])}`).join('. ')}. FYPro has not read ${names.length === 1 ? 'it' : 'them'} for you, and a panel may ask.`);
     }
   }
@@ -826,7 +830,7 @@ export async function handleWorkspace(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 180, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 120, prefix: 'workspace' }),
+      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 600, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 400, prefix: 'workspace' }),
       checkDailyCap(),
     ]);
   } catch (err) {

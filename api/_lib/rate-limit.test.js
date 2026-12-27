@@ -46,7 +46,7 @@ describe('rateLimitCheck', () => {
     h.limit = vi.fn().mockResolvedValue({ success: false })
     const r = await rateLimitCheck(makeReq(), { userDay: 10, ipDay: 20, prefix: 'test' })
     expect(r.allowed).toBe(false)
-    expect(r.reason).toMatch(/tomorrow/)
+    expect(r.reason).toMatch(/your network/)
   })
 
   it('skips the user check when there is no authenticated user', async () => {

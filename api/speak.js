@@ -100,7 +100,7 @@ const handler = async (req, res) => {
   try {
     [entResult, rl] = await Promise.all([
       supabaseAdmin.from('user_entitlements').select('paid_features').eq('user_id', user.id).maybeSingle(),
-      rateLimitCheck(req, { userDay: 30, ipDay: 60, prefix: 'speak' }).catch(rlErr => {
+      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'speak' }).catch(rlErr => {
         console.error('[speak] rate limiter threw (failing open):', rlErr.message);
         return { allowed: true, reason: '' };
       }),

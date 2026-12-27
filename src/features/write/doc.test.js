@@ -100,6 +100,8 @@ describe('addDraft', () => {
     const old = { type: 'doc', content: [paragraph('Old abstract.')] }
     const put = (d, options) => addDraft(d, 'Abstract', [{ type: 'paragraph', text: 'New.' }], [], options).content.map(n => n.content?.[0].text)
     expect(sectionOf(old, 'Abstract').words).toBe(2)
+    expect(sectionOf(undefined, 'Abstract')).toMatchObject({ words: 0, parts: 0 })
+    expect(put(undefined)).toEqual(['New.'])
     expect(put(old, { replace: true })).toEqual(['New.'])
     expect(put(EMPTY_DOC)).toEqual(['New.'])
   })

@@ -180,7 +180,7 @@ async function handleInitiate(req, res) {
     try {
       [authResult, rl] = await Promise.all([
         supabaseAdmin.auth.getUser(token),
-        rateLimitCheck(req, { userDay: 10, ipDay: 30, prefix: 'pay_initiate' }).catch(() => ({ allowed: true, reason: '' })),
+        rateLimitCheck(req, { userDay: 10, ipDay: 100, prefix: 'pay_initiate' }).catch(() => ({ allowed: true, reason: '' })),
       ]);
     } catch {
       return res.status(503).json({ error: 'Service unavailable. Please try again.' });
@@ -252,7 +252,7 @@ async function handleVerify(req, res) {
   try {
     [authResult, rl] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 30, prefix: 'pay_verify' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: 10, ipDay: 100, prefix: 'pay_verify' }).catch(() => ({ allowed: true, reason: '' })),
     ]);
   } catch {
     return res.status(503).json({ error: 'Service unavailable. Please try again.' });
