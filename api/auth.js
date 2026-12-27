@@ -160,7 +160,7 @@ async function handleSignup(req, res) {
   const ip = getIp(req);
   let rl;
   try {
-    rl = await makeIpLimiter(5, '1 h', 'signup').limit(ip);
+    rl = await makeIpLimiter(30, '1 h', 'signup').limit(ip);
   } catch (rlErr) {
     traceLog(traceId, 'error', '[auth/signup] rate limiter threw (failing open):', rlErr.message);
     rl = { success: true };
