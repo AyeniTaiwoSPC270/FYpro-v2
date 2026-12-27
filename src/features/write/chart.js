@@ -3,8 +3,20 @@
 //   { kind: 'bar' | 'pie' | 'line', show: 'both' | 'chart' | 'table', title, first,
 //     series: ['Frequency'], rows: [{ label, values: [12] }], percent: true }
 
-// Marks a chart picture in a downloaded Word file, so importing it again gives back the chart.
-export const OURS = 'fypro-chart:'
+// A downloaded Word file keeps each chart's numbers in its own properties, under the name its picture has, so importing the
+// file again gives back the chart. Nothing about it shows in the document. Word cuts a long property short, so they are in pieces.
+export const OURS = 'fypro-chart:' // files made before December 2026 had it all in the picture's title
+export const chartName = n => `FYPro chart ${n}`
+const PIECE = 200
+export const chartProperties = figures => figures.flatMap((figure, i) => JSON.stringify(figure).match(new RegExp(`.{1,${PIECE}}`, 'gsu'))
+  .map((value, k) => ({ name: `${chartName(i + 1)}.${k + 1}`, value })))
+
+/** The chart saved under this picture's name, as JSON, or '' when there is none. `properties` is a Map of name to value. */
+export function chartIn(properties, name) {
+  let json = ''
+  for (let k = 1; /^FYPro chart \d+$/.test(name ?? '') && properties.has(`${name}.${k}`); k++) json += properties.get(`${name}.${k}`)
+  return json
+}
 export const MAX_ROWS = 20
 export const MAX_SERIES = 3
 export const MAX_SLICES = 6

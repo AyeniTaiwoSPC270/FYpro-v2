@@ -105,6 +105,9 @@ fypro-v2/
 │   │   │                          #   endMatter.js (pure: preliminary pages, references and appendices from an imported file)
 │   │   │                          #   wordExtras.js + pictures.js: what mammoth drops on import (pictures, Word charts, equations,
 │   │   │                          #   footnotes, centred text, colour, widths). Check survive.test.js when changing import or download
+│   │   │                          #   A whole-project download has page numbers worked out by docx/layout (about 350 KB, loaded only then; close, not
+│   │   │                          #   always exact, and Word recounts them) and blank certification, dedication and acknowledgements pages. A chart's
+│   │   │                          #   numbers sit in the file's own properties (chart.js), never in the picture's description
 │   │   │                          #   memory.js (pure: what a check remembers for the next one)
 │   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
@@ -162,6 +165,7 @@ fypro-v2/
 │   │   ├── exact-lines.js         # The paper's own words behind each citation in a draft or a fix
 │   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
 │   │   ├── founders.js            # Where well-known theories, formulas and scales come from, with checked references
+│   │   ├── placeholders.js        # Finds "SAMPLE/2026/014", "XXX" and "insert name here", no AI (shared with the browser)
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
@@ -596,6 +600,7 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
   this last time" and doesn't block. A PDF scan has no text to compare, so there the AI's word is taken.
 - A point only counts as fixed when the student changed something about it. The AI names the line in "by" and code checks it (reallyFixed).
   When part of it is fixed, "left" says what remains.
+- A placeholder left in the work (placeholders.js) is always a must, on every check, whatever the AI said about it.
 - On a first review, code also looks for a paragraph used twice across chapters (usedTwice).
 - A review that ran out of room before its first point is asked for again by the page. It uses no review.
 - The Reviewer's score can't go down unless the student's changes brought in a new "must".

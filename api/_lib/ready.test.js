@@ -222,3 +222,24 @@ describe('the summary', () => {
     expect(joinChecks({ summary: 'The aim is not clear. Fix it first.', comments: three }, {}, TEXT).summary).toBe('The aim is not clear. Fix it first.')
   })
 })
+
+describe('placeholders in a project review', () => {
+  const work = ref => `Traders in Lagos were asked about saving. Ethical approval was given with the number ${ref} before any data were collected. The results are in Chapter Four.`
+  const review = (weaknesses = [], more = {}) => ({ grade: 'Merit', score_estimate: '64%', weaknesses, strengths: [], ...more })
+  it('are a must, whatever the AI said about them', () => {
+    const quote = 'Ethical approval was given with the number SAMPLE/2026/014 before any data were collected.'
+    const out = tidyReview(review([{ title: 'Approval number unclear', detail: 'It looks odd.', level: 'could', rule: 'none', quote }]), null, { text: work('SAMPLE/2026/014') })
+    expect(out.ready).toBe(false)
+    expect(out.weaknesses).toHaveLength(1)
+    expect(out.weaknesses[0]).toMatchObject({ title: 'Fill in the gap', level: 'must', gaps: true, quote: 'SAMPLE/2026/014' })
+    expect(out.weaknesses[0].detail).toContain('“SAMPLE/2026/014” is a placeholder')
+  })
+  it('stay until the real detail is in, and are then listed as fixed', () => {
+    const first = tidyReview(review(), null, { text: work('SAMPLE/2026/014') })
+    const same = { same_work: true, last: [{ n: 1, now: 'fixed', by: 'removed' }] }
+    const still = tidyReview(review([], same), first, { text: work('SAMPLE/2026/014') })
+    expect(still).toMatchObject({ ready: false, fixed: [] })
+    expect(still.weaknesses).toHaveLength(1)
+    expect(tidyReview(review([], same), first, { text: work('UI/EC/26/0412') })).toMatchObject({ ready: true, fixed: ['Fill in the gaps'], weaknesses: [] })
+  })
+})

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { chapterIn, tidyBlocks, splitChapters, splitProject, fromWord } from './fromWord.js'
-import { allReferences, endWords } from './endMatter.js'
+import { allReferences, blankPages, endWords } from './endMatter.js'
+import { prepare } from './wordExtras.js'
+import JSZip from 'jszip'
 import { projectText, writtenSections } from './reading.js'
 import { toWord, DEFAULT_PAGE } from './toWord.js'
 import { countWords } from './doc.js'
@@ -123,5 +125,49 @@ describe('what comes after the last chapter', () => {
     expect(at).toEqual([...at].sort((a, b) => a - b))
     const docs = { 'chapter-1': sections[0], endmatter: { content: end } }
     expect(projectText(writtenSections([], docs), docs)).toContain('REFERENCES\n\nBello, T.')
+  })
+})
+
+describe('the whole project in one file', () => {
+  const figure = { kind: 'bar', show: 'chart', title: 'Traders who save, by market', first: 'Market', series: ['Frequency'], percent: true, rows: Array.from({ length: 12 }, (_, i) => ({ label: `Market “${i + 1}” & sons`, values: [i * 3] })) }
+  const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), c => c.charCodeAt(0))
+  const cover = { topic: 'Mobile money', name: 'Ada Obi', department: 'Economics', university: 'UNILAG' }
+  const heading = text => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] })
+  const make = async (o = {}) => {
+    const blob = await toWord({ sections: [{ number: 1, title: 'Introduction', content: { type: 'doc', content: [heading('Background'), ...Array(60).fill(long), heading('Scope'), { type: 'figure', attrs: { figure, data: figure } }] } }],
+      label: () => '', references: [], page: DEFAULT_PAGE, cover, draw: async () => ({ data: png, width: 100, height: 60 }), ...o })
+    const buffer = Buffer.from(await blob.arrayBuffer())
+    return { buffer, xml: await (await JSZip.loadAsync(buffer)).file('word/document.xml').async('string') }
+  }
+  it('has page numbers on the contents page before Word opens it', async () => {
+    const { xml } = await make()
+    const numbers = [...xml.matchAll(/PAGEREF .*?<w:t[^>]*>(\d+)<\/w:t>/gs)].map(m => Number(m[1]))
+    expect(numbers).toHaveLength(3)
+    expect(numbers[0]).toBe(6) // title, three pages to fill in, contents, then Chapter One
+    expect(numbers[2]).toBeGreaterThan(numbers[0])
+  })
+  it('gives a chart back when it is imported again, with nothing about it in the picture’s description', async () => {
+    const { buffer, xml } = await make()
+    expect(xml).not.toContain('fypro-chart')
+    expect(xml).not.toContain('&quot;rows&quot;')
+    const { extras } = await prepare(buffer)
+    expect(extras.find(e => e.ours).figure).toEqual(figure)
+  })
+  it('still reads charts from files made before', async () => {
+    const zip = await JSZip.loadAsync((await make()).buffer)
+    const old = (await zip.file('word/document.xml').async('string')).replace(/title="Traders who save[^"]*"/, `title="fypro-chart:${JSON.stringify(figure).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)
+    zip.file('word/document.xml', old).remove('docProps/custom.xml')
+    const { extras } = await prepare(await zip.generateAsync({ type: 'nodebuffer' }))
+    expect(extras.find(e => e.ours).figure).toEqual(figure)
+  })
+  it('adds only the pages the student’s own file doesn’t have', async () => {
+    const titles = pages => pages.filter(n => n.type === 'heading').map(n => n.content[0].text)
+    expect(titles(blankPages([], cover))).toEqual(['CERTIFICATION', 'DEDICATION', 'ACKNOWLEDGEMENTS'])
+    expect(titles(blankPages([p('MY TITLE'), p('Approval Page'), p('Acknowledgment')], cover))).toEqual(['DEDICATION'])
+    const { value } = await mammoth.extractRawText({ buffer: (await make({ cover: null })).buffer })
+    expect(value).not.toContain('CERTIFICATION')
+    // Imported again, they count as the student's own.
+    const { end } = splitProject(tidyBlocks([p('MOBILE MONEY'), ...blankPages([], cover), p('CHAPTER ONE'), p('INTRODUCTION'), long], true))
+    expect(blankPages(end.front, cover)).toEqual([])
   })
 })

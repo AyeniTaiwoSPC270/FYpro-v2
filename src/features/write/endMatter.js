@@ -1,7 +1,7 @@
 // The preliminary pages, reference list and appendices of an imported Word file. The editor doesn't show them,
 // but the whole-project download puts them back, so nothing a student typed goes missing.
 // Saved in workspace_documents under this key: { front: [blocks], references: [blocks], appendices: [{ title, blocks }] }
-import { inlineText } from './doc.js'
+import { inlineText, PRELIM } from './doc.js'
 import { plainReference } from './sources.js'
 
 export const END_KEY = 'endmatter'
@@ -38,4 +38,30 @@ export function endWords(end) {
   const appendices = end?.appendices?.length ?? 0
   const parts = [end?.front?.length && 'preliminary pages', references && plural(references, 'reference', 'references'), appendices && plural(appendices, 'appendix', 'appendices')].filter(Boolean)
   return [parts.slice(0, -1).join(', '), parts.at(-1)].filter(Boolean).join(' and ')
+}
+
+// ── Pages every project needs before Chapter One ──
+
+const line = (text, attrs = {}) => ({ type: 'paragraph', attrs: { textAlign: 'left', ...attrs }, content: text ? [{ type: 'text', text }] : [] })
+const DOTS = '.'.repeat(60)
+const signed = who => [line(''), line(DOTS), line(`${who} (name, signature and date)`)]
+
+/**
+ * Certification, dedication and acknowledgements pages for the student to fill in, leaving out any their own file already has.
+ * Nothing is claimed for them: signatures are dotted lines, and the rest is in square brackets, which our checks look for.
+ * @param {Array} front - the preliminary pages of an imported file
+ * @param {{ topic, name, department, university }} cover
+ */
+export function blankPages(front, { topic, name, department, university }) {
+  const has = front.map(node => inlineText(node).trim()).filter(text => PRELIM.test(text)).join('\n')
+  const place = [department && `Department of ${department}`, university].filter(Boolean).join(', ')
+  return [
+    [/certification|approval|attestation/i, 'CERTIFICATION', [
+      line(`This is to certify that this project, titled “${topic}”, was carried out by ${name} (matric number: ....................)${place && ` of the ${place},`} under my supervision.`),
+      ...signed('Supervisor'), ...signed('Head of Department'), ...signed('External Examiner'),
+    ]],
+    [/dedication/i, 'DEDICATION', [line('[Write your dedication here]')]],
+    [/acknowledge?ment/i, 'ACKNOWLEDGEMENTS', [line('[Write your acknowledgements here]')]],
+  ].filter(([found]) => !found.test(has))
+    .flatMap(([, title, body]) => [{ type: 'heading', attrs: { level: 2, textAlign: 'center', newPage: true }, content: [{ type: 'text', text: title }] }, ...body])
 }
