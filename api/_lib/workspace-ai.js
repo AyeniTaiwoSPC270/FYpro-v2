@@ -14,7 +14,7 @@ import { sendTelegramAlert, sendTelegramAlertOnce } from './telegram.js';
 import { callAnthropic } from './anthropic-proxy.js';
 import { extractModelJson } from './parse-model-json.js';
 import { logServerGenerationFailure } from './generation-failure.js';
-import { completeReference, fetchPapersForClaim, fetchPapersForValidation, fetchPapersForLitMap, topicParts } from './papers.js';
+import { completeReference, fetchPapersForClaim, fetchPapersForValidation, fetchPapersForLitMap, topicParts, referenceExists } from './papers.js';
 import { readPapers } from './paper-text.js';
 import { CLAIM_CHECK_SYSTEM, REASONING_SYSTEM, SECOND_READ_SYSTEM, EXACT_LINES_SYSTEM, getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
 import { isRefusal, REFUSAL_MESSAGE } from './claude-model.js';
@@ -29,9 +29,10 @@ import { checkSums } from './sums.js';
 import { initialsLast } from './names.js';
 import { exactLines, lineIn, placeLines } from './exact-lines.js';
 import { citeFounders, clearFounders } from './founders.js';
+import { citationPoints } from './citations.js';
 
 const MODES = {
-  review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 5000, effort: 'low' },
+  review: { runKey: 'chapter_check', feature: 'ai-supervisor', maxTokens: 9000, effort: 'low' },
   draft:  { runKey: 'chapter_draft', feature: 'section-draft', maxTokens: 3000, effort: 'low' },
   fix:    { runKey: 'comment_fix',   feature: 'comment-fix',   maxTokens: 1500, effort: 'medium' },
   slides: { runKey: 'project_slides', feature: 'defence-slides', maxTokens: 7000, effort: 'low' },
@@ -51,6 +52,9 @@ const PAPERS_AND_READING_MS = 14000;
 const DRAFT_WAIT_MS = 41000;
 // Then, with what is left, look for a source for each claim that has none.
 const ALL_DONE_MS = 55000;
+// A check of a long chapter needs longer: its thinking and its points share the room, and both take time.
+const REVIEW_DONE_MS = 90000; // Cloudflare gives up on a silent reply at about 100 s
+const REVIEW_WRITE_MS = 80000;
 const FILL_NEEDS_MS = 9000;
 const CLAIM_SEARCH_MS = 5000;
 const CLAIM_CHECK_MS = 16000;
@@ -814,7 +818,7 @@ export function cleanFix(parsed, papers, body) {
  */
 export async function handleWorkspace(req, res) {
   const started = Date.now();
-  const timeLeft = () => ALL_DONE_MS - (Date.now() - started);
+  const timeLeft = () => (body.mode === 'review' ? REVIEW_DONE_MS : ALL_DONE_MS) - (Date.now() - started);
   const traceId = generateTraceId();
   res.setHeader('X-Trace-Id', traceId);
 
@@ -890,13 +894,15 @@ export async function handleWorkspace(req, res) {
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
     // The first time a chapter is read, a second reader looks for what must be fixed. Later checks keep to the list.
     const alsoRead = body.mode === 'review' && mostlyNew(body.text, body.last?.seen) ? secondReader({ userId: user.id, traceId, content: reviewMessage(body), text: body.text }) : null;
+    // Beside the AI, and code only: citations the student typed themselves.
+    const cites = body.mode === 'review' ? citationPoints(body.text, { known: body.known, references: body.references, others: body.others, exists: referenceExists }).catch(() => []) : [];
     const write = timeoutMs => callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
       messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
       ...(timeoutMs && { timeoutMs }),
     });
-    const { response, data } = await write(writes ? DRAFT_WAIT_MS : undefined);
+    const { response, data } = await write(writes ? DRAFT_WAIT_MS : body.mode === 'review' ? REVIEW_WRITE_MS : undefined);
 
     if (!response.ok) {
       await run.refund();
@@ -919,7 +925,7 @@ export async function handleWorkspace(req, res) {
       const review = cleanReview(parsed, body.text, await reasoning);
       const missed = alsoRead ? await alsoRead(review.comments.filter(c => c.kind !== 'good' && c.kind !== 'repeat'), timeLeft) : [];
       const more = missed.map(({ rule, ...p }) => ({ ...p, kind: rule === 'source' ? 'source' : 'problem', level: 'must' }));
-      return joinChecks({ ...review, comments: [...more, ...review.comments] }, parsed, body.text, body.last, body.others);
+      return joinChecks({ ...review, comments: [...more, ...review.comments] }, parsed, body.text, body.last, body.others, await cites);
     };
     const result = !json.ok ? null
       : body.mode === 'review' ? await checked(json.parsed)

@@ -22,7 +22,7 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
-import { allReferences, END_KEY, endWords } from '../features/write/endMatter'
+import { allReferences, END_KEY, endWords, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
@@ -140,6 +140,9 @@ export default function Write() {
     others: sections.filter(s => s.key !== key && docs[s.key]?.content).map(s => ({ title: [s.number && nameOf(s), s.title].filter(Boolean).join(': '), text: textOf(s, docs[s.key].content) })).filter(o => o.text),
     student: { topic: state.validatedTopic || state.roughTopic, department: state.department, faculty: state.faculty, level: String(state.level ?? '') },
     plan: { method: state.chosenMethodology, question: section.question, points: section.points },
+    // So a check can tell which citations the student typed themselves.
+    known: citer(sources, sources.map(s => s.id), style).references.map(r => plainReference(r).slice(0, 1000)).slice(0, 400),
+    references: typedReferences(docs[END_KEY]?.content).map(r => r.slice(0, 1000)).slice(0, 400),
   })
   const setReview = next => store.update(key, { title: section.title, comments: next })
   // A check can take half a minute, so what is there now is read when it lands.

@@ -5,7 +5,7 @@
 import { isCorrection, keepCorrections } from './corrections.js'
 
 const MAX_CLOSED = 30
-const FIELDS = ['kind', 'level', 'title', 'body', 'fix', 'quote', 'other', 'gaps', 'late']
+const FIELDS = ['kind', 'level', 'title', 'body', 'fix', 'quote', 'other', 'gaps', 'cites', 'late']
 const slim = item => Object.fromEntries(FIELDS.filter(f => item[f] !== undefined).map(f => [f, item[f]]))
 const ours = comments => (comments?.items ?? []).filter(c => !isCorrection(c) && c.kind !== 'good')
 

@@ -643,6 +643,12 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
   (topicValidator/lastCheck.js). A topic is a title: missing levels, mixes or sample sizes are not faults in it.
 - When changing a prompt, check a sound chapter several times (it should be "Ready"), then the same one with a false claim added.
 
+Citations the student typed (citations.js, code only, no AI): one with no entry in any reference list is a must. A listed one that
+is in neither Crossref nor OpenAlex is a "could" that says we couldn't find it, never that it is fake: many Nigerian works aren't
+listed. Papers added through FYPro and founders.js works are not questioned. When the lookup fails, it says nothing.
+OpenAlex sometimes gives one article another's summary, so wrongSummary() in papers.js drops a summary that shares almost
+nothing with its title. A chapter check has 90 s (Cloudflare gives up on a silent reply at about 100).
+
 Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the question that was asked. Before
 December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing
 answers (should stay at 1 to 4) with strong ones (7 or more).

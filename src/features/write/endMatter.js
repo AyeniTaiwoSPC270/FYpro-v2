@@ -12,6 +12,9 @@ const lines = nodes => (nodes ?? []).flatMap(node => (node.type === 'paragraph' 
 /** One typed reference as strings and { i: 'italics' }, like the ones citer() makes. */
 const pieces = node => (node.content ?? []).map(c => (c.marks?.some(m => m.type === 'italic') ? { i: inlineText(c) } : inlineText(c)))
 
+/** The reference list the student typed, one string for each entry. */
+export const typedReferences = end => lines(end?.references).map(node => plainReference(pieces(node)).trim()).filter(Boolean)
+
 /**
  * The typed reference list joined with the papers cited through FYPro. A paper in both is listed once.
  * @param {object|null} end   - the saved document's content

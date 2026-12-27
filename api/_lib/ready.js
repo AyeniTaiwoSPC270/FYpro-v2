@@ -112,7 +112,7 @@ function verdictsOf(parsed) {
 }
 
 /** The points from last time that the AI is asked about, in the order it is given them. Repeats are settled in code. */
-export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps);
+export const pointsToRecheck = last => (last?.items ?? []).filter(i => i.kind !== 'repeat' && i.kind !== 'good' && !i.gaps && !i.cites);
 
 const COUNTS = /\b(?:one|two|three|four|five|six|seven|eight|\d+)\s+(?:[\w-]+\s+){0,2}(?:things?|points?|problems?|issues?|faults?|fixes|gaps?)\b|\bfix (?:those|these|both)\b/i;
 
@@ -149,7 +149,7 @@ function unfilled(text) {
  * @param {{ text: string }[]} [others] - the other chapters, as they were sent
  * @returns {{ summary: string, comments: object[], fixed: string[], ready: boolean, seen: string[], seenOthers: string[] }}
  */
-export function joinChecks(review, parsed, text, last = null, others = []) {
+export function joinChecks(review, parsed, text, last = null, others = [], cites = []) {
   const theirDoing = changeFinder(text, last?.seen ?? [], others, last?.seenOthers);
   const seen = new Set(last?.seen ?? []);
   const sentenceAt = quote => { const at = quote && findQuote(text, quote); if (!at) return null; const r = sentenceRange(text, at); return text.slice(r.from, r.to); };
@@ -173,6 +173,8 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
     else carry(item, item.quote);
   }
   if ((last?.items ?? []).some(i => i.gaps) && !gapComment(text)) fixed.push('Fill in the gaps');
+  // Citations are counted afresh by code each time, like gaps.
+  for (const old of (last?.items ?? []).filter(i => i.cites)) if (!cites.some(c => c.title === old.title)) fixed.push(old.title);
 
   const same = (a, b) => key(a.title) === key(b.title) || (sentenceAt(a.quote) !== null && sentenceAt(a.quote) === sentenceAt(b.quote));
   const fresh = review.comments.map(({ from_edit, ...c }) => {
@@ -190,7 +192,7 @@ export function joinChecks(review, parsed, text, last = null, others = []) {
   const gap = gapComment(text);
   const inGap = c => gap && findPlaceholders(c.quote).length > 0;
   const all = [...open, ...fresh].filter(c => !inGap(c));
-  const points = mustFirst([...(gap ? [gap] : []), ...all.filter(c => c.kind !== 'good' && c.kind !== 'repeat')]).slice(0, MAX_POINTS);
+  const points = mustFirst([...(gap ? [gap] : []), ...cites, ...all.filter(c => c.kind !== 'good' && c.kind !== 'repeat')]).slice(0, MAX_POINTS);
   const comments = [...points, ...all.filter(c => c.kind === 'repeat'), ...all.filter(c => c.kind === 'good').slice(0, 1)];
   // The summary comes from the main reader, who knows nothing about gaps or what the logic check found.
   const blocking = comments.filter(isMust);

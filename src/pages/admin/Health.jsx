@@ -1482,7 +1482,7 @@ function AdminHealth() {
 
             <Section title="Running costs">
               <div className="ad-stats">
-                <Stat label="Answers reused, not paid for again" value={cache_hit_rate?.hit_rate_pct != null ? `${Number(cache_hit_rate.hit_rate_pct).toFixed(1)}%` : 'Not known'} sub={plural(cache_hit_rate?.hits_total, 'answer')} />
+                <Stat label="Answers reused, not paid for again" value={cache_hit_rate?.hit_rate_pct != null ? `${Number(cache_hit_rate.hit_rate_pct).toFixed(1)}%` : 'Not known'} sub={cache_hit_rate?.answers_total != null ? `${cache_hit_rate.hits_total} of ${plural(cache_hit_rate.answers_total, 'AI answer')} today` : undefined} />
                 {ngn_per_usd && <Stat label="Exchange rate used" value={`${naira(ngn_per_usd)} to $1`} />}
               </div>
             </Section>

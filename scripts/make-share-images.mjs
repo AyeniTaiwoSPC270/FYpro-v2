@@ -42,6 +42,8 @@ const PICTURES = [
     art: note('red', '“Why 150 respondents?”', 'Changing the number is not an answer.') + note('green', 'Show where it came from', 'The register lists 240 traders, so the Yamane formula gives 150.') },
   { name: 'choosing-a-topic', url: 'fypro.com.ng/guides', head: 'How to choose your project topic', lead: 'Free guide',
     art: rows([['Problem', 'Who has it?'], ['Access', 'Can you reach them?'], ['Measure', 'What will you count?'], ['Gap', 'What is new?']]) },
+  { name: 'how-to-start', url: 'fypro.com.ng/guides', head: 'How to start your final year project', lead: 'Free guide: plan, proposal, supervisor', small: true,
+    art: rows([['1. Rules and dates'], ['2. Topic'], ['3. Proposal'], ['4. Data'], ['5. Writing up']]) },
   { name: 'chapter-two-literature-review', url: 'fypro.com.ng/guides', head: 'How to write your literature review', lead: 'Free guide to Chapter Two', small: true,
     art: note('red', 'Listing', 'A studied this. B studied this. C studied this.') + note('green', 'Comparing', 'A and B agree. C does not, and here is the likely reason.') },
   { name: 'chapter-four-results', url: 'fypro.com.ng/guides', head: 'How to write Chapter Four', lead: 'Free guide to results and discussion',

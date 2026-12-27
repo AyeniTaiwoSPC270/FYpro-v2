@@ -10,7 +10,7 @@ import { CHAPTER_GUIDES } from './chapterGuides.js'
 import { QUESTION_GUIDES as FIRST_GUIDES } from './questions.js'
 
 // In the order a student meets them, from the topic to the defence.
-const ORDER = ['choosing-a-topic', 'statement-of-the-problem', 'chapter-two-literature-review', 'chapter-three-methodology', 'sample-size-yamane', 'chapter-four-results', 'chapter-five-conclusion', 'how-to-write-an-abstract', 'supervisor-corrections', 'defence-questions', 'using-ai']
+const ORDER = ['how-to-start', 'choosing-a-topic', 'statement-of-the-problem', 'chapter-two-literature-review', 'chapter-three-methodology', 'sample-size-yamane', 'chapter-four-results', 'chapter-five-conclusion', 'how-to-write-an-abstract', 'supervisor-corrections', 'defence-questions', 'using-ai']
 export const QUESTION_GUIDES = [...FIRST_GUIDES, ...CHAPTER_GUIDES].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug))
 
 const CHECK_HANDBOOK = 'Departments differ on chapter names, length and referencing. If your handbook or supervisor says something else, follow them.'

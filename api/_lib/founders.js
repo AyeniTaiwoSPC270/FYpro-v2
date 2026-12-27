@@ -53,6 +53,9 @@ export function clearFounders(text) {
   }, String(text ?? ''));
 }
 
+/** The works themselves. A student who cites one by hand has cited a real thing. */
+export const FOUNDER_WORKS = FOUNDERS.map(f => f.paper);
+
 /**
  * Cites the original behind each theory, formula or scale, straight after its name the first time it comes up.
  * @param {string} chapter - the rest of the chapter. What is named there already isn't cited again.

@@ -2,7 +2,7 @@
   "buildCommand": "npm run build:site",
   "functions": {
     "api/ai.js": {
-      "maxDuration": 60
+      "maxDuration": 100
     },
     "api/certificate.js": {
       "includeFiles": "public/fonts/*.ttf"

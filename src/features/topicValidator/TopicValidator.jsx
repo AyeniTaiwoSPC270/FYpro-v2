@@ -291,6 +291,7 @@ export default function TopicValidator() {
             id="tv-textarea" className="fy-input" rows={4} placeholder="Mobile money and savings among market traders in Mushin"
             value={topic} onChange={e => setTopic(e.target.value.split(/(\s+)/).slice(0, MAX_WORDS * 2 - 1).join(''))}
           />
+          <span className="fy-small fy-muted">No topic yet? Type an area you like and we will suggest one.</span>
         </div>
         <ApiErrorBox error={error} onRetry={handleValidate} />
         {overLimit

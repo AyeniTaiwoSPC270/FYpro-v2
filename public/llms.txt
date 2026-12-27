@@ -39,8 +39,9 @@ There is no subscription. Payment is by card, bank transfer or USSD through Pays
 
 ## Free guides
 
-No account needed. Last updated 25 December 2026.
+No account needed. Last updated 27 December 2026.
 
+- [How to start your final year project](https://www.fypro.com.ng/guides/how-to-start): The order to do things in, how to plan your time, what goes into a proposal and how to work with your supervisor.
 - [How to choose a final year project topic](https://www.fypro.com.ng/guides/choosing-a-topic): Five checks for any topic, how to turn a wide idea into a title, and what to do when your supervisor rejects it.
 - [How to write a statement of the problem, with examples](https://www.fypro.com.ng/guides/statement-of-the-problem): What to put in it, how it differs from the background, and three examples you can follow without copying.
 - [How to write Chapter Two: literature review](https://www.fypro.com.ng/guides/chapter-two-literature-review): The conceptual, theoretical and empirical reviews explained, how to compare studies instead of listing them, and how to end with a gap.
@@ -67,6 +68,12 @@ No account needed. Last updated 25 December 2026.
 - [Terms of Service](https://www.fypro.com.ng/terms)
 
 ## Short answers from the guides
+
+### How to start your final year project
+
+Find out your department’s rules and dates first. Then choose a topic small enough to finish, meet your supervisor with two or three ideas, write the proposal, and plan backwards from your submission date. Collect data only after your supervisor approves your method and questions.
+
+Full guide: https://www.fypro.com.ng/guides/how-to-start
 
 ### How to choose a final year project topic
 
