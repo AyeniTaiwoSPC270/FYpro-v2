@@ -5,8 +5,9 @@ import { setCorsHeaders } from './_lib/cors.js';
 import { expectedAmountKobo } from './_lib/pricing.js';
 import { creditUser } from './_lib/credit-user.js';
 import { cleanCode, findHelper, helpersEnabled, noteHelperSale } from './_lib/helpers.js';
-import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
+import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
+import { clientIp } from './_lib/client-ip.js';
 import { Resend } from 'resend';
 import { receiptHtml } from './_lib/emails.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
@@ -59,7 +60,7 @@ async function handleWebhook(req, res, rawBody) {
 
   const signature = req.headers['x-paystack-signature'];
   if (!signature) {
-    console.warn('[webhook] missing signature header from', req.headers['x-forwarded-for']);
+    console.warn('[webhook] missing signature header from', clientIp(req));
     return res.status(400).json({ error: 'Missing signature' });
   }
 
@@ -71,7 +72,7 @@ async function handleWebhook(req, res, rawBody) {
   const sigBuf  = Buffer.from(signature, 'hex');
   const compBuf = Buffer.from(computed, 'hex');
   if (sigBuf.length !== compBuf.length || !crypto.timingSafeEqual(sigBuf, compBuf)) {
-    console.warn('[webhook] invalid signature from', req.headers['x-forwarded-for']);
+    console.warn('[webhook] invalid signature from', clientIp(req));
     return res.status(400).json({ error: 'Invalid signature' });
   }
 
@@ -102,7 +103,7 @@ async function handleWebhook(req, res, rawBody) {
           const planName  = PLAN_DISPLAY_NAMES[result.tier] || result.tier
           try {
             const tasks = [
-              sendTelegramAlertOnce(`💰 Payment received: ${email || 'unknown'} paid ₦${amountNGN.toLocaleString('en-NG')} for ${planName}`, `tg:payment:${event.data.reference}`),
+              sendTelegramAlertOnce(`💰 Payment received: ${escapeTgHtml(email || 'unknown')} paid ₦${amountNGN.toLocaleString('en-NG')} for ${planName}`, `tg:payment:${event.data.reference}`),
             ];
             if (email) tasks.push(sendReceiptEmail(email, planName, amountNGN, event.data.reference));
             await Promise.all(tasks);
@@ -114,12 +115,12 @@ async function handleWebhook(req, res, rawBody) {
       } catch (err) {
         if (err.code === 'KNOWN_REJECTION') {
           const email = event.data.customer?.email || 'unknown'
-          await sendTelegramAlert(`❌ Payment failed: ${email} - ${err.message}`)
+          await sendTelegramAlert(`❌ Payment failed: ${escapeTgHtml(email)} - ${escapeTgHtml(err.message)}`)
           console.warn('[webhook] known rejection', { reference: event.data.reference, reason: err.message });
           return res.status(200).json({ received: true, rejected: err.message });
         }
         console.error('[webhook] creditUser failed', { reference: event.data.reference, message: err.message });
-        await sendTelegramAlert(`🚨 PAYMENT PROCESSING FAILED: ${event.data.customer?.email || 'unknown'} paid but entitlement not granted.\nRef: ${event.data.reference}\nError: ${err.message}\nManual fix required.`);
+        await sendTelegramAlert(`🚨 PAYMENT PROCESSING FAILED: ${escapeTgHtml(event.data.customer?.email || 'unknown')} paid but entitlement not granted.\nRef: ${event.data.reference}\nError: ${err.message}\nManual fix required.`);
         return res.status(500).json({ error: 'Internal error' });
       }
     }
@@ -288,6 +289,14 @@ async function handleVerify(req, res) {
     return res.status(400).json({ error: 'Missing or invalid reference' });
   }
 
+  const { data: owner, error: ownerErr } = await supabaseAdmin
+    .from('payments')
+    .select('user_id')
+    .eq('paystack_reference', reference)
+    .maybeSingle();
+  if (ownerErr) return res.status(503).json({ error: 'Service unavailable. Please try again.' });
+  if (owner?.user_id !== user.id) return res.status(400).json({ error: 'Payment could not be verified' });
+
   let paystackData;
   try {
     const response = await fetch(
@@ -332,7 +341,7 @@ async function handleVerify(req, res) {
           await Promise.all([
             sendReceiptEmail(user.email, planName, amountNGN, reference),
             sendTelegramAlertOnce(
-              `💰 Payment received: ${user.email} paid ₦${amountNGN.toLocaleString('en-NG')} for ${planName}`,
+              `💰 Payment received: ${escapeTgHtml(user.email)} paid ₦${amountNGN.toLocaleString('en-NG')} for ${planName}`,
               `tg:payment:${reference}`
             ),
           ]);
@@ -345,7 +354,7 @@ async function handleVerify(req, res) {
     return res.status(200).json({ status: result.status, tier: result.tier });
   } catch (err) {
     if (err.code === 'KNOWN_REJECTION') {
-      await sendTelegramAlert(`❌ Payment failed: ${user.email} - ${err.message}`)
+      await sendTelegramAlert(`❌ Payment failed: ${escapeTgHtml(user.email)} - ${escapeTgHtml(err.message)}`)
       traceLog(traceId, 'warn', '[payments/verify] known rejection', { reference, reason: err.message });
       return res.status(400).json({ error: 'Payment could not be verified', reason: err.reason });
     }

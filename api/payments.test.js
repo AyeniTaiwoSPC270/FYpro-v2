@@ -45,6 +45,7 @@ vi.mock('./_lib/rate-limit.js', () => ({
   rateLimitCheck: (...a) => h.rateLimit(...a),
 }));
 vi.mock('./_lib/telegram.js', () => ({
+  escapeTgHtml: s => String(s),
   sendTelegramAlert:     (...a) => h.telegramAlert(...a),
   sendTelegramAlertOnce: (...a) => h.telegramAlertOnce(...a),
 }));
@@ -131,7 +132,7 @@ beforeEach(() => {
   // payments-row lookup for the post-success receipt. Tests override as needed.
   h.getUser   = vi.fn().mockResolvedValue({ data: { user: { id: 'user_1', email: 'student@example.com' } }, error: null });
   h.rateLimit = vi.fn().mockResolvedValue({ allowed: true, reason: '' });
-  h.from      = vi.fn(() => paymentLookupBuilder({ amount_kobo: 200000, tier: 'student_pack' }));
+  h.from      = vi.fn(() => paymentLookupBuilder({ user_id: 'user_1', amount_kobo: 200000, tier: 'student_pack' }));
 });
 
 afterEach(() => {
@@ -299,6 +300,7 @@ function paymentLookupBuilder(row) {
     select() { return b; },
     eq() { return b; },
     single() { return Promise.resolve({ data: row, error: null }); },
+    maybeSingle() { return Promise.resolve({ data: row, error: null }); },
   };
   return b;
 }
@@ -353,6 +355,16 @@ describe('verify — auth + rate-limit gate', () => {
 });
 
 describe('verify — Paystack re-verification', () => {
+  it("does not look up or credit somebody else's payment", async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    h.from = vi.fn(() => paymentLookupBuilder({ user_id: 'user_2' }));
+    const res = makeRes();
+    await handler(actionReq({ body: { reference: 'FYP_user_2_1_a' } }), res);
+    expect(res.statusCode).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(h.creditUser).not.toHaveBeenCalled();
+  });
+
   it('returns 400 and never credits when Paystack verify responds non-ok', async () => {
     stubVerifyFetch(null, { ok: false, status: 400 });
     const req = actionReq({ body: { reference: 'FYP_x' } });
