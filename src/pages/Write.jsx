@@ -213,7 +213,6 @@ export default function Write() {
     setPickedCite({ ...cite, key })
     setPanel('sources')
     setSheetOpen(true)
-    trackEvent('citation_opened', { line: Object.keys(cite.lines).length > 0 })
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('this-citation')?.scrollIntoView({ block: 'start' })))
   }
 
