@@ -78,6 +78,69 @@ export function OwnPageDialog({ page, onSave, onRemove, onClose }) {
   )
 }
 
+/** Names a new chapter, or brings back a deleted one. With `chapter`, renames or deletes it. */
+export function ChapterDialog({ chapter, last, removed = [], onSave, onRestore, onDelete, onClose }) {
+  const [name, setName] = useState(chapter?.title ?? '')
+  const [sure, setSure] = useState(false)
+  return (
+    <Dialog title={chapter ? nameOf(chapter) : 'Add a chapter'} onClose={onClose}>
+      <form onSubmit={e => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }}>
+        <div className="fy-field">
+          <label htmlFor="chapter-name">Name of the chapter</label>
+          <input id="chapter-name" className="fy-input" value={name} maxLength={150} autoFocus onChange={e => setName(e.target.value)} placeholder="Discussion of Findings" />
+          {!chapter && <span className="fy-small fy-muted">It goes after your last chapter.</span>}
+        </div>
+        {!chapter && removed.length > 0 && (
+          <div className="wr-stack wr-gap">
+            <p className="fy-small">Or bring back a chapter you deleted:</p>
+            {removed.map(r => <button key={r.n} type="button" className="fy-btn fy-btn--line" onClick={() => onRestore(r.n)}>{r.title}</button>)}
+          </div>
+        )}
+        {sure && <p className="fy-note wr-warn">The chapters after it move up a number. What you wrote is kept, and you can bring it back from Add a chapter.</p>}
+        <div className="fy-dialog__row">
+          {chapter && !last && <button type="button" className="fy-btn fy-btn--quiet" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? 'Yes, delete it' : 'Delete chapter'}</button>}
+          <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
+          <button type="submit" className="fy-btn fy-btn--blue" disabled={!name.trim()}>{chapter ? 'Save' : 'Add chapter'}</button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+export function AddSectionDialog({ onSave, onClose }) {
+  const [name, setName] = useState('')
+  return (
+    <Dialog title="Add a section" onClose={onClose}>
+      <form onSubmit={e => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }}>
+        <div className="fy-field">
+          <label htmlFor="section-name">Name of the section</label>
+          <input id="section-name" className="fy-input" value={name} maxLength={150} autoFocus onChange={e => setName(e.target.value)} placeholder="Theoretical Framework" />
+          <span className="fy-small fy-muted">It goes at the end of this chapter, and gets its number by itself.</span>
+        </div>
+        <div className="fy-dialog__row">
+          <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
+          <button type="submit" className="fy-btn fy-btn--blue" disabled={!name.trim()}>Add section</button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+export function RemoveSectionDialog({ sections, onRemove, onClose }) {
+  const [picked, setPicked] = useState(null)
+  return (
+    <Dialog title="Delete a section" onClose={onClose}>
+      {picked
+        ? <p className="fy-note wr-warn">“{picked.title || 'Untitled'}” and the {picked.words.toLocaleString()} {picked.words === 1 ? 'word' : 'words'} under it will be deleted. Undo brings them back.</p>
+        : <div className="wr-stack">{sections.map(s => <button key={s.start} type="button" className="fy-btn fy-btn--line" onClick={() => setPicked(s)}>{s.title || 'Untitled'}</button>)}</div>}
+      <div className="fy-dialog__row">
+        <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
+        {picked && <button type="button" className="fy-btn fy-btn--blue" onClick={() => onRemove(picked)}>Delete section</button>}
+      </div>
+    </Dialog>
+  )
+}
+
 const MAX_BYTES = 30 * 1024 * 1024
 
 export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
@@ -108,7 +171,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
   const parts = !found ? [] : split ? found.sections : [{ key: section.key, title: '', content: found.whole }]
   const kept = split ? endWords(found?.end) : ''
   const replaced = parts.filter(p => countWords(docs[p.key]?.content) > 0)
-  const label = key => (key === 'abstract' ? 'Abstract' : chapterLabel(Number(key.slice(8))))
+  const label = p => (!split ? nameOf(section) : p.key === 'abstract' ? 'Abstract' : chapterLabel(p.number))
 
   return (
     <Dialog title="Bring in a Word file" onClose={() => onClose(false)}>
@@ -129,8 +192,8 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
               <label className="fy-choice"><input type="radio" name="split" checked={!split} onChange={() => setSplit(false)} /><span>All into {nameOf(section)}</span></label>
             </div>
           )}
-          <ul className="wr-found">{parts.map(p => <li key={p.key}><b>{label(p.key)}</b><span>{countWords(p.content).toLocaleString()} words</span></li>)}</ul>
-          {replaced.length > 0 && <p className="fy-note wr-warn">This replaces what you have now in {replaced.map(p => label(p.key)).join(', ')}.</p>}
+          <ul className="wr-found">{parts.map(p => <li key={p.key}><b>{label(p)}</b><span>{countWords(p.content).toLocaleString()} words</span></li>)}</ul>
+          {replaced.length > 0 && <p className="fy-note wr-warn">This replaces what you have now in {replaced.map(label).join(', ')}.</p>}
           {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. Declaration, certification, dedication, acknowledgements and appendices get their own pages here, and everything goes back into your whole project download. ` : ''}The contents page is made again, so check its page numbers.</p>}
           {found.leftOut > 0 && <p className="fy-note wr-warn">{found.leftOut === 1 ? 'One picture is in a form we can’t read, or was too large, and was' : `${found.leftOut} pictures are in a form we can’t read, or were too large, and were`} left out. Add {found.leftOut === 1 ? 'it' : 'them'} again in Word after you download.</p>}
         </>
@@ -138,7 +201,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
       {error && <p className="fy-note fy-note--bad wr-gap" role="alert">{error}</p>}
       <div className="fy-dialog__row">
         <button type="button" className="fy-btn fy-btn--line" onClick={() => onClose(false)}>Cancel</button>
-        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts, split ? found.end : null); onClose(true) }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
+        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts, split ? found.end : null, split ? found.settings : null); onClose(true) }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
       </div>
     </Dialog>
   )

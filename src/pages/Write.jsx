@@ -25,10 +25,10 @@ import { trackEvent } from '../lib/analytics'
 import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
-import { ConflictDialog, DownloadDialog, ImportDialog, OwnPageDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
+import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingsDoc, inlineText, isEmpty, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addChapter, addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -314,9 +314,12 @@ export default function Write() {
   }
   async function readWord(file) {
     const { fromWord } = await import('../features/write/fromWord')
-    return fromWord(file, html => generateJSON(html, extensions()))
+    const out = await fromWord(file, html => generateJSON(html, extensions()))
+    const placed = placeImport(out.sections, sections, store.docs)
+    return { ...out, sections: placed.parts, settings: placed.settings }
   }
-  function importParts(parts, end) {
+  function importParts(parts, end, settings) {
+    if (settings) saveChapters(settings)
     if (endWords(end)) {
       store.update(END_KEY, { title: 'References and appendices', content: end }, { outside: true })
       // A page they had typed on gives way to the one in the file they just brought in, like a chapter does.
@@ -328,6 +331,29 @@ export default function Write() {
     trackEvent('word_imported', { sections: parts.length })
     if (!parts.some(p => p.key === key)) open(parts[0].key)
     showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
+  }
+
+  // ── Chapters and sections ──
+  const saveChapters = ({ chapters, removed }) => store.update('settings', { content: { ...store.docs.settings?.content, chapters, removed } })
+  function changeChapters(next, to) {
+    setDialog(null)
+    if (!next) return
+    saveChapters(next)
+    if (to ?? next.key) open(to ?? next.key)
+  }
+  function addSection(title) {
+    setDialog(null)
+    if (!editor || editor.isDestroyed) return
+    const at = editor.state.doc.content.size
+    editor.chain().insertContentAt(at, [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: title }] }, { type: 'paragraph' }]).focus('end').scrollIntoView().run()
+  }
+  function removeSection({ start, end }) {
+    setDialog(null)
+    if (!editor || editor.isDestroyed) return
+    const positions = []
+    editor.state.doc.forEach((_, pos) => positions.push(pos))
+    editor.commands.deleteRange({ from: positions[start], to: positions[end] ?? editor.state.doc.content.size })
+    showToast('Removed. Undo brings it back')
   }
 
   // On a phone, stop the page behind the panel from scrolling.
@@ -401,6 +427,7 @@ export default function Write() {
                     <ul>{headings.map((h, i) => h.text.trim() && <li key={i} className={`is-l${h.level}`}><button type="button" onClick={() => goToHeading(i)}>{numbers[i] ? `${numbers[i]} ` : ''}{h.text}</button></li>)}</ul>
                   )}
                 </li>
+                {s.number === sections.length - 1 && s.number < MAX_CHAPTERS && <li><button type="button" className="wr-nav__add" onClick={() => setDialog('newChapter')}>+ Add a chapter</button></li>}
                 </Fragment>
               )
             })}
@@ -410,9 +437,10 @@ export default function Write() {
         <main className="wr-main" id="chapter">
           <div className="wr-pick">
             <label className="sr-only" htmlFor="chapter-pick">Chapter</label>
-            <select id="chapter-pick" value={key} onChange={e => (e.target.value === 'add' ? setDialog('newPage') : open(e.target.value))}>
+            <select id="chapter-pick" value={key} onChange={e => (e.target.value === 'add' ? setDialog('newPage') : e.target.value === 'addChapter' ? setDialog('newChapter') : open(e.target.value))}>
               {everything.map(s => <option key={s.key} value={s.key}>{s.number ? `${s.number}. ${s.title}` : s.title}</option>)}
               <option value="add">+ Add a page</option>
+              {sections.length - 1 < MAX_CHAPTERS && <option value="addChapter">+ Add a chapter</option>}
             </select>
           </div>
           {editor && !editor.isDestroyed && <Toolbar editor={editor} onChart={() => setDialog({ figure: null, pos: null })} onPage={() => setDialog('page')} />}
@@ -441,6 +469,13 @@ export default function Write() {
                 onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
               />
             </article>
+            {section.number && (
+              <div className="wr-edit">
+                <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('addSection')}>Add a section</button>
+                {headings.length > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ cut: headingSections(current()) }) }}>Delete a section</button>}
+                <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('chapter')}>Rename or delete chapter</button>
+              </div>
+            )}
             <p className="wr-count">{isPage
               ? `${PAGE_HINTS[key] ?? 'Change anything you like.'} It goes into your whole project download. Clear the page to leave it out.`
               : `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}${section.target ? `, aim for about ${section.target.toLocaleString()}` : ''}`}</p>
@@ -481,6 +516,14 @@ export default function Write() {
       {dialog === 'ownPage' && own && <OwnPageDialog page={section} onClose={() => setDialog(null)}
         onSave={title => { store.update(key, { title, content: shown }); setDialog(null) }}
         onRemove={() => { setDialog(null); open('abstract'); store.update(key, { title: '', content: EMPTY_DOC }, { outside: true }) }} />}
+      {dialog === 'newChapter' && <ChapterDialog removed={docs.settings?.content?.removed} onClose={() => setDialog(null)}
+        onSave={title => changeChapters(addChapter(sections, store.docs, title))}
+        onRestore={n => changeChapters(restoreChapter(sections, store.docs, n))} />}
+      {dialog === 'chapter' && section.number && <ChapterDialog chapter={section} last={sections.length <= 2} onClose={() => setDialog(null)}
+        onSave={title => { changeChapters(renameChapter(sections, store.docs, key, title)); if (store.docs[key]) store.update(key, { title }) }}
+        onDelete={() => changeChapters(removeChapter(sections, store.docs, key), 'abstract')} />}
+      {dialog === 'addSection' && <AddSectionDialog onSave={addSection} onClose={() => setDialog(null)} />}
+      {dialog?.cut && <RemoveSectionDialog sections={dialog.cut} onRemove={removeSection} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
       {dialog?.figure !== undefined && (
         <FigureDialog

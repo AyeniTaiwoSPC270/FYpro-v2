@@ -472,7 +472,7 @@ No longer read by the app: old express projects show in My Projects like any oth
 
 ### workspace_documents (migration 0044)
 - id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
-- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
+- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style; also { chapters: [{n,title}], removed } once the student edits the chapter list, number = position), 'sources' (cited papers),
   'titlepage', 'declaration', 'certification', 'dedication', 'acknowledgements', 'abbreviations', 'appendices', and 'front-1'..'front-99'
   (pages the student added; an empty title means removed). These are the pages around the chapters;
   never in sectionList, so no AI check or draft reads them),

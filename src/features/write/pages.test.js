@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices } from './endMatter.js'
-import { inlineText, sectionList } from './doc.js'
+import { addChapter, headingSections, placeImport, removeChapter, renameChapter, restoreChapter, sectionList } from './doc.js'
+import { inlineText } from './doc.js'
 
 const p = text => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
 const h = text => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] })
@@ -96,5 +97,44 @@ describe('appendices', () => {
   it('keeps writing that has no Appendix heading, and nothing for an empty page', () => {
     expect(splitAppendices({ type: 'doc', content: [p('My questionnaire')] })).toEqual([{ title: 'Appendix', blocks: [p('My questionnaire')] }])
     expect(splitAppendices({ type: 'doc', content: [p('')] })).toEqual([])
+  })
+})
+
+describe('the student’s own chapters', () => {
+  const written = text => doc(p(text))
+  const docs = { 'chapter-2': { title: 'Literature Review', ...written('Their review.') } }
+  const titles = list => list.slice(1).map(s => `${s.number} ${s.title}`)
+  const after = (settings, rows = docs) => ({ ...rows, settings: { content: settings } })
+
+  it('deleting one renumbers the rest and keeps its writing to bring back', () => {
+    const gone = after(removeChapter(sectionList(null, docs), docs, 'chapter-2'))
+    expect(titles(sectionList(null, gone))).toEqual(['1 Introduction', '2 Research Methodology', '3 Results and Discussion', '4 Summary, Conclusion and Recommendations'])
+    expect(sectionList(null, gone)[2].key).toBe('chapter-3')
+    const back = after(restoreChapter(sectionList(null, gone), gone, 2), gone)
+    expect(titles(sectionList(null, back))[1]).toBe('2 Literature Review')
+  })
+  it('a new one never takes over a deleted chapter’s writing', () => {
+    const gone = after(removeChapter(sectionList(null, docs), docs, 'chapter-2'))
+    const added = addChapter(sectionList(null, gone), gone, 'Discussion')
+    expect(added.key).toBe('chapter-6')
+    expect(titles(sectionList(null, after(added, gone))).at(-1)).toBe('5 Discussion')
+  })
+  it('can be renamed, and the last one can’t be deleted', () => {
+    expect(renameChapter(sectionList(null, {}), {}, 'chapter-1', 'Background').chapters[0]).toEqual({ n: 1, title: 'Background' })
+    expect(removeChapter(sectionList([{ title: 'Only' }], {}), {}, 'chapter-1')).toBeNull()
+  })
+  it('takes an imported "Chapter Two" as whichever is second now', () => {
+    const gone = after(removeChapter(sectionList(null, docs), docs, 'chapter-2'))
+    const placed = placeImport([{ key: 'chapter-2', title: 'Methods' }, { key: 'chapter-6', title: 'Extra' }], sectionList(null, gone), gone)
+    expect(placed.parts.map(x => [x.key, x.number])).toEqual([['chapter-3', 2], ['chapter-6', 5]])
+    expect(placed.settings.chapters.at(-1)).toEqual({ n: 6, title: 'Extra' })
+  })
+})
+
+describe('sections inside a chapter', () => {
+  it('run to the next heading of the same size or bigger', () => {
+    const h = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
+    const found = headingSections(doc(h(2, 'One'), p('a b'), h(3, 'Inside'), p('c'), h(2, 'Two'), p('d')).content)
+    expect(found.map(s => [s.title, s.start, s.end, s.words])).toEqual([['One', 0, 4, 3], ['Inside', 2, 4, 1], ['Two', 4, 6, 1]])
   })
 })

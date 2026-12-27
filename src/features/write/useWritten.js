@@ -46,12 +46,17 @@ export function useWordTotal(projectId, userId) {
   useEffect(() => {
     if (!projectId || !userId) return
     let cancelled = false
-    supabase.from('workspace_documents').select('section_key, words').eq('project_id', projectId).then(({ data }) => {
+    const rows = () => supabase.from('workspace_documents')
+    Promise.all([
+      rows().select('section_key, words').eq('project_id', projectId),
+      rows().select('content').eq('project_id', projectId).eq('section_key', 'settings').maybeSingle(),
+    ]).then(([{ data }, settings]) => {
       if (cancelled) return
+      const removed = (settings.data?.content?.removed ?? []).map(r => `chapter-${r.n}`)
       const words = Object.fromEntries((data ?? []).map(r => [r.section_key, r.words]))
       for (const [key, copy] of Object.entries(deviceCopies(projectId, userId))) words[key] = countWords(copy.content)
       // The certification and other pages aren't the student's own writing.
-      setTotal(Object.entries(words).reduce((sum, [key, n]) => sum + (isPageKey(key) ? 0 : n), 0))
+      setTotal(Object.entries(words).reduce((sum, [key, n]) => sum + (isPageKey(key) || removed.includes(key) ? 0 : n), 0))
     })
     return () => { cancelled = true }
   }, [projectId, userId])
