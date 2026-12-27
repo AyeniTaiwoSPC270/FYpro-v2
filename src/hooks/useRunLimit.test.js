@@ -43,7 +43,8 @@ describe('resolveLimit — existing tiers unchanged', () => {
   })
 
   it('defense pack caps the simulator and red flag detector', () => {
-    expect(resolveLimit('defense_simulator', ['defense_pack'])).toBe(5)
+    // 5 a day, counted on the server. A limit here would be 5 for good.
+    expect(resolveLimit('defense_simulator', ['defense_pack'])).toBeNull()
     expect(resolveLimit('project_reviewer', ['defense_pack'])).toBeNull()
   })
 })

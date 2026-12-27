@@ -40,7 +40,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
 function tableBuilder(table) {
   const b = {
     select: () => b, eq: (k, v) => { if (k === 'turn_number') b.turn = v; return b; }, update: () => b,
-    limit: () => Promise.resolve({ data: h.turns.filter(t => t.turn_number === b.turn), error: null }),
+    gte: () => Promise.resolve({ count: h.today, error: null }), limit: () => Promise.resolve({ data: h.turns.filter(t => t.turn_number === b.turn), error: null }),
     insert: row => { h.turns.push(row); return Promise.resolve({ error: null }); },
     maybeSingle: () => Promise.resolve({
       data: table === 'user_entitlements' ? { paid_features: h.paid ? ['defense_pack'] : [], run_counts: {} } : h.session ? { id: SESSION } : null,
@@ -81,7 +81,7 @@ beforeEach(() => {
   h.claude = vi.fn();
   h.refund = vi.fn().mockResolvedValue();
   h.reserve = vi.fn().mockResolvedValue({ allowed: true, reservedCount: 1, refund: h.refund });
-  Object.assign(h, { paid: true, session: true, turns: [] });
+  Object.assign(h, { today: 0, paid: true, session: true, turns: [] });
 });
 
 describe('a defence', () => {
@@ -153,6 +153,16 @@ describe('a defence', () => {
     }
     expect((await send({ stage: 'answer', ...talk, answer: 'One more' })).statusCode).toBe(400);
     expect(h.turns).toHaveLength(5);
+  });
+
+  it('starts 5 a day, and lets one that is open carry on', async () => {
+    const talk = await open();
+    h.today = 5;
+    const again = await send({ stage: 'first', defenseContext: context, sessionId: SESSION });
+    expect(again.statusCode).toBe(429);
+    expect(again.body.error).toContain('after 1am');
+    says(marked(7));
+    expect((await send({ stage: 'answer', ...talk, answer: 'An answer' })).statusCode).toBe(200);
   });
 
   it('asks an old open tab to refresh, and never sends its messages on', async () => {

@@ -1899,8 +1899,8 @@ async function handleSyncRunCounts(req, res) {
       : {};
 
     const merged = { ...serverCounts };
-    for (const k of Object.keys(run_counts)) {
-      if (k === '_reset_at') { merged[k] = run_counts[k]; continue; }
+    for (const k of Object.keys(run_counts).filter(k => /^[a-z_]{2,40}$/.test(k)).slice(0, 40)) {
+      if (k === '_reset_at') { if (typeof run_counts[k] === 'string' && run_counts[k].length <= 40) merged[k] = run_counts[k]; continue; }
       const clientVal = typeof run_counts[k] === 'number' ? run_counts[k] : 0;
       const serverVal = typeof serverCounts[k] === 'number' ? serverCounts[k] : 0;
       merged[k] = Math.max(clientVal, serverVal);

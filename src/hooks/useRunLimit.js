@@ -35,8 +35,8 @@ const STUDENT_LIMITS = {
   supervisor_corrections: WORKSPACE_LIMITS.supervisor_corrections.student_pack,
 }
 
+// The 5 defences a day are counted on the server (api/ai.js), because this count never goes back to zero.
 const DEFENSE_LIMITS = {
-  defense_simulator: 5,
   red_flag_detector: 3,
 }
 

@@ -468,6 +468,20 @@ async function handleFinalizeDefense(req, res) {
 // The rest is for retries on a bad connection.
 const DEFENCE_REQUESTS_A_DAY = 50;
 
+// What the Defence Plan sells. A defence counts for the day once its first answer is marked, so a failed start costs nothing.
+const DEFENCES_A_DAY = 5;
+
+async function defencesToday(userId) {
+  const { count, error } = await supabaseAdmin
+    .from('defense_turns')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('turn_number', 1)
+    .gte('created_at', `${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  if (error) console.error('[ai/defense] could not count today\'s defences, letting it through:', error.message);
+  return count ?? 0;
+}
+
 // A free account gets one defence. It ends as a finished session, but someone could stop before the end every time, so the
 // panel's replies are counted too. One defence takes 6 and the verdict. The extra ones let a student start again after a
 // bad connection, and the verdict still comes when the count runs out half way.
@@ -594,6 +608,9 @@ async function handleDefense(req, res) {
       if (stage === 'answer' && panel.answered >= QUESTIONS_PER_DEFENCE) return res.status(400).json({ error: 'You have answered every question.' });
       if (stage === 'summary' && !panel.answered) return res.status(400).json({ error: 'Answer a question first.' });
       if (countWords(answer) > MAX_ANSWER_WORDS) return res.status(400).json({ error: 'Input too long. Please shorten your text to continue.' });
+    }
+    if (stage === 'first' && hasPaidAccess && await defencesToday(user.id) >= DEFENCES_A_DAY) {
+      return res.status(429).json({ error: `You have done your ${DEFENCES_A_DAY} defences for today. You can start another one after 1am.` });
     }
     messages = panelMessages(stage === 'first' ? { stage } : { stage, said, answer });
   } else {
