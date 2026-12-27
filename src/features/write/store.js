@@ -10,6 +10,7 @@
 //   saving / saved
 
 import { countWords } from './doc.js'
+import { END_KEY } from './endMatter.js'
 
 const SAVE_DELAY = 1500
 const RETRY_DELAY = 15000
@@ -182,7 +183,7 @@ export class WritingStore {
 
   // ── Two devices ──
   clash(key, theirs) {
-    if (key === 'sources' || key === 'settings') {
+    if (key === 'sources' || key === 'settings' || key === END_KEY) {
       const mine = this.docs[key]
       this.docs[key] = { ...mine, version: theirs.version, content: key === 'sources' ? mergeSources(mine.content, theirs.content) : mine.content }
       return

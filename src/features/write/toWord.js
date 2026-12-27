@@ -124,12 +124,13 @@ function chapterTop(section) {
  * @param {Array<{key, number, title, content}>} o.sections - in order, only the ones to include
  * @param {(ids: string, named: boolean) => string} o.label - what a citation says
  * @param {Array} o.references - from citer(): each a list of strings and { i: 'italics' }
+ * @param {Array} [o.appendices] - { title, blocks } kept from an imported file
  * @param {object} o.page       - { font, size, spacing }
  * @param {object|null} o.cover - { topic, name, department, university } for the whole project
  * @param {Function} [o.draw]  - turns a chart into a picture: (figure, font) => { data, width, height }
  * @returns {Promise<Blob>}
  */
-export async function toWord({ sections, label, references, page = DEFAULT_PAGE, cover = null, draw = null }) {
+export async function toWord({ sections, label, references, appendices = [], page = DEFAULT_PAGE, cover = null, draw = null }) {
   const pictures = new Map()
   for (const s of draw ? sections : []) {
     for (const [i, figure] of docFigures(s.content).entries()) if (figure.show !== 'table') pictures.set(`${s.number}:${i}`, await draw(figure, page.font))
@@ -154,6 +155,9 @@ export async function toWord({ sections, label, references, page = DEFAULT_PAGE,
   if (references.length) {
     children.push(newPage(), new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, children: [new TextRun('REFERENCES')] }))
     children.push(...references.map(pieces => new Paragraph({ indent: { left: 720, hanging: 720 }, children: pieces.filter(Boolean).map(p => (typeof p === 'string' ? new TextRun(p) : new TextRun({ text: p.i, italics: true }))) })))
+  }
+  for (const { title, blocks } of appendices) {
+    children.push(newPage(), chapterTop({ number: null, title }), ...wordBlocks({ type: 'doc', content: blocks }, { number: null, label, lists }))
   }
 
   const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line: gap }, keepNext: true, ...extra } })
