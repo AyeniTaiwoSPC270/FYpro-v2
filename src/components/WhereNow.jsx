@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { METHODS, STAGES, hasChapters } from '../data/stages'
 
 const TOPIC = {
-  topic:       ['Your topic so far', 'A rough idea is enough. Leave it empty if you have none yet.'],
+  topic:       ['Your topic so far', 'A rough idea is enough. No topic yet? Type an area that interests you, such as mobile banking.'],
   approved:    ['Your approved topic', 'Type it exactly as it was approved. FYPro will not change it.'],
   writing:     ['Your topic', 'Type it exactly as it is on your title page. FYPro will not change it.'],
   corrections: ['Your topic', 'Type it exactly as it is on your title page. FYPro will not change it.'],
