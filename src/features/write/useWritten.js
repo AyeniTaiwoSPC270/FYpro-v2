@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { countWords } from './doc.js'
-import { PAGE_KEYS } from './endMatter.js'
+import { isPageKey } from './endMatter.js'
 import { projectText, writtenSections } from './reading.js'
 import { findQuote } from '../../../api/_lib/quote.js'
 
@@ -51,7 +51,7 @@ export function useWordTotal(projectId, userId) {
       const words = Object.fromEntries((data ?? []).map(r => [r.section_key, r.words]))
       for (const [key, copy] of Object.entries(deviceCopies(projectId, userId))) words[key] = countWords(copy.content)
       // The certification and other pages aren't the student's own writing.
-      setTotal(Object.entries(words).reduce((sum, [key, n]) => sum + (PAGE_KEYS.includes(key) ? 0 : n), 0))
+      setTotal(Object.entries(words).reduce((sum, [key, n]) => sum + (isPageKey(key) ? 0 : n), 0))
     })
     return () => { cancelled = true }
   }, [projectId, userId])

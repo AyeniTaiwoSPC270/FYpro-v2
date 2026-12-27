@@ -5,7 +5,7 @@ import {
   TextRun, WidthType,
 } from 'docx'
 import { chartName, chartProperties, figureNumbers, figureTable } from './chart.js'
-import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText, PRELIM } from './doc.js'
+import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText } from './doc.js'
 import { frontForWord } from './endMatter.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
@@ -242,12 +242,13 @@ async function pageCounter() {
  * @returns {Promise<Blob>}
  */
 export async function toWord({ sections, label, references, front = [], appendices = [], edited = {}, page = DEFAULT_PAGE, cover = null, draw = null }) {
-  const before = cover ? frontForWord(front, cover, edited) : { kept: front, added: [] }
+  const before = cover ? frontForWord(front, cover, edited) : { cover: [], kept: front, added: [] }
   const pictures = new Map()
   const drawAll = async (key, content) => {
     for (const [i, figure] of docFigures(content).entries()) if (draw && figure.show !== 'table') pictures.set(`${key}:${i}`, await draw(figure, page.font))
   }
   for (const s of sections) await drawAll(s.number, s.content)
+  await drawAll('cover', { type: 'doc', content: before.cover })
   await drawAll('kept', { type: 'doc', content: before.kept })
   await drawAll('added', { type: 'doc', content: before.added })
   for (const [i, { blocks }] of appendices.entries()) await drawAll(`appendix-${i}`, { type: 'doc', content: blocks })
@@ -258,15 +259,12 @@ export async function toWord({ sections, label, references, front = [], appendic
 
   const notes = []
   const charts = []
-  // An imported file usually brings its own title page. Ours is only made when it doesn't.
-  const titled = front.length > 0 && !PRELIM.test(inlineText(front[0]).trim())
-
-  if (cover && !titled) {
-    children.push(centred(cover.topic.toUpperCase(), { spacing: { before: 2400, after: 900 } }), centred('BY'), centred(cover.name.toUpperCase()), centred('MATRIC NUMBER: ....................'))
-    children.push(centred([cover.department && `DEPARTMENT OF ${cover.department.toUpperCase()}`, cover.university?.toUpperCase()].filter(Boolean).join(', '), { spacing: { before: 1800 } }))
-    children.push(centred(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()))
+  if (before.cover.length) children.push(...wordBlocks({ type: 'doc', content: before.cover }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'cover', front: true }))
+  if (before.kept.length) {
+    // A page from an imported file usually starts a new page by itself.
+    if (before.cover.length && !before.kept[0].attrs?.newPage) children.push(newPage())
+    children.push(...wordBlocks({ type: 'doc', content: before.kept }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'kept', front: true }))
   }
-  if (before.kept.length) children.push(...(cover && !titled ? [newPage()] : []), ...wordBlocks({ type: 'doc', content: before.kept }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'kept', front: true }))
   if (cover) {
     children.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true }))
     children.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())

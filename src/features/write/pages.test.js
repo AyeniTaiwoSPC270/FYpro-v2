@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, pageContent, splitAppendices } from './endMatter.js'
+import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices } from './endMatter.js'
 import { inlineText, sectionList } from './doc.js'
 
 const p = text => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
@@ -37,12 +37,13 @@ describe('front pages in the Word file', () => {
     expect(titles(frontForWord([], cover, {}).added)).toEqual(['DECLARATION', 'CERTIFICATION', 'DEDICATION', 'ACKNOWLEDGEMENTS'])
   })
   it('leaves an imported file as it was when nothing is changed', () => {
-    expect(words(frontForWord(imported.front, cover, {}).kept)).toEqual(words(imported.front))
+    const out = frontForWord(imported.front, cover, {})
+    expect(words([...out.cover, ...out.kept])).toEqual(words(imported.front))
     expect(titles(frontForWord(imported.front, cover, {}).added)).toEqual(['DECLARATION', 'ACKNOWLEDGEMENTS'])
   })
   it('puts an edited page where the imported one was, under its own title', () => {
     const out = frontForWord(imported.front, cover, { certification: doc(p('Signed by Dr Ade.')) })
-    expect(words(out.kept)).toEqual(['MY STUDY', 'BY ADA', 'APPROVAL PAGE', 'Signed by Dr Ade.', 'DEDICATION', 'To my mother.'])
+    expect(words(out.kept)).toEqual(['APPROVAL PAGE', 'Signed by Dr Ade.', 'DEDICATION', 'To my mother.'])
   })
   it('leaves out a page the student cleared', () => {
     const out = frontForWord(imported.front, cover, { dedication: doc(p('')), declaration: doc(p('')) })
@@ -51,6 +52,35 @@ describe('front pages in the Word file', () => {
   })
   it('adds the abbreviations only once something is listed', () => {
     expect(titles(frontForWord([], cover, { abbreviations: doc(p('GDP: Gross Domestic Product')) }).added)).toContain('LIST OF ABBREVIATIONS')
+  })
+})
+
+describe('the title page', () => {
+  it('is made from the project when there is no file', () => {
+    expect(words(pageContent('titlepage', {}, null, cover))).toContain('ADA OBI')
+    expect(words(frontForWord([], cover, {}).cover)).toContain('MARKET TRADERS')
+  })
+  it('is the imported one until it is edited, and the edit wins', () => {
+    expect(words(pageContent('titlepage', {}, imported, cover))).toEqual(['MY STUDY', 'BY ADA'])
+    expect(words(frontForWord(imported.front, cover, { titlepage: doc(p('A NEW TITLE')) }).cover)).toEqual(['A NEW TITLE'])
+    expect(inImport('titlepage', imported)).toBe(true)
+    expect(inImport('titlepage', { front: [p('DEDICATION')] })).toBe(false)
+  })
+})
+
+describe('pages the student adds', () => {
+  const docs = { 'front-2': { title: 'Approval Page', ...doc(p('Approved.')) }, 'front-1': { title: '', ...doc(p('removed')) } }
+  it('are listed by name, and a removed one is not', () => {
+    expect(ownPages(docs)).toEqual([{ key: 'front-2', title: 'Approval Page' }])
+    expect(nextPageKey(docs)).toBe('front-1')
+  })
+  it('are never read as the student’s chapters', () => {
+    expect(isPageKey('front-2')).toBe(true)
+    expect(isPageKey('chapter-2')).toBe(false)
+  })
+  it('go into the Word file before Chapter One under their names', () => {
+    expect(words(frontForWord([], cover, docs).added)).toContain('APPROVAL PAGE')
+    expect(words(frontForWord([], cover, docs).added)).not.toContain('removed')
   })
 })
 

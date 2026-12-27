@@ -44,13 +44,36 @@ export function DownloadDialog({ section, warnings, kept, onDownload, onClose })
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'chapter'} onChange={() => setWhat('chapter')} /><span>{nameOf(section)}</span></label>
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'all'} onChange={() => setWhat('all')} /><span>Whole project</span></label>
       </div>
-      {what === 'all' && <p>With a title page, a table of contents and your references.{kept && ` The ${kept} from your Word file go back in.`} Your declaration, certification, dedication and acknowledgements pages go in as you see them in the editor. Word may ask to update the contents page when it opens. Choose Yes.</p>}
+      {what === 'all' && <p>With a title page, a table of contents and your references.{kept && ` The ${kept} from your Word file go back in.`} The pages before Chapter One go in as you see them in the editor. Word may ask to update the contents page when it opens. Choose Yes.</p>}
       {notes.length > 0 && <div className="fy-note wr-warn"><b>Still to do</b><ul>{notes.map(n => <li key={n}>{n}</li>)}</ul></div>}
       {state === 'failed' && <p className="fy-note fy-note--bad" role="alert">The file could not be made. Your writing is safe. Check your connection and try again.</p>}
       <div className="fy-dialog__row">
         <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
         <button type="button" className="fy-btn fy-btn--blue" onClick={go} disabled={state === 'busy'}>{state === 'busy' ? 'Making the file…' : 'Download'}</button>
       </div>
+    </Dialog>
+  )
+}
+
+/** Names a new page of the student's own, or renames or removes one. */
+export function OwnPageDialog({ page, onSave, onRemove, onClose }) {
+  const [name, setName] = useState(page?.title ?? '')
+  const [sure, setSure] = useState(false)
+  return (
+    <Dialog title={page ? 'Your page' : 'Add a page'} onClose={onClose}>
+      <form onSubmit={e => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }}>
+        <div className="fy-field">
+          <label htmlFor="own-page-name">Name of the page</label>
+          <input id="own-page-name" className="fy-input" value={name} maxLength={80} autoFocus onChange={e => setName(e.target.value)} placeholder="Approval Page" />
+          {!page && <span className="fy-small fy-muted">It goes before Chapter One. For the end of your project, use Appendices.</span>}
+        </div>
+        {sure && <p className="fy-note wr-warn">The page and what you wrote on it will be removed. This can’t be undone.</p>}
+        <div className="fy-dialog__row">
+          {page && <button type="button" className="fy-btn fy-btn--quiet" onClick={() => (sure ? onRemove() : setSure(true))}>{sure ? 'Yes, remove it' : 'Remove page'}</button>}
+          <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
+          <button type="submit" className="fy-btn fy-btn--blue" disabled={!name.trim()}>{page ? 'Save' : 'Add page'}</button>
+        </div>
+      </form>
     </Dialog>
   )
 }

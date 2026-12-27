@@ -473,7 +473,8 @@ No longer read by the app: old express projects show in My Projects like any oth
 ### workspace_documents (migration 0044)
 - id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
 - section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
-  'declaration', 'certification', 'dedication', 'acknowledgements', 'abbreviations', 'appendices' (pages around the chapters;
+  'titlepage', 'declaration', 'certification', 'dedication', 'acknowledgements', 'abbreviations', 'appendices', and 'front-1'..'front-99'
+  (pages the student added; an empty title means removed). These are the pages around the chapters;
   never in sectionList, so no AI check or draft reads them), 'endmatter' (what an imported file had around its chapters),
   'slides' ({ minutes, items }), 'endmatter' (preliminary pages, reference list and appendices of an imported Word file, put back by the whole-project download)
 - title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words

@@ -48,6 +48,7 @@ export function endWords(end) {
 // Until the student types on one, it shows what their imported file had, or wording to fill in.
 
 export const FRONT_PAGES = [
+  { key: 'titlepage',        title: 'Title Page',            match: /(?!)/ }, // has no heading of its own in a file
   { key: 'declaration',      title: 'Declaration',           match: /^declaration/i },
   { key: 'certification',    title: 'Certification',         match: /^(?:certification|approval|attestation)/i },
   { key: 'dedication',       title: 'Dedication',            match: /^dedication/i },
@@ -57,13 +58,32 @@ export const FRONT_PAGES = [
 export const END_PAGES = [{ key: 'appendices', title: 'Appendices' }]
 export const PAGE_KEYS = [...FRONT_PAGES, ...END_PAGES].map(page => page.key)
 
+// Pages the student adds themselves go before Chapter One. Anything for the end is an appendix.
+const OWN_PAGE = /^front-(\d{1,2})$/
+export const isPageKey = key => PAGE_KEYS.includes(key) || OWN_PAGE.test(key)
+
+/** The student's own pages. A removed one has no name. */
+export const ownPages = docs => Object.keys(docs).filter(key => OWN_PAGE.test(key) && docs[key].title)
+  .sort((a, b) => a.slice(6) - b.slice(6)).map(key => ({ key, title: docs[key].title }))
+
+/** A free key for a new page, or null when there are 99. */
+export const nextPageKey = docs => Array.from({ length: 99 }, (_, i) => `front-${i + 1}`).find(key => !docs[key]?.title) ?? null
+
 const line = (text, attrs = {}) => ({ type: 'paragraph', attrs: { textAlign: 'left', ...attrs }, content: text ? [{ type: 'text', text }] : [] })
 const DOTS = '.'.repeat(60)
 const signed = who => [line(''), line(DOTS), line(`${who} (name, signature and date)`)]
 const title = text => ({ type: 'heading', attrs: { level: 2, textAlign: 'center', newPage: true }, content: [{ type: 'text', text: text.toUpperCase() }] })
 
 // Nothing is claimed for the student: signatures are dotted lines, and the rest is in square brackets, which our checks look for.
+const centre = (text, bold = true) => ({ type: 'paragraph', attrs: { textAlign: 'center' }, content: text ? [{ type: 'text', text, ...(bold && { marks: [{ type: 'bold' }] }) }] : [] })
+const gap = n => Array.from({ length: n }, () => centre(''))
+
 const BLANK = {
+  titlepage: ({ topic, name, department, university }) => [
+    centre(topic.toUpperCase()), ...gap(2), centre('BY'), ...gap(1), centre(name.toUpperCase()), centre('MATRIC NUMBER: ....................'), ...gap(3),
+    centre([department && `DEPARTMENT OF ${department.toUpperCase()}`, university?.toUpperCase()].filter(Boolean).join(', ')), ...gap(2),
+    centre(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()),
+  ],
   declaration: ({ topic, name }) => [
     line(`I declare that this project, titled “${topic}”, is my own work, carried out under the supervision of [supervisor’s name]. Every source I used is acknowledged, and it has not been submitted for any other award.`),
     line(''), line(DOTS), line(`${name} (signature and date)`),
@@ -122,23 +142,35 @@ export function splitAppendices(doc) {
 export function pageContent(key, docs, end, cover) {
   if (docs[key]?.content) return docs[key].content.content ?? []
   if (key === 'appendices') return appendixDoc(end?.appendices ?? []).content
-  return cut(end?.front ?? []).find(part => part.key === key)?.body ?? BLANK[key]?.(cover) ?? []
+  const parts = cut(end?.front ?? [])
+  const inFile = key === 'titlepage' ? (hasWords(parts[0].body) ? parts[0].body : null) : parts.find(part => part.key === key)?.body
+  return inFile ?? BLANK[key]?.(cover) ?? []
+}
+
+/** True when an imported file has this page, so bringing the file in replaces what was typed here. */
+export function inImport(key, end) {
+  if (key === 'appendices') return Boolean(end?.appendices?.length)
+  const parts = cut(end?.front ?? [])
+  return key === 'titlepage' ? hasWords(parts[0].body) : parts.some(part => part.key === key)
 }
 
 /**
- * The pages before Chapter One, as the Word file gets them. `kept` is the imported file's own pages with any the
+ * The pages before Chapter One, as the Word file gets them. `cover` is the title page, `kept` is the imported file's own pages with any the
  * student changed put back in place; `added` is what their file didn't have. A page they cleared is left out.
  */
 export function frontForWord(front, cover, docs = {}) {
-  const parts = cut(front)
+  const [first, ...parts] = cut(front)
+  const typed = docs.titlepage?.content?.content
+  const own = typed ?? (hasWords(first.body) ? first.body : BLANK.titlepage(cover))
   const kept = parts.flatMap(({ key, head, body }) => {
     const mine = key && docs[key]?.content?.content
     if (!mine) return [...(head ? [head] : []), ...body]
     return hasWords(mine) ? [head, ...mine] : []
   })
-  const added = FRONT_PAGES.filter(page => !parts.some(part => part.key === page.key)).flatMap(page => {
+  const usual = FRONT_PAGES.filter(page => page.key !== 'titlepage' && !parts.some(part => part.key === page.key))
+  const added = [...usual, ...ownPages(docs)].flatMap(page => {
     const body = docs[page.key]?.content?.content ?? BLANK[page.key]?.(cover) ?? []
     return hasWords(body) ? [title(page.title), ...body] : []
   })
-  return { kept, added }
+  return { cover: hasWords(own) ? own : [], kept, added }
 }
