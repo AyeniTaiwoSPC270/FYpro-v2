@@ -21,6 +21,112 @@ const PEOPLE = total(SAVES)
 
 export const CHAPTER_GUIDES = [
   {
+    slug: 'how-to-start',
+    name: 'How to start your final year project',
+    published: '2026-12-27', updated: '2026-12-27',
+    answer: 'Find out your department’s rules and dates first. Then choose a topic small enough to finish, meet your supervisor with two or three ideas, write the proposal, and plan backwards from your submission date. Collect data only after your supervisor approves your method and questions.',
+    who: 'Every department, if you have not started or have only a rough idea.',
+    summary: 'The order to do things in, how to plan your time, what goes into a proposal and how to work with your supervisor.',
+    note: 'Departments differ. Where your handbook, coordinator or supervisor says something different from this page, follow them.',
+    next: 'Have a topic idea? FYPro can check it and point out what is wrong before your supervisor sees it.',
+    related: ['choosing-a-topic', 'statement-of-the-problem', 'supervisor-corrections'],
+    parts: [
+      {
+        id: 'first', title: 'Find these out in your first week',
+        text: 'Ask your project coordinator, your supervisor or a student who finished last year.',
+        points: [
+          'When the proposal, the chapters and the final copy are due, and roughly when defences hold.',
+          'The format: chapters, page setup, referencing style and any limit on length. Ask for the departmental guide if there is one.',
+          'What needs approval before you collect data, such as an ethics letter or a letter of introduction. These can take weeks.',
+          'What your department says about AI, and how your work will be checked.',
+          'Whether you work alone or in a group, and who does what if it is a group.',
+        ],
+      },
+      {
+        id: 'order', title: 'The order to do things in',
+        text: 'Most projects follow these steps. Your supervisor may want some of them at the same time.',
+        table: [
+          ['Step', 'What you do', 'You can move on when'],
+          ['1. Topic', 'Narrow an idea to something you can measure, build or test.', 'Your supervisor accepts it.'],
+          ['2. Reading', 'Find studies close to yours and note what they did and found.', 'You can say what is missing.'],
+          ['3. Proposal', 'Write the problem, objectives and method.', 'It is approved.'],
+          ['4. Data or build', 'Run the survey, experiment or system you planned.', 'You have results you can show.'],
+          ['5. Writing up', 'Report results, discuss them and conclude.', 'Every objective has an answer.'],
+          ['6. Corrections', 'Fix what your supervisor marks, then check the format.', 'You are told to print.'],
+          ['7. Defence', 'Prepare slides and practise answering questions aloud.', 'You can explain every page.'],
+        ],
+      },
+      {
+        id: 'time', title: 'Plan your time backwards',
+        text: 'Start from the date you must submit and work back to today. The waiting is what catches people: approval, replies from respondents and your supervisor’s reading time.',
+        points: [
+          'Write the submission date first, then the date you need the last corrections back, then the date each chapter must be sent.',
+          'Ask your supervisor how long they usually take to read a chapter, and add that after every chapter you send.',
+          'Keep writing while you wait. Chapter Two can grow while your questionnaire is being checked.',
+          'Leave some weeks free near the end. Something will run late.',
+        ],
+        example: {
+          title: 'A plan for 20 weeks, to stretch or shrink',
+          lines: [
+            'Weeks 1 to 2: rules, dates and topic approval.',
+            'Weeks 3 to 7: reading and the proposal.',
+            'Weeks 8 to 9: approval and testing your questionnaire or design.',
+            'Weeks 10 to 13: collecting data or building.',
+            'Weeks 14 to 17: results, discussion and conclusion.',
+            'Weeks 18 to 20: corrections, format, slides and practice.',
+          ],
+        },
+      },
+      {
+        id: 'proposal', title: 'What goes into a proposal',
+        text: 'In many departments the proposal is the first three chapters written in the future tense. Others want a few pages. Ask which before you write.',
+        points: [
+          'A title that names what you are studying, among whom or on what, and where.',
+          'The background and the problem: what is wrong or unknown, with a source for each claim.',
+          'The aim, objectives and research questions or hypotheses, matching one another.',
+          'A short review of the closest studies and what they left out.',
+          'The method: design, population or materials, sample, instrument and how you will analyse it.',
+          'The scope, a simple timeline and your references.',
+        ],
+        example: {
+          title: 'Check before you send it',
+          lines: [
+            'Can you get the data with your own money and time?',
+            'Does every objective have a method that answers it?',
+            'Can you explain why each choice was made?',
+          ],
+        },
+      },
+      {
+        id: 'supervisor', title: 'Working with your supervisor',
+        points: [
+          'Go to the first meeting with two or three topic ideas, each with one line on why it matters and how you would do it.',
+          'Ask how they want work sent, how often to report and how they give corrections.',
+          'Write down what is agreed and send a short message confirming it.',
+          'Send one clear thing at a time, and say what you want them to look at.',
+          'If they are hard to reach, keep your messages and tell the project coordinator early, politely.',
+        ],
+        example: {
+          title: 'A first message you can adapt',
+          lines: [
+            '“Good morning, sir. My name is [your name], matric number [number], and I have been assigned to you for my project.',
+            'I have three topic ideas and would be grateful for your advice. When may I come to see you?”',
+          ],
+        },
+      },
+      {
+        id: 'mistakes', title: 'Mistakes that cost weeks',
+        points: [
+          'Choosing a topic before checking that you can get the data.',
+          'Collecting data before the questionnaire or method is approved.',
+          'Leaving the reference list until the end. Record each source the day you read it.',
+          'Keeping one copy of your work. Save it in two places.',
+          'Waiting for a perfect Chapter One before reading for Chapter Two.',
+        ],
+      },
+    ],
+  },
+  {
     slug: 'choosing-a-topic',
     name: 'How to choose a final year project topic',
     title: 'How to choose a final year project topic',
