@@ -1,20 +1,22 @@
 // api/_lib/validate.js
 import { z } from 'zod';
 
+const emailField = z.string().max(254, 'Invalid email address.').email('Invalid email address.');
+
 export const AuthLoginSchema = z.object({
-  email:    z.string().email('Invalid email address.'),
-  password: z.string().min(1, 'Password is required.'),
+  email:    emailField,
+  password: z.string().min(1, 'Password is required.').max(200, 'Invalid email or password'),
 });
 
 export const AuthSignupSchema = z.object({
-  email:      z.string().email('Invalid email address.'),
-  password:   z.string().min(8, 'Password must be at least 8 characters.'),
+  email:      emailField,
+  password:   z.string().min(8, 'Password must be at least 8 characters.').max(72, 'Keep your password under 72 characters.'),
   full_name:  z.string().max(100).optional(),
-  university: z.string().optional(),
+  university: z.string().max(200).optional(),
 });
 
 export const AuthForgotSchema = z.object({
-  email: z.string().email('Invalid email address.'),
+  email: emailField,
 });
 
 export const PaymentInitiateSchema = z.object({
@@ -104,6 +106,22 @@ export const WorkspaceSchema = z.object({
 export const CiteSearchSchema = z.object({
   q: z.string().trim().min(5, 'Type at least 5 characters.').max(500, 'That is too long to search for. Try the title or the DOI.'),
 });
+
+// One step of a defence: the start, an answer, or the verdict. What was said comes back with its seal (defence-talk.js).
+export const DefencePanelSchema = z.object({
+  stage:          z.enum(['first', 'answer', 'summary']),
+  defenseContext: z.record(z.string(), z.unknown()),
+  sessionId:      z.string().uuid().nullish(),
+  said:           z.array(z.string().max(20000)).max(11).default([]),
+  seal:           z.string().max(64).nullish(),
+  answer:         z.string().max(4000, 'Input too long. Please shorten your text to continue.').optional(),
+});
+
+// The browser sends one message to the reviewer, the document as text, or none when it sends a file.
+export const ReviewMessagesSchema = z.array(z.object({
+  role:    z.literal('user'),
+  content: z.string().max(1500000, 'This document is too long. Take out the appendices and try again.'),
+})).max(1).optional();
 
 /**
  * Returns { ok: true } or { ok: false, error: '<first Zod issue message>' }.

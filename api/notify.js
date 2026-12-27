@@ -15,6 +15,9 @@ import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
+import { rateLimitCheck } from './_lib/rate-limit.js'
+import { clientIp } from './_lib/client-ip.js'
+import { shouldAnnounceLogin } from './_lib/login-alert.js'
 import { siteNumbers, RANGES } from './_lib/posthog.js'
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
@@ -1158,24 +1161,10 @@ async function handleNotify(req, res) {
   const email = user.email || 'unknown'
 
   if (action === 'oauth_login') {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+    const ip = clientIp(req)
     const userAgent = String(req.headers['user-agent'] || '')
 
-    if (UPSTASH_URL && UPSTASH_TOKEN) {
-      const hourBucket = new Date().toISOString().slice(0, 13) // e.g. '2026-07-24T14'
-      const userKey = `rl:oauthlogin:user:${user.id}:${hourBucket}`
-      const r = await fetch(`${UPSTASH_URL}/incr/${userKey}`, {
-        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-      }).then(x => x.json()).catch(() => null)
-      if ((r?.result ?? 0) > 20) {
-        return res.status(429).json({ error: 'Too many requests' })
-      }
-      if (r?.result === 1) {
-        fetch(`${UPSTASH_URL}/expire/${userKey}/3600`, {
-          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-        }).catch(() => null)
-      }
-    }
+    if (!await shouldAnnounceLogin(user.id, ip)) return res.status(200).json({ ok: true })
 
     try {
       // Telegram is awaited (matches the sibling oauth_signup branch above).
@@ -1212,20 +1201,16 @@ async function handleNotify(req, res) {
     }
   }
 
-  if (action === 'defense_completed') {
-    const score = Number(payload?.score)
-    if (!isNaN(score)) {
-      await sendTelegramAlert(`🎓 Defense completed: ${escapeTgHtml(email)} scored <b>${score}/10</b>`)
-    }
-  }
+  // 'defense_completed' still comes from tabs opened before December 2026. The server sends that alert itself now, with the real score.
 
   if (action === 'project_created') {
     const title = String(payload?.title || 'untitled').slice(0, 80)
-    await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
+    const { allowed } = await rateLimitCheck(req, { userDay: 5, ipDay: 100, prefix: 'notify-project' })
+    if (allowed) await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
   }
 
   if (action === 'oauth_signup') {
-    await sendTelegramAlert(`👤 New signup: ${escapeTgHtml(email)} (Google, free)`)
+    await sendTelegramAlertOnce(`👤 New signup: ${escapeTgHtml(email)} (Google, free)`, `tg:oauth-signup:${user.id}`)
   }
 
   // Relays failures the server never sees — client-side timeouts and network
@@ -1251,9 +1236,7 @@ async function handleNotify(req, res) {
 // ─── Contact form handler (public — no JWT required) ─────────────────────────
 
 async function handleContact(req, res) {
-  const ip = String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  ).split(',')[0].trim()
+  const ip = clientIp(req)
 
   // Simple per-IP daily cap to prevent abuse
   const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
@@ -1288,7 +1271,7 @@ async function handleContact(req, res) {
 
   const safeName    = name.trim().slice(0, 120)
   const safeEmail   = email.trim().slice(0, 254)
-  const safeSubject = (subject || 'General Question').slice(0, 120)
+  const safeSubject = String(subject || 'General Question').replace(/\s+/g, ' ').slice(0, 120)
   const safeMessage = message.trim().slice(0, 5000)
 
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -1329,7 +1312,7 @@ async function handleSubmitReport(req, res) {
   if (authError || !user) return res.status(401).json({ error: 'Unauthorized' })
 
   // Rate limiting via Upstash
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+  const ip = clientIp(req)
   if (UPSTASH_URL && UPSTASH_TOKEN) {
     const today   = new Date().toISOString().slice(0, 10)
     const userKey = `rl:report:user:${user.id}:${today}`

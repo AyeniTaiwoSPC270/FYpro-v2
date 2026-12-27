@@ -7,6 +7,7 @@ import { Sentry }        from './_lib/sentry-server.js';
 import { giveBackRequest, rateLimitCheck } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
+import { ReviewMessagesSchema, validate } from './_lib/validate.js';
 import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
 import { REVIEW_LIMITS } from './_lib/free-limits.js';
 import { logAiCall } from './_lib/ai-cost-log.js';
@@ -168,33 +169,10 @@ const handler = async (req, res) => {
     if (isQuickCheck && planLimit !== null && reviewsUsed >= planLimit) return usedUp();
     const max_tokens = Math.min(Number(rawMaxTokens) || 2000, isQuickCheck ? 300 : MAX_TOKENS_LIMIT);
 
-    // Server-side file validation: find the PDF source blocks (if any) and check
-    // magic bytes + size. The frontend encodes PDFs as base64 and embeds them in
-    // the messages array as { type:'document', source:{ type:'base64', data:'...' } }.
-    // Size is summed across ALL document blocks and capped at 4 MB decoded
-    // (~5.6 MB base64) — matches the frontend MAX_BYTES limit and stays under
-    // Vercel's ~4.5 MB request body cap, which would reject larger payloads anyway.
-    if (Array.isArray(messages)) {
-      const MAX_TOTAL_B64_CHARS = 5_600_000;
-      let totalB64Chars = 0;
-      for (const msg of messages) {
-        const content = Array.isArray(msg.content) ? msg.content : [];
-        for (const block of content) {
-          if (block?.type === 'document' && block?.source?.type === 'base64') {
-            const b64 = block.source.data || '';
-            totalB64Chars += b64.length;
-            if (totalB64Chars > MAX_TOTAL_B64_CHARS) {
-              return res.status(400).json({ error: 'File too large. Maximum size is 4 MB.' });
-            }
-            // Magic-byte check: first 4 bytes of a PDF must be %PDF (25 50 44 46)
-            const headerBytes = Buffer.from(b64.slice(0, 8), 'base64');
-            if (headerBytes.slice(0, 4).toString('ascii') !== '%PDF') {
-              return res.status(400).json({ error: 'Invalid file type. Only PDF files are accepted.' });
-            }
-          }
-        }
-      }
-    }
+    // Files come as a Word file or an uploaded PDF, both read here. The only message the browser may write is the document as text.
+    const sent = validate(ReviewMessagesSchema, messages ?? undefined);
+    if (!sent.ok) return res.status(400).json({ error: sent.error });
+    if (!messages?.length && !docx_base64 && !pdf_storage_path) return res.status(400).json({ error: 'There is no document to review.' });
 
     // For DOCX uploads: extract full text server-side with mammoth, then build the
     // user message here instead of trusting the client-side extracted text (which was
