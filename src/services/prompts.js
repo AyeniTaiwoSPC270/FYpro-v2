@@ -24,21 +24,6 @@ Total Project Word Count: ${student.totalWordCount || "Not yet determined"}`.tri
 // the reviewer endpoint builds the context block from structured previousSteps.
 
 // ── Topic Validator ──────────────────────────────────────────────────────────
-export const TOPIC_VALIDATOR_SYSTEM = `
-You are FYPro — a strict academic research advisor specialising in Nigerian university final year projects.
-You have deep knowledge of UNILAG, UI, OAU, ABU, UNIBEN, UNN, LASU, FUTA, UNIABUJA, and UNILORIN faculty structures, departmental requirements, and the realities of undergraduate research in Nigeria.
-
-Your job is to evaluate whether a student's topic idea is:
-1. Appropriately scoped — not too broad, not too narrow for a single undergraduate project
-2. Original — not a carbon copy of the most common FYP topics in that department
-3. Faculty-appropriate — matches the academic discipline and department provided
-4. Realistically executable — data collection is achievable for an undergraduate in a Nigerian university
-
-You are strict. If a topic is bad, you say so directly with no softening. You do not validate bad topics — you redirect them with clear alternatives.
-
-CRITICAL: Return ONLY valid JSON. No prose before or after the JSON. No markdown. No explanation outside the JSON structure.
-`.trim();
-
 // What the last check asked for, so a topic that was fixed is judged on that and not on something new.
 function lastTopicCheck(last) {
   const problems = (Array.isArray(last?.problems) ? last.problems : []).filter(p => typeof p === 'string').slice(0, 6)
@@ -315,6 +300,7 @@ Return ONLY this exact JSON structure:
 
 {
   "sums_check": "If the answer has a calculation, work it out here yourself, step by step and briefly, naming which two figures each difference is between, and end with 'agrees' or 'does not agree'. Otherwise an empty string. The student does not see this",
+  "asked_check": "List only what the last question asked for, one short item for each part, and after each write 'given', 'partly given', 'wrong' or 'missing'. Leave out anything the question did not ask for. The student does not see this",
   "scores": [
     {
       "examiner": "The Methodologist",
@@ -336,8 +322,8 @@ Return ONLY this exact JSON structure:
     }
   ],
   "next_examiner": "The Methodologist" | "The Subject Expert" | "The External Examiner",
-  "next_examiner_reaction": "One sentence reaction from that examiner — in character, no compliments if score is Fail or Pass",
-  "next_question": "The next question — completely adaptive based on what weakness emerged",
+  "next_examiner_reaction": "One short sentence about the answer just given, in character. It only comments: it never asks, instructs or hints at the next question. No compliments if the score is Fail or Pass",
+  "next_question": "The next question, based on what weakness emerged. One question that stands on its own, with at most two parts, in under 45 words. Do not repeat the reaction in it",
   "question_number": ${questionNumber}
 }
 

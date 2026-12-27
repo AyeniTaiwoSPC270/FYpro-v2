@@ -94,6 +94,14 @@ describe('joinChecks', () => {
 })
 
 describe('tidyReview', () => {
+  it('says when a paragraph comes back in a later chapter, but only on the first review', () => {
+    const para = 'Many owners bought advert slots without a plan. The price of a slot rose from N2,000 to N5,000 within the year, and owners who paid it could not say how many orders it brought them.'
+    const text = `CHAPTER TWO\n${para}\nCHAPTER FIVE\n${para}`
+    const [found] = tidyReview({ grade: 'Merit', weaknesses: [] }, null, { text }).weaknesses
+    expect(found).toMatchObject({ title: 'Same paragraph used twice', level: 'could', quote: 'Many owners bought advert slots without a plan.' })
+    expect(tidyReview({ grade: 'Merit', weaknesses: [{ title: 'Repeated paragraph', detail: 'x', rule: 'none', level: 'could' }] }, null, { text }).weaknesses).toHaveLength(1)
+    expect(tidyReview({ grade: 'Merit', weaknesses: [] }, null, { text: `One.\n${para}` }).weaknesses).toEqual([])
+  })
   const w = (title, over) => ({ title, detail: 'd', fix: 'f', level: 'must', ...over })
   const review = (weaknesses, over) => ({ grade: 'Merit', strengths: [], weaknesses, examiner_questions: [], ...over })
 

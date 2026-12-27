@@ -1,6 +1,7 @@
 // What "must fix" and "ready" mean, and what a tool remembers from its last check.
 // The reviewer and the AI Supervisor share it, on the server and in the browser, so it holds no prompts and no keys.
 import { findQuote, sentenceRange, sentences } from './quote.js';
+import { nearCopies } from './repeats.js';
 
 export const MAX_POINTS = 10;
 
@@ -179,6 +180,21 @@ const objects = list => (Array.isArray(list) ? list : []).filter(i => i && typeo
 // "68%" → 68, and null when there is no number in it.
 const scoreOf = value => { const n = /\d+(?:\.\d+)?/.exec(String(value ?? '')); return n ? Number(n[0]) : null; };
 
+// The AI often reads past a paragraph that comes back in a later chapter, so it is looked for without AI.
+function usedTwice(text, found) {
+  if (!text || found.some(w => /\brepeat|\btwice\b|\bduplicat/i.test(`${w.title} ${w.detail}`))) return [];
+  const paragraphs = text.split(/\n+/).map(p => p.trim());
+  const pair = nearCopies(paragraphs)[0];
+  if (!pair) return [];
+  const start = p => `“${p.split(/\s+/).slice(0, 12).join(' ')}...”`;
+  const quote = sentences(paragraphs[pair.second])[0]?.trim() ?? '';
+  return [{
+    title: 'Same paragraph used twice', level: 'could', quote: quote.length <= 400 && findQuote(text, quote) ? quote : '',
+    detail: `Two paragraphs say nearly the same thing in the same words. One begins ${start(paragraphs[pair.first])} and the other begins ${start(paragraphs[pair.second])}`,
+    fix: 'Keep it where it matters most. In the other place, refer back to it in half a sentence or take it out.',
+  }];
+}
+
 /**
  * Puts a project review in order: must-fix first, a safe number of points, and what became of the last review's points.
  * The list is locked after the first review, in the same way as joinChecks. The score can't go down unless the student's own
@@ -201,6 +217,7 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
     const quote = words(w.quote, 400);
     return { title: words(w.title, 120), detail: words(w.detail, 900), fix: words(w.fix, 500), quote: text && !findQuote(text, quote) ? '' : quote, level: w.level === 'could' || !breaksRule(w) ? 'could' : 'must', from_edit: words(w.from_edit, 400) };
   });
+  if (!again) found.push(...usedTwice(text, found));
   const stillThere = quote => Boolean(quote && (!text || findQuote(text, quote)));
   const open = [];
   const fixed = [];

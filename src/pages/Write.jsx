@@ -269,7 +269,7 @@ export default function Write() {
   }
 
   // ── Word ──
-  const fileName = what => `${(what === 'all' ? state.validatedTopic || 'My project' : nameOf(section)).replace(/[^\w\s-]/g, '').trim().slice(0, 80)}.docx`
+  const fileName = what => `${(what === 'all' ? state.validatedTopic || 'My project' : nameOf(section)).replace(/[^\w\s-]/g, '').trim().replace(/^(.{1,80})(?:\s.*)?$/s, '$1')}.docx`
   async function download(what) {
     handOver.current?.()
     const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))

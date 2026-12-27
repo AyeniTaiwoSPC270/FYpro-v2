@@ -6,7 +6,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useProjectState } from '../../hooks/useProjectState'
 import { useUser } from '../../hooks/useUser'
 import { useApp } from '../../context/AppContext'
-import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, whatHappensNext } from '../../data/defence'
+import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, whatHappensNext, nextQuestion } from '../../data/defence'
 import { markStepComplete, markDefenseSimulatorRun } from '../../lib/progress'
 import { notifyStepCompleted } from '../../lib/notifications'
 import { trackEvent } from '../../lib/analytics'
@@ -234,7 +234,7 @@ export default function DefensePrep() {
     if (next !== 'next-question') { finish(next === 'stopped-early'); return }
     setTimeout(() => {
       if (visitRef.current !== visit) return
-      ask(parsed.next_examiner || PANEL[0].name, [parsed.next_examiner_reaction, parsed.next_question].filter(Boolean).join(' '))
+      ask(parsed.next_examiner || PANEL[0].name, nextQuestion(parsed.next_examiner_reaction, parsed.next_question))
     }, NEXT_QUESTION_DELAY)
   }
 

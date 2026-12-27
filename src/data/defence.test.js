@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countWords, trimToWords, examinerIndex, scoreBand, isWeakAnswer, whatHappensNext } from './defence'
+import { countWords, trimToWords, examinerIndex, scoreBand, isWeakAnswer, whatHappensNext, nextQuestion } from './defence'
 
 describe('defence rules', () => {
   it('counts and trims words', () => {
@@ -29,5 +29,14 @@ describe('defence rules', () => {
     expect(whatHappensNext({ answered: 2, weakAnswers: 2 })).toBe('next-question')
     expect(whatHappensNext({ answered: 3, weakAnswers: 3 })).toBe('stopped-early')
     expect(whatHappensNext({ answered: 5, weakAnswers: 0 })).toBe('finished')
+  })
+
+  it('asks a question once, without the reaction asking it first', () => {
+    const q = 'Name one study and what it found.'
+    expect(nextQuestion('You say no study has looked at Benin City, yet your only example is Malaysian, so tell me which studies you reviewed and what they found.', q)).toBe(`You say no study has looked at Benin City, yet your only example is Malaysian. ${q}`)
+    expect(nextQuestion("I will not accept 'covers everything' as a gap, so name three of the studies in your Chapter Two.", q)).toBe(`I will not accept 'covers everything' as a gap. ${q}`)
+    expect(nextQuestion('That is clear.', q)).toBe(`That is clear. ${q}`)
+    expect(nextQuestion('Which test did you run?', q)).toBe(q)
+    expect(nextQuestion('', q)).toBe(q)
   })
 })

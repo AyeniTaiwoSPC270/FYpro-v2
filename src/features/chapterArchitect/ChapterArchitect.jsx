@@ -77,7 +77,7 @@ export default function ChapterArchitect() {
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const overLimit   = isOverLimit('chapter_architect')
 
-  const restored = Boolean(state.stepsCompleted[1] && state.chapterStructure)
+  const restored = Boolean(state.chapterStructure)
 
   // ── Main card state ───────────────────────────────────────────────────────
   const [hasSubmitted, setHasSubmitted]     = useState(false)
@@ -197,7 +197,7 @@ export default function ChapterArchitect() {
         setResultError(null)
         setSection('result')
         setBtnDisabled(false)
-        saveStep('chapter_architect', result)
+        saveStep('chapter_architect', result, undefined, { suggestion: true })
       })
       .catch(err => {
         caInflightRef.current = false
@@ -235,7 +235,7 @@ export default function ChapterArchitect() {
         setOpenChapters({ 0: true })
         setEditingChapter(null)
         setSection('result')
-        saveStep('chapter_architect', result)
+        saveStep('chapter_architect', result, undefined, { suggestion: true })
       })
       .catch(err => {
         if (caTimedOutRef.current) return

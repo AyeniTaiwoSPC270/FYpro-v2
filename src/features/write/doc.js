@@ -42,6 +42,11 @@ export function sectionList(planned, docs = {}) {
 const HEADINGS = [
   [/introduc|background/i,              ['Background to the Study', 'Statement of the Problem', 'Aim and Objectives', 'Research Questions', 'Significance of the Study', 'Scope of the Study', 'Definition of Terms']],
   [/literature|theor/i,                 ['Introduction', 'Conceptual Review', 'Theoretical Framework', 'Empirical Review', 'Gap in the Literature']],
+  // Projects that build something: "System Design and Methodology" needs no questionnaire headings.
+  [/\b(?:system|software|application|database|prototype)\b.*\b(?:analysis|design|methodology|requirements?|architecture)\b|\bdesign and methodology\b/i,
+    ['Introduction', 'Research Design', 'Requirements Analysis', 'System Architecture', 'Database Design', 'Interface Design', 'Testing Procedure', 'Ethical Considerations']],
+  [/\bimplementation\b/i,               ['Introduction', 'System Implementation', 'Testing and Results', 'Answers to the Research Questions', 'Discussion of Findings']],
+  [/\bmaterials?\b.*\bmethods?\b/i,      ['Introduction', 'Materials and Equipment', 'Sample Preparation', 'Experimental Procedure', 'Method of Data Analysis']],
   [/method/i,                           ['Introduction', 'Research Design', 'Population of the Study', 'Sample Size and Sampling Technique', 'Instrument for Data Collection', 'Validity and Reliability', 'Method of Data Analysis', 'Ethical Considerations']],
   [/conclusion|recommendation|summary/i, ['Summary of Findings', 'Conclusion', 'Recommendations', 'Limitations of the Study', 'Suggestions for Further Study']],
   [/result|finding|discussion/i,        ['Introduction', 'Presentation of Data', 'Answers to the Research Questions', 'Discussion of Findings']],
@@ -244,7 +249,8 @@ const outline = doc => (doc?.content ?? []).map(n => ({ type: n.type, level: n.a
 // The blocks under a heading, sub-sections included.
 function sectionRange(blocks, title) {
   const start = blocks.findIndex(b => b.type === 'heading' && bare(b.text) === bare(title))
-  if (start === -1) return null
+  // An abstract is one piece with no heading of its own, so all of it is "Abstract".
+  if (start === -1) return bare(title) === 'abstract' && !blocks.some(b => b.type === 'heading') ? { start, end: blocks.length } : null
   const next = blocks.findIndex((b, i) => i > start && b.type === 'heading' && b.level <= blocks[start].level)
   return { start, end: next === -1 ? blocks.length : next }
 }
@@ -268,31 +274,55 @@ export function missingSections(doc, title) {
   return usualHeadings(title).filter(part => EXPECTED[part] && !headings.some(h => EXPECTED[part].test(h.text) && sectionOf(doc, h.text).words > 0))
 }
 
+// Parts that close a chapter, so a section the student named goes in front of them.
+const CLOSING = /\bgaps?\b|summary|conclusion|recommend|limitation|further (?:study|studies|research)|ethic|discussion|definitions? of|organi[sz]ation of/i
+
+// The review a student's own heading belongs inside, such as "Mobile Money" under the Conceptual Review.
+function reviewFor(title) {
+  if (/conceptual framework/i.test(title) || CLOSING.test(title)) return null
+  if (/theor|\bmodels?\b/i.test(title)) return 'Theoretical Framework'
+  return /empiric|previous|related|studies/i.test(title) ? 'Empirical Review' : 'Conceptual Review'
+}
+
 /**
  * Where a drafted section goes. Under its heading: in place of what is there, or after it (over its blank
- * line if it ends in one). With no such heading, before the first part that usually comes later, or at the end.
+ * line if it ends in one). With no such heading: before the first part that usually comes later. A heading of the
+ * student's own goes inside the review it belongs to, after the questions if it is the hypotheses, or before the
+ * parts that close the chapter.
  * @param {Array<{type, level, text}>} blocks - the chapter's top-level blocks
  * @param {{ replace?: boolean, order?: string[] }} [options] - order = the chapter's usual headings
- * @returns {{ from: number, to: number, level: number|null }} block indexes; level null = heading must be added
+ * @returns {{ from: number, to: number, level: number|null, add: number }} block indexes; level null = heading must be added, at level `add`
  */
 export function draftPlace(blocks, title, { replace = false, order = [] } = {}) {
   const blank = i => i >= 0 && blocks[i].type === 'paragraph' && !blocks[i].text.trim()
   const range = sectionRange(blocks, title)
-  const level = range ? blocks[range.start].level : null
-  if (range && replace) return { from: range.start + 1, to: range.end, level }
+  const level = range ? blocks[range.start]?.level ?? 2 : null
+  if (range && replace) return { from: range.start + 1, to: range.end, level, add: 2 }
   let to = range ? range.end : blocks.length
+  let add = 2
   if (!range) {
-    const later = order.slice(order.findIndex(h => bare(h) === bare(title)) + 1 || order.length)
-    const next = blocks.findIndex(b => b.type === 'heading' && b.level === 2 && later.some(h => EXPECTED[h]?.test(b.text) || bare(h) === bare(b.text)))
-    if (next !== -1) to = next
+    const usual = order.findIndex(h => bare(h) === bare(title))
+    const review = usual === -1 && order.includes('Conceptual Review') ? sectionRange(blocks, reviewFor(title) ?? '') : null
+    const questions = usual === -1 && /hypothes/i.test(title) ? sectionRange(blocks, 'Research Questions') : null
+    if (review ?? questions) {
+      to = (review ?? questions).end
+      if (review) add = 3
+    } else if (usual !== -1) {
+      const later = order.slice(usual + 1)
+      const next = blocks.findIndex(b => b.type === 'heading' && b.level === 2 && later.some(h => EXPECTED[h]?.test(b.text) || bare(h) === bare(b.text)))
+      if (next !== -1) to = next
+    } else if (!CLOSING.test(title)) {
+      const parts = blocks.flatMap((b, i) => (b.type === 'heading' && b.level === 2 ? [i] : []))
+      while (parts.length > 1 && CLOSING.test(blocks[parts.at(-1)].text)) to = parts.pop()
+    }
   }
-  return { from: blank(to - 1) ? to - 1 : to, to, level }
+  return { from: blank(to - 1) ? to - 1 : to, to, level, add }
 }
 
 /** Everything the draft adds, starting with its heading when the chapter doesn't have one. */
-export function draftSection(title, blocks, ids, level, lines) {
-  const nodes = draftToNodes(blocks, ids, Math.min((level ?? 2) + 1, 4), lines)
-  return level === null ? [heading(title), ...nodes] : nodes
+export function draftSection(title, blocks, ids, { level, add }, lines) {
+  const nodes = draftToNodes(blocks, ids, Math.min((level ?? add) + 1, 4), lines)
+  return level === null ? [heading(title, add), ...nodes] : nodes
 }
 
 // A chart or table the student made is never thrown away with the words around it.
@@ -301,8 +331,9 @@ export const isOwnFigure = type => type === 'figure' || type === 'table'
 /** Adds a draft to a chapter that isn't open in the editor. */
 export function addDraft(doc, title, blocks, ids, options) {
   const content = doc?.content ?? []
-  const { from, to, level } = draftPlace(outline(doc), title, options)
-  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level, options?.lines), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
+  const place = draftPlace(outline(doc), title, options)
+  const { from, to } = place
+  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, place, options?.lines), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
 }
 
 /** Paragraphs that are near copies of each other, as pairs of top-level block indexes. Needs no AI. */
