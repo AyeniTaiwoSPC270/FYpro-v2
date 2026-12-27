@@ -1,6 +1,6 @@
 // What the editor understands, beyond ordinary text: section numbers, citations,
 // AI-draft marking and the Supervisor's highlights.
-import { Extension, Node, mergeAttributes } from '@tiptap/core'
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
@@ -144,6 +144,67 @@ export const Figure = Node.create({
   }),
 })
 
+// ── What an imported Word file can hold ───────────────────────────────────────
+// Kept so that a chapter comes back out of the editor the way it went in.
+
+const raised = (name, tag, find, other) => Mark.create({
+  name,
+  excludes: `${name} ${other}`,
+  parseHTML: () => [{ tag: find }],
+  renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
+})
+export const Superscript = raised('superscript', 'sup', 'sup:not([data-footnote])', 'subscript')
+export const Subscript = raised('subscript', 'sub', 'sub', 'superscript')
+
+const held = (name, fallback) => ({ default: fallback, parseHTML: el => el.getAttribute(`data-${name}`) ?? fallback, renderHTML: a => ({ [`data-${name}`]: a[name] }) })
+
+export const Picture = Node.create({
+  name: 'picture',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({ src: { default: '' }, alt: { default: '' }, width: { default: null }, height: { default: null } }),
+  // Only pictures held in the chapter itself. A pasted web address would call another site every time it is opened.
+  parseHTML: () => [{ tag: 'img[src^="data:image/"]' }],
+  renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes({ class: 'wr-picture' }, HTMLAttributes)],
+})
+
+export const Equation = Node.create({
+  name: 'equation',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ xml: held('xml', ''), text: held('text', '') }),
+  parseHTML: () => [{ tag: 'span[data-text][data-xml]' }],
+  renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes({ class: 'wr-equation' }, HTMLAttributes), node.attrs.text],
+  renderText: ({ node }) => node.attrs.text,
+})
+
+export const Footnote = Node.create({
+  name: 'footnote',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ text: held('footnote', '') }),
+  parseHTML: () => [{ tag: 'sup[data-footnote]' }],
+  renderHTML: ({ node, HTMLAttributes }) => ['sup', mergeAttributes({ class: 'wr-footnote', title: node.attrs.text }, HTMLAttributes)],
+})
+
+// A list lettered a, b, c or i, ii, iii says so in a second attribute, because CSS
+// can't tell type="a" from type="A".
+export const ListLetters = Extension.create({
+  name: 'listLetters',
+  addGlobalAttributes: () => [{ types: ['orderedList'], attributes: { letters: { default: null, renderHTML: a => (a.type ? { 'data-list': a.type } : {}) } } }],
+})
+
+export const NewPage = Extension.create({
+  name: 'newPage',
+  addGlobalAttributes: () => [{
+    types: ['paragraph', 'heading'],
+    attributes: { newPage: { default: false, keepOnSplit: false, parseHTML: el => el.hasAttribute('data-newpage'), renderHTML: a => (a.newPage ? { 'data-newpage': '' } : {}) } },
+  }],
+})
+
 // ── AI drafts ────────────────────────────────────────────────────────────────
 // Drafted blocks carry a mark until the student says they have checked them.
 
@@ -251,6 +312,7 @@ export function passageAt(doc, quote, label) {
     if (start >= to || start + child.nodeSize <= from) return
     if (child.isText) text += child.text.slice(Math.max(0, from - start), to - start)
     else if (child.type.name === 'cite') text += `[S${cites.push(child.attrs)}]`
+    else if (child.type.name === 'footnote' || child.type.name === 'equation') text += `[S${cites.push({ node: child.toJSON() })}]`
     else text += ' '
   })
   return { from, to, text, shown: found.text.slice(range.from, range.to), cites }
@@ -309,6 +371,7 @@ export function extensions(chapter = null) {
     Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }),
     Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write here') }),
     Cite, DraftMark,
+    Superscript, Subscript, Picture, Equation, Footnote, NewPage, ListLetters,
     Figure.configure({ chapter }),
     SectionNumbers.configure({ chapter }),
     SupervisorComments,

@@ -1,6 +1,6 @@
-// The reference list and appendices of an imported Word file. The editor doesn't show them,
+// The preliminary pages, reference list and appendices of an imported Word file. The editor doesn't show them,
 // but the whole-project download puts them back, so nothing a student typed goes missing.
-// Saved in workspace_documents under this key: { references: [blocks], appendices: [{ title, blocks }] }
+// Saved in workspace_documents under this key: { front: [blocks], references: [blocks], appendices: [{ title, blocks }] }
 import { inlineText } from './doc.js'
 import { plainReference } from './sources.js'
 
@@ -32,9 +32,10 @@ export function allReferences(end, cited, papers, style) {
 
 const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
-/** "11 references and 4 appendices", or an empty string. */
+/** "preliminary pages, 11 references and 4 appendices", or an empty string. */
 export function endWords(end) {
   const references = lines(end?.references).length
   const appendices = end?.appendices?.length ?? 0
-  return [references && plural(references, 'reference', 'references'), appendices && plural(appendices, 'appendix', 'appendices')].filter(Boolean).join(' and ')
+  const parts = [end?.front?.length && 'preliminary pages', references && plural(references, 'reference', 'references'), appendices && plural(appendices, 'appendix', 'appendices')].filter(Boolean)
+  return [parts.slice(0, -1).join(', '), parts.at(-1)].filter(Boolean).join(' and ')
 }

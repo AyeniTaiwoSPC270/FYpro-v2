@@ -74,12 +74,18 @@
 .wr-text :is(ul, ol) { padding-left: 1.9em; }
 .wr-text ul { list-style: disc; }
 .wr-text ol { list-style: decimal; }
+.wr-text ol[data-list="a"] { list-style: lower-alpha; }
+.wr-text ol[data-list="A"] { list-style: upper-alpha; }
+.wr-text ol[data-list="i"] { list-style: lower-roman; }
+.wr-text ol[data-list="I"] { list-style: upper-roman; }
 .wr-text li p { text-align: left; }
 .wr-text blockquote { margin-inline: 2em; }
 .wr-text a { color: var(--blue); text-decoration: underline; }
 .wr-text mark { background: var(--mark-amber); color: inherit; border-radius: 3px; padding: 0 2px; }
 .wr-text .tableWrapper { overflow-x: auto; }
 .wr-text table { width: 100%; border-collapse: collapse; line-height: 1.4; }
+/* Widths from an imported file set the shares. A wide table fits the page, and scrolls on a phone. */
+@media (min-width: 860px) { .wr-text .tableWrapper > table { width: 100% !important; min-width: 0 !important; } }
 .wr-text :is(td, th) { position: relative; min-width: 72px; padding: 7px 10px; border: 1px solid var(--ink-3); text-align: left; vertical-align: top; }
 .wr-text th { background: var(--ground); }
 .wr-text :is(td, th) p { text-align: left; }
@@ -99,6 +105,15 @@
 .fig :is(td, th):first-child { text-align: left; }
 .fig th { border-bottom: 1px solid var(--ink); }
 
+/* What an imported Word file can hold */
+.wr-page { counter-reset: footnote; }
+.wr-picture { display: block; max-width: 100%; height: auto; margin: 0.6em auto; }
+.wr-picture.ProseMirror-selectednode { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wr-equation { font-style: italic; white-space: pre-wrap; }
+.wr-footnote { counter-increment: footnote; color: var(--blue-dark); cursor: help; }
+.wr-footnote::after { content: '[' counter(footnote) ']'; }
+.wr-text [data-newpage] { margin-top: 2em; border-top: 1px dashed var(--rule-strong); padding-top: 2em; }
+.wr-equation.ProseMirror-selectednode, .wr-footnote.ProseMirror-selectednode { background: var(--mark-blue); border-radius: 3px; }
 .wr-cite { color: var(--blue-dark); cursor: pointer; }
 .wr-cite:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wr-cite.ProseMirror-selectednode { background: var(--mark-blue); border-radius: 3px; }
