@@ -442,8 +442,8 @@ export async function checkDocumentRelevance(studentCtx, extractedText) {
 }
 
 // ── Step 4: Project Reviewer ────────────────────────────
-// Room for ten points and a thinking pause before them. The server allows up to 6,000.
-const REVIEW_TOKENS = 5500;
+// Room for ten points and a long think before them, on a whole project. The server allows up to 14,000.
+const REVIEW_TOKENS = 12000;
 
 export async function reviewProjectStream(studentCtx, validatedTopic, extractedText, previousSteps = {}, onChunk) {
   return callClaudeAuthStream(

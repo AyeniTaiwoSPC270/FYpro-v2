@@ -139,9 +139,8 @@ export default function ProjectReviewer() {
 
   const [slowNetworkMessage, setSlowNetworkMessage] = useState(false)
 
-  // Safety timeout — extended to 120s for poor network conditions.
-  // On slow connections, uploading a 4MB PDF as base64 alone can take 40-60s before
-  // Anthropic even starts. A 35s slow-network reassurance fires first.
+  // Safety timeout. A whole project can take the server up to three minutes, and on slow
+  // connections uploading a 4MB PDF alone can take 40-60s before that. A 35s slow-network reassurance fires first.
   function startTimers() {
     clearTimeout(loadingTimerRef.current)
     clearTimeout(slowTimerRef.current)
@@ -155,8 +154,8 @@ export default function ProjectReviewer() {
       setIsProcessing(false)
       setUploadPct(null)
       setError('That took too long on your connection. Try one chapter, or a Word copy.')
-      logFailure('Project Reviewer', { message: 'Client timeout (120s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
-    }, 120000)
+      logFailure('Project Reviewer', { message: 'Client timeout (240s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
+    }, 240000)
   }
 
   useEffect(() => {
@@ -203,7 +202,7 @@ export default function ProjectReviewer() {
     const isPdf = ext === 'pdf'
     const sizeMB = (file.size / 1024 / 1024).toFixed(1)
     setLargeFileWarning(isPdf && file.size > 2 * 1024 * 1024
-      ? `This PDF is ${sizeMB} MB, so it can take up to 2 minutes and may fail on a slow connection. One chapter, or a Word copy, is faster.`
+      ? `This PDF is ${sizeMB} MB, so it can take up to 3 minutes and may fail on a slow connection. One chapter, or a Word copy, is faster.`
       : null
     )
     setSelectedFile(file)
@@ -424,7 +423,7 @@ export default function ProjectReviewer() {
           </div>
         ) : (
           <Working messages={LOADING_MESSAGES}>
-            {slowNetworkMessage && <p>Still going. This can take 2 minutes on a slow network.</p>}
+            {slowNetworkMessage && <p>Still going. A whole project or a slow network can take about 3 minutes.</p>}
           </Working>
         )}
       </div>

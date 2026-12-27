@@ -21,10 +21,13 @@ import { secondReader } from './_lib/read-twice.js';
 import { pdfText } from './_lib/paper-text.js';
 import { loadPdfFromStorage, deleteReviewerUpload, sweepStaleUploads } from './_lib/reviewer-storage.js';
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 180 };
 
-const MAX_TOKENS_LIMIT = 6000;
-const ALL_DONE_MS = 55000; // Vercel stops at 60
+// A whole project is a lot to think about, and the thinking counts toward this room. At 6,000 it sometimes ran out before the first point.
+const MAX_TOKENS_LIMIT = 14000;
+const AI_MS = 140000;
+const ALL_DONE_MS = 160000; // Vercel stops at 180
+const BEAT_MS = 10000;
 const PDF_TEXT_MS = 6000;
 
 // The student's own words, out of the message the browser or this file built around them.
@@ -131,6 +134,7 @@ const handler = async (req, res) => {
     return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time." });
   }
 
+  let beat = null;           // keeps a streamed reply from going silent
   let planRun = null;        // the review this request holds, given back unless it succeeds
   let finished = false;
   const keepPlanRun = async () => {
@@ -266,6 +270,10 @@ const handler = async (req, res) => {
       res.setHeader('X-Accel-Buffering', 'no');
 
       const send = (data) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(data)}\n\n`); };
+      // Nothing is sent while the model thinks, and a silent connection gets dropped. The page skips these lines.
+      const stillHere = () => { if (!res.writableEnded) res.write(': working\n\n'); };
+      stillHere();
+      beat = setInterval(stillHere, BEAT_MS);
 
       // The first time a draft is read, a second reader looks for what must be fixed. Later reviews keep to the list.
       const topic = String(previousSteps?.validatedTopic ?? '').slice(0, 500);
@@ -283,7 +291,7 @@ const handler = async (req, res) => {
             'anthropic-beta': 'pdfs-2024-09-25',
           },
           body: JSON.stringify(buildClaudeBody({ max_tokens, system, messages, stream: true, effort: 'low' })),
-          signal: AbortSignal.timeout(55000),
+          signal: AbortSignal.timeout(AI_MS),
         });
       } catch (err) {
         send({ type: 'error', message: err.name === 'TimeoutError' || err.name === 'AbortError'
@@ -488,11 +496,14 @@ const handler = async (req, res) => {
     // Alert on Telegram for visibility and close the stream cleanly.
     if (res.headersSent) {
       sendTelegramAlert(`🔴 Project Reviewer failed mid-stream for user:${user.id.slice(0, 8)} — ${err.message}`).catch(() => null);
-      if (!res.writableEnded) res.end();
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ type: 'error', message: 'An unexpected error occurred. Please try again.' })}\n\n`);
+        res.end();
+      }
       return;
     }
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      traceLog(traceId, 'error', '[project-reviewer] Anthropic request timed out after 55s');
+      traceLog(traceId, 'error', '[project-reviewer] Anthropic request timed out');
       sendTelegramAlert(`⏱️ Project Reviewer timed out for user:${user.id.slice(0, 8)} `).catch(() => null);
       return res.status(504).json({ error: 'Request timed out. Please try again.' });
     }
@@ -507,6 +518,7 @@ const handler = async (req, res) => {
     });
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   } finally {
+    clearInterval(beat);
     await planRun?.refund();
     if (!finished && !isQuickCheck) await giveBackRequest(req, { ...dayLimit, giveBacks: 10 });
   }
