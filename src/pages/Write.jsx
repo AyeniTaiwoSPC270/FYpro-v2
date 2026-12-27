@@ -281,7 +281,7 @@ export default function Write() {
     const { toWord } = await import('../features/write/toWord')
     const blob = await toWord({
       sections: list, label: words.label, page, draw: drawPicture,
-      references: allReferences(end, words.references, sources.filter(s => ids.includes(s.id)), style), appendices: end?.appendices ?? [],
+      references: allReferences(end, words.references, sources.filter(s => ids.includes(s.id)), style), front: end?.front ?? [], appendices: end?.appendices ?? [],
       cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
     })
     const url = URL.createObjectURL(blob)

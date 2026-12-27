@@ -5,6 +5,10 @@ import { projectText, writtenSections } from './reading.js'
 import { toWord, DEFAULT_PAGE } from './toWord.js'
 import { countWords } from './doc.js'
 import mammoth from 'mammoth'
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom'
+
+// The browser has these; here they stand in for it.
+Object.assign(globalThis, { DOMParser, XMLSerializer })
 
 const p = (text, bold) => ({ type: 'paragraph', content: [{ type: 'text', text, ...(bold && { marks: [{ type: 'bold' }] }) }] })
 const long = p('This sentence is ordinary writing and it says something about traders in the market.')
@@ -76,10 +80,10 @@ describe('Word round trip', () => {
     const file = { arrayBuffer: async () => Buffer.from(await blob.arrayBuffer()) }
     // Node's mammoth reads buffers, the browser build reads array buffers.
     const spy = mammoth.convertToHtml
-    mammoth.convertToHtml = (input, o) => spy({ buffer: input.arrayBuffer }, o)
-    const { sections, pictures } = await fromWord(file, toJson)
+    mammoth.convertToHtml = (input, o) => spy({ buffer: Buffer.from(input.arrayBuffer) }, o)
+    const { sections, leftOut } = await fromWord(file, toJson)
     mammoth.convertToHtml = spy
-    expect(pictures).toBe(0)
+    expect(leftOut).toBe(0)
     expect(sections.map(s => [s.key, s.title.toLowerCase()])).toEqual([['chapter-1', 'introduction'], ['chapter-2', 'literature review']])
     expect(sections[0].content.content[0]).toEqual({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Background to the Study' }] })
     expect(countWords(sections[0].content)).toBeGreaterThan(8)

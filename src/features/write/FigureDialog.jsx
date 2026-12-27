@@ -71,7 +71,7 @@ export default function FigureDialog({ figure, onSave, onDelete, onClose }) {
         <div className="wr-chart__form">
           <div className="fy-field">
             <label htmlFor="figure-title">What does it show?</label>
-            <input id="figure-title" className="fy-input" value={draft.title} maxLength={200} onChange={e => change({ title: e.target.value })} placeholder="Age of respondents" />
+            <input id="figure-title" className="fy-input" value={draft.title} maxLength={200} onChange={e => change({ title: e.target.value, caption: undefined })} placeholder="Age of respondents" />
           </div>
 
           {paste ? (

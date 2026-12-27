@@ -3,6 +3,8 @@
 //   { kind: 'bar' | 'pie' | 'line', show: 'both' | 'chart' | 'table', title, first,
 //     series: ['Frequency'], rows: [{ label, values: [12] }], percent: true }
 
+// Marks a chart picture in a downloaded Word file, so importing it again gives back the chart.
+export const OURS = 'fypro-chart:'
 export const MAX_ROWS = 20
 export const MAX_SERIES = 3
 export const MAX_SLICES = 6
@@ -28,7 +30,7 @@ export function cleanFigure(raw) {
   if (!series.length) return null
   return {
     kind: oneOf(raw.kind, ['bar', 'pie', 'line']), show: oneOf(raw.show, ['both', 'chart', 'table']),
-    title: words(raw.title, 200), first: words(raw.first, 80), series, percent: Boolean(raw.percent),
+    title: words(raw.title, 200), ...(raw.caption && { caption: words(raw.caption, 300) }), first: words(raw.first, 80), series, percent: Boolean(raw.percent),
     rows: raw.rows.slice(0, MAX_ROWS).map(r => ({ label: words(r?.label, 120), values: series.map((_, s) => (Number.isFinite(r?.values?.[s]) ? r.values[s] : 0)) })),
   }
 }

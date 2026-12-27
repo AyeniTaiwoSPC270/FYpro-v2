@@ -1,9 +1,8 @@
 // Brings a Word file into the editor. Loaded only when a student imports one.
 // Most drafts don't use Word's heading styles, so bold numbered lines count as
 // headings, and "CHAPTER TWO" lines split a whole project into its chapters.
-import { countWords } from './doc.js'
-
-const MAX_END = 2_000_000
+import { countWords, PRELIM } from './doc.js'
+import { fitPictures, readPicture } from './pictures.js'
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
 const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 }
 const CHAPTER = /^chapter\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2}|[ivx]{1,4})\b[\s:.-]*(.*)$/i
@@ -16,26 +15,75 @@ export function chapterIn(text) {
   return number >= 1 && number <= 12 ? { number, title: m[2].trim() } : null
 }
 
-const plain = node => node.type === 'text' ? node.text : node.type === 'hardBreak' ? '\n' : (node.content ?? []).map(plain).join('')
-const allBold = node => (node.content ?? []).length > 0 && node.content.every(c => c.type === 'hardBreak' || !c.text?.trim() || c.marks?.some(m => m.type === 'bold'))
+const plain = node => node.type === 'text' ? node.text : node.type === 'hardBreak' ? '\n' : node.type === 'equation' ? node.attrs.text : (node.content ?? []).map(plain).join('')
+// Needs some bold words: a line that is only an equation or a picture is not a heading.
+const allBold = node => (node.content ?? []).some(c => c.text?.trim()) && node.content.every(c => c.type === 'hardBreak' || !c.text?.trim() || c.marks?.some(m => m.type === 'bold'))
+// "Table 2.1: Scores" in bold is a caption, not a section of the chapter.
+const CAPTION_LINE = /^(?:table|figure|fig\.?|plate|chart)\s*\d/i
+
+// A footnote, equation or picture counts as something even with no words beside it.
+const isBlank = node => node.type === 'paragraph' && !plain(node).trim() && !node.content?.some(c => c.type !== 'text' && c.type !== 'hardBreak')
+
+// The heading's words without the typed number. Italics and footnotes stay; bold is the heading itself.
+function headingContent(node, cut) {
+  const out = []
+  for (const child of node.content ?? []) {
+    if (child.type !== 'text') { out.push(child); continue }
+    const skip = Math.min(cut, child.text.length)
+    cut -= skip
+    const text = child.text.slice(skip).replace(/\s+/g, ' ')
+    if (!text) continue
+    const marks = (child.marks ?? []).filter(m => m.type !== 'bold')
+    const last = out.at(-1)
+    if (last?.type === 'text' && JSON.stringify(last.marks ?? []) === JSON.stringify(marks)) last.text += text
+    else out.push({ type: 'text', text, ...(marks.length && { marks }) })
+  }
+  if (out.at(-1)?.type === 'text') out.at(-1).text = out.at(-1).text.trimEnd()
+  return out.filter(c => c.type !== 'text' || c.text)
+}
 
 /** Turns fake headings into real ones and drops the numbers typed in front, because the editor adds them. */
-export function tidyBlocks(blocks) {
+export function tidyBlocks(blocks, keepEmpty = false) {
   return blocks.flatMap(node => {
     if (node.type !== 'paragraph' && node.type !== 'heading') return [node]
-    const text = plain(node).trim()
-    if (!text) return []
+    const raw = plain(node)
+    const text = raw.trim()
+    if (!text) return keepEmpty || !isBlank({ ...node, type: 'paragraph' }) ? [node] : []
     const typed = /^(\d{1,2}(?:\.\d{1,2})+)\.?\s+(\S.*)$/s.exec(text)
-    const isHeading = node.type === 'heading' || (text.length <= 120 && allBold(node) && !/[.;,]$/.test(text))
+    const isHeading = node.type === 'heading' || (text.length <= 120 && allBold(node) && !/[.;,]$/.test(text) && !CAPTION_LINE.test(text))
     if (!isHeading) return [node]
-    if (chapterIn(text) || !/[a-z]/i.test(text)) return [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+    const { newPage, textAlign } = node.attrs ?? {}
+    const kept = { ...(newPage && { newPage }), ...(textAlign && { textAlign }) }
+    if (chapterIn(text) || !/[a-z]/i.test(text)) return [{ type: 'paragraph', ...(Object.keys(kept).length && { attrs: kept }), content: [{ type: 'text', text }] }]
     const level = typed ? Math.min(typed[1].split('.').length, 4) : Math.min(Math.max(node.attrs?.level ?? 2, 2), 4)
-    return [{ type: 'heading', attrs: { level }, content: [{ type: 'text', text: (typed ? typed[2] : text).replace(/\s+/g, ' ') }] }]
+    const cut = raw.length - raw.trimStart().length + (typed ? text.length - typed[2].length : 0)
+    return [{ type: 'heading', attrs: { level, ...kept }, content: headingContent(node, cut) }]
   })
 }
 
 const REFERENCES = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:references|reference list|list of references|bibliography|works cited)[\s.:\d]*$/i
 const APPENDIX = /^(?:appendix|appendices)\b/i
+const CONTENTS = /^(?:table of contents|contents)\s*$/i
+
+const isText = node => node.type === 'paragraph' || node.type === 'heading'
+
+/** The title page, declaration and so on, as they were typed. The abstract is a section and the contents are made again. */
+function frontPages(blocks) {
+  let state = 'front'
+  const out = []
+  for (const node of blocks) {
+    const text = isText(node) ? plain(node).trim() : ''
+    if (/^abstract\b/i.test(text) && text.length < 40) { state = 'abstract'; continue }
+    if (CONTENTS.test(text)) { state = 'contents'; continue }
+    const title = PRELIM.test(text)
+    if (title) state = 'front'
+    if (state !== 'front') continue
+    if (isBlank(node) && (!out.length || out.slice(-4).every(isBlank))) continue
+    out.push(title ? { ...node, attrs: { ...node.attrs, textAlign: 'center', ...(out.length && { newPage: true }) } } : node)
+  }
+  while (out.length && isBlank(out.at(-1))) out.pop()
+  return out
+}
 
 /** 'abstract', 'references' or 'appendix' when this line opens one. A sentence that starts with the word doesn't. */
 function partOutside(node, text) {
@@ -54,7 +102,7 @@ export function splitChapters(blocks) {
   return splitProject(blocks).sections
 }
 
-/** The chapters, and what comes after them: `{ sections, end: { references, appendices } }`. */
+/** The chapters, and what is around them: `{ sections, end: { front, references, appendices } }`. */
 export function splitProject(blocks) {
   const parts = []
   const after = []
@@ -69,11 +117,14 @@ export function splitProject(blocks) {
     } else if (front) {
       part = { key: front, title: front === 'abstract' ? 'Abstract' : text, blocks: [], start: i }
       ;(front === 'abstract' ? parts : after).push(part)
+    } else if (part?.key === 'abstract' && isText(node) && PRELIM.test(text)) {
+      part = null
     } else if (part) {
       part.blocks.push(node)
     }
   })
   const best = new Map()
+  for (const p of [...parts, ...after]) p.blocks = p.blocks.filter(b => !isBlank(b))
   for (const p of parts) {
     // "CHAPTER ONE" on its own line, then "INTRODUCTION" on the next.
     const first = p.blocks[0]
@@ -87,13 +138,14 @@ export function splitProject(blocks) {
   }
   const found = [...best.values()].sort((a, b) => (a.key === 'abstract' ? -1 : b.key === 'abstract' ? 1 : Number(a.key.slice(8)) - Number(b.key.slice(8))))
   const chapters = found.filter(f => f.key !== 'abstract')
-  if (!chapters.length) return { sections: [], end: { references: [], appendices: [] } }
+  if (!chapters.length) return { sections: [], end: { front: [], references: [], appendices: [] } }
   // The contents page names the references and appendices too, but it comes before the chapters.
   const first = Math.min(...chapters.map(c => c.start))
   const kept = after.filter(p => p.start > first && p.blocks.length)
   return {
     sections: found.map(({ key, title, content, words }) => ({ key, title, content, words })),
     end: {
+      front: frontPages(blocks.slice(0, first)),
       references: kept.filter(p => p.key === 'references').flatMap(p => p.blocks),
       appendices: kept.filter(p => p.key === 'appendix').map(p => ({ title: p.title, blocks: p.blocks })),
     },
@@ -103,18 +155,29 @@ export function splitProject(blocks) {
 /**
  * @param {File} file - .docx
  * @param {(html: string) => object} toJson - editor schema's HTML reader
- * @returns {Promise<{ whole: object, sections: Array, end: object, pictures: number }>}
+ * @returns {Promise<{ whole: object, sections: Array, end: object, leftOut: number }>}
  */
 export async function fromWord(file, toJson) {
-  const { default: mammoth } = await import('mammoth')
-  let pictures = 0
+  const [{ default: mammoth }, { prepare, restore }] = await Promise.all([import('mammoth'), import('./wordExtras.js')])
+  const { buffer, extras } = await prepare(await file.arrayBuffer())
+  let leftOut = 0
   const { value } = await mammoth.convertToHtml(
-    { arrayBuffer: await file.arrayBuffer() },
-    { convertImage: mammoth.images.imgElement(async () => { pictures++; return { src: '' } }) },
+    { arrayBuffer: buffer },
+    {
+      styleMap: ['u => u', 'highlight => mark'],
+      ignoreEmptyParagraphs: false, // the spacing on a title page
+      convertImage: mammoth.images.imgElement(async image => {
+        const src = await readPicture(await image.read('base64'), image.contentType)
+        if (!src) leftOut++
+        return { src: src ?? '' }
+      }),
+    },
   )
-  const blocks = tidyBlocks(toJson(value).content ?? [])
-  const { sections, end } = splitProject(blocks)
-  // One row in the database holds 3 MB. Very long appendices stay in the student's own file.
-  if (JSON.stringify(end).length > MAX_END) end.appendices = []
-  return { whole: { type: 'doc', content: blocks.length ? blocks : [{ type: 'paragraph' }] }, sections, end, pictures }
+  const all = tidyBlocks(restore(toJson(value).content ?? [], extras), true)
+  const { sections, end } = splitProject(all)
+  const blocks = all.filter(b => !isBlank(b))
+  const whole = { type: 'doc', content: blocks.length ? blocks : [{ type: 'paragraph' }] }
+  // One row in the database holds 3 MB, so very large pictures are made smaller.
+  for (const content of [whole, ...sections.map(s => s.content), end]) leftOut += await fitPictures(content)
+  return { whole, sections, end, leftOut }
 }

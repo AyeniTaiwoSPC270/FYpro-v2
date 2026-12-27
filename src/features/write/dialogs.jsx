@@ -56,7 +56,7 @@ export function DownloadDialog({ section, sections, warnings, kept, onDownload, 
   )
 }
 
-const MAX_BYTES = 15 * 1024 * 1024
+const MAX_BYTES = 30 * 1024 * 1024
 
 export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
   const input = useRef(null)
@@ -69,7 +69,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
     if (!file) return
     setError(null)
     if (!/\.docx$/i.test(file.name)) { setError('Choose a Word file that ends in .docx. In Word, use Save As and pick Word Document.'); return }
-    if (file.size > MAX_BYTES) { setError('That file is over 15 MB, usually because of pictures. Remove them and try again.'); return }
+    if (file.size > MAX_BYTES) { setError('That file is over 30 MB, usually because of pictures. Remove them and try again.'); return }
     setState('busy')
     try {
       const out = await onRead(file)
@@ -109,8 +109,8 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
           )}
           <ul className="wr-found">{parts.map(p => <li key={p.key}><b>{label(p.key)}</b><span>{countWords(p.content).toLocaleString()} words</span></li>)}</ul>
           {replaced.length > 0 && <p className="fy-note wr-warn">This replaces what you have now in {replaced.map(p => label(p.key)).join(', ')}.</p>}
-          {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. You won’t see them in the editor, but they go back in when you download the whole project. ` : ''}Your title page, declaration and contents page stay in your Word file.</p>}
-          {found.pictures > 0 && <p className="fy-note wr-warn">{found.pictures === 1 ? 'One picture was' : `${found.pictures} pictures were`} left out. Add {found.pictures === 1 ? 'it' : 'them'} again in Word after you download.</p>}
+          {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. You won’t see them in the editor, but they go back in when you download the whole project. ` : ''}The contents page is made again, so check its page numbers.</p>}
+          {found.leftOut > 0 && <p className="fy-note wr-warn">{found.leftOut === 1 ? 'One picture is in a form we can’t read, or was too large, and was' : `${found.leftOut} pictures are in a form we can’t read, or were too large, and were`} left out. Add {found.leftOut === 1 ? 'it' : 'them'} again in Word after you download.</p>}
         </>
       )}
       {error && <p className="fy-note fy-note--bad wr-gap" role="alert">{error}</p>}

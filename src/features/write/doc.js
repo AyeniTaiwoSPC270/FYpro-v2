@@ -112,9 +112,13 @@ export function headingNumbers(headings, chapter) {
 export const citeIds = node => String(node.attrs?.ids ?? '').split(',').filter(Boolean)
 
 /** Text of one block. `label` turns a citation's ids into what the reader sees. */
+// The titles of the pages before Chapter One, used when a Word file comes in and goes out.
+export const PRELIM = /^(?:declaration|certification|approval(?: page)?|attestation|dedication|acknowledge?ments?|title page|table of contents|contents|list of [a-z &]{3,40})\s*$/i
+
 export function inlineText(node, label = () => '') {
   if (node.type === 'text') return node.text
   if (node.type === 'hardBreak') return '\n'
+  if (node.type === 'equation') return node.attrs?.text ?? ''
   if (node.type === 'cite') return label(node.attrs?.ids ?? '', Boolean(node.attrs?.named))
   return (node.content ?? []).map(child => inlineText(child, label)).join('')
 }
@@ -210,7 +214,8 @@ export function draftInline(text, ids, cites = [], lines = []) {
   return all.flatMap((part, i) => {
     if (!part) return []
     const old = /^\[S(\d+)\]$/.exec(part)
-    if (old) return cites[old[1] - 1] ? [{ type: 'cite', attrs: cites[old[1] - 1] }] : []
+    const kept = old && cites[old[1] - 1]
+    if (old) return kept ? [kept.node ?? { type: 'cite', attrs: kept }] : []
     const found = [...part.matchAll(/\[P(\d+)\]/g)].map(m => [ids[Number(m[1]) - 1], lines.shift()])
     const cited = [...new Set(found.map(([id]) => id).filter(Boolean))]
     const proof = Object.fromEntries(found.filter(([id, line]) => id && line))
@@ -326,7 +331,7 @@ export function draftSection(title, blocks, ids, { level, add }, lines) {
 }
 
 // A chart or table the student made is never thrown away with the words around it.
-export const isOwnFigure = type => type === 'figure' || type === 'table'
+export const isOwnFigure = type => type === 'figure' || type === 'table' || type === 'picture'
 
 /** Adds a draft to a chapter that isn't open in the editor. */
 export function addDraft(doc, title, blocks, ids, options) {
