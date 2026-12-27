@@ -21,7 +21,7 @@ function Proposal({ comment, preview, onAccept, onKeep }) {
       <p className="is-old">{comment.proposal.shown}</p>
       <h3>New wording</h3>
       <p className="is-new">{text}</p>
-      {papers.length > 0 && <><h3>It cites</h3><ul>{papers.map(p => <li key={p.title}>{p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.reference}</a> : p.reference}</li>)}</ul></>}
+      {papers.length > 0 && <><h3>It cites</h3><ul>{papers.map(p => <li key={p.title}>{p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.reference}</a> : p.reference}{p.line && <q>{p.line}</q>}</li>)}</ul></>}
       {comment.proposal.note && <p>{comment.proposal.note}</p>}
       <div className="wr-fix__row">
         <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={onAccept}>Use this</button>
@@ -75,7 +75,7 @@ export default function SupervisorPanel({ words, review, stale, active, onPick, 
     setFixErrors(all => ({ ...all, [c.id]: null }))
     try {
       const out = await askWorkspace({ mode: 'fix', ...request(), passage, cited, comment: { kind: c.kind, title: c.title, body: isCorrection(c) ? `The student's supervisor wrote: "${c.original.slice(0, 280)}". ${c.body}`.slice(0, 600) : c.body, fix: c.fix } })
-      onComment(c.id, out.text ? { proposal: { passage, shown, cites, text: out.text, sources: out.sources, note: out.note }, cannot: undefined } : { cannot: out.note })
+      onComment(c.id, out.text ? { proposal: { passage, shown, cites, text: out.text, sources: out.sources, lines: out.lines, note: out.note }, cannot: undefined } : { cannot: out.note })
       trackEvent('comment_fixed', { kind: c.kind, offered: Boolean(out.text) })
     } catch (err) {
       setFixErrors(all => ({ ...all, [c.id]: err.message }))

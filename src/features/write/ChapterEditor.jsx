@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
-import { extensions, setCiteLabel, showComments } from './extensions.js'
+import { citationAt, extensions, setCiteLabel, setCitePick, showComments } from './extensions.js'
 import { EMPTY_DOC } from './doc.js'
 
 const TYPING_PAUSE = 300
 
 // One chapter's text. Mounted again (with a new key) when the chapter changes, or when
 // its text is replaced from outside, so undo never crosses from one chapter into another.
-export default function ChapterEditor({ section, content, label, comments, activeComment, onPickComment, onChange, onReady }) {
+export default function ChapterEditor({ section, content, label, comments, activeComment, onPickComment, onPickCite, onChange, onReady }) {
   const timer = useRef(null)
   const latest = useRef(onChange)
   useEffect(() => { latest.current = onChange })
@@ -47,6 +47,8 @@ export default function ChapterEditor({ section, content, label, comments, activ
 
   useEffect(() => { if (editor) setCiteLabel(editor, label) }, [editor, label])
   useEffect(() => { if (editor) showComments(editor, comments, activeComment) }, [editor, comments, activeComment])
+
+  useEffect(() => { if (editor) setCitePick(editor, pos => onPickCite(citationAt(editor.state.doc, pos, label))) })
 
   function pick(e) {
     const id = e.target.closest('[data-comment]')?.dataset.comment

@@ -199,15 +199,18 @@ const AFTER_BY = /\b(?:by|according to)\s+$/i
 
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.
 // In new wording for a passage, "[S1]" is a source it already cited.
-export function draftInline(text, ids, cites = []) {
+// `lines` holds the paper's words behind each [P1] in reading order. It is used up as the draft is read.
+export function draftInline(text, ids, cites = [], lines = []) {
   const all = text.split(INLINE)
   return all.flatMap((part, i) => {
     if (!part) return []
     const old = /^\[S(\d+)\]$/.exec(part)
     if (old) return cites[old[1] - 1] ? [{ type: 'cite', attrs: cites[old[1] - 1] }] : []
-    const cited = [...part.matchAll(/\[P(\d+)\]/g)].map(m => ids[Number(m[1]) - 1]).filter(Boolean)
+    const found = [...part.matchAll(/\[P(\d+)\]/g)].map(m => [ids[Number(m[1]) - 1], lines.shift()])
+    const cited = [...new Set(found.map(([id]) => id).filter(Boolean))]
+    const proof = Object.fromEntries(found.filter(([id, line]) => id && line))
     const named = IS_SUBJECT.test(all.slice(0, i).join('')) && DOES.test(`${/\s*$/.exec(part)[0]}${all[i + 1] ?? ''}`) || AFTER_BY.test(all.slice(0, i).join(''))
-    if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(','), ...(named && { named }) } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
+    if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(','), ...(named && { named }), ...(Object.keys(proof).length && { lines: proof }) } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
     if (/^\[P\d/.test(part)) return []
     return [textNode(part, part.startsWith('[') && INLINE.test(part) ? [{ type: 'highlight' }] : undefined)]
   })
@@ -217,18 +220,20 @@ export function draftInline(text, ids, cites = []) {
  * @param {Array}  blocks - from /api/ai?action=workspace, mode draft
  * @param {Array}  ids    - source id for [P1], [P2] ...
  * @param {number} level  - heading level for headings inside the draft
+ * @param {Array}  lines  - the paper's words behind each citation, in reading order
  */
-export function draftToNodes(blocks, ids, level = 3) {
+export function draftToNodes(blocks, ids, level = 3, lines = []) {
+  const left = [...lines]
   const attrs = { draft: true }
   return blocks.map(b => {
     if (b.type === 'heading') return { type: 'heading', attrs: { ...attrs, level }, content: [textNode(b.text)] }
     if (b.type === 'list') {
       return {
         type: b.ordered ? 'orderedList' : 'bulletList', attrs,
-        content: b.items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: draftInline(item, ids) }] })),
+        content: b.items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: draftInline(item, ids, [], left) }] })),
       }
     }
-    return { type: 'paragraph', attrs, content: draftInline(b.text, ids) }
+    return { type: 'paragraph', attrs, content: draftInline(b.text, ids, [], left) }
   })
 }
 
@@ -285,8 +290,8 @@ export function draftPlace(blocks, title, { replace = false, order = [] } = {}) 
 }
 
 /** Everything the draft adds, starting with its heading when the chapter doesn't have one. */
-export function draftSection(title, blocks, ids, level) {
-  const nodes = draftToNodes(blocks, ids, Math.min((level ?? 2) + 1, 4))
+export function draftSection(title, blocks, ids, level, lines) {
+  const nodes = draftToNodes(blocks, ids, Math.min((level ?? 2) + 1, 4), lines)
   return level === null ? [heading(title), ...nodes] : nodes
 }
 
@@ -297,7 +302,7 @@ export const isOwnFigure = type => type === 'figure' || type === 'table'
 export function addDraft(doc, title, blocks, ids, options) {
   const content = doc?.content ?? []
   const { from, to, level } = draftPlace(outline(doc), title, options)
-  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
+  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, level, options?.lines), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
 }
 
 /** Paragraphs that are near copies of each other, as pairs of top-level block indexes. Needs no AI. */

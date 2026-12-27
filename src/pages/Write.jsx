@@ -170,13 +170,14 @@ export default function Write() {
     })
   }, [reviewPoint, ready, editor]) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the chapter is on the page
   // The new wording as it will read on the page, and the papers it would add.
-  function previewFix({ text, sources: papers, cites }) {
+  function previewFix({ text, sources: papers, cites, lines = [] }) {
+    const order = [...text.matchAll(/\[P(\d+)\]/g)].map(m => Number(m[1]))
     const { items, ids } = addSources(sources, papers)
     const next = citer(items, [...cited.split(',').filter(Boolean), ...ids], style)
     return {
       text: text.replace(/(?:\[P\d+\]\s*)+/g, group => `${next.label([...group.matchAll(/\d+/g)].map(m => ids[m[0] - 1]).join(','))}${/\s$/.test(group) ? ' ' : ''}`)
         .replace(/\[S(\d+)\]/g, (_, n) => (cites[n - 1] ? next.label(cites[n - 1].ids, cites[n - 1].named) : '')),
-      papers: papers.map(p => ({ title: p.title, reference: plainReference(citer(items, [addSources([], [p]).ids[0]], style).references[0]), url: p.doi ? `https://doi.org/${p.doi}` : p.url })),
+      papers: papers.map((p, i) => ({ title: p.title, line: lines[order.indexOf(i + 1)]?.quote, reference: plainReference(citer(items, [addSources([], [p]).ids[0]], style).references[0]), url: p.doi ? `https://doi.org/${p.doi}` : p.url })),
     }
   }
   function acceptFix(c) {
@@ -206,6 +207,15 @@ export default function Write() {
     requestAnimationFrame(() => document.getElementById(`comment-${id}`)?.scrollIntoView({ block: 'nearest' }))
   }
 
+  const [pickedCite, setPickedCite] = useState(null)
+  function pickCite(cite) {
+    if (!cite) return
+    setPickedCite({ ...cite, key })
+    setPanel('sources')
+    setSheetOpen(true)
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('this-citation')?.scrollIntoView({ block: 'start' })))
+  }
+
   // ── Corrections from their own supervisor ──
   async function sendCorrections(text) {
     handOver.current?.()
@@ -231,8 +241,8 @@ export default function Write() {
   }
 
   // ── Drafts ──
-  function putDraft(heading, { blocks, sources: papers }, replace) {
-    const options = { replace, order: usualHeadings(section.title) }
+  function putDraft(heading, { blocks, sources: papers, lines }, replace) {
+    const options = { replace, lines, order: usualHeadings(section.title) }
     const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], papers)
     if (papers.length) store.update('sources', { content: { ...store.docs.sources?.content, items } })
     if (editor && !editor.isDestroyed) { insertDraft(editor, { heading, blocks, ids, ...options }); return }
@@ -370,7 +380,7 @@ export default function Write() {
             {status === 'device' && <p className="fy-note wr-warn wr-bar">Your writing is saved in this browser, not in your account yet. Download a copy before you change device or clear your browser.</p>}
             {hasDraft(doc?.content) && editor && (
               <div className="fy-note wr-bar wr-bar--draft">
-                <p><b>The shaded text is an AI draft.</b> Check the facts, read the papers it cites and put it in your own words.</p>
+                <p><b>The shaded text is an AI draft.</b> Click a citation to see what its paper says, check the facts, and put it in your own words.</p>
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => editor.commands.removeDrafts()}>Remove it</button>
                 <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => editor.commands.acceptDrafts()}>I have checked it</button>
               </div>
@@ -386,7 +396,7 @@ export default function Write() {
               <ChapterEditor
                 key={`${key}:${revs[key] ?? 0}`}
                 section={section} content={doc?.content} label={label}
-                comments={openComments} activeComment={activeComment} onPickComment={pickFromText}
+                comments={openComments} activeComment={activeComment} onPickComment={pickFromText} onPickCite={pickCite}
                 onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
               />
             </article>
@@ -407,7 +417,7 @@ export default function Write() {
             {/* Kept in place while hidden, so a check or a draft in progress isn't lost. */}
             <div hidden={panel !== 'comments'}><SupervisorPanel key={key} words={words} review={review} stale={stale} active={activeComment} onPick={pickComment} onReview={newReview} onPaste={() => setDialog('corrections')} onDraft={() => setPanel('draft')} request={request} runs={runs('chapter_check')} fixRuns={runs('comment_fix')} features={features} passageFor={passageFor} onComment={setComment} previewFix={previewFix} onAccept={acceptFix} copies={copies} onCompare={compare} fixNow={fromReview} onBackToReview={fromReview ? () => { handOver.current?.(); openStep(3) } : null} /></div>
             <div hidden={panel !== 'draft'}><DraftPanel key={key} headings={sectionNames} chapter={{ words, target: section.target }} missing={missing} inSection={heading => sectionOf(doc?.content, heading)} results={/result|finding|discussion|presentation|testing/i.test(section.title)} onDraft={putDraft} request={request} runs={runs('chapter_draft')} features={features} /></div>
-            <div hidden={panel !== 'sources'}><SourcesPanel sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
+            <div hidden={panel !== 'sources'}><SourcesPanel picked={pickedCite?.key === key ? pickedCite : null} onUnpick={() => setPickedCite(null)} sources={sources} style={style} cited={cited} found={state.literatureMap?.papers} onStyle={citation => store.update('settings', { content: { ...docs.settings?.content, citation } })} onCite={cite} onAdd={addPaper} onChange={saveSources} /></div>
             <div hidden={panel !== 'plan'}><PlanPanel section={section} student={{ faculty: state.faculty, department: state.department }} hasPlan={Boolean(planned?.length)} method={{ chosen: state.chosenMethodology, watchOut: state.methodology?.watch_out }} themes={state.literatureMap?.thematic_areas?.map(t => t.theme)} onOpenStep={openStep} /></div>
           </div>
         </aside>

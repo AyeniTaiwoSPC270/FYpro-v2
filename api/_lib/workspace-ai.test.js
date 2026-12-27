@@ -205,7 +205,18 @@ describe('claims without a source', () => {
     expect(out.blocks[0].text).toBe('Hardness rises with ageing [P1]. Scrap costs 40% less than new metal [P2]. Fuel use falls when cars are lighter [P1]. The alloy is cast in sand.')
     expect(out.sources.map(s => s.title)).toEqual(['Paper 1', 'Scrap prices'])
     expect(out.leftOut).toEqual(['Cast engines crack early.'])
-    expect(h.claude).toHaveBeenCalledTimes(3) // the draft, the claims, the second read
+    expect(h.claude).toHaveBeenCalledTimes(4) // the draft, the claims, the second read, the exact lines
+    // Nobody found lines for Paper 1, but the words that proved the claim are kept.
+    expect(out.lines).toEqual([null, { quote: 'scrap aluminium costs 40% less than primary metal', inside: false }, null])
+    expect(out.check.join(' ')).not.toContain('exact line')
+  })
+
+  it('sends the paper’s own words with each citation, and names the papers it found none in', async () => {
+    h.claude = vi.fn(async a => reply(a.feature === 'exact-lines' ? { lines: [{ n: 1, paper: 1, quote: 'Hardness rose from 60 to 95 HV' }, { n: 2, paper: 1, quote: 'made up words that are not in it' }] } : { blocks: [{ type: 'paragraph', text: 'Hardness rises with ageing [P1]. Fuel use falls when cars are lighter [P1].' }], check: [] }))
+    h.papers = [paper(1, { abstract: 'Hardness rose from 60 to 95 HV after ageing.' })]
+    const { out } = await call(draft)
+    expect(out.lines).toEqual([{ quote: 'Hardness rose from 60 to 95 HV', inside: false }, null])
+    expect(out.check.join(' ')).toContain('exact line behind every citation of Obi (2021)')
   })
 
   it('does not trust a quote that is not in the paper, or a paper from another claim', async () => {

@@ -156,6 +156,7 @@ fypro-v2/
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
 │   │   ├── ready.js               # When work is "Ready", must fix or could improve, and what the last check said (shared with the browser)
+│   │   ├── exact-lines.js         # The paper's own words behind each citation in a draft or a fix
 │   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
 │   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
 │   │   ├── names.js               # Author names written with the initials last (shared with the browser)
@@ -561,6 +562,9 @@ Actions handled by /api/ai:
   The Supervisor runs a separate reasoning check beside the main one (REASONING_SYSTEM). In one prompt it was missed.
   Repeated paragraphs: near copies are found in the browser without AI (repeats.js), reworded ones by the Supervisor
   (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
+  Beside the second read, exact-lines.js finds the paper's own words behind each citation. Code checks they are really in the
+  paper and copies them from there. A citation with no line says so and never borrows one from a similar sentence. The words
+  are kept on the citation itself (`lines` on the cite node), and clicking a citation opens them in the Sources panel.
   mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
   there is nothing to offer.
   A fix is shown the rest of its paragraph, and dropRestated() cuts any sentence that says it again. dropCopies() does the

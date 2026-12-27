@@ -17,15 +17,19 @@ import { figureElement } from './drawFigure.js'
 // ── Citations ────────────────────────────────────────────────────────────────
 // Only the paper ids are stored. The words come from the source list, so changing
 // style or fixing a source updates every place it is cited.
+// `lines` keeps the paper's own words behind a citation FYPro made: { [id]: { quote, inside } }.
+
+const readLines = el => { try { return JSON.parse(el.dataset.lines) } catch { return null } }
 
 export const Cite = Node.create({
   name: 'cite',
   group: 'inline',
   inline: true,
   atom: true,
-  addStorage: () => ({ label: () => '', views: new Set() }),
+  addStorage: () => ({ label: () => '', views: new Set(), onPick: () => {} }),
   addAttributes: () => ({
     ids: { default: '', parseHTML: el => el.dataset.cite, renderHTML: a => ({ 'data-cite': a.ids }) },
+    lines: { default: null, parseHTML: readLines, renderHTML: a => (a.lines ? { 'data-lines': JSON.stringify(a.lines) } : {}) },
     named: { default: false, parseHTML: el => el.hasAttribute('data-named'), renderHTML: a => (a.named ? { 'data-named': '' } : {}) }, // Obi (2021), not (Obi, 2021)
   }),
   parseHTML: () => [{ tag: 'span[data-cite]' }],
@@ -34,9 +38,10 @@ export const Cite = Node.create({
   },
   renderText({ node }) { return this.storage.label(node.attrs.ids, node.attrs.named) },
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, getPos }) => {
       const dom = document.createElement('span')
       dom.className = 'wr-cite'
+      dom.onclick = e => { e.stopPropagation(); this.storage.onPick(getPos()) } // not the comment it may sit in
       let { ids, named } = node.attrs
       const draw = () => { dom.textContent = this.storage.label(ids, named) }
       draw()
@@ -47,6 +52,9 @@ export const Cite = Node.create({
         destroy: () => this.storage.views.delete(draw),
       }
     }
+  },
+  addKeyboardShortcuts() {
+    return { Enter: () => { const { node, from } = this.editor.state.selection; if (node?.type.name !== 'cite') return false; this.storage.onPick(from); return true } }
   },
   addCommands: () => ({
     // Next to another citation, join it: "(Obi, 2021; Musa, 2020)".
@@ -70,6 +78,10 @@ export const Cite = Node.create({
 export function setCiteLabel(editor, label) {
   editor.storage.cite.label = label
   editor.storage.cite.views.forEach(draw => draw())
+}
+
+export function setCitePick(editor, onPick) {
+  editor.storage.cite.onPick = onPick
 }
 
 // ── Charts and tables of figures ──────────────────────────────────────────────
@@ -242,6 +254,22 @@ export function passageAt(doc, quote, label) {
     else text += ' '
   })
   return { from, to, text, shown: found.text.slice(range.from, range.to), cites }
+}
+
+/** A citation, with the sentence it stands in as the student sees it. */
+export function citationAt(doc, pos, label) {
+  const node = doc.nodeAt(pos)
+  if (node?.type.name !== 'cite') return null
+  let text = ''
+  let range = null
+  const place = doc.resolve(pos)
+  place.parent.forEach((child, offset) => {
+    const piece = child.isText ? child.text : child.type.name === 'cite' ? label(child.attrs.ids, child.attrs.named) : ' '
+    if (offset === place.parentOffset) range = { from: text.length, to: text.length + piece.length }
+    text += piece
+  })
+  const { from, to } = sentenceRange(text, range)
+  return { ids: node.attrs.ids.split(',').filter(Boolean), lines: node.attrs.lines ?? {}, said: text.slice(from, to).trim() }
 }
 
 const commentsKey = new PluginKey('supervisorComments')
