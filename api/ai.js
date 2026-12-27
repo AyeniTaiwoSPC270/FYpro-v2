@@ -25,7 +25,7 @@ import { extractModelJson } from './_lib/parse-model-json.js';
 import { logServerGenerationFailure } from './_lib/generation-failure.js';
 import { handleWorkspace } from './_lib/workspace-ai.js';
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 100 };
 
 const MAX_TOKENS_LIMIT = 4096;
 

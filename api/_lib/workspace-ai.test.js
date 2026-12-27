@@ -11,7 +11,7 @@ vi.mock('./run-reservation.js', () => ({ reserveRun: (...a) => h.run(...a), sync
 vi.mock('./telegram.js', () => ({ sendTelegramAlert: async () => {}, sendTelegramAlertOnce: async () => {} }))
 vi.mock('./anthropic-proxy.js', () => ({ callAnthropic: (...a) => h.claude(...a) }))
 vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async () => {} }))
-vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
+vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), referenceExists: async () => null, fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
 const { handleWorkspace, aroundPassage, dropRestated, dropCopies, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')

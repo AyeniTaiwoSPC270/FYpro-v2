@@ -61,6 +61,31 @@ async function sameWork(paper) {
   return (await lists[0])?.find(same) ?? (await lists[1]).find(same);
 }
 
+/**
+ * Does a typed reference turn up? The title has to be inside the entry. Null when we couldn't look, which is not the same as no.
+ * @param {string} entry - one whole reference, in any style
+ */
+export async function referenceExists(entry, timeoutMs = 6000) {
+  const flat = t => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const whole = flat(entry);
+  const inside = title => flat(title).length > 14 && whole.includes(flat(title).slice(0, 80));
+  const get = async url => {
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' }, signal: AbortSignal.timeout(timeoutMs) });
+      return res.ok ? await res.json() : null;
+    } catch { return null; }
+  };
+  const asked = sanitizeOutbound(entry).slice(0, 300);
+  // The title usually follows the year. OpenAlex is asked for that, Crossref for the whole line.
+  const title = /\b(?:19|20)\d\d[a-z]?\)?[.,]?\s*['‘"“]?([^.'’"”]{15,200})/.exec(asked)?.[1] ?? asked;
+  const [crossref, openalex] = await Promise.all([
+    get(`https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(asked)}&rows=5&select=title`),
+    get(`https://api.openalex.org/works?filter=title.search:${encodeURIComponent(title.replace(/[^\p{L}\p{N} ]+/gu, ' '))}&per_page=5&mailto=hello@fypro.app${openAlexKey()}`),
+  ]);
+  if (crossref?.message?.items?.some(w => inside(w.title?.[0])) || openalex?.results?.some(w => inside(w.title))) return true;
+  return crossref && openalex ? false : null;
+}
+
 // For the editor's Sources panel. A DOI, or a link with one in it, finds that exact work.
 export async function fetchPapersToCite(query) {
   const doi = extractDoi(query);
