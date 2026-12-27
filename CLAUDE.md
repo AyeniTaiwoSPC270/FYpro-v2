@@ -634,8 +634,9 @@ One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared
 - Any point that says a figure is wrong comes with its working. sums.js does the arithmetic and drops the point when the draft is right.
 - Reviewer points carry a `quote`. "Fix this" opens that chapter in the editor with the point beside it and asks for new wording
   (withReviewPoint in memory.js). The student accepts or refuses. An uploaded file has to be imported into the editor first.
-- A whole project sometimes uses up the review's room. rescueReview() keeps what was finished, so weaknesses must stay ahead of
-  strengths and questions in REVIEW_SHAPE. Don't tell it to think less: it then invents faults and marks too low.
+- A whole project can use up the review's room, because the thinking counts toward it. The reviewer has 180 s and about 23,000
+  tokens (api/project-reviewer.js), and sends a line every 10 s so a slow connection isn't dropped. If it still runs out,
+  rescueReview() keeps what was finished, so weaknesses must stay ahead of strengths and questions in REVIEW_SHAPE. Don't tell it to think less: it then invents faults and marks too low.
 - The Supervisor and Reviewer are sent their last check. Fixed points are listed, open ones keep their words, and unchanged
   text only gets a new point if it is a must. The reasoning check can't hold back lines it passed before.
 - The same text or file again gives the same answer, with no AI call and no run used. So does a topic FYPro suggested itself
