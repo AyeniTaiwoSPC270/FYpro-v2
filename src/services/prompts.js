@@ -300,7 +300,7 @@ Return ONLY this exact JSON structure:
 
 {
   "sums_check": "If the answer has a calculation, work it out here yourself, step by step and briefly, naming which two figures each difference is between, and end with 'agrees' or 'does not agree'. Otherwise an empty string. The student does not see this",
-  "asked_check": "List only what the last question asked for, one short item for each part, and after each write 'given', 'partly given', 'wrong' or 'missing'. Leave out anything the question did not ask for. The student does not see this",
+  "asked_check": "List only what the words of the last question asked for, and after each write 'given', 'partly given', 'wrong' or 'missing'. A question that asks one thing has one item: do not split it into parts of your own, such as why the topic matters when it only asked why you chose it. Leave out anything the question did not ask for. The student does not see this",
   "scores": [
     {
       "examiner": "The Methodologist",
