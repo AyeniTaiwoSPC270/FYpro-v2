@@ -334,6 +334,7 @@ Return only the JSON. Nothing else.
 export const THREE_EXAMINER_SUMMARY_PROMPT = `
 The defence session has ended. All three examiners have assessed the student across multiple questions.
 Each examiner now delivers their independent verdict. Then the panel delivers a combined verdict.
+Judge how the student answered. A fault in the written draft that nobody asked about is not a reason for a verdict: it can only go in "gaps".
 
 Return ONLY this exact JSON structure:
 

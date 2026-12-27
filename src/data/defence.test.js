@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countWords, trimToWords, examinerIndex, scoreBand, isWeakAnswer, whatHappensNext, nextQuestion } from './defence'
+import { countWords, trimToWords, examinerIndex, scoreBand, isWeakAnswer, whatHappensNext, nextQuestion, withExaminerMarks } from './defence'
 
 describe('defence rules', () => {
   it('counts and trims words', () => {
@@ -38,5 +38,17 @@ describe('defence rules', () => {
     expect(nextQuestion('That is clear.', q)).toBe(`That is clear. ${q}`)
     expect(nextQuestion('Which test did you run?', q)).toBe(q)
     expect(nextQuestion('', q)).toBe(q)
+  })
+})
+
+describe('withExaminerMarks', () => {
+  const said = [{ examiner: 'The Methodologist', verdict: 'Ready.', overall_score: 3 }, { examiner: 'The External Examiner', verdict: 'Ready.', overall_score: 5 }]
+  const marks = (m, x) => [{ examiner: 'The Methodologist', score: m }, { examiner: 'External Examiner', score: x }]
+  it('is the average of the marks the student saw, not a new one', () => {
+    expect(withExaminerMarks(said, [marks(7, 8), marks(8, 8), null, marks(8, 6)]).map(v => v.overall_score)).toEqual([8, 7])
+  })
+  it('keeps what came back when no answer was marked', () => {
+    expect(withExaminerMarks(said, [])).toEqual(said)
+    expect(withExaminerMarks(undefined, [])).toEqual([])
   })
 })

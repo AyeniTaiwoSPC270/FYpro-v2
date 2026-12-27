@@ -42,6 +42,14 @@ export function isWeakAnswer(scores) {
   return scores.reduce((sum, s) => sum + (s.score ?? 0), 0) / scores.length <= WEAK_AVERAGE
 }
 
+/** Each examiner's own mark for the whole defence: the average of what they gave the answers. */
+export function withExaminerMarks(verdicts, answers) {
+  return (verdicts ?? []).map(v => {
+    const marks = answers.flatMap(a => a ?? []).filter(s => examinerIndex(s.examiner) === examinerIndex(v.examiner) && Number.isFinite(s.score)).map(s => s.score)
+    return marks.length ? { ...v, overall_score: Math.round(marks.reduce((a, b) => a + b, 0) / marks.length) } : v
+  })
+}
+
 export function whatHappensNext({ answered, weakAnswers }) {
   if (weakAnswers >= WEAK_ANSWERS_ALLOWED) return 'stopped-early'
   if (answered >= QUESTIONS_PER_DEFENCE) return 'finished'
