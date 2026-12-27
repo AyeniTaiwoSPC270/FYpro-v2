@@ -27,5 +27,5 @@ export const WORKSPACE_LIMITS = {
   supervisor_corrections: { free: 2, student_pack: 20 },
 };
 
-// One full Project Reviewer review on a free account. Enforced in api/project-reviewer.js.
-export const FREE_REVIEWS = 1;
+// Full Project Reviewer reviews, per plan. Enforced in api/project-reviewer.js. The Defence Plan has only the daily limit.
+export const REVIEW_LIMITS = { free: 1, student_pack: 10 };

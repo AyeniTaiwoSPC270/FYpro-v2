@@ -47,6 +47,26 @@ function utcDateKey() {
   return new Date().toISOString().slice(0, 10); // 'YYYY-MM-DD'
 }
 
+const userLimiter = (prefix, userDay) => new Ratelimit({ redis, limiter: Ratelimit.fixedWindow(userDay, '1 d'), prefix: `rl:user:${prefix}` });
+
+/**
+ * Gives back one request of today's limit, for a try that failed through no fault of the student. Never throws.
+ * A failed try still costs us money, so only so many are given back in a day.
+ * @param {object} req
+ * @param {{ userDay: number, prefix: string, giveBacks: number }} limits - the same userDay and prefix the request was counted with
+ */
+export async function giveBackRequest(req, { userDay, prefix, giveBacks }) {
+  try {
+    const userId = extractUserId(req);
+    if (!userId) return;
+    const dateKey = `${userId}:${utcDateKey()}`;
+    const { success } = await userLimiter(`${prefix}:given-back`, giveBacks).limit(dateKey);
+    if (success) await userLimiter(prefix, userDay).limit(dateKey, { rate: -1 });
+  } catch (err) {
+    console.error('[rate-limit] could not give a request back:', err?.message);
+  }
+}
+
 /**
  * Enforces per-IP and per-user daily rate limits via Upstash Redis fixedWindow counters.
  * Call at the top of any serverless handler. Fails OPEN on any Redis error — a cache
@@ -96,14 +116,8 @@ async function rateLimitCheckUnguarded(req, limits) {
   // User check — fixed calendar-day key resets at UTC midnight.
   // Key: userId:YYYY-MM-DD — each new day gets a fresh Redis entry.
   if (userId) {
-    const userLimiter = new Ratelimit({
-      redis,
-      limiter: Ratelimit.fixedWindow(userDay, '1 d'),
-      prefix: `rl:user:${prefix}`,
-    });
-
     const dateKey = `${userId}:${utcDateKey()}`;
-    const userResult = await userLimiter.limit(dateKey);
+    const userResult = await userLimiter(prefix, userDay).limit(dateKey);
     if (!userResult.success) {
       return { allowed: false, reason: 'Daily limit reached. It resets at 1am, Nigerian time.' };
     }

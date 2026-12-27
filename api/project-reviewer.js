@@ -4,11 +4,11 @@
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { Sentry }        from './_lib/sentry-server.js';
-import { rateLimitCheck } from './_lib/rate-limit.js';
+import { giveBackRequest, rateLimitCheck } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
-import { FREE_REVIEWS } from './_lib/free-limits.js';
+import { REVIEW_LIMITS } from './_lib/free-limits.js';
 import { logAiCall } from './_lib/ai-cost-log.js';
 import { writeSystemLog } from './_lib/system-log.js';
 import { setCorsHeaders } from './_lib/cors.js';
@@ -73,12 +73,16 @@ const handler = async (req, res) => {
     return res.status(500).json({ error: 'API key not configured on server.' });
   }
 
+  // The quick "is this a project?" check comes before a review. It is counted apart, so it doesn't use up a review for the day.
+  const isQuickCheck = req.body?.promptType === 'relevance-check';
+  const dayLimit = isQuickCheck ? { userDay: 30, prefix: 'reviewer-check' } : { userDay: 10, prefix: 'reviewer' };
+
   // Phase 1: rate limit + auth in parallel
   let authResult, rl;
   try {
     [authResult, rl] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 100, prefix: 'reviewer' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { ...dayLimit, ipDay: 100 }).catch(() => ({ allowed: true, reason: '' })),
     ]);
   } catch (err) {
     traceLog(traceId, 'error', '[project-reviewer] auth.getUser threw:', err.message);
@@ -107,7 +111,13 @@ const handler = async (req, res) => {
   // Student Pack includes the reviewer; express_defense is a past purchase that keeps its access.
   const isPaid = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
   const dbRunCounts = entResult.data?.run_counts && typeof entResult.data.run_counts === 'object' ? entResult.data.run_counts : {};
-  const USED_UP = 'You have used your free review. The Student Plan gives you 10.';
+  const hasDefence = paidFeatures.includes('defense_pack') || paidFeatures.includes('express_defense');
+  const planLimit = hasDefence ? null : REVIEW_LIMITS[isPaid ? 'student_pack' : 'free']; // null: only the daily limit
+  const reviewsUsed = Number(dbRunCounts.project_reviewer) || 0;
+  // The page shows the words of a 429 as they are, and has its own for a 403.
+  const usedUp = () => (isPaid
+    ? res.status(429).json({ error: `You have used all ${planLimit} reviews in your Student Plan. The Defence Plan has no total limit, only 10 a day.` })
+    : res.status(403).json({ error: `You have used your free review. The Student Plan gives you ${REVIEW_LIMITS.student_pack}.` }));
 
   if (!cap.allowed) {
     return res.status(503).json({ error: 'FYPro is at capacity for today. Please try again tomorrow.' });
@@ -120,12 +130,14 @@ const handler = async (req, res) => {
     return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time." });
   }
 
-  let freeRun = null;        // the free review this request holds, given back unless it succeeds
-  const keepFreeRun = async () => {
-    if (!freeRun) return;
-    const { reservedCount } = freeRun;
-    freeRun = null;
-    await syncRunCount({ userId: user.id, dbKey: 'project_reviewer', newCount: reservedCount, dbRunCounts });
+  let planRun = null;        // the review this request holds, given back unless it succeeds
+  let finished = false;
+  const keepPlanRun = async () => {
+    finished = true;
+    if (!planRun) return;
+    const { reservedCount } = planRun;
+    planRun = null;
+    await syncRunCount({ userId: user.id, dbKey: 'project_reviewer', newCount: Math.max(reservedCount, reviewsUsed + 1), dbRunCounts });
   };
   let uploadedPath = null;   // set if this request used the PDF-via-storage path
 
@@ -152,11 +164,8 @@ const handler = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or missing promptType.' });
     }
 
-    // The quick "is this a project?" check comes before a review, so it needs a free review left but doesn't use it.
-    const isQuickCheck = promptType === 'relevance-check';
-    if (!isPaid && isQuickCheck && (Number(dbRunCounts.project_reviewer) || 0) >= FREE_REVIEWS) {
-      return res.status(403).json({ error: USED_UP });
-    }
+    // The quick check needs a review left but doesn't use it.
+    if (isQuickCheck && planLimit !== null && reviewsUsed >= planLimit) return usedUp();
     const max_tokens = Math.min(Number(rawMaxTokens) || 2000, isQuickCheck ? 300 : MAX_TOKENS_LIMIT);
 
     // Server-side file validation: find the PDF source blocks (if any) and check
@@ -252,13 +261,13 @@ const handler = async (req, res) => {
       }];
     }
 
-    if (!isPaid && !isQuickCheck) {
-      const run = await reserveRun({ dbKey: 'project_reviewer', userId: user.id, limit: FREE_REVIEWS, dbRunCounts });
+    if (planLimit !== null && !isQuickCheck) {
+      const run = await reserveRun({ dbKey: 'project_reviewer', userId: user.id, limit: planLimit, dbRunCounts });
       if (!run.allowed) {
         await deleteReviewerUpload(supabaseAdmin, uploadedPath);
-        return res.status(403).json({ error: USED_UP });
+        return usedUp();
       }
-      freeRun = run;
+      planRun = run;
     }
 
     // What the last review said only matters when this is the same work. We can see that ourselves when both have text.
@@ -332,6 +341,7 @@ const handler = async (req, res) => {
       let outputTokens = 0;
       let stopReason = null;
       let rescued = null; // a long review that ran out of time or room, up to the last finished point
+      let broke = false;
 
       try {
         while (true) {
@@ -359,23 +369,25 @@ const handler = async (req, res) => {
         }
       } catch (err) {
         rescued = rescueReview(fullText);
-        if (!rescued && res.headersSent) {
+        if (!rescued) {
+          broke = true;
           const isTimeout = err.name === 'TimeoutError' || err.name === 'AbortError';
           send({ type: 'error', message: isTimeout
             ? 'This is taking too long — your document may be too large. Try uploading a shorter document or a .txt version.'
             : 'Connection dropped mid-review. Please try again.' });
           if (!res.writableEnded) res.end();
         }
-        if (!rescued) {
-          await deleteReviewerUpload(supabaseAdmin, uploadedPath);
-          return;
-        }
       }
+      if (!outputTokens) outputTokens = Math.ceil(fullText.length / 4); // cut off before the count came, but it still cost us
 
       if (inputTokens || outputTokens) {
         await trackUsage(inputTokens, outputTokens, CLAUDE_MODEL).catch(() => {});
         await trackUserUsage(user.id, inputTokens, outputTokens, CLAUDE_MODEL).catch(() => {});
         await logAiCall({ userId: user.id, feature: 'project-reviewer', model: CLAUDE_MODEL, tokensIn: inputTokens, tokensOut: outputTokens, traceId, durationMs: Date.now() - start });
+      }
+      if (broke) {
+        await deleteReviewerUpload(supabaseAdmin, uploadedPath);
+        return;
       }
 
       if (stopReason === 'refusal') {
@@ -411,7 +423,7 @@ const handler = async (req, res) => {
       const streamDuration = Date.now() - start;
       supabaseAdmin.from('response_times').insert({ feature: 'project-reviewer', duration_ms: streamDuration, user_id: user.id }).then(() => {}, () => {});
 
-      if (!wrongDocument && parsed?.grade) await keepFreeRun();
+      if (!wrongDocument && parsed?.grade) await keepPlanRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
       const found = (Array.isArray(parsed?.weaknesses) ? parsed.weaknesses : []).map(w => ({ title: String(w?.title ?? ''), body: String(w?.detail ?? ''), quote: typeof w?.quote === 'string' ? w.quote : '' }));
       const missed = alsoRead && !wrongDocument && parsed?.grade ? await alsoRead(found, () => ALL_DONE_MS - (Date.now() - started)) : [];
@@ -474,7 +486,7 @@ const handler = async (req, res) => {
         traceLog(traceId, 'error', '[project-reviewer] response_times insert failed:', err?.message, err?.code, err?.details, err?.hint, JSON.stringify(err));
       });
 
-      if (!nsWrongDocument && nsParsed?.grade) await keepFreeRun();
+      if (!nsWrongDocument && nsParsed?.grade) await keepPlanRun();
       await deleteReviewerUpload(supabaseAdmin, uploadedPath);
       return res.status(200).json(data);
     }
@@ -517,7 +529,8 @@ const handler = async (req, res) => {
     });
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   } finally {
-    await freeRun?.refund();
+    await planRun?.refund();
+    if (!finished && !isQuickCheck) await giveBackRequest(req, { ...dayLimit, giveBacks: 10 });
   }
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });

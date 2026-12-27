@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCachedEntitlements, invalidateCachedEntitlements } from '../lib/entitlements-cache'
 import { useUser } from './useUser'
-import { FREE_REVIEWS, FREE_STEP_LIMITS, WORKSPACE_LIMITS } from '../../api/_lib/free-limits.js'
+import { REVIEW_LIMITS, FREE_STEP_LIMITS, WORKSPACE_LIMITS } from '../../api/_lib/free-limits.js'
 
 // Server-enforced free limits (shared source of truth) plus red_flag_detector,
 // which is gated client-side only. This drives the "X runs left" UI; the server
@@ -18,7 +18,7 @@ const FREE_LIMITS = {
   comment_fix:         WORKSPACE_LIMITS.comment_fix.free,
   project_slides:      WORKSPACE_LIMITS.project_slides.free,
   supervisor_corrections: WORKSPACE_LIMITS.supervisor_corrections.free,
-  project_reviewer:    FREE_REVIEWS,
+  project_reviewer:    REVIEW_LIMITS.free,
   red_flag_detector:   3,
 }
 
@@ -27,7 +27,7 @@ const STUDENT_LIMITS = {
   chapter_architect:   10,
   methodology_advisor: 10,
   literature_map:      10,
-  project_reviewer:    10,
+  project_reviewer:    REVIEW_LIMITS.student_pack,
   chapter_check:       WORKSPACE_LIMITS.chapter_check.student_pack,
   chapter_draft:       WORKSPACE_LIMITS.chapter_draft.student_pack,
   comment_fix:         WORKSPACE_LIMITS.comment_fix.student_pack,
