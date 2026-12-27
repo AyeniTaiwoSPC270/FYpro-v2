@@ -22,6 +22,7 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
+import { allReferences, END_KEY, endWords } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, ImportDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
@@ -274,10 +275,13 @@ export default function Write() {
     handOver.current?.()
     const list = (what === 'all' ? sections : [section]).map(s => ({ ...s, content: store.docs[s.key]?.content })).filter(s => what !== 'all' || !isEmpty(s.content))
     // Numbered and lettered from what is in this file, so one chapter's references start at 1.
-    const words = citer(sources, list.flatMap(s => citedIds(s.content)), style)
+    const ids = list.flatMap(s => citedIds(s.content))
+    const words = citer(sources, ids, style)
+    const end = what === 'all' ? store.docs[END_KEY]?.content : null
     const { toWord } = await import('../features/write/toWord')
     const blob = await toWord({
-      sections: list, label: words.label, page, references: words.references, draw: drawPicture,
+      sections: list, label: words.label, page, draw: drawPicture,
+      references: allReferences(end, words.references, sources.filter(s => ids.includes(s.id)), style), appendices: end?.appendices ?? [],
       cover: what === 'all' ? { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university } : null,
     })
     const url = URL.createObjectURL(blob)
@@ -289,7 +293,8 @@ export default function Write() {
     const { fromWord } = await import('../features/write/fromWord')
     return fromWord(file, html => generateJSON(html, extensions()))
   }
-  function importParts(parts) {
+  function importParts(parts, end) {
+    if (endWords(end)) store.update(END_KEY, { title: 'References and appendices', content: end })
     parts.forEach(p => store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: p.content, comments: afterImport(store.docs[p.key]?.comments) }, { outside: true }))
     trackEvent('word_imported', { sections: parts.length })
     if (!parts.some(p => p.key === key)) open(parts[0].key)
@@ -423,7 +428,7 @@ export default function Write() {
         </aside>
       </div>
 
-      {dialog === 'download' && <DownloadDialog section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
+      {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} sections={sections} warnings={Object.fromEntries(sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)]))} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
       {dialog?.twice && <RepeatDialog first={dialog.twice.first} second={dialog.twice.second} why={dialog.twice.why} onKeep={side => keepOne(dialog.twice, side)} onBoth={() => keepBoth(dialog.twice)} onClose={() => setDialog(null)} />}

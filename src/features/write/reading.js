@@ -1,5 +1,6 @@
 // What the student has written in the editor, as text, for the tools that read it.
 import { chapterLabel, citedIds, docText, isEmpty, sectionList } from './doc.js'
+import { allReferences, END_KEY } from './endMatter.js'
 import { citer, plainReference } from './sources.js'
 
 const cite = (docs, cited) => citer(docs.sources?.content?.items ?? [], cited, docs.settings?.content?.citation)
@@ -18,7 +19,9 @@ export function writtenSections(planned, docs) {
 
 /** The whole project as one text, for a full review. */
 export function projectText(sections, docs) {
-  const references = cite(docs, sections.flatMap(s => s.ids)).references.map(plainReference)
+  const ids = sections.flatMap(s => s.ids)
+  const papers = (docs.sources?.content?.items ?? []).filter(s => ids.includes(s.id))
+  const references = allReferences(docs[END_KEY]?.content, cite(docs, ids).references, papers, docs.settings?.content?.citation).map(plainReference)
   return [...sections.map(s => `${s.title.toUpperCase()}\n\n${s.text}`), references.length ? `REFERENCES\n\n${references.join('\n')}` : ''].filter(Boolean).join('\n\n\n')
 }
 

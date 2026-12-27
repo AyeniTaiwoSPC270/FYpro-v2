@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { chapterIn, tidyBlocks, splitChapters, fromWord } from './fromWord.js'
+import { chapterIn, tidyBlocks, splitChapters, splitProject, fromWord } from './fromWord.js'
+import { allReferences, endWords } from './endMatter.js'
+import { projectText, writtenSections } from './reading.js'
 import { toWord, DEFAULT_PAGE } from './toWord.js'
 import { countWords } from './doc.js'
 import mammoth from 'mammoth'
@@ -81,5 +83,41 @@ describe('Word round trip', () => {
     expect(sections.map(s => [s.key, s.title.toLowerCase()])).toEqual([['chapter-1', 'introduction'], ['chapter-2', 'literature review']])
     expect(sections[0].content.content[0]).toEqual({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Background to the Study' }] })
     expect(countWords(sections[0].content)).toBeGreaterThan(8)
+  })
+})
+
+describe('what comes after the last chapter', () => {
+  const file = [
+    p('TABLE OF CONTENTS'), p('CHAPTER ONE: INTRODUCTION'), p('References'), p('Appendix A: Questionnaire'),
+    p('CHAPTER ONE'), p('INTRODUCTION'), long, long, p('Appendix A shows the questions that were asked.'), long,
+    p('REFERENCES'), p('Obi, A. (2020). Trust and saving among traders. Lagos Journal, 2(1), 1-9.'), p('Bello, T. (2019). Market money. Ibadan Press.'),
+    p('APPENDIX A: QUESTIONNAIRE GIVEN TO THE TRADERS IN MUSHIN'), p('How old are you?'),
+    p('Appendix B', true), p('Letter of introduction.'),
+  ]
+  it('keeps the references and appendices, not their lines in the contents page', () => {
+    const { sections, end } = splitProject(tidyBlocks(file))
+    expect(sections.map(s => s.key)).toEqual(['chapter-1'])
+    expect(JSON.stringify(sections)).toContain('shows the questions')
+    expect(end.references).toHaveLength(2)
+    expect(end.appendices.map(a => a.title)).toEqual(['APPENDIX A: QUESTIONNAIRE GIVEN TO THE TRADERS IN MUSHIN', 'Appendix B'])
+    expect(endWords(end)).toBe('2 references and 2 appendices')
+    expect(endWords(null)).toBe('')
+  })
+  it('joins the typed list with papers cited in FYPro, each once and in order', () => {
+    const { end } = splitProject(tidyBlocks(file))
+    const cited = [['Obi, A. (2020). Trust and saving among traders. ', { i: 'Lagos Journal' }], ['Ade, K. (2021). Loans in the market.']]
+    const papers = [{ title: 'Trust and Saving Among Traders' }, { title: 'Loans in the market' }]
+    expect(allReferences(end, cited, papers, 'apa').map(r => r.map(x => x.i ?? x).join('').slice(0, 5))).toEqual(['Ade, ', 'Bello', 'Obi, '])
+    expect(allReferences(null, cited, papers, 'apa')).toBe(cited)
+  })
+  it('puts them back in the Word file, and shows the list to the Project Reviewer', async () => {
+    const { sections, end } = splitProject(tidyBlocks(file))
+    const blob = await toWord({ sections: sections.map(s => ({ ...s, number: 1 })), label: () => '', references: allReferences(end, [], [], 'apa'), appendices: end.appendices, page: DEFAULT_PAGE })
+    const { value } = await mammoth.extractRawText({ buffer: Buffer.from(await blob.arrayBuffer()) })
+    const at = ['shows the questions', 'REFERENCES', 'Bello, T.', 'Obi, A.', 'APPENDIX A: QUESTIONNAIRE', 'How old are you?', 'APPENDIX B', 'Letter of introduction.'].map(t => value.indexOf(t))
+    expect(at).not.toContain(-1)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    const docs = { 'chapter-1': sections[0], endmatter: { content: end } }
+    expect(projectText(writtenSections([], docs), docs)).toContain('REFERENCES\n\nBello, T.')
   })
 })

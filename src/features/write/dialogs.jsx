@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import Dialog from '../../components/Dialog'
 import Spinner from '../../components/Spinner'
 import { chapterLabel, countWords } from './doc.js'
+import { endWords } from './endMatter.js'
 
 const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
 
@@ -29,7 +30,7 @@ export function RepeatDialog({ first, second, why, onKeep, onBoth, onClose }) {
   )
 }
 
-export function DownloadDialog({ section, sections, warnings, onDownload, onClose }) {
+export function DownloadDialog({ section, sections, warnings, kept, onDownload, onClose }) {
   const [what, setWhat] = useState('chapter')
   const [state, setState] = useState(null) // null | 'busy' | 'failed'
   const list = what === 'chapter' ? sections.filter(s => s.key === section.key) : sections
@@ -44,7 +45,7 @@ export function DownloadDialog({ section, sections, warnings, onDownload, onClos
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'chapter'} onChange={() => setWhat('chapter')} /><span>{nameOf(section)}</span></label>
         <label className="fy-choice"><input type="radio" name="what" checked={what === 'all'} onChange={() => setWhat('all')} /><span>Whole project</span></label>
       </div>
-      {what === 'all' && <p>With a title page, a table of contents and your references. Word may ask to update the contents page when it opens. Choose Yes.</p>}
+      {what === 'all' && <p>With a title page, a table of contents and your references.{kept && ` The ${kept} from your Word file go back in.`} Word may ask to update the contents page when it opens. Choose Yes.</p>}
       {notes.length > 0 && <div className="fy-note wr-warn"><b>Still to do</b><ul>{notes.map(n => <li key={n}>{n}</li>)}</ul></div>}
       {state === 'failed' && <p className="fy-note fy-note--bad" role="alert">The file could not be made. Your writing is safe. Check your connection and try again.</p>}
       <div className="fy-dialog__row">
@@ -83,6 +84,7 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
   }
 
   const parts = !found ? [] : split ? found.sections : [{ key: section.key, title: '', content: found.whole }]
+  const kept = split ? endWords(found?.end) : ''
   const replaced = parts.filter(p => countWords(docs[p.key]?.content) > 0)
   const label = key => (key === 'abstract' ? 'Abstract' : chapterLabel(Number(key.slice(8))))
 
@@ -107,14 +109,14 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
           )}
           <ul className="wr-found">{parts.map(p => <li key={p.key}><b>{label(p.key)}</b><span>{countWords(p.content).toLocaleString()} words</span></li>)}</ul>
           {replaced.length > 0 && <p className="fy-note wr-warn">This replaces what you have now in {replaced.map(p => label(p.key)).join(', ')}.</p>}
-          {split && found.sections.length > 0 && <p className="wr-gap">Only the abstract and chapters come in. Your title page, references and appendix stay in your Word file.</p>}
+          {split && found.sections.length > 0 && <p className="wr-gap">{kept ? `Your ${kept} come in too. You won’t see them in the editor, but they go back in when you download the whole project. ` : ''}Your title page, declaration and contents page stay in your Word file.</p>}
           {found.pictures > 0 && <p className="fy-note wr-warn">{found.pictures === 1 ? 'One picture was' : `${found.pictures} pictures were`} left out. Add {found.pictures === 1 ? 'it' : 'them'} again in Word after you download.</p>}
         </>
       )}
       {error && <p className="fy-note fy-note--bad wr-gap" role="alert">{error}</p>}
       <div className="fy-dialog__row">
         <button type="button" className="fy-btn fy-btn--line" onClick={() => onClose(false)}>Cancel</button>
-        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts); onClose(true) }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
+        {found && <button type="button" className="fy-btn fy-btn--blue" onClick={() => { onImport(parts, split ? found.end : null); onClose(true) }}>{replaced.length ? 'Replace and import' : 'Import'}</button>}
       </div>
     </Dialog>
   )

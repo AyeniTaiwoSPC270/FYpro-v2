@@ -102,6 +102,7 @@ fypro-v2/
 │   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
 │   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
 │   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
+│   │   │                          #   endMatter.js (pure: references and appendices from an imported file)
 │   │   │                          #   memory.js (pure: what a check remembers for the next one)
 │   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
@@ -455,7 +456,7 @@ No longer read by the app: old express projects show in My Projects like any oth
 ### workspace_documents (migration 0044)
 - id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
 - section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
-  'slides' ({ minutes, items })
+  'slides' ({ minutes, items }), 'endmatter' (reference list and appendices of an imported Word file, put back by the whole-project download)
 - title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words
 - version (integer) — a save only lands if the row still has the version the browser started from
 - UNIQUE (project_id, section_key). Own-row SELECT/INSERT/UPDATE/DELETE policies; the client writes it directly.
