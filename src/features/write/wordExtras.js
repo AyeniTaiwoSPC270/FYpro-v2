@@ -208,6 +208,13 @@ export async function prepare(buffer) {
     const jc = val(kid(pPr, 'w:jc')) || styleJc(val(kid(pPr, 'w:pStyle')))
     const align = { center: 'center', right: 'right', end: 'right', left: 'left', start: 'left' }[jc]
     const type = kid(pPr, 'w:numPr') && listType(kid(pPr, 'w:numPr'))
+    const style = val(kid(pPr, 'w:pStyle'))
+    if (style === 'Code') {
+      // Indents are lost when spaces are read as web page text, so they travel as solid spaces.
+      for (const t of all(p, 'w:t')) t.textContent = t.textContent.replace(/ /g, '\u00a0')
+      tag(doc, p, mark('code'))
+    }
+    if (style === 'OwnTableTitle' || style === 'OwnFigureTitle') tag(doc, p, mark('cap', style === 'OwnTableTitle' ? 'table' : 'picture'))
     if (align && !kid(pPr, 'w:numPr')) tag(doc, p, mark('al', align))
     if (type) tag(doc, p, mark('nf', type))
   }
@@ -261,6 +268,8 @@ function textBlock(node, extras) {
       else if (kind === 'colour') colour = value
       else if (kind === 'endcolour') colour = null
       else if (kind === 'tab') push('\t')
+      else if (kind === 'code') above.code = true
+      else if (kind === 'cap') above.caption = value
       else if (kind === 'eq') content.push({ type: 'equation', attrs: { xml: item.xml, text: item.text } })
       else if (kind === 'foot') content.push({ type: 'footnote', attrs: { text: item.text } })
       else if (kind === 'smart') blocks.push({ type: 'bulletList', content: item.lines.map(line => ({ type: 'listItem', content: [paragraph(line)] })) })
@@ -271,6 +280,11 @@ function textBlock(node, extras) {
   const own = { ...node, ...((node.attrs || Object.keys(attrs).length) && { attrs: { ...node.attrs, ...attrs } }) }
   if (content.length) own.content = content
   else delete own.content
+  // Kept on the block itself until ownWriting() uses it.
+  if (above.code) own.code = true
+  if (above.caption) own.captionFor = above.caption
+  delete above.code
+  delete above.caption
   // A paragraph that only held a chart is replaced by it.
   return { blocks: !content.length && blocks.length ? blocks : [own, ...blocks], above }
 }
@@ -354,7 +368,43 @@ function ownParts(blocks) {
   return kept
 }
 
+/** Lines of code become one block again, and a caption goes back onto its table or picture. */
+function ownWriting(blocks) {
+  const out = []
+  let code = null
+  for (const node of blocks) {
+    if (node.code) {
+      const line = inline(node.content).replace(/\u00a0/g, ' ')
+      if (code) code.push(line)
+      else out.push({ codeLines: (code = [line]) })
+    } else {
+      code = null
+      out.push(node)
+    }
+  }
+  const drop = new Set()
+  const empty = node => node?.type === 'paragraph' && !node.content?.length
+  out.forEach((node, i) => {
+    if (!node.captionFor) return
+    // A picture's caption comes after it, a table's before it.
+    const step = node.captionFor === 'picture' ? -1 : 1
+    let at = i + step
+    while (empty(out[at])) at += step
+    if (out[at]?.type !== node.captionFor) return
+    out[at] = { ...out[at], attrs: { ...out[at].attrs, caption: inline(node.content).trim().replace(/^(?:table|figure)\s+[\d.]+(?::\s*)?/i, '') } }
+    drop.add(i)
+  })
+  return out.filter((_, i) => !drop.has(i)).map(node => {
+    if (node.codeLines) {
+      const text = node.codeLines.join('\n')
+      return { type: 'codeBlock', ...(text && { content: [{ type: 'text', text }] }) }
+    }
+    const { captionFor: _, ...rest } = node
+    return rest
+  })
+}
+
 /** The editor's blocks with every marker turned back into what it stood for. */
 export function restore(blocks, extras) {
-  return ownParts(captions(blocks.flatMap(node => walk(node, extras).blocks)))
+  return ownWriting(ownParts(captions(blocks.flatMap(node => walk(node, extras).blocks))))
 }

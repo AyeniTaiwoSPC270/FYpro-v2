@@ -4,8 +4,8 @@ import {
   LevelFormat, LineRuleType, NumberFormat, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, StyleLevel, TableRow,
   TextRun, WidthType,
 } from 'docx'
-import { chartName, chartProperties, figureNumbers, figureTable } from './chart.js'
-import { chapterLabel, docFigures, docHeadings, headingNumbers, inlineText } from './doc.js'
+import { chartName, chartProperties, figureTable } from './chart.js'
+import { captionLine, chapterLabel, docFigures, docHeadings, headingNumbers, inlineText, numbering } from './doc.js'
 import { frontForWord } from './endMatter.js'
 
 export const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
@@ -76,7 +76,7 @@ function picture(node) {
   const own = node.attrs.width && node.attrs.height ? node.attrs : sizeOf(data)
   const scale = Math.min(1, PAGE_PIXELS.width / own.width, PAGE_PIXELS.height / own.height)
   return [new Paragraph({
-    alignment: AlignmentType.CENTER, spacing: { line: 240, lineRule: LineRuleType.AUTO },
+    alignment: AlignmentType.CENTER, spacing: { line: 240, lineRule: LineRuleType.AUTO }, keepNext: node.attrs.caption != null,
     children: [new ImageRun({
       type: KINDS[kind], data, transformation: { width: Math.round(own.width * scale), height: Math.round(own.height * scale) },
       altText: { name: node.attrs.alt || 'Picture', title: node.attrs.alt || 'Picture', description: node.attrs.alt || '' },
@@ -152,8 +152,19 @@ function figureBlocks(figure, numbers, picture, charts) {
  */
 export function wordBlocks(doc, { number, label, lists, notes = [], charts = [], pictures = new Map(), pictureKey = number, front = false }) {
   const figures = docFigures(doc)
-  const named = figureNumbers(figures, number)
+  const named = numbering(doc, number)
   let f = 0
+  // A caption the student typed beside a table or picture goes in the lists too.
+  const typed = new Map()
+  const beside = (list, i, step) => { let j = i + step; while (list[j]?.type === 'paragraph' && !list[j].content?.length) j += step; return list[j]?.type }
+  const siblings = list => list.forEach((node, i) => {
+    const found = node.type === 'paragraph' && /^(table|figure|fig\.?)\s*\d+([.-]\d+)*\s*[:.–-]/i.exec(inlineText(node).trim())
+    if (!found || inlineText(node).length > 200) return
+    const table = /^t/i.test(found[1])
+    const want = table ? ['table'] : ['picture']
+    if (want.includes(beside(list, i, 1)) || want.includes(beside(list, i, -1))) typed.set(node, table ? 'TypedTableTitle' : 'TypedFigureTitle')
+  })
+  siblings(doc?.content ?? [])
   const numbers = headingNumbers(docHeadings(doc), number)
   let h = 0
   const inline = (node, extra) => runs(node, label, extra, notes)
@@ -169,7 +180,7 @@ export function wordBlocks(doc, { number, label, lists, notes = [], charts = [],
       }
       case 'paragraph': {
         const alignment = ALIGN[node.attrs?.textAlign] ?? (list || cell ? ALIGN.left : ALIGN.justify)
-        return [new Paragraph({ children: inline(node, cell?.head ? { bold: true } : {}), alignment, ...(cell && { spacing: { line: 240 } }), ...turn(node), ...list })]
+        return [new Paragraph({ children: inline(node, cell?.head ? { bold: true } : {}), alignment, ...(typed.has(node) && { style: typed.get(node) }), ...(cell && { spacing: { line: 240 } }), ...turn(node), ...list })]
       }
       case 'bulletList':
       case 'orderedList': {
@@ -186,7 +197,8 @@ export function wordBlocks(doc, { number, label, lists, notes = [], charts = [],
         return (node.content ?? []).map(child => new Paragraph({ children: inline(child), indent: { left: 720, right: 720 } }))
       case 'table': {
         const widths = columnWidths(node)
-        return [new Table({
+        const title = named.has(node) ? [caption(captionLine('Table', named.get(node).table, node.attrs.caption), { keepNext: true, style: 'OwnTableTitle' })] : []
+        return [...title, new Table({
           width: { size: 100, type: WidthType.PERCENTAGE },
           ...(widths.length && { columnWidths: widths }),
           rows: (node.content ?? []).map(row => new TableRow({
@@ -198,10 +210,18 @@ export function wordBlocks(doc, { number, label, lists, notes = [], charts = [],
           })),
         }), new Paragraph({ children: [] })]
       }
-      case 'picture':
-        return picture(node)
+      case 'picture': {
+        const drawn = picture(node)
+        if (!drawn.length || !named.has(node)) return drawn
+        return [...drawn, caption(captionLine('Figure', named.get(node).chart, node.attrs.caption), { style: 'OwnFigureTitle' })]
+      }
+      case 'codeBlock':
+        return inlineText(node).split('\n').map(line => new Paragraph({
+          style: 'Code', alignment: AlignmentType.LEFT, spacing: { line: 240, lineRule: LineRuleType.AUTO, after: 0 },
+          children: textRuns(line, { font: 'Courier New', size: 20 }),
+        }))
       case 'figure':
-        return figures[f] ? figureBlocks(figures[f], named[f], pictures.get(`${pictureKey}:${f++}`), charts) : []
+        return named.has(node) ? figureBlocks(figures[f], named.get(node), pictures.get(`${pictureKey}:${f++}`), charts) : []
       default:
         return []
     }
@@ -282,10 +302,12 @@ export async function toWord({ sections, label, references, front = [], appendic
     opening.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true }))
     opening.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
     // Word fills these from the captions, the same way it fills the contents page.
-    const numbered = sections.flatMap(s => figureNumbers(docFigures(s.content), s.number))
+    const numbered = sections.flatMap(s => [...numbering(s.content, s.number).values()])
+    const typedCaption = word => sections.some(s => (s.content?.content ?? []).some(n => n.type === 'paragraph' && new RegExp(`^${word}\\s*\\d+([.-]\\d+)*\\s*[:.–-]`, 'i').test(inlineText(n).trim())))
     const has = name => front.some(node => inlineText(node).trim().toLowerCase() === name.toLowerCase())
-    for (const [name, style, kind] of [['List of Tables', 'TableTitle', 'table'], ['List of Figures', 'FigureTitle', 'chart']]) {
-      if (numbered.some(n => n[kind]) && !has(name)) opening.push(centred(name.toUpperCase()), new TableOfContents(name, { hyperlink: true, stylesWithLevels: [new StyleLevel(style, 1)] }), newPage())
+    for (const [name, style, kind, word] of [['List of Tables', 'TableTitle', 'table', 'table'], ['List of Figures', 'FigureTitle', 'chart', 'fig(?:ure|\\.)']]) {
+      const levels = [style, `Own${style}`, `Typed${style}`].map(id => new StyleLevel(id, 1))
+      if ((numbered.some(n => n[kind]) || typedCaption(word)) && !has(name)) opening.push(centred(name.toUpperCase()), new TableOfContents(name, { hyperlink: true, stylesWithLevels: levels }), newPage())
     }
   }
   sections.forEach((section, i) => {
@@ -312,7 +334,7 @@ export async function toWord({ sections, label, references, front = [], appendic
     ...(pageNumbers && { pageNumbers }),
     features: { updateFields: Boolean(cover) },
     styles: {
-      paragraphStyles: ['TableTitle', 'FigureTitle'].map(id => ({ id, name: id, basedOn: 'Normal', next: 'Normal' })),
+      paragraphStyles: ['TableTitle', 'FigureTitle', 'OwnTableTitle', 'OwnFigureTitle', 'TypedTableTitle', 'TypedFigureTitle', 'Code'].map(id => ({ id, name: id, basedOn: 'Normal', next: 'Normal' })),
       default: {
         document: { run: { font: page.font, size: page.size * 2 }, paragraph: { spacing: { line: gap, lineRule: LineRuleType.AUTO, after: 120 } } },
         heading1: head(page.size + 2), heading2: head(page.size), heading3: head(page.size), heading4: head(page.size),
