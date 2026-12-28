@@ -5,7 +5,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useProjectState } from '../../hooks/useProjectState'
 import { useUser } from '../../hooks/useUser'
 import { useApp } from '../../context/AppContext'
-import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, whatHappensNext, nextQuestion, withExaminerMarks } from '../../data/defence'
+import { PANEL, ANSWERS_FOR_A_SCORE, isWeakAnswer, QUESTIONS_PER_DEFENCE, whatHappensNext, nextQuestion, withExaminerMarks } from '../../data/defence'
 import { markStepComplete, markDefenseSimulatorRun } from '../../lib/progress'
 import { notifyStepCompleted } from '../../lib/notifications'
 import { trackEvent } from '../../lib/analytics'
@@ -20,6 +20,7 @@ import { useWritten } from '../write/useWritten'
 import { useExaminerVoice } from './useExaminerVoice'
 import DefenceRoom from './DefenceRoom'
 import DefenceResults from './DefenceResults'
+import { clearRoom, readRoom, saveRoom } from './savedRoom'
 import PastSessions from './PastSessions'
 
 const SCANNING = ['Reading your project', 'Looking for what a panel would attack', 'Almost done']
@@ -58,12 +59,14 @@ export default function DefensePrep() {
   const [weak, setWeak]           = useState(0)
   const [examiner, setExaminer]   = useState(PANEL[0].name)
   const [voiceOn, setVoiceOn]     = useState(true)
+  const [, setDiscarded]          = useState(0)       // redraws the page once a saved defence is thrown away
   const talk        = useRef(null)    // what the server needs back with every answer (services/api.js)
   const marks       = useRef([])
   const turnId      = useRef(0)
   const visitRef    = useRef(0)       // changes when the room closes, so late replies are dropped
   const scanRef     = useRef(0)
   const voiceOnRef  = useRef(true)
+  const endedEarlyRef = useRef(false)
 
   // Finished defences decide three things: the history tab, the used free trial, and the certificate.
   useEffect(() => {
@@ -78,6 +81,15 @@ export default function DefensePrep() {
   }, [user?.id])
   const here = finished.filter(s => s.project_id === projectId)
   const freeTryUsed = isFree && (trialUsed || finished.length > 0)
+
+  // Kept while waiting for an answer or a score. While a reply is on its way the last copy stands, with the answer still typed.
+  useEffect(() => {
+    if (!roomOpen || !talk.current) return
+    const finishing = phase === 'scoring' || (phase === 'failed' && marks.current.length > 0)
+    if (phase !== 'answer' && !finishing) return
+    saveRoom(user?.id, projectId, { talk: talk.current, turns, marks: marks.current, draft, answered: marks.current.length, weak, examiner, finishing, endedEarly: endedEarlyRef.current })
+  }, [roomOpen, phase, turns, draft, weak, examiner, user?.id, projectId])
+  const saved = roomOpen ? null : readRoom(user?.id, projectId)
 
   // The examiners read what is in the editor now, so their questions fit the latest version.
   const reading = () => (written?.length ? shareOut(written, READING_CHARS) : null)
@@ -156,6 +168,26 @@ export default function DefensePrep() {
     set({ defenseStarted: false })
   }
 
+  // Nothing is counted again: this is the same defence.
+  function resume() {
+    const room = readRoom(user?.id, projectId)
+    if (!room) return
+    visitRef.current++
+    talk.current = room.talk
+    marks.current = room.marks
+    turnId.current = room.turns.reduce((next, t) => Math.max(next, t.id + 1), 0)
+    setTurns(room.turns)
+    setDraft(room.draft)
+    setAnswered(room.answered)
+    setWeak(room.weak)
+    setExaminer(room.examiner)
+    setRoomError(null)
+    setPhase('answer')
+    setRoomOpen(true)
+    set({ defenseStarted: true })
+    if (room.finishing) finish(room.endedEarly)
+  }
+
   async function start() {
     setError(null)
     if (!await checkAndRecord('defense_simulator', features).catch(() => false)) return
@@ -231,7 +263,6 @@ export default function DefensePrep() {
     }, NEXT_QUESTION_DELAY)
   }
 
-  const endedEarlyRef = useRef(false)
   async function finish(endedEarly = false) {
     const visit = visitRef.current
     endedEarlyRef.current = endedEarly
@@ -258,6 +289,7 @@ export default function DefensePrep() {
 
       if (final) setFinished(prev => [{ id: sessionId, project_id: projectId }, ...prev])
       if (isFree) setTrialUsed(true)
+      clearRoom()
       showToast('Defence finished')
       setPractising(false)
       closeRoom()
@@ -274,6 +306,7 @@ export default function DefensePrep() {
     trackEvent('defense_left_early', { answers: answered })
     // Nothing was answered, so it does not count as a run. A failed start was given back already.
     if (answered === 0 && phase !== 'failed') refundRun('defense_simulator')
+    clearRoom()
     closeRoom()
   }
 
@@ -293,6 +326,18 @@ export default function DefensePrep() {
     : <button type="button" id="btn-start-defence" className="fy-btn fy-btn--blue fy-btn--large" onClick={start}>Start the defence</button>
 
   function renderNow() {
+    if (saved) {
+      return (
+        <div className="dr-intro-card">
+          <h1>Your defence is still open</h1>
+          <p>{saved.finishing ? 'You answered the last question. Carry on to get your score.' : `You have answered ${saved.answered} of ${QUESTIONS_PER_DEFENCE} questions. Carry on from where you stopped.`}</p>
+          <div className="st-actions">
+            <button type="button" id="btn-resume-defence" className="fy-btn fy-btn--blue fy-btn--large" onClick={resume}>Carry on</button>
+            <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={() => { clearRoom(); setDiscarded(n => n + 1) }}>Discard it</button>
+          </div>
+        </div>
+      )
+    }
     if (summary && !practising) {
       return (
         <>
