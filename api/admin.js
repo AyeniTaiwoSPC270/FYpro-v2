@@ -1236,6 +1236,10 @@ async function handleSentryWebhook(req, res, rawBody) {
   // Issue lifecycle webhooks (issue.created, issue.unresolved, etc.) use data.issue.
   // Error Alert Rule webhooks use data.event. Support both.
   const event      = payload?.data?.event || payload?.data?.issue || {};
+  // Sentry also calls us when an issue is marked resolved or ignored. That is not a new error,
+  // and logging it brought back the one that had just been sorted. A returning error arrives as unresolved.
+  if (event.status === 'resolved' || event.status === 'ignored') return res.status(200).json({ ok: true, skipped: true });
+
   const level      = event.level || 'error';
   const title      = String(event.title || event.metadata?.value || 'Unknown Sentry event').slice(0, 200);
   const tags       = Array.isArray(event.tags) ? event.tags : [];
