@@ -72,6 +72,20 @@ it('titles in capitals are calmed, and short forms are kept', async () => {
   expect((await fetchPapersToCite('10.1000/mixed'))[0].title).toBe('Use of ICT in Nigeria')
 })
 
+describe('whole journal issues', () => {
+  const work = (title, extra = {}) => ({ title, publication_year: 2020, authorships: [{ author: { display_name: 'Ada Obi' } }], ...extra })
+  it('are left out of what we show as papers', async () => {
+    vi.stubGlobal('fetch', answer({ 'api.openalex.org': { results: [
+      work('October 2020', { authorships: [], type: 'paratext', is_paratext: true }),
+      work('March 2018', { authorships: [] }),
+      work('Zamfara International Journal of Education (ZIJE) VOLUME 6 NUMBER 4'),
+      work('Electric shocks among students in Nigerian hostels'),
+    ] }, 'api.crossref.org': { message: { items: [] } } }))
+    const papers = await fetchPapersToCite('electric shocks in Nigerian hostels')
+    expect(papers.map(p => p.title)).toEqual(['Electric shocks among students in Nigerian hostels'])
+  })
+})
+
 describe('onTopic', () => {
   const topic = 'Effect of snail shell ash on the compressive strength of concrete'
   const ash = n => ({ title: `Snail shell ash in concrete ${n}`, abstract: 'Compressive strength rose.' })

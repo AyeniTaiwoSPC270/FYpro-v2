@@ -6,6 +6,7 @@ export const USER_STORAGE_KEYS = [
   'fypro_session_owner',
   'isOnboarded',
   'fypro_autosave_topic_validator',
+  'fypro_autosave_rough_topic',
   'fypro_autosave_chapter_architect',
   'fypro_autosave_supervisor_prep',
   'fypro_autosave_writing_planner',

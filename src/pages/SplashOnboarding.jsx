@@ -18,7 +18,7 @@ const SOURCES = ['Friend or colleague', 'WhatsApp', 'Lecturer', 'Google Search',
 export default function SplashOnboarding() {
   const navigate = useNavigate()
   const { set, state, isOnboarded, navigateStep } = useApp()
-  const { haveAlready } = useProjectState()
+  const { haveAlready, keepTopic } = useProjectState()
 
   const [school, setSchool] = useState({
     university: state.university || '', faculty: state.faculty || '', department: state.department || '', level: state.level || '',
@@ -67,7 +67,8 @@ export default function SplashOnboarding() {
 
     trackEvent('setup_finished', { stage: now.stage, heard_from: source || 'not said', level: String(level) })
     sessionStorage.setItem('intentional_app_entry', 'true')
-    set({ ...profile, roughTopic: now.topic.trim() })
+    set(profile)
+    keepTopic(now.topic.trim())
     clearDraftTopic()
     // They asked for the review on the landing page. Pasted corrections still go to the editor.
     const reviewFirst = takeReviewFirst() && now.stage !== 'corrections'

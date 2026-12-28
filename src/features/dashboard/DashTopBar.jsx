@@ -37,7 +37,7 @@ export default function DashTopBar({ plan }) {
 
   async function signOut() {
     setMenuOpen(false)
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' }) // Settings has "Sign out everywhere"
     resetUser()
     clearState()
     navigate('/')
