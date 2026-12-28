@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../lib/supabase', () => ({ supabase: {} }))
+vi.mock('../lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), getSession: async () => ({ data: {} }) } } }))
 const { planUsage } = await import('./planUsage')
 
 const today = { left: { 'topic-validator': 9, claude: 27, 'literature-map': 20, workspace: 26, 'workspace-fix': 60, reviewer: 8 }, defences: 2 }
