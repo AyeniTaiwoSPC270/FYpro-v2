@@ -11,6 +11,7 @@ import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
+import { plannedWords, ASSUMED_WORDS } from './words.js'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
 
@@ -83,7 +84,7 @@ export default function ChapterArchitect() {
   const [hasSubmitted, setHasSubmitted]     = useState(false)
   const [section, setSection]               = useState(restored ? 'result' : 'input')
   const [structureType, setStructureType]   = useState(state.structureType || 'standard-5')
-  const [wordCount, setWordCount]           = useState(String(state.totalWordCount || state.chapterStructure?.total_word_count || ''))
+  const [wordCount, setWordCount]           = useState(String(state.totalWordCount || (!state.chapterStructure?.assumed_words && state.chapterStructure?.total_word_count) || ''))
   const [error, setError]                   = useState(null)
   const [resultError, setResultError]       = useState(null)
   const [btnDisabled, setBtnDisabled]       = useState(false)
@@ -157,11 +158,12 @@ export default function ChapterArchitect() {
 
   async function handleGenerate() {
     if (caInflightRef.current) return
-    const wc = parseInt(wordCount, 10)
-    if (!wc || wc < 5000) {
-      setError('Enter a word count of 5,000 or more.')
+    const planned = plannedWords(wordCount)
+    if (!planned) {
+      setError('Enter 5,000 words or more, or leave the box empty.')
       return
     }
+    const { words: wc, assumed } = planned
     setError(null)
     caInflightRef.current = true
     setBtnDisabled(true)
@@ -186,7 +188,8 @@ export default function ChapterArchitect() {
     setSection('loading')
 
     buildChapters(studentContext, state.validatedTopic, structureType, wc, features)
-      .then(result => {
+      .then(reply => {
+        const result = { ...reply, assumed_words: assumed }
         if (caTimedOutRef.current) return
         caInflightRef.current = false
         trackEvent('workflow_step_completed', { step: 'chapter_architect' })
@@ -219,14 +222,21 @@ export default function ChapterArchitect() {
   function handleRegenerate() {
     if (regenInflightRef.current) return
     regenInflightRef.current = true
-    const wc = parseInt(wordCount, 10) || 0
+    const planned = plannedWords(wordCount)
+    if (!planned) {
+      regenInflightRef.current = false
+      setResultError('Enter 5,000 words or more, or leave the box empty.')
+      return
+    }
+    const { words: wc, assumed } = planned
     setResultError(null)
     trackEvent('workflow_step_started', { step: 'chapter_architect', again: true })
     setHasSubmitted(true)
     setSection('loading')
 
     buildChapters(studentContext, state.validatedTopic, structureType, wc)
-      .then(result => {
+      .then(reply => {
+        const result = { ...reply, assumed_words: assumed }
         if (caTimedOutRef.current) return
         regenInflightRef.current = false
         trackEvent('workflow_step_completed', { step: 'chapter_architect' })
@@ -283,6 +293,7 @@ export default function ChapterArchitect() {
       <div className="st">
         <StepHead title="Your chapter plan">{data.structure_note}</StepHead>
         <ApiErrorBox error={resultError} />
+        {data.assumed_words && <p className="st-hint">We planned around {ASSUMED_WORDS.toLocaleString()} words because you left the total empty. Check what your department asks for.</p>}
         <ol className="st-folds">
           {chapters.map((chapter, idx) => (
             <ChapterRow
@@ -321,8 +332,9 @@ export default function ChapterArchitect() {
           {structureType === 'standard-5' && <p className="st-hint">Introduction, Literature Review, Methodology, Results, Conclusion</p>}
         </fieldset>
         <div className="fy-field">
-          <label htmlFor="ca-word-count">Total words your department asks for</label>
+          <label htmlFor="ca-word-count">Total words your department asks for (optional)</label>
           <input id="ca-word-count" className="fy-input" style={{ maxWidth: 220 }} type="number" inputMode="numeric" min="5000" step="500" placeholder="15000" value={wordCount} onChange={e => setWordCount(e.target.value)} />
+          <p className="st-hint">Don't know it? Leave this empty and we'll plan around {ASSUMED_WORDS.toLocaleString()}.</p>
         </div>
         <ApiErrorBox error={error} onRetry={handleGenerate} />
         {overLimit
