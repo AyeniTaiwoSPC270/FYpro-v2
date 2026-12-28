@@ -12,6 +12,8 @@ const ICONS = {
   justify: icon('M2.5 4h13M2.5 7.5h13M2.5 11h13M2.5 14.5h13'),
   chart:   icon('M2.5 2.5v13h13M6 12.5V9M9.5 12.5V5M13 12.5V7.5'),
   table:   icon('M2.5 3.5h13v11h-13zM2.5 7.5h13M2.5 11h13M7 3.5v11'),
+  picture: icon('M2.5 3.5h13v11h-13zM2.5 12l4-4 3 3 2-2 4 4M11.5 7h.01'),
+  code:    icon('M6 5L2.5 9 6 13M12 5l3.5 4L12 13'),
 }
 const COLOURS = [['Black', null], ['Blue', '#1556FF'], ['Red', '#D0283A'], ['Green', '#0A7A4F']]
 
@@ -52,7 +54,8 @@ function ColourMenu({ editor, current }) {
   )
 }
 
-export default function Toolbar({ editor, onPage, onChart }) {
+export default function Toolbar({ editor, onPage, onChart, onPicture, onEquation, onCaption }) {
+  const file = useRef(null)
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -60,7 +63,7 @@ export default function Toolbar({ editor, onPage, onChart }) {
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), highlight: e.isActive('highlight'),
       bullets: e.isActive('bulletList'), numbers: e.isActive('orderedList'), quote: e.isActive('blockquote'),
       align: ['left', 'center', 'justify'].find(a => e.isActive({ textAlign: a })) ?? 'justify',
-      table: e.isActive('table'), colour: e.getAttributes('textStyle').color ?? null,
+      table: e.isActive('table'), code: e.isActive('codeBlock'), colour: e.getAttributes('textStyle').color ?? null,
       cite: e.isActive('cite') ? { named: e.getAttributes('cite').named } : null,
       canUndo: e.can().undo(), canRedo: e.can().redo(),
     }),
@@ -100,8 +103,13 @@ export default function Toolbar({ editor, onPage, onChart }) {
       <div>
         <Tool label="Add a table" disabled={s.table} onClick={run(c => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))}>{ICONS.table}</Tool>
         <Tool label="Add a chart from your data" onClick={onChart}>{ICONS.chart}Chart</Tool>
+        <Tool label="Add a photo or screenshot" onClick={() => file.current.click()}>{ICONS.picture}Picture</Tool>
+        <input ref={file} type="file" accept="image/*" hidden onChange={e => { const [chosen] = e.target.files; e.target.value = ''; if (chosen) onPicture(chosen) }} />
+        <Tool label="Code" on={s.code} onClick={run(c => c.toggleCodeBlock())}>{ICONS.code}Code</Tool>
+        <Tool label="Add an equation" onClick={onEquation}>Σ Equation</Tool>
         {s.table && (
           <>
+            <Tool label="Give the table a caption and number" onClick={onCaption}>Caption</Tool>
             <Tool label="Add a row" onClick={run(c => c.addRowAfter())}>+ Row</Tool>
             <Tool label="Add a column" onClick={run(c => c.addColumnAfter())}>+ Column</Tool>
             <Tool label="Delete this row" onClick={run(c => c.deleteRow())}>- Row</Tool>

@@ -231,15 +231,40 @@ export function docFigures(doc) {
   return found
 }
 
+/**
+ * "Figure 4.1" and "Table 4.2" for everything that is numbered in a chapter: charts, pictures with a
+ * caption and tables with a caption. A Map from each of those nodes to { table, chart }.
+ */
+export function numbering(doc, chapter) {
+  return new Map(numbered(doc, chapter).map(({ node, ...names }) => [node, names]))
+}
+
+/** The same, as a list in order. Takes saved JSON or the editor's own nodes. */
+export function numbered(doc, chapter) {
+  const found = []
+  const walk = node => {
+    const type = node.type?.name ?? node.type
+    const figure = type === 'figure' && cleanFigure(node.attrs?.figure)
+    if (figure) found.push({ node, show: figure.show })
+    else if (type === 'picture' && node.attrs?.caption != null) found.push({ node, show: 'chart' })
+    else if (type === 'table' && node.attrs?.caption != null) found.push({ node, show: 'table' })
+    node.content?.forEach(walk)
+  }
+  if (doc) walk(doc)
+  const named = figureNumbers(found, chapter)
+  return found.map(({ node }, i) => ({ node, ...named[i] }))
+}
+
+export const captionLine = (word, number, caption) => (caption?.trim() ? `${word} ${number}: ${caption.trim()}` : `${word} ${number}`)
+
 /** The whole document as plain text, the way the AI and the reviewer read it. */
 export function docText(doc, { number = null, label } = {}) {
   const numbers = headingNumbers(docHeadings(doc), number)
-  const figures = docFigures(doc)
-  const named = figureNumbers(figures, number)
+  const named = numbering(doc, number)
   let h = 0
-  let f = 0
   const block = (node, indent = '') => {
-    if (node.type === 'figure') return figures[f] ? figureText(figures[f], named[f++]) : ''
+    if (node.type === 'figure') return named.has(node) ? figureText(cleanFigure(node.attrs.figure), named.get(node)) : ''
+    if (node.type === 'picture') return named.has(node) ? captionLine('Figure', named.get(node).chart, node.attrs.caption) : ''
     if (node.type === 'heading') {
       const n = numbers[h++]
       return [n, inlineText(node, label)].filter(Boolean).join(' ')
@@ -251,7 +276,9 @@ export function docText(doc, { number = null, label } = {}) {
       }).join('\n')
     }
     if (node.type === 'table') {
-      return (node.content ?? []).map(row => (row.content ?? []).map(cell => (cell.content ?? []).map(c => block(c)).join(' ')).join(' | ')).join('\n')
+      const rows = (node.content ?? []).map(row => (row.content ?? []).map(cell => (cell.content ?? []).map(c => block(c)).join(' ')).join(' | '))
+      if (named.has(node)) rows.unshift(captionLine('Table', named.get(node).table, node.attrs.caption))
+      return rows.join('\n')
     }
     if (node.type === 'blockquote') return (node.content ?? []).map(c => block(c, indent)).join('\n')
     return indent + inlineText(node, label)
@@ -423,7 +450,7 @@ export function draftSection(title, blocks, ids, { level, add }, lines) {
 }
 
 // A chart or table the student made is never thrown away with the words around it.
-export const isOwnFigure = type => type === 'figure' || type === 'table' || type === 'picture'
+export const isOwnFigure = type => type === 'figure' || type === 'table' || type === 'picture' || type === 'codeBlock'
 
 /** Adds a draft to a chapter that isn't open in the editor. */
 export function addDraft(doc, title, blocks, ids, options) {

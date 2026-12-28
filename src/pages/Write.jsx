@@ -25,6 +25,9 @@ import { trackEvent } from '../lib/analytics'
 import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
+import { CaptionDialog, EquationDialog } from '../features/write/InputDialogs'
+import { hasRoom, pictureFromFile } from '../features/write/pictures'
+import { toOmml } from '../features/write/equation'
 import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
@@ -51,6 +54,13 @@ const BEFORE = FRONT_PAGES.map(asPage)
 const AFTER = END_PAGES.map(asPage)
 const lastKey = projectId => `fypro_write_last:${projectId}`
 
+// Where the table around the cursor starts.
+function tableAt(editor) {
+  const { $from } = editor.state.selection
+  for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.name === 'table') return $from.before(depth)
+  return undefined
+}
+
 export default function Write() {
   const navigate = useNavigate()
   const { state, navigateStep, isOnboarded, onboardingResolved } = useApp()
@@ -63,11 +73,20 @@ export default function Write() {
   const [editor, setEditor] = useState(null)
   const [params, setParams] = useSearchParams()
   // Setup sends students here with ?start=writing or ?start=corrections. Both begin with their Word file.
-  const [dialog, setDialog] = useState(params.has('start') ? 'import' : null) // download | import | corrections | page | { figure, pos }
+  const [dialog, setDialog] = useState(params.has('start') ? 'import' : null) // download | import | corrections | page | equation | { figure, pos } | { shot } | { caption }
   const [correctNext, setCorrectNext] = useState(params.get('start') === 'corrections') // paste them once the file is in
   const handOver = useRef(null) // passes on what was typed in the last moment
   const editorReady = useCallback((next, flush) => {
-    if (next) next.storage.figure.onEdit = (pos, figure) => setDialog({ figure, pos })
+    if (next) {
+      next.storage.figure.onEdit = (pos, figure) => setDialog({ figure, pos })
+      next.storage.figure.onCaption = pos => setDialog({ caption: pos })
+      next.storage.figure.onPicture = async file => {
+        const src = await pictureFromFile(file)
+        if (!src) { showToast('That picture couldn’t be read. Try a JPG or PNG.'); return }
+        if (!hasRoom(next.getJSON(), src)) { showToast('This chapter has no room for more pictures'); return }
+        setDialog({ shot: src })
+      }
+    }
     setEditor(next)
     handOver.current = flush ?? null
   }, [])
@@ -446,7 +465,13 @@ export default function Write() {
               {sections.length - 1 < MAX_CHAPTERS && <option value="addChapter">+ Add a chapter</option>}
             </select>
           </div>
-          {editor && !editor.isDestroyed && <Toolbar editor={editor} onChart={() => setDialog({ figure: null, pos: null })} onPage={() => setDialog('page')} />}
+          {editor && !editor.isDestroyed && (
+            <Toolbar
+              editor={editor} onChart={() => setDialog({ figure: null, pos: null })} onPage={() => setDialog('page')}
+              onPicture={file => editor.storage.figure.onPicture(file)} onEquation={() => setDialog('equation')}
+              onCaption={() => setDialog({ caption: tableAt(editor) })}
+            />
+          )}
           <div className="wr-scroll">
             {status === 'device' && <p className="fy-note wr-warn wr-bar">Your writing is saved in this browser, not in your account yet. Download a copy before you change device or clear your browser.</p>}
             {hasDraft(doc?.content) && editor && (
@@ -528,6 +553,19 @@ export default function Write() {
       {dialog === 'addSection' && <AddSectionDialog onSave={addSection} onClose={() => setDialog(null)} />}
       {dialog?.cut && <RemoveSectionDialog sections={dialog.cut} onRemove={removeSection} onClose={() => setDialog(null)} />}
       {dialog === 'page' && <PageDialog page={page} onSave={next => store.update('settings', { content: { ...docs.settings?.content, page: next } })} onClose={() => setDialog(null)} />}
+      {dialog?.shot && <CaptionDialog kind="Figure" src={dialog.shot} onClose={() => setDialog(null)} onSave={caption => { trackEvent('picture_added'); editor?.commands.putBlock({ type: 'picture', attrs: { src: dialog.shot, alt: caption, caption } }); setDialog(null) }} />}
+      {dialog?.caption !== undefined && editor?.state.doc.nodeAt(dialog.caption) && (() => {
+        const node = editor.state.doc.nodeAt(dialog.caption)
+        const table = node.type.name === 'table'
+        const save = caption => { editor.commands.command(({ tr }) => { tr.setNodeAttribute(dialog.caption, 'caption', caption); return true }); setDialog(null) }
+        const remove = () => {
+          if (table) return save(null)
+          editor.commands.deleteRange({ from: dialog.caption, to: dialog.caption + node.nodeSize })
+          setDialog(null)
+        }
+        return <CaptionDialog kind={table ? 'Table' : 'Figure'} value={node.attrs.caption} onSave={save} onRemove={!table || node.attrs.caption != null ? remove : undefined} onClose={() => setDialog(null)} />
+      })()}
+      {dialog === 'equation' && <EquationDialog onClose={() => setDialog(null)} onSave={text => { editor?.chain().focus().insertContent({ type: 'equation', attrs: { xml: toOmml(text), text } }).run(); setDialog(null) }} />}
       {dialog?.figure !== undefined && (
         <FigureDialog
           figure={dialog.figure} onClose={() => setDialog(null)}

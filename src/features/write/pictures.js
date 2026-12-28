@@ -66,3 +66,19 @@ function prune(node) {
   if (Array.isArray(node.content)) node.content = node.content.filter(c => c.type !== 'picture' || c.attrs.src)
   Object.values(node).forEach(prune)
 }
+
+/** A photo or screenshot the student chose or pasted, made small enough to save. Null if it can't be read. */
+export async function pictureFromFile(file) {
+  if (!file?.type?.startsWith('image/')) return null
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  }).catch(() => null)
+  const base64 = data?.split(',')[1]
+  return base64 ? redraw(base64, file.type, 1100, 0.8) : null
+}
+
+/** Whether a chapter still fits in one saved row with this picture added. */
+export const hasRoom = (content, src) => size(content) + src.length <= ROOM

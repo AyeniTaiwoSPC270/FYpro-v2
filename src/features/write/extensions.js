@@ -10,7 +10,8 @@ import { TextStyle, Color } from '@tiptap/extension-text-style'
 import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import { findQuote, sentenceRange } from '../../../api/_lib/quote.js'
-import { cleanFigure, EMPTY_FIGURE, figureNumbers } from './chart.js'
+import { cleanFigure, EMPTY_FIGURE } from './chart.js'
+import { captionLine, numbered } from './doc.js'
 import { headingNumbers } from './doc.js'
 import { figureElement } from './drawFigure.js'
 
@@ -89,12 +90,18 @@ export function setCitePick(editor, onPick) {
 
 const readFigure = el => { try { return cleanFigure(JSON.parse(el.dataset.figure)) ?? EMPTY_FIGURE } catch { return EMPTY_FIGURE } }
 
+// After the paragraph the cursor is in, or at the end if they haven't clicked anywhere.
+function after({ selection: { $to, to }, doc }) {
+  return to <= 1 ? doc.content.size : $to.depth ? $to.after(1) : to
+}
+
 export const Figure = Node.create({
   name: 'figure',
   group: 'block',
   atom: true,
   addOptions: () => ({ chapter: null }),
-  addStorage: () => ({ onEdit: () => {} }),
+  // The page sets these: a chart or a caption to edit, or a picture pasted in.
+  addStorage: () => ({ onEdit: () => {}, onCaption: () => {}, onPicture: () => {} }),
   addAttributes: () => ({ figure: { default: EMPTY_FIGURE, parseHTML: readFigure, renderHTML: a => ({ 'data-figure': JSON.stringify(a.figure) }) } }),
   parseHTML: () => [{ tag: 'div[data-figure]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', HTMLAttributes],
@@ -120,13 +127,26 @@ export const Figure = Node.create({
     }
   },
   addProseMirrorPlugins() {
-    const number = doc => {
-      const found = []
-      doc.descendants((node, pos) => { if (node.type.name === 'figure') found.push({ pos, show: node.attrs.figure?.show }) })
-      const numbers = figureNumbers(found, this.options.chapter)
-      return DecorationSet.create(doc, found.map(({ pos }, i) => Decoration.node(pos, pos + 1, {}, { figure: true, ...numbers[i] })))
-    }
     const key = new PluginKey('figureNumbers')
+    const storage = this.storage
+    // Charts, captioned pictures and captioned tables share one set of numbers.
+    const number = doc => {
+      const list = numbered(doc, this.options.chapter)
+      const found = []
+      let i = 0
+      doc.descendants((node, pos) => {
+        if (node !== list[i]?.node) return
+        const { table, chart } = list[i++]
+        if (node.type.name !== 'table') { found.push(Decoration.node(pos, pos + node.nodeSize, {}, { figure: true, table, chart })); return }
+        const text = captionLine('Table', table, node.attrs.caption)
+        found.push(Decoration.widget(pos, (view, getPos) => {
+          const button = Object.assign(document.createElement('button'), { type: 'button', className: 'wr-caption', textContent: text, title: 'Change this caption', contentEditable: 'false' })
+          button.onclick = () => storage.onCaption(getPos())
+          return button
+        }, { side: -1, key: `caption-${pos}-${text}`, stopEvent: () => true }))
+      })
+      return DecorationSet.create(doc, found)
+    }
     return [new Plugin({
       key,
       state: { init: (_, state) => number(state.doc), apply: (tr, old) => (tr.docChanged ? number(tr.doc) : old) },
@@ -134,13 +154,11 @@ export const Figure = Node.create({
     })]
   },
   addCommands: () => ({
-    // A new one goes after the paragraph the cursor is in, or at the end if they haven't clicked anywhere.
     putFigure: (figure, pos = null) => ({ state, tr, chain }) => {
       if (pos !== null) { tr.setNodeAttribute(pos, 'figure', figure); return true }
-      const { $to, to } = state.selection
-      const at = to <= 1 ? state.doc.content.size : $to.depth ? $to.after(1) : to
-      return chain().insertContentAt(at, { type: 'figure', attrs: { figure } }).run()
+      return chain().insertContentAt(after(state), { type: 'figure', attrs: { figure } }).run()
     },
+    putBlock: node => ({ state, chain }) => chain().insertContentAt(after(state), node).run(),
   }),
 })
 
@@ -158,15 +176,56 @@ export const Subscript = raised('subscript', 'sub', 'sub', 'superscript')
 
 const held = (name, fallback) => ({ default: fallback, parseHTML: el => el.getAttribute(`data-${name}`) ?? fallback, renderHTML: a => ({ [`data-${name}`]: a[name] }) })
 
+// An empty caption still counts: the picture is numbered. No caption at all is left alone.
+const caption = { default: null, parseHTML: el => el.getAttribute('data-caption'), renderHTML: a => (a.caption == null ? {} : { 'data-caption': a.caption }) }
+
+export const TableCaption = Extension.create({
+  name: 'tableCaption',
+  addGlobalAttributes: () => [{ types: ['table'], attributes: { caption } }],
+})
+
+const images = list => [...(list ?? [])].filter(f => f.type.startsWith('image/'))
+
 export const Picture = Node.create({
   name: 'picture',
   group: 'block',
   atom: true,
   draggable: true,
-  addAttributes: () => ({ src: { default: '' }, alt: { default: '' }, width: { default: null }, height: { default: null } }),
+  addAttributes: () => ({ src: { default: '' }, alt: { default: '' }, width: { default: null }, height: { default: null }, caption }),
   // Only pictures held in the chapter itself. A pasted web address would call another site every time it is opened.
   parseHTML: () => [{ tag: 'img[src^="data:image/"]' }],
   renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes({ class: 'wr-picture' }, HTMLAttributes)],
+  addNodeView() {
+    return ({ node, decorations, getPos, editor }) => {
+      const dom = document.createElement('div')
+      dom.className = 'wr-shot'
+      const img = Object.assign(document.createElement('img'), { className: 'wr-picture' })
+      const button = Object.assign(document.createElement('button'), { type: 'button' })
+      button.onclick = () => editor.storage.figure.onCaption(getPos())
+      const draw = (next, decos) => {
+        const number = decos.find(d => d.spec.figure)?.spec.chart
+        img.src = next.attrs.src
+        img.alt = next.attrs.alt || next.attrs.caption || ''
+        button.className = number ? 'wr-caption' : 'wr-caption wr-caption--add'
+        button.textContent = number ? captionLine('Figure', number, next.attrs.caption) : 'Add a caption'
+      }
+      draw(node, decorations)
+      dom.append(img, button)
+      return { dom, stopEvent: e => e.target === button, ignoreMutation: () => true, update: (next, decos) => { if (next.type.name !== 'picture') return false; draw(next, decos); return true } }
+    }
+  },
+  // A screenshot pasted or dropped in goes through the same steps as one picked from the phone.
+  addProseMirrorPlugins() {
+    const take = (event, data) => {
+      const [file] = images(data?.files)
+      // Text copied from Word carries a picture of itself, which isn't wanted.
+      if (!file || data.getData('text/plain')) return false
+      event.preventDefault()
+      this.editor.storage.figure.onPicture(file)
+      return true
+    }
+    return [new Plugin({ props: { handlePaste: (view, event) => take(event, event.clipboardData), handleDrop: (view, event) => take(event, event.dataTransfer) } })]
+  },
 })
 
 export const Equation = Node.create({
@@ -366,9 +425,9 @@ export function showComments(editor, comments, active) {
 
 export function extensions(chapter = null) {
   return [
-    StarterKit.configure({ heading: { levels: [2, 3, 4] }, codeBlock: false, code: false, link: { openOnClick: false, autolink: false }, horizontalRule: false }),
+    StarterKit.configure({ heading: { levels: [2, 3, 4] }, codeBlock: { enableTabIndentation: true }, code: false, link: { openOnClick: false, autolink: false }, horizontalRule: false }),
     TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
-    Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }),
+    Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }), TableCaption,
     Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write here') }),
     Cite, DraftMark,
     Superscript, Subscript, Picture, Equation, Footnote, NewPage, ListLetters,
