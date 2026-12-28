@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 
 vi.mock('./cache.js', () => ({ getCached: async () => null, setCached: () => {} }))
-const { topicParts, fetchPapersForClaim, completeReference, dedupe, onTopic, fetchPapersToCite } = await import('./papers.js')
+const { topicParts, fetchPapersForClaim, completeReference, dedupe, onTopic, fetchPapersToCite, sharingTopic } = await import('./papers.js')
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 const answer = byHost => vi.fn(async url => {
@@ -82,5 +82,18 @@ describe('onTopic', () => {
   it('keeps the best few when little has been written', () => {
     expect(onTopic([...off, ash(1)], topic, 3)).toHaveLength(3)
     expect(onTopic([off[0], ash(1), off[1]], topic, 1)).toEqual([ash(1)])
+  })
+})
+
+describe('sharingTopic', () => {
+  const paper = title => ({ title, abstract: null })
+  it('keeps only papers with two of the topic’s words, and none at all rather than unrelated ones', () => {
+    const topic = 'Mobile banking adoption among market traders in Ibadan'
+    const good = paper('Adoption of mobile money by traders')
+    expect(sharingTopic([good, paper('Banking crisis in Europe'), paper('Malaria in children')], topic)).toEqual([good])
+    expect(sharingTopic([paper('Malaria in children')], topic)).toEqual([])
+  })
+  it('asks a one-word topic for that word only', () => {
+    expect(sharingTopic([paper('Inflation and growth')], 'inflation in Nigeria')).toHaveLength(1)
   })
 })

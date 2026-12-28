@@ -56,7 +56,17 @@ export function DownloadDialog({ section, warnings, kept, onDownload, onClose })
 }
 
 /** Names a new page of the student's own, or renames or removes one. */
-export function OwnPageDialog({ page, onSave, onRemove, onClose }) {
+/** Moves the thing a dialog is about one place. A null handler means it is already at that end. */
+function Move({ up, down }) {
+  return (
+    <div className="wr-move">
+      <button type="button" className="fy-btn fy-btn--line fy-btn--small" disabled={!up} onClick={up}>Move up</button>
+      <button type="button" className="fy-btn fy-btn--line fy-btn--small" disabled={!down} onClick={down}>Move down</button>
+    </div>
+  )
+}
+
+export function OwnPageDialog({ page, onUp, onDown, onSave, onRemove, onClose }) {
   const [name, setName] = useState(page?.title ?? '')
   const [sure, setSure] = useState(false)
   return (
@@ -67,6 +77,7 @@ export function OwnPageDialog({ page, onSave, onRemove, onClose }) {
           <input id="own-page-name" className="fy-input" value={name} maxLength={80} autoFocus onChange={e => setName(e.target.value)} placeholder="Approval Page" />
           {!page && <span className="fy-small fy-muted">It goes before Chapter One. For the end of your project, use Appendices.</span>}
         </div>
+        {page && <Move up={onUp} down={onDown} />}
         {sure && <p className="fy-note wr-warn">The page and what you wrote on it will be removed. This can’t be undone.</p>}
         <div className="fy-dialog__row">
           {page && <button type="button" className="fy-btn fy-btn--quiet" onClick={() => (sure ? onRemove() : setSure(true))}>{sure ? 'Yes, remove it' : 'Remove page'}</button>}
@@ -79,7 +90,7 @@ export function OwnPageDialog({ page, onSave, onRemove, onClose }) {
 }
 
 /** Names a new chapter, or brings back a deleted one. With `chapter`, renames or deletes it. */
-export function ChapterDialog({ chapter, last, removed = [], onSave, onRestore, onDelete, onClose }) {
+export function ChapterDialog({ chapter, last, onUp, onDown, removed = [], onSave, onRestore, onDelete, onClose }) {
   const [name, setName] = useState(chapter?.title ?? '')
   const [sure, setSure] = useState(false)
   return (
@@ -96,6 +107,7 @@ export function ChapterDialog({ chapter, last, removed = [], onSave, onRestore, 
             {removed.map(r => <button key={r.n} type="button" className="fy-btn fy-btn--line" onClick={() => onRestore(r.n)}>{r.title}</button>)}
           </div>
         )}
+        {chapter && !last && <Move up={onUp} down={onDown} />}
         {sure && <p className="fy-note wr-warn">The chapters after it move up a number. What you wrote is kept, and you can bring it back from Add a chapter.</p>}
         <div className="fy-dialog__row">
           {chapter && !last && <button type="button" className="fy-btn fy-btn--quiet" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? 'Yes, delete it' : 'Delete chapter'}</button>}

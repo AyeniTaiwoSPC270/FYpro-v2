@@ -22,13 +22,13 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
-import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
+import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addChapter, addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addChapter, addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -341,6 +341,9 @@ export default function Write() {
     saveChapters(next)
     if (to ?? next.key) open(to ?? next.key)
   }
+  // What each "Move" button does, or nothing when there is nowhere to go.
+  const chapterMove = by => { const next = moveChapter(sections, docs, key, by); return next && (() => saveChapters(next)) }
+  const pageMove = by => { const order = movePage(docs, key, by); return order && (() => store.update('settings', { content: { ...store.docs.settings?.content, pageOrder: order } })) }
   function addSection(title) {
     setDialog(null)
     if (!editor || editor.isDestroyed) return
@@ -453,7 +456,7 @@ export default function Write() {
                 <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => editor.commands.acceptDrafts()}>I have checked it</button>
               </div>
             )}
-            {own && <p className="wr-own"><button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('ownPage')}>Rename or remove this page</button></p>}
+            {own && <p className="wr-own"><button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('ownPage')}>Rename, move or remove this page</button></p>}
             <article className="wr-page">
               {key !== 'titlepage' && <h1>{section.number && <span>{chapterLabel(section.number)}</span>}{section.title}</h1>}
               {!isPage && isEmpty(doc?.content) && (
@@ -473,7 +476,7 @@ export default function Write() {
               <div className="wr-edit">
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('addSection')}>Add a section</button>
                 {headings.length > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ cut: headingSections(current()) }) }}>Delete a section</button>}
-                <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('chapter')}>Rename or delete chapter</button>
+                <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('chapter')}>Rename, move or delete chapter</button>
               </div>
             )}
             <p className="wr-count">{isPage
@@ -513,13 +516,13 @@ export default function Write() {
         store.update(next, { title, content: EMPTY_DOC, comments: {} }, { outside: true })
         open(next)
       }} />}
-      {dialog === 'ownPage' && own && <OwnPageDialog page={section} onClose={() => setDialog(null)}
+      {dialog === 'ownPage' && own && <OwnPageDialog page={section} onUp={pageMove(-1)} onDown={pageMove(1)} onClose={() => setDialog(null)}
         onSave={title => { store.update(key, { title, content: shown }); setDialog(null) }}
         onRemove={() => { setDialog(null); open('abstract'); store.update(key, { title: '', content: EMPTY_DOC }, { outside: true }) }} />}
       {dialog === 'newChapter' && <ChapterDialog removed={docs.settings?.content?.removed} onClose={() => setDialog(null)}
         onSave={title => changeChapters(addChapter(sections, store.docs, title))}
         onRestore={n => changeChapters(restoreChapter(sections, store.docs, n))} />}
-      {dialog === 'chapter' && section.number && <ChapterDialog chapter={section} last={sections.length <= 2} onClose={() => setDialog(null)}
+      {dialog === 'chapter' && section.number && <ChapterDialog chapter={section} last={sections.length <= 2} onUp={chapterMove(-1)} onDown={chapterMove(1)} onClose={() => setDialog(null)}
         onSave={title => { changeChapters(renameChapter(sections, store.docs, key, title)); if (store.docs[key]) store.update(key, { title }) }}
         onDelete={() => changeChapters(removeChapter(sections, store.docs, key), 'abstract')} />}
       {dialog === 'addSection' && <AddSectionDialog onSave={addSection} onClose={() => setDialog(null)} />}

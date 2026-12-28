@@ -17,7 +17,7 @@ import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
 import { rateLimitCheck } from './_lib/rate-limit.js'
 import { clientIp } from './_lib/client-ip.js'
-import { shouldAnnounceLogin } from './_lib/login-alert.js'
+import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js'
 import { siteNumbers, RANGES } from './_lib/posthog.js'
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
@@ -1164,7 +1164,7 @@ async function handleNotify(req, res) {
     const ip = clientIp(req)
     const userAgent = String(req.headers['user-agent'] || '')
 
-    if (!await shouldAnnounceLogin(user.id, ip)) return res.status(200).json({ ok: true })
+    if (!await shouldAnnounceLogin(user.id, deviceFor(req, res))) return res.status(200).json({ ok: true })
 
     try {
       // Telegram is awaited (matches the sibling oauth_signup branch above).
@@ -1210,6 +1210,7 @@ async function handleNotify(req, res) {
   }
 
   if (action === 'oauth_signup') {
+    await rememberDevice(user.id, deviceFor(req, res))
     await sendTelegramAlertOnce(`👤 New signup: ${escapeTgHtml(email)} (Google, free)`, `tg:oauth-signup:${user.id}`)
   }
 

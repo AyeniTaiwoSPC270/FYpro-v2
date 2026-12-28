@@ -11,7 +11,7 @@ import { setCorsHeaders } from './_lib/cors.js';
 import { sendTelegramAlert, sendTelegramAlertOnce, escapeTgHtml } from './_lib/telegram.js';
 import { reliably } from './_lib/reliable-async.js';
 import { clientIp } from './_lib/client-ip.js';
-import { shouldAnnounceLogin } from './_lib/login-alert.js';
+import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { validate, AuthLoginSchema, AuthSignupSchema, AuthForgotSchema } from './_lib/validate.js';
 
@@ -118,7 +118,7 @@ async function handleLogin(req, res) {
   // never throws and both calls are wrapped below, so this can't hang or fail
   // the login.
   try {
-    const announce = await shouldAnnounceLogin(data.user?.id || emailHash, ip);
+    const announce = await shouldAnnounceLogin(data.user?.id || emailHash, deviceFor(req, res));
     if (announce) await sendTelegramAlert(`🔓 Login: ${escapeTgHtml(email)} (IP: ${escapeTgHtml(ip)})`);
     if (announce && process.env.CRON_SECRET) {
       await fetch(`${APP_URL}/api/send-nurture-email`, {
@@ -190,6 +190,8 @@ async function handleSignup(req, res) {
   logAttempt(email, ip, 'signup', !!userId);
 
   if (isNewUser) {
+    // The browser an account is made on is its own, so the first sign-in there raises no warning.
+    await rememberDevice(userId, deviceFor(req, res));
     await Promise.all([
       sendTelegramAlert(`👤 New signup: ${escapeTgHtml(email)} (free)`),
       (async () => {

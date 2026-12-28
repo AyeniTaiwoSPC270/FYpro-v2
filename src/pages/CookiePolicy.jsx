@@ -16,6 +16,7 @@ const SECTIONS = [
       { name: 'Supabase auth session', purpose: 'Keeps you logged in', duration: 'Session / 1 week', type: 'Essential' },
       { name: 'PostHog analytics', purpose: 'Understands how students use FYPro so we can improve it', duration: 'Up to 1 year', type: 'Analytics' },
       { name: 'cookie_consent', purpose: 'Remembers your cookie preference so we do not ask again', duration: 'Indefinite (localStorage)', type: 'Functional' },
+      { name: 'fy_device', purpose: 'Recognises a browser you have logged in on, so we only warn you about a new one', duration: '1 year', type: 'Essential' },
       { name: 'fypro_helper_code', purpose: 'Remembers the code of the person who told you about FYPro, so you do not have to type it when you pay', duration: '30 days (localStorage)', type: 'Functional' },
     ],
   },
