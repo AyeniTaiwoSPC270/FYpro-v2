@@ -30,7 +30,7 @@ const MUTED = '#4A5578'
 const GRID = '#DDE3F0'
 const PAPER = '#FFFFFF'
 
-export const EMPTY_FIGURE = { kind: 'bar', show: 'both', title: '', first: 'Response', series: ['Frequency'], rows: [], percent: true }
+export const EMPTY_FIGURE = { kind: 'bar', show: 'both', title: '', first: 'Response', series: ['Frequency'], rows: [], percent: false }
 
 const oneOf = (value, list) => (list.includes(value) ? value : list[0])
 const words = (value, max) => String(value ?? '').slice(0, max)

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { chartShapes, cleanFigure, countAnswers, EMPTY_FIGURE, figureNumbers, figureProblem, figureTable, figureText, parseTable, toNumber } from './chart.js'
 
-const fig = (rows, extra = {}) => ({ ...EMPTY_FIGURE, title: 'Age of respondents', rows: rows.map(([label, ...values]) => ({ label, values })), ...extra })
+const fig = (rows, extra = {}) => ({ ...EMPTY_FIGURE, percent: true, title: 'Age of respondents', rows: rows.map(([label, ...values]) => ({ label, values })), ...extra })
 const five = fig([['Strongly agree', 40], ['Agree', 60], ['Undecided', 10], ['Disagree', 30], ['Strongly disagree', 10]])
 
 describe('parseTable', () => {
@@ -34,6 +34,10 @@ describe('countAnswers', () => {
 })
 
 describe('figureTable and figureText', () => {
+  it('adds no percentages unless the student asks, since counts need not add up to everyone', () => {
+    const t = figureTable({ ...EMPTY_FIGURE, title: 'Tasks completed', rows: [{ label: 'Report a fault', values: [35] }, { label: 'Track it', values: [33] }] })
+    expect(t).toEqual([['Response', 'Frequency'], ['Report a fault', '35'], ['Track it', '33']])
+  })
   it('adds percentages and a total', () => {
     const t = figureTable(five)
     expect(t[0]).toEqual(['Response', 'Frequency', 'Percentage (%)'])
