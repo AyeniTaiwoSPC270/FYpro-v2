@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 
 vi.mock('./cache.js', () => ({ getCached: async () => null, setCached: () => {} }))
-const { topicParts, fetchPapersForClaim, completeReference, dedupe, onTopic, fetchPapersToCite, sharingTopic } = await import('./papers.js')
+const { topicParts, fetchPapersForClaim, completeReference, dedupe, onTopic, fetchPapersToCite, referenceExists, sharingTopic } = await import('./papers.js')
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 const answer = byHost => vi.fn(async url => {
@@ -95,5 +95,57 @@ describe('sharingTopic', () => {
   })
   it('asks a one-word topic for that word only', () => {
     expect(sharingTopic([paper('Inflation and growth')], 'inflation in Nigeria')).toHaveLength(1)
+  })
+})
+
+describe('referenceExists', () => {
+  const real = 'Marchant, T. (2002). Socially marketed nets improve malaria in pregnancy. Tropical Medicine, 7(2).'
+  const fakes = [1, 2, 3].map(n => `Okonjo, T. (2019). Halving the roll call in polytechnics part ${n}. Imaginary Journal, 4(1).`)
+  // Like the real Crossref: one question at a time, or it refuses.
+  const services = ({ openalex = [], crossref = [], refuse = 0 } = {}) => {
+    let busy = 0
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async url => {
+      const host = new URL(url).hostname
+      calls.push(host)
+      if (host === 'api.openalex.org') return { ok: Boolean(openalex), status: openalex ? 200 : 503, json: async () => ({ results: openalex.map(title => ({ title })) }) }
+      if (busy || refuse-- > 0) return { ok: false, status: 429 }
+      busy++
+      await new Promise(r => setTimeout(r, 5))
+      busy--
+      return { ok: true, status: 200, json: async () => ({ message: { items: crossref.map(t => ({ title: [t] })) } }) }
+    }))
+    return calls
+  }
+
+  it('gets an answer for every reference when several are asked at once', async () => {
+    const calls = services({ crossref: ['Something else entirely'] })
+    expect(await Promise.all(fakes.map(f => referenceExists(f)))).toEqual([false, false, false])
+    expect(calls.filter(h => h === 'api.crossref.org')).toHaveLength(3)
+  })
+  it('does not trouble Crossref about a work OpenAlex has', async () => {
+    const calls = services({ openalex: ['Socially marketed nets improve malaria in pregnancy'] })
+    expect(await referenceExists(real)).toBe(true)
+    expect(calls).toEqual(['api.openalex.org'])
+  })
+  it('knows a title that is listed with a footnote number, or cited without its subtitle', async () => {
+    services({ crossref: ['User Acceptance of Information Technology: Toward a Unified View1'] })
+    expect(await referenceExists('Venkatesh, V. (2003). User acceptance of information technology: Toward a unified view. MIS Quarterly, 27(3).')).toBe(true)
+    expect(await referenceExists('Venkatesh, V. (2003). User acceptance of information technology. MIS Quarterly, 27(3).')).toBe(true)
+  })
+  it('leaves the edition out of a book title', async () => {
+    services({ openalex: ['How to design and evaluate research in education'] })
+    expect(await referenceExists('Fraenkel, J. R., & Wallen, N. E. (2009). How to design and evaluate research in education (7th ed.). McGraw-Hill.')).toBe(true)
+    expect(decodeURIComponent(fetch.mock.calls[0][0])).not.toContain('7th')
+  })
+  it('tries again after a refusal', async () => {
+    services({ refuse: 1 })
+    expect(await referenceExists(fakes[0])).toBe(false)
+  })
+  it('says it could not look, never no, when one of them is down or time runs out', async () => {
+    services({ openalex: null })
+    expect(await referenceExists(fakes[0])).toBeNull()
+    services()
+    expect(await referenceExists(fakes[0], 100)).toBeNull()
   })
 })
