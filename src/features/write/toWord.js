@@ -1,7 +1,7 @@
 // Turns the student's chapters into a Word file. Loaded only when they download.
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, ImageRun, ImportedXmlComponent,
-  LevelFormat, LineRuleType, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, StyleLevel, TableRow,
+  LevelFormat, LineRuleType, NumberFormat, Packer, PageBreak, PageNumber, Footer, Paragraph, Tab, Table, TableCell, TableOfContents, StyleLevel, TableRow,
   TextRun, WidthType,
 } from 'docx'
 import { chartName, chartProperties, figureNumbers, figureTable } from './chart.js'
@@ -210,7 +210,19 @@ export function wordBlocks(doc, { number, label, lists, notes = [], charts = [],
 }
 
 const centred = (text, extra = {}) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 240, after: 240 }, ...extra, children: [new TextRun({ text, bold: true })] })
-const newPage = () => new Paragraph({ children: [new PageBreak()] })
+const pageBreaks = new WeakSet()
+const newPage = () => {
+  const paragraph = new Paragraph({ children: [new PageBreak()] })
+  pageBreaks.add(paragraph)
+  return paragraph
+}
+
+/** A run of pages with the number at the foot. Given a format, its numbering starts again from the first. */
+const numberedSection = (children, formatType) => ({
+  properties: { page: { size: { width: 11906, height: 16838 }, margin: MARGIN, ...(formatType && { pageNumbers: { start: 1, formatType } }) } },
+  footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT] })] })] }) },
+  children,
+})
 
 function chapterTop(section) {
   const title = section.title.toUpperCase()
@@ -256,23 +268,24 @@ export async function toWord({ sections, label, references, front = [], appendic
   const lists = []
   const gap = Math.round(240 * page.spacing)
   const children = []
+  const opening = [] // the title page and the pages before Chapter One, which are numbered i, ii, iii
 
   const notes = []
   const charts = []
-  if (before.cover.length) children.push(...wordBlocks({ type: 'doc', content: before.cover }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'cover', front: true }))
+  if (before.cover.length) opening.push(...wordBlocks({ type: 'doc', content: before.cover }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'cover', front: true }))
   if (before.kept.length) {
     // A page from an imported file usually starts a new page by itself.
-    if (before.cover.length && !before.kept[0].attrs?.newPage) children.push(newPage())
-    children.push(...wordBlocks({ type: 'doc', content: before.kept }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'kept', front: true }))
+    if (before.cover.length && !before.kept[0].attrs?.newPage) opening.push(newPage())
+    opening.push(...wordBlocks({ type: 'doc', content: before.kept }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'kept', front: true }))
   }
   if (cover) {
-    children.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true }))
-    children.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
+    opening.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true }))
+    opening.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
     // Word fills these from the captions, the same way it fills the contents page.
     const numbered = sections.flatMap(s => figureNumbers(docFigures(s.content), s.number))
     const has = name => front.some(node => inlineText(node).trim().toLowerCase() === name.toLowerCase())
     for (const [name, style, kind] of [['List of Tables', 'TableTitle', 'table'], ['List of Figures', 'FigureTitle', 'chart']]) {
-      if (numbered.some(n => n[kind]) && !has(name)) children.push(centred(name.toUpperCase()), new TableOfContents(name, { hyperlink: true, stylesWithLevels: [new StyleLevel(style, 1)] }), newPage())
+      if (numbered.some(n => n[kind]) && !has(name)) opening.push(centred(name.toUpperCase()), new TableOfContents(name, { hyperlink: true, stylesWithLevels: [new StyleLevel(style, 1)] }), newPage())
     }
   }
   sections.forEach((section, i) => {
@@ -290,6 +303,7 @@ export async function toWord({ sections, label, references, front = [], appendic
     children.push(newPage(), chapterTop({ number: null, title }), ...wordBlocks({ type: 'doc', content: blocks }, { number: null, label, lists, notes, charts, pictures, pictureKey: `appendix-${i}` }))
   }
 
+  const endsWithBreak = pageBreaks.has(opening.at(-1))
   const head = (size, extra = {}) => ({ run: { font: page.font, size: size * 2, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120, line: gap }, keepNext: true, ...extra } })
   const file = new Document({
     creator: cover?.name || 'FYPro',
@@ -314,11 +328,11 @@ export async function toWord({ sections, label, references, front = [], appendic
         })),
       })),
     },
-    sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: MARGIN } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT] })] })] }) },
-      children,
-    }],
+    // A new section starts its own page, so the last page break of the opening pages would leave a blank one.
+    sections: [
+      ...(opening.length ? [numberedSection(endsWithBreak ? opening.slice(0, -1) : opening, NumberFormat.LOWER_ROMAN)] : []),
+      numberedSection(children, opening.length ? NumberFormat.DECIMAL : null),
+    ],
   })
   return Packer.toBlob(file)
 }
