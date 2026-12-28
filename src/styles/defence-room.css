@@ -83,3 +83,6 @@
   .dr-send .fy-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .dr-thinking i { animation: none; } }
+
+.dr-auto { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 0.875rem; cursor: pointer; }
+.dr-auto input { width: 18px; height: 18px; accent-color: var(--blue); }

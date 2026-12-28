@@ -424,6 +424,23 @@ function AdminHealth() {
       .finally(() => setBrowserLoading(false))
   }, [session?.access_token])
 
+  // Examiner voices: the switch and what is left of the ElevenLabs allowance.
+  const [voices, setVoices] = useState(null)
+  const [voiceBusy, setVoiceBusy] = useState(false)
+  const token = session?.access_token
+  const callVoices = useCallback((body) => {
+    if (!token) return Promise.resolve()
+    return fetch('/api/admin?action=voice', {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { body: JSON.stringify(body) }),
+    })
+      .then(r => r.json())
+      .then(d => { if (d.error) throw new Error(d.error); setVoices(d) })
+      .catch(err => setVoices(v => ({ ...v, error: err.message })))
+  }, [token])
+  useEffect(() => { if (isAdmin) callVoices() }, [isAdmin, callVoices])
+
   const loadMaintenanceMode = useCallback(() => {
     if (!session?.access_token) return Promise.resolve()
     return fetch('/api/admin?action=get-maintenance-mode', {
@@ -1506,6 +1523,20 @@ function AdminHealth() {
                     {maintenanceMode ? 'Open the site again' : 'Close the site'}
                   </button>
                   {maintenanceToast && <Result toast={maintenanceToast} />}
+                </div>
+                <div className="fy-card ad-box">
+                  <h3>Examiner voices</h3>
+                  <div className="ad-row">
+                    <Tag tone={voices?.enabled === undefined ? null : voices.enabled ? 'good' : 'warn'}>{voices?.enabled === undefined ? 'Checking' : voices.enabled ? 'ElevenLabs is on' : 'Browser voice only'}</Tag>
+                  </div>
+                  <p className="fy-muted ad-gap">{voices?.error ?? voices?.usage ?? 'Reading the usage'}</p>
+                  <button
+                    className={`fy-btn ${voices?.enabled === false ? 'fy-btn--blue' : 'fy-btn--line'} ad-gap`}
+                    disabled={voiceBusy || voices?.enabled === undefined}
+                    onClick={() => { setVoiceBusy(true); callVoices({ enabled: !voices.enabled }).finally(() => setVoiceBusy(false)) }}
+                  >
+                    {voices?.enabled === false ? 'Turn ElevenLabs back on' : 'Turn ElevenLabs off'}
+                  </button>
                 </div>
                 <div className="fy-card ad-box">
                   <h3>Test the alerts</h3>

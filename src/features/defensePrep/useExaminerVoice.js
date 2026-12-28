@@ -55,6 +55,8 @@ export function useExaminerVoice() {
         body: JSON.stringify({ text, examiner }),
         signal: request.signal,
       })
+      // Switched off by us, so it isn't a failure to report.
+      if (res.status === 409) { if (requestRef.current === request) speakInBrowser(text, examiner); return }
       if (!res.ok) throw new Error('speak-api-' + res.status)
       const url = URL.createObjectURL(await res.blob())
       if (requestRef.current !== request) { URL.revokeObjectURL(url); return }
@@ -75,7 +77,7 @@ export function useExaminerVoice() {
 }
 
 // Speech to text. The words go into the answer box so the student can fix them before sending.
-export function useDictation(onText, onActive) {
+export function useDictation(onText, onActive, onHeard) {
   const recRef = useRef(null)
   const Recognition = typeof window === 'undefined' ? undefined : window.SpeechRecognition || window.webkitSpeechRecognition
 
@@ -87,14 +89,17 @@ export function useDictation(onText, onActive) {
     const rec = new Recognition()
     rec.lang = 'en-NG'
     rec.continuous = true
+    rec.interimResults = true   // so that we know they are still talking
     rec.onresult = e => {
+      if (recRef.current !== rec) return
+      onHeard?.()
       const words = Array.from(e.results).slice(e.resultIndex).filter(r => r.isFinal).map(r => r[0].transcript.trim()).join(' ')
       if (words) onText(words)
     }
     rec.onerror = rec.onend = () => { if (recRef.current === rec) { recRef.current = null; onActive(false) } }
     recRef.current = rec
     try { rec.start(); onActive(true) } catch { recRef.current = null; onActive(false) }
-  }, [Recognition, onText, onActive])
+  }, [Recognition, onText, onActive, onHeard])
 
   return { supported: !!Recognition, toggle, stop }
 }

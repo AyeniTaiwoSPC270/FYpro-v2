@@ -13,6 +13,7 @@ import { reliably } from './_lib/reliable-async.js'
 import { setCorsHeaders } from './_lib/cors.js'
 import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
+import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText } from './_lib/voice.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
 import { rateLimitCheck } from './_lib/rate-limit.js'
@@ -524,6 +525,31 @@ async function cmdMaintenance(args) {
   }
 }
 
+async function cmdVoice(args) {
+  const onOff = args[0]?.toLowerCase()
+  if (onOff === 'on' || onOff === 'off') {
+    try {
+      await setVoiceEnabled(onOff === 'on')
+    } catch (err) {
+      return `❌ Failed to switch the voices: ${err.message}`
+    }
+  }
+  const [enabled, usage] = await Promise.all([getVoiceEnabled(), voiceUsage()])
+  const status = enabled
+    ? '🔊 <b>ON</b> — students hear the ElevenLabs examiners'
+    : '🔈 <b>OFF</b> — their own browser reads the questions'
+  return `🗣 <b>Examiner voices</b>\n\nStatus: ${status}\n${voiceText(usage)}`
+}
+
+function voiceKeyboard(enabled) {
+  return {
+    inline_keyboard: [
+      [enabled ? { text: '🔈 Turn OFF', callback_data: 'voice_off' } : { text: '🔊 Turn ON', callback_data: 'voice_on' }],
+      [{ text: '⬅️ Menu', callback_data: 'help' }],
+    ],
+  }
+}
+
 async function cmdAlerts(args) {
   const onOff = args[0]?.toLowerCase()
   if (onOff === 'on' || onOff === 'off') {
@@ -923,6 +949,7 @@ function cmdHelp() {
 <b>🔧 Controls</b>
 /maintenance on|off — toggle maintenance mode (blocks all AI generation)
 /alerts on|off — toggle the daily 9PM WAT report
+/voice on|off — examiner voices: how much is used, and switch them off
 
 <b>⚙️ Admin</b>
 /resolve &lt;id&gt; — mark error resolved
@@ -971,6 +998,9 @@ const KEYBOARD = {
     [
       { text: '📊 Alerts', callback_data: 'alerts' },
     ],
+    [
+      { text: '🗣 Voices', callback_data: 'voice' },
+    ],
   ],
 }
 
@@ -994,6 +1024,7 @@ async function runCommand(key, args = []) {
   else if (key === 'reports'         ) return cmdReports()
   else if (key === 'maintenance'     ) return cmdMaintenance(args)
   else if (key === 'alerts'          ) return cmdAlerts(args)
+  else if (key === 'voice'           ) return cmdVoice(args)
   else if (key === 'data'            ) return cmdData(args)
   else if (key === 'help'            ) return cmdHelp()
   return null
@@ -1030,12 +1061,14 @@ async function handleTelegramBot(req, res) {
     let cbArgs = []
     if (cbKey === 'alerts_on')  { cbKey = 'alerts'; cbArgs = ['on'] }
     if (cbKey === 'alerts_off') { cbKey = 'alerts'; cbArgs = ['off'] }
+    if (cbKey === 'voice_on')  { cbKey = 'voice'; cbArgs = ['on'] }
+    if (cbKey === 'voice_off') { cbKey = 'voice'; cbArgs = ['off'] }
     const isAlertsFlow = cbKey === 'alerts'
 
     try {
       const reply = await runCommand(cbKey, cbArgs)
       if (reply) {
-        const kb     = isAlertsFlow ? alertsKeyboard(await getDailyReportEnabled()) : KEYBOARD
+        const kb     = isAlertsFlow ? alertsKeyboard(await getDailyReportEnabled()) : cbKey === 'voice' ? voiceKeyboard(await getVoiceEnabled()) : KEYBOARD
         const edited = await editMessage(chatId, msgId, reply, kb)
         if (!edited) await sendReply(chatId, reply, kb)
       }

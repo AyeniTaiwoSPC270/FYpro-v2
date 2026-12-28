@@ -417,7 +417,7 @@ export default function DefensePrep() {
           turns={turns} answered={answered} phase={phase} error={roomError} warned={weak === 2} examiner={examiner}
           draft={draft} setDraft={setDraft} onSend={send} onFinish={() => finish()} onLeave={leave}
           onRetry={() => answered > 0 ? finish(endedEarlyRef.current) : start()}
-          hasVoice={!isFree} voiceOn={voiceOn} onToggleVoice={toggleVoice}
+          hasVoice={!isFree} voiceOn={voiceOn} onToggleVoice={toggleVoice} onListen={voice.stop}
         />
       )}
     </div>
