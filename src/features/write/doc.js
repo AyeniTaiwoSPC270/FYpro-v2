@@ -295,7 +295,7 @@ const INLINE = new RegExp(`((?:\\[P\\d+\\]\\s*)+|\\[S\\d+\\]|\\[add a source[^\\
 
 // "…, and [P1] estimates that" needs "Obi (2021) estimates", not "(Obi, 2021) estimates".
 const IS_SUBJECT = /(?:^|[.!?;:]\s+|\b(?:and|but|while|whereas|although|that|because|where|when)\s+|,\s+)$/i
-const DOES = /^\s+(?:also |further |both |later )?(?:report|find|found|show|estimate|note|argue|state|recommend|observe|suggest|conclude|describe|test|stud|use|compare|measure|examine|investigate|identif|attribute|propose|demonstrate|record|obtain|warn|achieve|explain|is |was |are |were |did |does |do |has |have )/i
+const DOES = /^\s+(?:also |further |both |later )?(?:[a-z]{2,}ed\b|report|find|found|show|estimate|note|argue|state|recommend|observe|suggest|conclude|describe|test|stud|use|compare|measure|examine|investigate|identif|attribute|propose|demonstrate|record|obtain|warn|achieve|explain|is |was |are |were |did |does |do |has |have )/i
 const AFTER_BY = /\b(?:by|according to)\s+$/i
 
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.

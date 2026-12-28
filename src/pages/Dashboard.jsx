@@ -74,8 +74,8 @@ function PlanCard({ features, runCounts, loading, onPaymentIssue }) {
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { state, set, navigateStep, isOnboarded, onboardingResolved } = useApp()
-  const { selectProject, startProject, haveAlready, projectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
+  const { state, navigateStep, isOnboarded, onboardingResolved } = useApp()
+  const { selectProject, startProject, haveAlready, keepTopic, projectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
   const { user } = useUser()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { runCounts } = useRunLimit(features)
@@ -135,7 +135,7 @@ export default function Dashboard() {
     if (!await startProject()) throw new Error('create failed')
     const start = startFrom(now)
     if (start.have.topic) await haveAlready(start.have)
-    if (now.topic.trim()) set({ roughTopic: now.topic.trim() })
+    if (now.topic.trim()) keepTopic(now.topic.trim())
     navigateStep(start.step)
     sessionStorage.setItem('intentional_app_entry', 'true')
     navigate(start.path)

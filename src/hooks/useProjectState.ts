@@ -2,6 +2,7 @@
 // Exports ProjectStateProvider (add to App.jsx inside AppProvider + BrowserRouter)
 // and useProjectState() (call from any step component to get saveStep).
 
+import { readRoughTopic, saveRoughTopic } from '../lib/roughTopic'
 import React, {
   createContext,
   useCallback,
@@ -162,6 +163,7 @@ interface ProjectStateValue {
   confirmMigration: () => void
   saveStep: (stepType: string, resultJson: Record<string, unknown>, inputSummary?: string, options?: { suggestion?: boolean }) => Promise<void>
   haveAlready: (have: Have, profile?: Profile) => Promise<void>
+  keepTopic: (topic: string) => void
   ensureProject: (profile?: Profile) => Promise<string | null>
   resetProject: () => Promise<void>
   selectProject: (projectId: string) => Promise<boolean>
@@ -267,6 +269,11 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
           subscribeToProject(userState.project.id)
         } else {
           setProjectId(null)
+        }
+
+        if (!userState.project?.title) {
+          const typed = readRoughTopic(userState.project?.id, { orUnclaimed: true })
+          if (typed) hydration.roughTopic = typed
         }
 
         // Always derive stepsCompleted from Supabase for authenticated users —
@@ -449,6 +456,13 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- set is a stable ref
   }, [ensureProject])
 
+  // Keeps a typed topic through a reload, for the project it was typed for.
+  const keepTopic = useCallback((topic: string) => {
+    set({ roughTopic: topic })
+    saveRoughTopic(projectIdRef.current, topic)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- set is a stable ref
+  }, [])
+
   async function resetProject() {
     if (userRef.current) await deleteAllUserData(userRef.current.id)
     clearSnapshot()
@@ -485,6 +499,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     if (project.title) hydration.validatedTopic = project.title
 
     Object.assign(hydration, hydrateSteps(steps))
+    if (!project.title && readRoughTopic(pid)) hydration.roughTopic = readRoughTopic(pid)
 
     // Clear the previous project first: set() merges, so a step this project has
     // not done yet would otherwise keep showing the last project's result.
@@ -574,6 +589,7 @@ export function ProjectStateProvider({ children }: { children: ReactNode }) {
     confirmMigration,
     saveStep,
     haveAlready,
+    keepTopic,
     ensureProject,
     resetProject,
     selectProject,
