@@ -225,6 +225,15 @@ function earnedScore(was, before, left) {
 }
 const stillToDo = left => (left.length === 0 ? 'Nothing that must change is left.' : `${left.length === 1 ? 'One thing' : `${left.length} things`} must still change, starting with “${left[0].title}”.`);
 
+// The AI's sentence about its mark is written before the placeholders and the second reader's points are added, so it can say
+// nothing is left when something is. That claim is taken out, and what must change is put after it.
+const NOTHING_LEFT = /(?:[,;]?\s*\b(?:so|and|with|but|leaving)\b)?[,;]?\s*\b(?:there (?:is|are) )?(?:nothing\b[^.,;]*\b(?:must|remains?|left|outstanding)\b|no (?:[\w-]+ ){0,3}(?:problems?|issues?|points?|faults?|fixes)\b(?! statement))[^.,;]*/gi;
+function whyWith(sentence, left) {
+  const kept = sentences(words(sentence, 1000)).filter(x => !/\bdistinction\b/i.test(x)).map(x => x.replace(NOTHING_LEFT, '')).filter(x => /\w/.test(x)).join('').trim();
+  const count = `${left.length === 1 ? 'One thing' : `${left.length} things`} must change before you submit, starting with “${left[0].title}”.`;
+  return [kept, count].filter(Boolean).join(' ');
+}
+
 // The AI often reads past a paragraph that comes back in a later chapter, so it is looked for without AI.
 function usedTwice(text, found) {
   if (!text || found.some(w => /\brepeat|\btwice\b|\bduplicat/i.test(`${w.title} ${w.detail}`))) return [];
@@ -296,8 +305,13 @@ export function tidyReview(parsed, last = null, { text = null, missed = [] } = {
   const earned = again && parsed.grade !== 'Fail' ? earnedScore(was, before.filter(isMust).length, left.length) : null;
   const raise = sorted > 0 && earned !== null && earned > (scoreOf(mark.score_estimate) ?? 0);
   if (raise) Object.assign(mark, { grade: gradeFor(earned), score_estimate: `${earned}%` });
+  // Work a supervisor would send back is not a Distinction yet. One we already gave is not taken back unless something new is wrong.
+  const given = again && last?.grade === 'Distinction' && before.some(isMust) && !fresh.some(isMust);
+  const capped = left.length > 0 && !given && mark.grade === 'Distinction';
+  if (capped) Object.assign(mark, { grade: gradeFor(CLEAN_SCORE), score_estimate: `${CLEAN_SCORE}%` });
+  const unknown = left.some(w => w.gaps || (!w.still && !claimed.some(c => key(c.title) === key(w.title))));
   // The AI's sentence was written for its own mark, and may still talk about a sum that turned out to be right.
-  const why = raise ? `Up from ${was}%. You fixed ${sorted} ${sorted === 1 ? 'point' : 'points'} that had to change. ${stillToDo(left)}` : checked.length < claimed.length ? stillToDo(left) : null;
+  const why = raise ? `Up from ${was}%. You fixed ${sorted} ${sorted === 1 ? 'point' : 'points'} that had to change. ${stillToDo(left)}` : checked.length < claimed.length ? stillToDo(left) : unknown || capped ? whyWith(parsed.grade_justification, left) : null;
   return {
     ...review,
     ...mark,
