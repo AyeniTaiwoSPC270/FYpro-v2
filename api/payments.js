@@ -10,6 +10,7 @@ import { rateLimitCheck } from './_lib/rate-limit.js';
 import { clientIp } from './_lib/client-ip.js';
 import { Resend } from 'resend';
 import { receiptHtml } from './_lib/emails.js';
+import { reliably } from './_lib/reliable-async.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { validate, PaymentInitiateSchema } from './_lib/validate.js';
 
@@ -37,15 +38,25 @@ async function getRawBody(req) {
   return Buffer.concat(chunks);
 }
 
+// Never throws: the money is already in and the plan given. A receipt that will not send is
+// retried, recorded, and reported to the owner.
 async function sendReceiptEmail(toEmail, plan, amount, reference) {
   const planDisplay = PLAN_DISPLAY_NAMES[plan] || plan;
 
-  await resend.emails.send({
-    from: 'FYPro <hello@fypro.com.ng>',
-    to: toEmail,
-    subject: `Your FYPro receipt: ${planDisplay}`,
-    html: receiptHtml({ plan: planDisplay, amount, reference }),
-  });
+  const { ok } = await reliably(async () => {
+    // Resend reports a refusal in its reply instead of throwing.
+    const { error } = await resend.emails.send({
+      from: 'FYPro <hello@fypro.com.ng>',
+      to: toEmail,
+      subject: `Your FYPro receipt: ${planDisplay}`,
+      html: receiptHtml({ plan: planDisplay, amount, reference }),
+    }, { idempotencyKey: `receipt/${reference}` }) ?? {};
+    if (error) throw new Error(error.message || 'Resend refused the email');
+  }, { feature: 'receipt-email', payload: { reference, plan: planDisplay } });
+
+  if (!ok) {
+    await sendTelegramAlert(`⚠️ A receipt did not send\nRef: ${escapeTgHtml(reference)}\nThe payment went through and the plan was given.`);
+  }
 }
 
 function generateReference(userId) {

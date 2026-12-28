@@ -139,7 +139,7 @@ export function receiptHtml({ plan, amount, reference }) {
   return layout({
     preview: 'Your payment went through and your plan is ready.',
     title: 'Your payment went through',
-    body: rows([['Plan', escapeHtml(plan)], ['Amount paid', `&#x20A6;${escapeHtml(amount)}`], ['Reference', escapeHtml(reference)]])
+    body: rows([['Plan', escapeHtml(plan)], ['Amount paid', `&#x20A6;${escapeHtml(Number(amount).toLocaleString('en-NG'))}`], ['Reference', escapeHtml(reference)]])
       + p('Your plan is ready to use. If something looks locked, reload the page once.')
       + button(`${SITE}/dashboard`, 'Open my project'),
     footer: `Keep this email as your receipt. Questions? <a href="mailto:hello@fypro.com.ng" style="color:${INK_3};">hello@fypro.com.ng</a><br>FYPro, Lagos, Nigeria`,
