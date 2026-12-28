@@ -157,7 +157,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:v5:${feature}:${hash}`;
+  const cacheKey = `papers:v6:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
@@ -190,7 +190,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count, searches) {
   ]);
   // Take turns, so a long topic's second search isn't cut off by the first.
   const oaPapers = oaLists[0].flatMap((p, i) => [p, ...oaLists.slice(1).map(l => l[i])]).concat(...oaLists.slice(1).map(l => l.slice(oaLists[0].length))).filter(Boolean);
-  let papers = dedupe([...ssPapers, ...oaPapers]);
+  let papers = dedupe([...ssPapers, ...oaPapers].filter(p => !wholeIssue(p)));
 
   // Phase 2: still sparse — broadened SS + Crossref in parallel
   if (papers.length < 3) {
@@ -199,7 +199,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count, searches) {
       (broadened && broadened !== outbound) ? trySemanticScholar(broadened, count) : Promise.resolve([]),
       tryCrossref(outbound, count),
     ]);
-    papers = dedupe([...papers, ...broadenedPapers, ...crPapers]);
+    papers = dedupe([...papers, ...broadenedPapers, ...crPapers].filter(p => !wholeIssue(p)));
   }
 
   const final  = (searches ? onTopic(papers, rawTopic, Math.min(count, 8)) : papers).slice(0, count);
@@ -357,7 +357,12 @@ export function wrongSummary(title, abstract) {
   return [...asked].filter(w => there.has(w)).length < 2;
 }
 
+// A journal issue listed as if it were one paper: "October 2020", or "... Volume 6 Number 4".
+const ISSUE_TITLE = /^(?:january|february|march|april|may|june|july|august|september|october|november|december),?\s+(?:19|20)\d\d$|\bvol(?:ume|\.)\s*\d+\s*[,:.]?\s*(?:number|no\.|issue)\s*\d+/i;
+const wholeIssue = paper => ISSUE_TITLE.test(paper.title ?? '');
+
 function fromOpenAlex(w) {
+  if (w?.is_paratext) return null;
   const title = typeof w?.title === 'string' ? calmTitle(sanitizeString(w.title, 300)) : null;
   if (!title) return null;
   const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
