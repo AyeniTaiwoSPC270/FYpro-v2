@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { renderHtml, renderText } from './emails.js'
+import { receiptHtml, renderHtml, renderText } from './emails.js'
 
 const meta = { ip: '105.112.1.1', userAgent: 'Mozilla/5.0 Test', loginAt: '2026-07-24T13:32:00.000Z' }
 
@@ -62,5 +62,12 @@ describe('emails sent on a schedule', () => {
     expect(html).toContain('/settings#emails')
     expect(html).toContain('Check my topic')
     expect(html).not.toContain('<b>Ada')
+  })
+})
+
+describe('receipt email', () => {
+  it('writes the amount with a thousands comma', () => {
+    const html = receiptHtml({ plan: 'Defence Plan', amount: 3500, reference: 'FYP_1' })
+    expect(html).toContain('&#x20A6;3,500')
   })
 })

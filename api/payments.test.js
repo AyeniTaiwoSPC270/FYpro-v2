@@ -39,7 +39,7 @@ vi.mock('./_lib/supabase-admin.js', () => ({
   },
 }));
 vi.mock('./_lib/sentry-server.js', () => ({
-  Sentry: { captureException: vi.fn() },
+  Sentry: { captureException: vi.fn(), captureMessage: vi.fn() },
 }));
 vi.mock('./_lib/rate-limit.js', () => ({
   rateLimitCheck: (...a) => h.rateLimit(...a),
@@ -284,6 +284,44 @@ describe('webhook — event routing', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({ received: true, ignored: 'charge.failed' });
     expect(h.creditUser).not.toHaveBeenCalled();
+  });
+});
+
+// ─── Receipt failures ───────────────────────────────────────────────────────
+// Resend reports a refusal in its reply instead of throwing.
+
+describe('receipt — a send that fails is not silent', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  async function pay() {
+    vi.useFakeTimers();
+    h.creditUser.mockResolvedValue({ status: 'success', tier: 'student_pack' });
+    const res = makeRes();
+    const done = handler(webhookReq(chargeSuccess()), res);
+    await vi.runAllTimersAsync();
+    await done;
+    return res;
+  }
+
+  it('tries again, then tells the owner, and still acknowledges the payment', async () => {
+    h.receiptSend = vi.fn().mockResolvedValue({ data: null, error: { message: 'domain not verified' } });
+    const res = await pay();
+    expect(res.statusCode).toBe(200);
+    expect(h.receiptSend).toHaveBeenCalledTimes(3);
+    expect(h.telegramAlert).toHaveBeenCalledTimes(1);
+    expect(h.telegramAlert.mock.calls[0][0]).toContain('FYP_user_1_123_abcd');
+  });
+
+  it('says nothing when a second try works', async () => {
+    h.receiptSend = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'busy' } })
+      .mockResolvedValue({ data: { id: '1' }, error: null });
+    await pay();
+    expect(h.receiptSend).toHaveBeenCalledTimes(2);
+    expect(h.telegramAlert).not.toHaveBeenCalled();
+    // The same key on every try, so Resend never delivers it twice.
+    const keys = h.receiptSend.mock.calls.map(c => c[1]?.idempotencyKey);
+    expect(keys).toEqual(['receipt/FYP_user_1_123_abcd', 'receipt/FYP_user_1_123_abcd']);
   });
 });
 
