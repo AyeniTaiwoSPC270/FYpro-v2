@@ -158,6 +158,34 @@ describe('tidyReview', () => {
     expect(mark({ grade: 'Distinction', score_estimate: '72%', last: verdicts('fixed', 'fixed', 'fixed', 'fixed') })).toEqual(['Distinction', '72%', 'AI'])
   })
 
+  describe('when a placeholder is still in the work', () => {
+    const text = `${TEXT} Approval number SAMPLE/2026/007.`
+    const said = 'It traces each failure to its stage, and states its limits honestly in Sections 4.4.4 and 5.4, so no must-level problem remains.'
+    const top = over => review([], { grade: 'Distinction', score_estimate: '74%', grade_justification: said, ...over })
+
+    it('does not call it a Distinction or say nothing is left', () => {
+      const out = tidyReview(top(), null, { text })
+      expect(out).toMatchObject({ grade: 'Merit', score_estimate: '68%', ready: false })
+      expect(out.grade_justification).toBe('It traces each failure to its stage, and states its limits honestly in Sections 4.4.4 and 5.4. One thing must change before you submit, starting with “Fill in the gap”.')
+    })
+    it('leaves a lower mark alone and still says what is left', () => {
+      const out = tidyReview(top({ grade: 'Merit', score_estimate: '64%', grade_justification: 'The tables add up. No serious problem is left.' }), null, { text })
+      expect(out).toMatchObject({ grade: 'Merit', score_estimate: '64%', grade_justification: 'The tables add up. One thing must change before you submit, starting with “Fill in the gap”.' })
+    })
+    it('keeps a sentence that only sounds like it', () => {
+      const line = 'Chapter One has no problem statement, and no sample size is given.'
+      expect(tidyReview(top({ grade: 'Pass', score_estimate: '55%', grade_justification: line }), null, { text }).grade_justification).toBe(`${line} One thing must change before you submit, starting with “Fill in the gap”.`)
+    })
+    it('gives the Distinction once it is filled in', () => {
+      const last = reviewed({ grade: 'Merit', score_estimate: '68%', weaknesses: [w('Fill in the gap', { gaps: true })] })
+      expect(tidyReview(top({ last: [] }), last, { text: `${TEXT} More.` })).toMatchObject({ grade: 'Distinction', score_estimate: '74%', grade_justification: said, ready: true })
+    })
+    it('does not take back a Distinction it gave before for the same work', () => {
+      const last = reviewed({ grade: 'Distinction', score_estimate: '74%', seen: sentenceMarks(text), weaknesses: [w('Fill in the gap', { gaps: true })] })
+      expect(tidyReview(top(), last, { text })).toMatchObject({ grade: 'Distinction', score_estimate: '74%', ready: false })
+    })
+  })
+
   it('drops a point about a sum that was right, and what it said about the mark', () => {
     const wrong = w('Correction miscalculated', { rule: 'wrong', working: '384.16/(1+383.16/3200)', stated: '343' })
     expect(tidyReview(review([wrong], { score_estimate: '63%', grade_justification: 'The correction is miscalculated.' }))).toMatchObject({ weaknesses: [], ready: true, grade_justification: 'Nothing that must change is left.' })
