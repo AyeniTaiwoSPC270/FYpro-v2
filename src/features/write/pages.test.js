@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices, PAGE_KEYS } from './endMatter.js'
-import { addChapter, headingSections, placeImport, removeChapter, renameChapter, restoreChapter, sectionList } from './doc.js'
+import { appendixDoc, END_PAGES, FRONT_PAGES, frontForWord, inImport, isPageKey, nextPageKey, ownPages, pageContent, splitAppendices, PAGE_KEYS, movePage } from './endMatter.js'
+import { addChapter, headingSections, placeImport, moveChapter, removeChapter, renameChapter, restoreChapter, sectionList } from './doc.js'
 import { inlineText } from './doc.js'
 
 const p = text => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] })
@@ -148,5 +148,24 @@ describe('the database takes every part the editor saves', () => {
     const keys = [...PAGE_KEYS, 'front-1', 'front-99', 'abstract', 'chapter-1', 'chapter-12', 'settings', 'sources', 'slides', 'endmatter']
     expect(keys.filter(k => !rule.test(k))).toEqual([])
     expect(rule.test('front-0') || rule.test('anything')).toBe(false)
+  })
+})
+
+describe('moving', () => {
+  it('a chapter takes its writing with it and numbers follow', () => {
+    const docs = { 'chapter-2': { title: 'Literature Review', ...doc(p('Their review.')) } }
+    const next = moveChapter(sectionList(null, docs), docs, 'chapter-2', -1)
+    const list = sectionList(null, { ...docs, settings: { content: next } })
+    expect(list.slice(1, 3).map(s => [s.number, s.key])).toEqual([[1, 'chapter-2'], [2, 'chapter-1']])
+    expect(moveChapter(sectionList(null, {}), {}, 'chapter-1', -1)).toBeNull()
+  })
+  it('a page of their own keeps its new place, in the editor and the Word file', () => {
+    const docs = { 'front-1': { title: 'First', ...doc(p('a')) }, 'front-2': { title: 'Second', ...doc(p('b')) } }
+    const order = movePage(docs, 'front-2', -1)
+    const moved = { ...docs, settings: { content: { pageOrder: order } } }
+    expect(ownPages(moved).map(x => x.title)).toEqual(['Second', 'First'])
+    const out = words(frontForWord([], cover, moved).added)
+    expect(out.indexOf('SECOND')).toBeLessThan(out.indexOf('FIRST'))
+    expect(movePage(docs, 'front-1', -1)).toBeNull()
   })
 })

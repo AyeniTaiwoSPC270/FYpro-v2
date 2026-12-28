@@ -7,7 +7,7 @@ const meta = { ip: '105.112.1.1', userAgent: 'Mozilla/5.0 Test', loginAt: '2026-
 describe('login_alert email', () => {
   it('renders name, time context, ip, and device', () => {
     const html = renderHtml('login_alert', 'Ada Lovelace', 'https://fypro.com.ng', meta)
-    expect(html).toContain('Ada, we noticed a new login')
+    expect(html).toContain('Ada, we noticed a login from a new device')
     expect(html).toContain('105.112.1.1')
     expect(html).toContain('Mozilla/5.0 Test')
     expect(html).toContain('/forgot-password')
@@ -29,7 +29,7 @@ describe('login_alert email', () => {
 
   it('falls back to "there" when name is empty', () => {
     const html = renderHtml('login_alert', '', 'https://fypro.com.ng', meta)
-    expect(html).toContain('there, we noticed a new login')
+    expect(html).toContain('there, we noticed a login from a new device')
   })
 
   it('renderText includes the reset-password link', () => {

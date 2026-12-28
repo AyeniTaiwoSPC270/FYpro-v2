@@ -65,6 +65,15 @@ export function addChapter(sections, docs, title) {
   return n && { chapters: [...chapters, { n, title }], removed: removed.filter(r => r.n !== n), key: `chapter-${n}` }
 }
 
+export function moveChapter(sections, docs, key, by) {
+  const chapters = listOf(sections)
+  const from = chapters.findIndex(c => c.n === chapterNumber(key))
+  const to = from + by
+  if (from < 0 || to < 0 || to >= chapters.length) return null
+  chapters.splice(to, 0, ...chapters.splice(from, 1))
+  return { chapters, removed: docs.settings?.content?.removed ?? [] }
+}
+
 export function renameChapter(sections, docs, key, title) {
   return { chapters: listOf(sections).map(c => (c.n === chapterNumber(key) ? { ...c, title } : c)), removed: docs.settings?.content?.removed ?? [] }
 }

@@ -14,7 +14,9 @@ const TTL_CITE      = 7 * 24 * 3600;  // 7 days
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export async function fetchPapersForValidation(topic) {
-  return fetchWithCache(topic, 5, 'validator', TTL_VALIDATOR);
+  const found = await fetchWithCache(topic, 10, 'validator', TTL_VALIDATOR);
+  const papers = sharingTopic(found.papers, topic).slice(0, 5);
+  return { ...found, papers, status: papers.length ? found.status : 'no_papers_found', sparse_literature: papers.length < 3 };
 }
 
 export async function fetchPapersForLitMap(topic) {
@@ -135,7 +137,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:v4:${feature}:${hash}`;
+  const cacheKey = `papers:v5:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
@@ -424,14 +426,27 @@ export function topicParts(topic) {
 
 const ON_TOPIC = 0.45;
 
+const stem = w => (w.length > 5 ? w.replace(/(?:ations?|ings?|ies|es|s|ed|e)$/, '') : w);
+const topicWords = topic => [...new Set((String(topic ?? '').toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(w => !FRAMING.has(w)).map(stem))];
+
+/**
+ * For the topic check, where a short honest list beats a full one: a paper stays only if it has two of the
+ * topic's own words, or the one word a very short topic has.
+ */
+export function sharingTopic(papers, topic) {
+  const words = topicWords(topic);
+  if (!words.length) return papers;
+  const need = Math.min(2, words.length);
+  return papers.filter(p => { const text = `${p.title} ${p.abstract ?? ''}`.toLowerCase(); return words.filter(w => text.includes(w)).length >= need; });
+}
+
 /**
  * Leaves out papers that share only the topic's common words. For "cassava peel ash in concrete", a paper on brick
  * concrete matches on "concrete", which every result has. A word counts for more the better it tells the results apart.
  * @param {number} atLeast - the best this many stay, however thin the literature is
  */
 export function onTopic(papers, topic, atLeast) {
-  const stem = w => (w.length > 5 ? w.replace(/(?:ations?|ings?|ies|es|s|ed|e)$/, '') : w);
-  const words = [...new Set((String(topic ?? '').toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(w => !FRAMING.has(w)).map(stem))];
+  const words = topicWords(topic);
   const texts = papers.map(p => `${p.title} ${p.abstract ?? ''}`.toLowerCase());
   const weights = words.map(w => { const share = texts.filter(t => t.includes(w)).length / texts.length; return share * (1 - share); });
   const total = weights.reduce((a, b) => a + b, 0);

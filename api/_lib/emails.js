@@ -63,7 +63,7 @@ function studentEmail(type, name, baseUrl, meta) {
     const { time, ip, device } = loginDetails(meta)
     return {
       preview: 'If this was you, there is nothing to do.',
-      title: `${who}, we noticed a new login`,
+      title: `${who}, we noticed a login from a new device`,
       facts: [['Time', time], ['IP address', ip], ['Device', device]],
       paragraphs: ["If this was you, there is nothing to do. If it wasn't, reset your password now."],
       cta: ['Reset my password', `${baseUrl}/forgot-password`],
@@ -117,7 +117,7 @@ export function renderHtml(type, name, baseUrl = SITE, meta = {}) {
     preview: e.preview,
     title: escapeHtml(e.title),
     body,
-    footer: type === 'login_alert' ? 'We send this every time someone logs in to your account.<br>FYPro, Lagos, Nigeria' : preferencesFooter(baseUrl),
+    footer: type === 'login_alert' ? 'We send this when your account is used on a new device.<br>FYPro, Lagos, Nigeria' : preferencesFooter(baseUrl),
   })
 }
 

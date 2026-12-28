@@ -63,8 +63,22 @@ const OWN_PAGE = /^front-(\d{1,2})$/
 export const isPageKey = key => PAGE_KEYS.includes(key) || OWN_PAGE.test(key)
 
 /** The student's own pages. A removed one has no name. */
-export const ownPages = docs => Object.keys(docs).filter(key => OWN_PAGE.test(key) && docs[key].title)
-  .sort((a, b) => a.slice(6) - b.slice(6)).map(key => ({ key, title: docs[key].title }))
+export const ownPages = docs => {
+  const order = docs.settings?.content?.pageOrder ?? []
+  const place = key => (order.includes(key) ? order.indexOf(key) : order.length + Number(key.slice(6)))
+  return Object.keys(docs).filter(key => OWN_PAGE.test(key) && docs[key].title)
+    .sort((a, b) => place(a) - place(b)).map(key => ({ key, title: docs[key].title }))
+}
+
+/** The order to save after moving one of the student's pages, or null when it is already at that end. */
+export function movePage(docs, key, by) {
+  const order = ownPages(docs).map(page => page.key)
+  const from = order.indexOf(key)
+  const to = from + by
+  if (from < 0 || to < 0 || to >= order.length) return null
+  order.splice(to, 0, ...order.splice(from, 1))
+  return order
+}
 
 /** A free key for a new page, or null when there are 99. */
 export const nextPageKey = docs => Array.from({ length: 99 }, (_, i) => `front-${i + 1}`).find(key => !docs[key]?.title) ?? null
