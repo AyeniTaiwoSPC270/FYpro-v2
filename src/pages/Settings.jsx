@@ -9,6 +9,7 @@ import { PasswordField } from '../components/AuthFields'
 import AccountLayout from '../features/account/AccountLayout'
 import EmailSettings from '../features/account/EmailSettings'
 import DeleteCards from '../features/account/DeleteCards'
+import { clearRoom } from '../features/defensePrep/savedRoom'
 
 const EMPTY = { current: '', next: '' }
 
@@ -60,6 +61,7 @@ export default function Settings() {
     const { error } = await supabase.auth.signOut({ scope: 'global' })
     setSigningOut(false)
     if (error) { showToast('That did not work. Please try again.', 'error'); return }
+    clearRoom()
     resetUser()
     clearState()
     navigate('/')

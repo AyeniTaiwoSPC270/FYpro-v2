@@ -10,6 +10,7 @@ import {
 } from './prompts.js';
 import { supabase } from '../lib/supabase';
 import { setTraceId } from '../lib/sentry';
+import { warnOnLeave } from '../lib/leaveWarning';
 
 const ENDPOINT                  = '/api/ai';
 const TOPIC_VALIDATOR_ENDPOINT  = '/api/research?action=validate';
@@ -30,7 +31,7 @@ async function tooMany(res) {
   return Object.assign(new Error(busy ? 'Rate limited' : says), { code: busy ? 'RATE_LIMIT' : 'LIMIT_REACHED' });
 }
 
-async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
+const callClaude = warnOnLeave(async (step, messages, maxTokens = 2000, extraParams = {}) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -103,10 +104,10 @@ async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
   }
 
   return parsed;
-}
+});
 
 // Calls /api/research?action=validate — passes raw topic for paper fetching
-async function callTopicValidator(messages, topic) {
+const callTopicValidator = warnOnLeave(async (messages, topic) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -157,10 +158,10 @@ async function callTopicValidator(messages, topic) {
   }
 
   return parsed;
-}
+});
 
 // Calls /api/research?action=lit-map — passes topic for real-paper fetching; handles no_papers_found
-async function callLiteratureMap(messages, topic) {
+const callLiteratureMap = warnOnLeave(async (messages, topic) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -216,12 +217,12 @@ async function callLiteratureMap(messages, topic) {
   }
 
   return parsed;
-}
+});
 
 // Auth-aware variant — attaches user JWT so server can verify entitlement.
 // No `system` parameter: defense + reviewer system prompts are resolved
 // server-side from `extra.promptType` + structured context.
-async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) {
+const callClaudeAuth = warnOnLeave(async (endpoint, messages, maxTokens = 2000, extra = {}) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
@@ -278,9 +279,9 @@ async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) 
   }
 
   return parsed;
-}
+});
 
-async function askPanel(body) {
+const askPanel = warnOnLeave(async (body) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
@@ -334,10 +335,10 @@ async function askPanel(body) {
   }
 
   return { parsed, rawText: text, seal: raw.seal };
-}
+});
 
 // ── Streaming helper (SSE reader for project-reviewer) ───────────────────────
-async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra = {}, onChunk) {
+const callClaudeAuthStream = warnOnLeave(async (endpoint, messages, maxTokens = 2000, extra = {}, onChunk) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
@@ -393,7 +394,7 @@ async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra 
   const e = new Error('Stream ended without a result. Please try again.');
   e.code = 'HTTP_ERROR';
   throw e;
-}
+});
 
 // ── Step 1: Topic Validator ──────────────────────────────────────────────────
 export async function validateTopic(studentCtx, roughTopic, last = null) {
@@ -567,6 +568,8 @@ export async function finalizeDefense(defenseSessionId) {
 
 // ── Error handler (call from components) ─────────────────────────────────────
 // Returns true if error was handled, false if caller should do fallback
+export const SESSION_ENDED = 'Your session has expired. Please sign in again.';
+
 const AI_ERRORS = {
   rate_limit:       'FYPro is in high demand right now. Your progress is saved — please try again in {secs} seconds.',
   timeout:          'This is taking longer than expected. Your progress is saved. Please click Try Again.',
@@ -576,7 +579,7 @@ const AI_ERRORS = {
   json_parse:       'Received an unexpected response. Your progress is saved. Please try again.',
   invalid_response: "FYPro's AI returned an unusable response. This attempt didn't use one of your free generations — please try again.",
   forbidden:        'This feature requires a paid upgrade. Please visit the Pricing page to unlock it.',
-  unauthorized:     'Your session has expired. Please sign in again.',
+  unauthorized:     SESSION_ENDED,
   unavailable:      'FYPro is temporarily unavailable. Your progress is saved. Please try again in a moment.',
 };
 

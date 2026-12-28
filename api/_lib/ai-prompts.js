@@ -600,15 +600,20 @@ Return ONLY valid JSON, no markdown:
 `.trim();
 }
 
+// The earlier chapters say what was planned. In testing, a draft reported maintenance staff as having tested an app
+// because Chapter Three said they would, when the results covered residents only.
+const PLAN_IS_NOT_PROOF = 'What the introduction and method say would be done is a plan, not proof that it was. Say a group took part, a test was run or something was measured only when the results or the notes show it. When the plan names a group the results say nothing about (staff as well as residents, say), report the groups that have results and leave a gap such as [your finding for maintenance staff]. Never say that a result is reported separately or elsewhere unless it is there.';
+
 const DRAFT_NOTES = {
   results: `The student's results are the figures in their notes, this chapter and the other chapters. Nothing else is a result.
   - Use every figure they gave that belongs in this section. Copy each one exactly, with its unit or percentage sign. Never round it, add figures up, work out a percentage or change it in any way.
   - Say what the figures show in words (which is highest, what most people chose, how two groups compare) and link it to the objective, question or hypothesis it answers.
   - Never say that a result is significant, or that a hypothesis is accepted or rejected, unless the student gave the test result.
+  - ${PLAN_IS_NOT_PROOF}
   - Where the section needs a result they have not given, leave a gap such as [your figure: percentage who agreed]. If they gave no results at all, write the sentences around the gaps.`,
   method: 'Only state facts about the sample, dates, places and instrument that the student gave you. Leave a gap, such as [your figure: population size], only for a fact a supervisor would refuse to sign without. When the section reads well without a detail (the length of an interview, the weather, a retry interval, the number of clerks), leave the detail out.',
-  abstract: 'Use only facts that appear in the other chapters or the notes, and copy figures exactly. Leave a gap for anything that is missing. One paragraph, no citations.',
-  conclusion: 'Draw only on findings that appear in the other chapters or the notes, and copy figures exactly. Leave a gap such as [your finding for objective 2] for anything that is missing.',
+  abstract: `Use only facts that appear in the other chapters or the notes, and copy figures exactly. ${PLAN_IS_NOT_PROOF} Leave a gap for anything that is missing. One paragraph, no citations.`,
+  conclusion: `Draw only on findings that appear in the other chapters or the notes, and copy figures exactly. ${PLAN_IS_NOT_PROOF} Leave a gap such as [your finding for objective 2] for anything that is missing.`,
 };
 
 function draftSystem(kind) {
@@ -761,10 +766,12 @@ Return ONLY valid JSON, no markdown:
 `.trim();
 
 export const SECOND_READ_SYSTEM = `
-You are the second reader of a section drafted for a Nigerian final year project. Someone else wrote it. A defence panel will attack its weak lines, so find the sentences that are wrong before they do. Look for two things only.
+You are the second reader of a section drafted for a Nigerian final year project. Someone else wrote it. A defence panel will attack its weak lines, so find the sentences that are wrong before they do. Look for three things only.
 
 1. SOURCES. For each sentence that cites a paper, compare it with what that paper's summary and passages say. It is wrong when the paper says something different, when it is about a different material, group or place from the one the sentence suggests, or when the detail is nowhere in what you were given of it. Read the summary to its end first: the findings come last, and the same fact in other words counts as said.
 2. REASONING. For each conclusion ("therefore", "this shows", "may lie between", "taken together"), check that it follows from the facts in the draft and the papers. It is wrong when a fact in the draft goes against it, or when it goes further than the facts allow. Take care with ranges: a value at which something went wrong is not the start of a safe range.
+
+3. WHAT WAS DONE. Only in results, discussion, summary, conclusion or abstract writing. A sentence is wrong when it says a group took part, a test was run, something was measured or a result is reported somewhere, and the student's results and notes show none of it. A method that says it would happen is not proof that it did. "text" keeps only what the results show.
 
 Do not comment on style, on what is missing, on gaps in square brackets, or on facts and figures that came from the student. Most sentences are fine. If nothing is wrong, return an empty list.
 

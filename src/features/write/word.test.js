@@ -143,8 +143,19 @@ describe('the whole project in one file', () => {
     const { xml } = await make()
     const numbers = [...xml.matchAll(/PAGEREF .*?<w:t[^>]*>(\d+)<\/w:t>/gs)].map(m => Number(m[1]))
     expect(numbers).toHaveLength(4) // three headings, and the one figure in the list of figures
-    expect(numbers[0]).toBe(8) // title, four pages to fill in, contents, list of figures, then Chapter One
+    expect(numbers[0]).toBe(1) // Chapter One starts the count again
     expect(numbers[2]).toBeGreaterThan(numbers[0])
+  })
+  it('numbers the opening pages i, ii, iii and starts Chapter One at 1, with no blank page between', async () => {
+    const { xml } = await make()
+    const formats = [...xml.matchAll(/<w:pgNumType [^>]*>/g)].map(m => m[0])
+    expect(formats).toHaveLength(2)
+    expect(formats[0]).toContain('w:fmt="lowerRoman"')
+    expect(formats[1]).toContain('w:fmt="decimal"')
+    expect(formats[1]).toContain('w:start="1"')
+    // The paragraph that ends the opening section is not also preceded by a page break.
+    const firstSection = xml.slice(0, xml.indexOf('<w:pgNumType'))
+    expect(firstSection.slice(firstSection.lastIndexOf('TOC'))).not.toMatch(/<w:br w:type="page"\/>(?![\s\S]*<w:t[ >])/)
   })
   it('lists the figures and tables after the contents, and only the kinds it has', async () => {
     const text = async o => (await mammoth.extractRawText({ buffer: (await make(o)).buffer })).value

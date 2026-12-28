@@ -42,6 +42,8 @@ export default function FigureDialog({ figure, onSave, onDelete, onClose }) {
       rows: found.rows.map(r => ({ label: r.label, values: r.values.map(String) })),
       series: found.series ?? found.rows[0].values.map((_, s) => draft.series[s] ?? `Group ${s + 1}`),
       ...(found.first && { first: found.first }),
+      // Counted answers add up to everyone asked, so a share of the total means something.
+      ...(paste === 'answers' && { percent: true }),
     })
   }
   function read() {
@@ -122,6 +124,7 @@ export default function FigureDialog({ figure, onSave, onDelete, onClose }) {
           <Choices legend="Show" name="figure-show" options={SHOWS} value={draft.show} onPick={show => change({ show })} />
           {draft.show !== 'table' && <Choices legend="Chart" name="figure-kind" options={KINDS} value={draft.kind} onPick={kind => change({ kind })} />}
           {draft.show !== 'chart' && <label className="wr-check"><input type="checkbox" checked={draft.percent} onChange={e => change({ percent: e.target.checked })} />{draft.series.length > 1 ? 'Add a total row' : 'Add percentages and a total'}</label>}
+          {draft.show !== 'chart' && draft.series.length === 1 && <p className="wr-chart__note">Tick this only if each person is counted in one row, as in ages or a single choice.</p>}
         </div>
 
         <div className="wr-chart__preview" aria-live="polite">

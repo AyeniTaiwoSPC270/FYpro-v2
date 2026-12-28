@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { supabase } from '../../lib/supabase'
+import { SESSION_ENDED } from '../../services/api'
 import Dialog from '../../components/Dialog'
 import LoadingMessages from '../../components/LoadingMessages'
 import {
@@ -32,6 +34,15 @@ function Turn({ turn, latest }) {
       )}
     </div>
   )
+}
+
+// The old session is dropped first, or the sign-in page takes them for signed in and sends them straight back.
+function SignInAgain() {
+  async function go() {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    window.location.assign(`/login?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
+  return <button type="button" className="fy-btn fy-btn--blue" onClick={go}>Sign in again</button>
 }
 
 export default function DefenceRoom({ turns, answered, phase, error, warned, examiner, draft, setDraft, onSend, onRetry, onFinish, onLeave, hasVoice, voiceOn, onToggleVoice }) {
@@ -96,11 +107,12 @@ export default function DefenceRoom({ turns, answered, phase, error, warned, exa
           ) : phase === 'failed' ? (
             <div className="dr-failed" role="alert">
               <p>{error}</p>
-              <button type="button" className="fy-btn fy-btn--blue" onClick={onRetry}>Try again</button>
+              {error === SESSION_ENDED ? <SignInAgain /> : <button type="button" className="fy-btn fy-btn--blue" onClick={onRetry}>Try again</button>}
             </div>
           ) : (
             <>
               {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
+              {error === SESSION_ENDED && <SignInAgain />}
               {warned && !error && <p className="fy-note dr-warn">The panel is not satisfied so far. One more weak answer ends this early, so give a reason and an example.</p>}
               <textarea
                 ref={boxRef} className="fy-input" rows={3} aria-label="Your answer" placeholder="Answer the way you would in the room"

@@ -9,6 +9,7 @@ import NotificationPanel from '../../components/NotificationPanel'
 import ReportButton from '../../components/ReportButton'
 import { SUPPORT_URL } from '../../data/support'
 import FyproLogo from '../../components/FyproLogo'
+import { clearRoom } from '../defensePrep/savedRoom'
 
 function initialsOf(name) {
   return name ? name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : 'ST'
@@ -38,6 +39,7 @@ export default function DashTopBar({ plan }) {
   async function signOut() {
     setMenuOpen(false)
     await supabase.auth.signOut({ scope: 'local' }) // Settings has "Sign out everywhere"
+    clearRoom()
     resetUser()
     clearState()
     navigate('/')
