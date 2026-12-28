@@ -9,7 +9,7 @@ import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/
 import { generateTraceId, traceLog } from './_lib/trace.js';
 import { ReviewMessagesSchema, validate } from './_lib/validate.js';
 import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
-import { REVIEW_LIMITS } from './_lib/free-limits.js';
+import { DAILY_LIMITS, REVIEW_LIMITS } from './_lib/free-limits.js';
 import { logAiCall } from './_lib/ai-cost-log.js';
 import { writeSystemLog } from './_lib/system-log.js';
 import { setCorsHeaders } from './_lib/cors.js';
@@ -79,7 +79,7 @@ const handler = async (req, res) => {
 
   // The quick "is this a project?" check comes before a review. It is counted apart, so it doesn't use up a review for the day.
   const isQuickCheck = req.body?.promptType === 'relevance-check';
-  const dayLimit = isQuickCheck ? { userDay: 30, prefix: 'reviewer-check' } : { userDay: 10, prefix: 'reviewer' };
+  const dayLimit = isQuickCheck ? { userDay: 30, prefix: 'reviewer-check' } : { userDay: DAILY_LIMITS.reviewer, prefix: 'reviewer' };
 
   // Phase 1: rate limit + auth in parallel
   let authResult, rl;

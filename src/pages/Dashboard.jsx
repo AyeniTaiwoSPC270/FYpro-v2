@@ -10,6 +10,7 @@ import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
 import { startFrom } from '../data/stages'
 import { planName, planUsage } from '../data/planUsage'
+import { getUsageToday } from '../services/api'
 import { trackEvent } from '../lib/analytics'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
@@ -48,18 +49,23 @@ function Screen() {
 
 function PlanCard({ features, runCounts, loading, onPaymentIssue }) {
   const paid = features.length > 0
+  const [today, setToday] = useState(null)
+  useEffect(() => {
+    if (paid) getUsageToday().then(setToday)
+  }, [paid])
   return (
     <section className="hm-card" aria-labelledby="plan-heading">
       <h2 id="plan-heading" className="fy-h3">{loading ? 'Your plan' : planName(features)}</h2>
       {!loading && (
         <dl className="hm-usage">
-          {planUsage(features, runCounts).map(row => (
+          {planUsage(features, runCounts, today).map(row => (
             <div key={row.key} className={row.locked ? 'is-locked' : row.empty ? 'is-empty' : undefined}>
               <dt>{row.label}</dt><dd>{row.value}</dd>
             </div>
           ))}
         </dl>
       )}
+      {!loading && paid && <p className="fy-small fy-muted">Some tools share a daily count. Daily limits reset at 1am, Nigerian time.</p>}
       {!loading && !paid && <Link to="/pricing" className="fy-btn fy-btn--blue fy-btn--wide">Get the Student Plan</Link>}
       <button type="button" className="fy-link fy-small" onClick={onPaymentIssue}>I paid but nothing unlocked</button>
     </section>
