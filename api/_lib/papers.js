@@ -63,28 +63,48 @@ async function sameWork(paper) {
   return (await lists[0])?.find(same) ?? (await lists[1]).find(same);
 }
 
+// Crossref refuses a second question while it is still on the first, so they wait their turn.
+let crossrefTurn = Promise.resolve();
+function inTurn(ask) {
+  const answer = crossrefTurn.then(ask);
+  crossrefTurn = answer.catch(() => {});
+  return answer;
+}
+
 /**
  * Does a typed reference turn up? The title has to be inside the entry. Null when we couldn't look, which is not the same as no.
+ * OpenAlex answers several at once and fast, so Crossref is only asked about what OpenAlex doesn't have.
  * @param {string} entry - one whole reference, in any style
+ * @param {number} [timeoutMs] - for everything, waiting for a turn included
  */
-export async function referenceExists(entry, timeoutMs = 20000) {
+export async function referenceExists(entry, timeoutMs = 25000) {
+  const until = Date.now() + timeoutMs;
   const flat = t => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const whole = flat(entry);
-  const inside = title => flat(title).length > 14 && whole.includes(flat(title).slice(0, 80));
-  const get = async url => {
+  const asked = sanitizeOutbound(entry).slice(0, 300);
+  // The title usually follows the year. OpenAlex is asked for that, Crossref for the whole line.
+  const title = /\b(?:19|20)\d\d[a-z]?\)?[.,]?\s*['‘"“]?([^.'’"”]{15,200})/.exec(asked)?.[1].replace(/\s*\([^)]*$/, '') || asked; // "(7th ed" is not part of it
+  // The indexes sometimes keep a footnote number on the end ("a unified view1"), and students leave subtitles out.
+  const inside = theirs => {
+    const listed = flat(theirs).replace(/\d+$/, '');
+    return (listed.length > 14 && whole.includes(listed.slice(0, 80))) || (flat(title).length > 20 && listed.startsWith(flat(title)));
+  };
+  const get = async (url, tries = 3) => {
+    const left = until - Date.now();
+    if (left < 500) return null;
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' }, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(url, { headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' }, signal: AbortSignal.timeout(left) });
+      if (res.status === 429 && tries > 1) {
+        await new Promise(r => setTimeout(r, 1000));
+        return get(url, tries - 1);
+      }
       return res.ok ? await res.json() : null;
     } catch { return null; }
   };
-  const asked = sanitizeOutbound(entry).slice(0, 300);
-  // The title usually follows the year. OpenAlex is asked for that, Crossref for the whole line.
-  const title = /\b(?:19|20)\d\d[a-z]?\)?[.,]?\s*['‘"“]?([^.'’"”]{15,200})/.exec(asked)?.[1] ?? asked;
-  const [crossref, openalex] = await Promise.all([
-    get(`https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(asked)}&rows=5&select=title`),
-    get(`https://api.openalex.org/works?filter=title.search:${encodeURIComponent(title.replace(/[^\p{L}\p{N} ]+/gu, ' '))}&per_page=5&mailto=hello@fypro.app${openAlexKey()}`),
-  ]);
-  if (crossref?.message?.items?.some(w => inside(w.title?.[0])) || openalex?.results?.some(w => inside(w.title))) return true;
+  const openalex = await get(`https://api.openalex.org/works?filter=title.search:${encodeURIComponent(title.replace(/[^\p{L}\p{N} ]+/gu, ' '))}&per_page=5&mailto=hello@fypro.app${openAlexKey()}`);
+  if (openalex?.results?.some(w => inside(w.title))) return true;
+  const crossref = await inTurn(() => get(`https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(asked)}&rows=5&select=title`));
+  if (crossref?.message?.items?.some(w => inside(w.title?.[0]))) return true;
   return crossref && openalex ? false : null;
 }
 
