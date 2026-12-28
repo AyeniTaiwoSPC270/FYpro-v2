@@ -34,7 +34,7 @@ async function forceSignOut(): Promise<void> {
   if (signingOut) return
   signingOut = true
   try {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' }) // the default also signs out their other devices
   } catch {
     // ignore — user may already be deleted or token invalid
   } finally {
