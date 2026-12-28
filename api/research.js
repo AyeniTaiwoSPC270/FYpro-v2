@@ -5,6 +5,7 @@
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
+import { DAILY_LIMITS } from './_lib/free-limits.js';
 import { setCorsHeaders }                 from './_lib/cors.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
@@ -106,7 +107,7 @@ async function handleValidate(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 200, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: DAILY_LIMITS['topic-validator'], ipDay: 200, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -333,7 +334,7 @@ async function handleLitMap(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 200, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: DAILY_LIMITS['literature-map'], ipDay: 200, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);

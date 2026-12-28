@@ -51,6 +51,20 @@ function utcDateKey() {
 const userLimiter = (prefix, userDay) => new Ratelimit({ redis, limiter: Ratelimit.fixedWindow(userDay, '1 d'), prefix: `rl:user:${prefix}` });
 
 /**
+ * How many requests a student has left today on one counter. Reading it uses none up.
+ * Null when it could not be read.
+ */
+export async function leftToday(userId, prefix, userDay) {
+  try {
+    const { remaining } = await userLimiter(prefix, userDay).getRemaining(`${userId}:${utcDateKey()}`);
+    return Math.max(0, Math.min(userDay, remaining));
+  } catch (err) {
+    console.error('[rate-limit] could not read what is left:', err?.message);
+    return null;
+  }
+}
+
+/**
  * Gives back one request of today's limit, for a try that failed through no fault of the student. Never throws.
  * A failed try still costs us money, so only so many are given back in a day.
  * @param {object} req

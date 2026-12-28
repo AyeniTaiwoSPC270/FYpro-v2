@@ -688,3 +688,15 @@ export async function logFailure(feature, err, inputPreview = '') {
     }).catch(() => {});
   }
 }
+
+/** What is left of today's limits. Null if it could not be read: the card then shows the daily maximum. */
+export async function getUsageToday() {
+  try {
+    const token = await getAccessToken();
+    if (!token) return null;
+    const res = await fetch(`${ENDPOINT}?action=usage`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}

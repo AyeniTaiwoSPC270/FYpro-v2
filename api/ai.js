@@ -4,7 +4,7 @@
 // default         → General Claude proxy (cached, no auth required)
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, isRefusal } from './_lib/claude-model.js';
-import { rateLimitCheck, extractUserId, redis, freeRunKey } from './_lib/rate-limit.js';
+import { rateLimitCheck, extractUserId, redis, freeRunKey, leftToday } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap } from './_lib/usage-tracker.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
 import { supabaseAdmin }  from './_lib/supabase-admin.js';
@@ -20,7 +20,7 @@ import { validate, AiMessagesSchema, DefencePanelSchema } from './_lib/validate.
 import { reserveRun, syncRunCount } from './_lib/run-reservation.js';
 import { answersIn, panelMessages, sealFits, sealTalk } from './_lib/defence-talk.js';
 import { ANSWERS_FOR_A_SCORE, countWords, MAX_ANSWER_WORDS, nextQuestion, QUESTIONS_PER_DEFENCE } from './_lib/defence-rules.js';
-import { FREE_STEP_LIMITS as SERVER_FREE_LIMITS } from './_lib/free-limits.js';
+import { DAILY_LIMITS, DEFENCES_A_DAY, FREE_STEP_LIMITS as SERVER_FREE_LIMITS } from './_lib/free-limits.js';
 import { extractModelJson } from './_lib/parse-model-json.js';
 import { logServerGenerationFailure } from './_lib/generation-failure.js';
 import { handleWorkspace } from './_lib/workspace-ai.js';
@@ -83,7 +83,7 @@ async function handleGeneral(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'claude' }),
+      rateLimitCheck(req, { userDay: DAILY_LIMITS.claude, ipDay: 300, prefix: 'claude' }),
       checkDailyCap(),
     ]);
   } catch (authErr) {
@@ -468,8 +468,7 @@ async function handleFinalizeDefense(req, res) {
 // The rest is for retries on a bad connection.
 const DEFENCE_REQUESTS_A_DAY = 50;
 
-// What the Defence Plan sells. A defence counts for the day once its first answer is marked, so a failed start costs nothing.
-const DEFENCES_A_DAY = 5;
+// What the Defence Plan sells is DEFENCES_A_DAY. A defence counts once its first answer is marked, so a failed start costs nothing.
 
 const defencesKey = userId => `defences:${userId}:${new Date().toISOString().slice(0, 10)}`;
 
@@ -695,6 +694,24 @@ async function handleDefense(req, res) {
   }
 }
 
+// What is left of today's limits, for the plan card on the dashboard.
+async function handleUsage(req, res) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!token) return res.status(401).json({ error: 'Authentication required.' });
+  const [{ data: { user } = {}, error }, rl] = await Promise.all([
+    supabaseAdmin.auth.getUser(token),
+    rateLimitCheck(req, { userDay: 300, ipDay: 3000, prefix: 'usage' }),
+  ]);
+  if (error || !user) return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
+
+  const [counts, done] = await Promise.all([
+    Promise.all(Object.entries(DAILY_LIMITS).map(async ([prefix, day]) => [prefix, await leftToday(user.id, prefix, day)])),
+    defencesToday(user.id),
+  ]);
+  return res.status(200).json({ left: Object.fromEntries(counts), defences: Math.max(0, DEFENCES_A_DAY - done) });
+}
+
 export default async function handler(req, res) {
   try {
     setCorsHeaders(req, res);
@@ -705,6 +722,7 @@ export default async function handler(req, res) {
     if (req.query.action === 'defense')             return handleDefense(req, res);
     if (req.query.action === 'finalize-defense')    return handleFinalizeDefense(req, res);
     if (req.query.action === 'workspace')           return handleWorkspace(req, res);
+    if (req.query.action === 'usage')               return handleUsage(req, res);
     return handleGeneral(req, res);
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });

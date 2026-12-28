@@ -19,7 +19,7 @@ import { readPapers } from './paper-text.js';
 import { CLAIM_CHECK_SYSTEM, REASONING_SYSTEM, SECOND_READ_SYSTEM, EXACT_LINES_SYSTEM, getWorkspaceSystemPrompt, chapterKind } from './ai-prompts.js';
 import { isRefusal, REFUSAL_MESSAGE } from './claude-model.js';
 import { validate, WorkspaceSchema } from './validate.js';
-import { WORKSPACE_LIMITS } from './free-limits.js';
+import { DAILY_LIMITS, WORKSPACE_LIMITS } from './free-limits.js';
 import { generateTraceId, traceLog } from './trace.js';
 import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
@@ -835,7 +835,7 @@ export async function handleWorkspace(req, res) {
   try {
     [authResult, rl, cap] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, body.mode === 'fix' ? { userDay: 60, ipDay: 600, prefix: 'workspace-fix' } : { userDay: 40, ipDay: 400, prefix: 'workspace' }),
+      rateLimitCheck(req, body.mode === 'fix' ? { userDay: DAILY_LIMITS['workspace-fix'], ipDay: 600, prefix: 'workspace-fix' } : { userDay: DAILY_LIMITS.workspace, ipDay: 400, prefix: 'workspace' }),
       checkDailyCap(),
     ]);
   } catch (err) {
