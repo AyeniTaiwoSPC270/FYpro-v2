@@ -32,7 +32,7 @@ const VERDICTS = {
 
 export default function TopicValidator() {
   const { state, studentContext, completeStep, navigateStep, set } = useApp()
-  const { saveStep, haveAlready, projectId } = useProjectState()
+  const { saveStep, haveAlready, projectId, keepTopic } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
@@ -41,6 +41,12 @@ export default function TopicValidator() {
 
   const [section, setSection]           = useState(restored ? 'result' : 'input')
   const [topic, setTopic]               = useState(state.roughTopic || state.validatedTopic || '')
+  // The saved topic can arrive after the box has been drawn.
+  const [seenRough, setSeenRough]       = useState(state.roughTopic)
+  if (state.roughTopic !== seenRough) {
+    setSeenRough(state.roughTopic)
+    if (!topic) setTopic(state.roughTopic)
+  }
   const [error, setError]               = useState(null)
   const [btnDisabled, setBtnDisabled]   = useState(false)
   const [data, setData]                 = useState(restored ? state.topicValidation : null)
@@ -98,7 +104,8 @@ export default function TopicValidator() {
     // Our own suggestion, or the same words again: no need to ask the AI, and no run is used.
     const known = knownAnswer(trimmed, state.topicValidation)
     if (known) {
-      set({ roughTopic: trimmed, topicValidation: known })
+      set({ topicValidation: known })
+      keepTopic(trimmed)
       setData(known)
       setIsEditing(false)
       setSection('result')
@@ -123,7 +130,7 @@ export default function TopicValidator() {
     }
 
     trackEvent('workflow_step_started', { step: 'topic_validator' })
-    set({ roughTopic: trimmed })
+    keepTopic(trimmed)
     localStorage.setItem('fypro_autosave_topic_validator', JSON.stringify({ topic: trimmed }))
     setHasSubmitted(true)
     setSection('loading')
@@ -194,7 +201,7 @@ export default function TopicValidator() {
   // ── Select alternative ────────────────────────────────────────────────────
   function handleSelectAlternative(altTopic) {
     setTopic(altTopic)
-    set({ roughTopic: altTopic })
+    keepTopic(altTopic)
     setError(null)
     setSection('input')
   }
