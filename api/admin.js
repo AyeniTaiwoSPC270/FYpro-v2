@@ -7,9 +7,10 @@ import { supabaseAdmin }       from './_lib/supabase-admin.js';
 import { writeSystemLog }      from './_lib/system-log.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }       from './_lib/cors.js';
-import { escapeTgHtml, sendTelegramAlert } from './_lib/telegram.js';
+import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
+import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText, voiceWarning } from './_lib/voice.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
 import { siteNumbers } from './_lib/posthog.js';
@@ -1715,6 +1716,9 @@ async function handleDailyReport(req, res) {
       `🎓 Academic`,
       `- Defenses: ${defensesToday} | Projects: ${projectsToday}`,
       ``,
+      `🗣 Examiner voices: ${await getVoiceEnabled() ? 'on' : 'OFF'}`,
+      `- ${voiceText(await voiceUsage())}`,
+      ``,
       `📈 Top feature: ${topFeatureLabel}`,
       ...(visits.total ? [
         ``,
@@ -1808,6 +1812,26 @@ async function handleGetMaintenanceMode(req, res) {
     });
   } catch (err) {
     console.error('[admin/get-maintenance-mode] error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+// action: "voice" — admin only. GET reads the switch and the usage, POST turns the voices on or off.
+async function handleVoice(req, res) {
+  const caller = await verifyAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    if (req.method === 'POST') {
+      const { enabled } = req.body || {};
+      if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled (boolean) required' });
+      await setVoiceEnabled(enabled);
+      sendTelegramAlert(`🗣 Examiner voices switched ${enabled ? 'ON' : 'OFF'} by admin`).catch(() => {});
+    }
+    const [enabled, usage] = await Promise.all([getVoiceEnabled(), voiceUsage()]);
+    return res.status(200).json({ enabled, usage: voiceText(usage), percent: usage.ready ? usage.percent : null });
+  } catch (err) {
+    console.error('[admin/voice] error:', err.message);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1943,6 +1967,10 @@ async function handleErrorCheck(req, res) {
     console.error('[admin/error-check] DB query failed:', err.message);
     return res.status(500).json({ error: 'DB query failed' });
   }
+
+  // Runs every few hours, so this is where a nearly empty voice allowance is noticed.
+  const warning = voiceWarning(await voiceUsage());
+  if (warning) await sendTelegramAlertOnce(warning.text, `tg:${warning.key}`, 40 * 24 * 3600).catch(() => null);
 
   if (errorCount <= ERROR_SPIKE_THRESHOLD) {
     return res.status(200).json({ ok: true, error_count: errorCount, alert_sent: false });
@@ -2335,6 +2363,7 @@ export default async function handler(req, res) {
   if (action === 'get-maintenance-mode')    return handleGetMaintenanceMode(req, res);
   if (action === 'set-maintenance-mode')    return handleSetMaintenanceMode(req, res);
   if (action === 'maintenance-info')        return handleMaintenanceInfo(req, res);
+  if (action === 'voice')                   return handleVoice(req, res);
   if (action === 'sync-run-counts') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleSyncRunCounts(req, res);
