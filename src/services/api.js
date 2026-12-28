@@ -567,6 +567,8 @@ export async function finalizeDefense(defenseSessionId) {
 
 // ── Error handler (call from components) ─────────────────────────────────────
 // Returns true if error was handled, false if caller should do fallback
+export const SESSION_ENDED = 'Your session has expired. Please sign in again.';
+
 const AI_ERRORS = {
   rate_limit:       'FYPro is in high demand right now. Your progress is saved — please try again in {secs} seconds.',
   timeout:          'This is taking longer than expected. Your progress is saved. Please click Try Again.',
@@ -576,7 +578,7 @@ const AI_ERRORS = {
   json_parse:       'Received an unexpected response. Your progress is saved. Please try again.',
   invalid_response: "FYPro's AI returned an unusable response. This attempt didn't use one of your free generations — please try again.",
   forbidden:        'This feature requires a paid upgrade. Please visit the Pricing page to unlock it.',
-  unauthorized:     'Your session has expired. Please sign in again.',
+  unauthorized:     SESSION_ENDED,
   unavailable:      'FYPro is temporarily unavailable. Your progress is saved. Please try again in a moment.',
 };
 
