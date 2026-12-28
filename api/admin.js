@@ -14,6 +14,7 @@ import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
 import { siteNumbers } from './_lib/posthog.js';
 import { addHelper, listHelpers, setHelperActive, setHelpersEnabled, setSaleStatus } from './_lib/helpers.js';
+import { mergeRunCounts } from './_lib/run-counts.js';
 import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema } from './_lib/validate.js';
 
 const ALLOWED_TABLES = new Set([
@@ -1884,21 +1885,17 @@ async function handleSyncRunCounts(req, res) {
   try {
     const { data: existing } = await supabaseAdmin
       .from('user_entitlements')
-      .select('run_counts')
+      .select('run_counts, paid_features')
       .eq('user_id', user.id)
       .maybeSingle();
 
     const serverCounts = (existing?.run_counts && typeof existing.run_counts === 'object')
       ? existing.run_counts
       : {};
+    // The same plans api/ai.js treats as paid.
+    const paid = ['student_pack', 'defense_pack', 'express_defense'].some(f => existing?.paid_features?.includes(f));
 
-    const merged = { ...serverCounts };
-    for (const k of Object.keys(run_counts).filter(k => /^[a-z_]{2,40}$/.test(k)).slice(0, 40)) {
-      if (k === '_reset_at') { if (typeof run_counts[k] === 'string' && run_counts[k].length <= 40) merged[k] = run_counts[k]; continue; }
-      const clientVal = typeof run_counts[k] === 'number' ? run_counts[k] : 0;
-      const serverVal = typeof serverCounts[k] === 'number' ? serverCounts[k] : 0;
-      merged[k] = Math.max(clientVal, serverVal);
-    }
+    const merged = mergeRunCounts(serverCounts, run_counts, paid);
 
     const { error } = await supabaseAdmin
       .from('user_entitlements')
