@@ -229,3 +229,10 @@ describe('the paper’s words behind a citation', () => {
     expect(cites(draftToNodes([{ type: 'paragraph', text: 'X [P1].' }], ['p']))).toEqual([{ ids: 'p' }])
   })
 })
+
+it('writes the author into the sentence before any past-tense verb', () => {
+  const named = text => draftInline(text, ['a']).filter(n => n.type === 'cite').map(n => Boolean(n.attrs.named))
+  expect(named('[P1] surveyed 400 adults.')).toEqual([true])
+  expect(named('In Ilorin, [P1] interviewed residents.')).toEqual([true])
+  expect(named('Electric shock is common [P1] and dangerous.')).toEqual([false])
+})
