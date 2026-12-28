@@ -3,11 +3,12 @@ import { supabase } from '../../lib/supabase'
 import { setTraceId } from '../../lib/sentry'
 import { trackEvent } from '../../lib/analytics'
 import { noteRunsUsed } from '../../hooks/useRunLimit'
+import { warnOnLeave } from '../../lib/leaveWarning'
 
 const RUN_KEYS = { review: 'chapter_check', draft: 'chapter_draft', fix: 'comment_fix', slides: 'project_slides', corrections: 'supervisor_corrections' }
 const WAIT_MS = 65000
 
-async function post(url, body) {
+const post = warnOnLeave(async (url, body) => {
   if (!navigator.onLine) throw new Error('You are offline. Your writing is safe. Try this again when you are back online.')
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Please log in again, then try once more. Your writing is safe.')
@@ -29,7 +30,7 @@ async function post(url, body) {
   if (body.mode) noteRunsUsed(RUN_KEYS[body.mode], out.runsUsed)
   if (!res.ok) throw Object.assign(new Error(out.error || 'That did not work. Please try again.'), { status: res.status })
   return out
-}
+})
 
 // Both return the server's answer, or throw an Error whose message can be shown as it is.
 export const askWorkspace = body => post('/api/ai?action=workspace', body).catch(err => {
