@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
-import { receiptHtml, renderHtml, renderText } from './emails.js'
+import { readFileSync } from 'node:fs'
+import { authTemplates, receiptHtml, renderHtml, renderText } from './emails.js'
 
 const meta = { ip: '105.112.1.1', userAgent: 'Mozilla/5.0 Test', loginAt: '2026-07-24T13:32:00.000Z' }
 
@@ -69,5 +70,14 @@ describe('receipt email', () => {
   it('writes the amount with a thousands comma', () => {
     const html = receiptHtml({ plan: 'Defence Plan', amount: 3500, reference: 'FYP_1' })
     expect(html).toContain('&#x20A6;3,500')
+  })
+})
+
+describe('sign-up and password emails', () => {
+  it('carry the Supabase link, and the saved copies are up to date', () => {
+    for (const { file, html } of authTemplates()) {
+      expect(html).toContain('href="{{ .ConfirmationURL }}"')
+      expect(readFileSync(`supabase/templates/${file}.html`, 'utf8')).toBe(`${html}\n`)
+    }
   })
 })
