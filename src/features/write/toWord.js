@@ -1,4 +1,5 @@
 // Turns the student's chapters into a Word file. Loaded only when they download.
+import JSZip from 'jszip'
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, FootnoteReferenceRun, HeadingLevel, ImageRun, ImportedXmlComponent,
   LevelFormat, LineRuleType, NumberFormat, Packer, PageBreak, PageNumber, Footer, Header, Paragraph, Tab, Table, TableCell, TableOfContents, StyleLevel, TableRow,
@@ -252,6 +253,20 @@ const newPage = () => {
   return paragraph
 }
 
+/**
+ * The contents and the lists each end with an empty line that only closes them. When a list fills its page, that line starts a
+ * blank one, so it moves into the last entry.
+ */
+async function closeLists(blob) {
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+  const xml = await zip.file('word/document.xml').async('string')
+  const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent>'
+  const joined = xml.replaceAll(`</w:p><w:p>${end}`, end)
+  if (joined === xml) return blob
+  zip.file('word/document.xml', joined)
+  return zip.generateAsync({ type: 'blob', mimeType: blob.type, compression: 'DEFLATE' })
+}
+
 /** A run of pages with page numbers where the student wants them. Given a format, its numbering starts again from the first. */
 function numberedSection(children, formatType, { margin, number }) {
   const at = new Paragraph({ alignment: number === 'centre' ? AlignmentType.CENTER : AlignmentType.RIGHT, children: [new TextRun({ children: [PageNumber.CURRENT] })] })
@@ -389,5 +404,5 @@ export async function toWord({ sections, label, references, front = [], appendic
       numberedSection(children, opening.length ? NumberFormat.DECIMAL : null, { margin, number: page.number }),
     ],
   })
-  return Packer.toBlob(file)
+  return closeLists(await Packer.toBlob(file))
 }
