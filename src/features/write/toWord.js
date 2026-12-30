@@ -262,11 +262,11 @@ function numberedSection(children, formatType, { margin, number }) {
   }
 }
 
-function chapterTop(section) {
+function chapterTop(section, extra = {}) {
   const title = section.title.toUpperCase()
   const label = section.number ? `${chapterLabel(section.number).toUpperCase()}` : null
   return new Paragraph({
-    heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER,
+    heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, ...extra,
     // The hidden mark keeps "CHAPTER ONE" and its title apart in the contents list, where the two lines become one.
     children: label ? [new TextRun(label), new TextRun({ text: title.includes(':') ? ' -' : ':', vanish: true }), new TextRun({ text: title, break: 1 })] : [new TextRun(title)],
   })
@@ -319,11 +319,11 @@ export async function toWord({ sections, label, references, front = [], appendic
 
   const notes = []
   const charts = []
-  const sectionBlocks = section => {
+  const sectionBlocks = (section, top = {}) => {
     // A draft of the abstract comes with the heading "Abstract", which the page already has at the top.
     const [first, ...rest] = section.content?.content ?? []
     const twice = first?.type === 'heading' && inlineText(first).trim().toLowerCase() === section.title.trim().toLowerCase()
-    return [chapterTop(section), ...wordBlocks(twice ? { ...section.content, content: rest } : section.content, { number: section.number, label, lists, notes, charts, pictures, textWidth })]
+    return [chapterTop(section, top), ...wordBlocks(twice ? { ...section.content, content: rest } : section.content, { number: section.number, label, lists, notes, charts, pictures, textWidth })]
   }
   if (before.cover.length) opening.push(...wordBlocks({ type: 'doc', content: before.cover }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'cover', front: true, textWidth }))
   if (before.kept.length) {
@@ -334,17 +334,18 @@ export async function toWord({ sections, label, references, front = [], appendic
   if (cover) {
     opening.push(...wordBlocks({ type: 'doc', content: before.added }, { number: null, label, lists, notes, charts, pictures, pictureKey: 'added', front: true, textWidth }))
     if (summaryFirst) opening.push(newPage(), ...sectionBlocks(summary))
-    opening.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }), newPage())
+    opening.push(newPage(), centred('TABLE OF CONTENTS'), new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }))
+    // Whatever follows a list starts its own page. A break of its own after a list that fills a page leaves a blank one.
     // Word fills these from the captions, the same way it fills the contents page.
     const numbered = sections.flatMap(s => [...numbering(s.content, s.number).values()])
     const typedCaption = word => sections.some(s => (s.content?.content ?? []).some(n => n.type === 'paragraph' && new RegExp(`^${word}\\s*\\d+([.-]\\d+)*\\s*[:.–-]`, 'i').test(inlineText(n).trim())))
     const has = name => front.some(node => inlineText(node).trim().toLowerCase() === name.toLowerCase())
     for (const [name, style, kind, word] of [['List of Tables', 'TableTitle', 'table', 'table'], ['List of Figures', 'FigureTitle', 'chart', 'fig(?:ure|\\.)']]) {
       const levels = [style, `Own${style}`, `Typed${style}`].map(id => new StyleLevel(id, 1))
-      if ((numbered.some(n => n[kind]) || typedCaption(word)) && !has(name)) opening.push(frontHeading([new TextRun(name.toUpperCase())]), new TableOfContents(name, { hyperlink: true, stylesWithLevels: levels }), newPage())
+      if ((numbered.some(n => n[kind]) || typedCaption(word)) && !has(name)) opening.push(frontHeading([new TextRun(name.toUpperCase())], { pageBreakBefore: true }), new TableOfContents(name, { hyperlink: true, stylesWithLevels: levels }))
     }
   }
-  if (summaryInFront && !summaryFirst) opening.push(...sectionBlocks(summary))
+  if (summaryInFront && !summaryFirst) opening.push(...sectionBlocks(summary, cover ? { pageBreakBefore: true } : {}))
   body.forEach((section, i) => {
     if (i > 0) children.push(newPage())
     children.push(...sectionBlocks(section))
