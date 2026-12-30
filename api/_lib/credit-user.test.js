@@ -138,6 +138,14 @@ describe('creditUser — rejection paths', () => {
     ).rejects.toMatchObject({ code: 'KNOWN_REJECTION', reason: null })
   })
 
+  it.each(['ongoing', 'pending', 'processing', 'queued', 'abandoned'])(
+    'leaves the payment waiting when Paystack says "%s"', async status => {
+      h.db = makeSupabaseMock({ payments: [{ data: pendingPayment() }] })
+      expect(await creditUser(validParams({ paystackStatus: status }))).toMatchObject({ status: 'pending' })
+      expect(findCall('update', 'payments')).toBeUndefined()
+      expect(findCall('upsert', 'user_entitlements')).toBeUndefined()
+    })
+
   it('rejects when currency is not NGN', async () => {
     h.db = makeSupabaseMock({ payments: [{ data: pendingPayment() }] })
     await expect(creditUser(validParams({ paystackCurrency: 'USD' })))
@@ -181,7 +189,7 @@ describe('creditUser — idempotency', () => {
 
   it('never marks a paid payment as failed', async () => {
     h.db = makeSupabaseMock({ payments: [{ data: pendingPayment() }, { data: null }] })
-    await expect(creditUser(validParams({ paystackStatus: 'abandoned' }))).rejects.toMatchObject({ code: 'KNOWN_REJECTION' })
+    await expect(creditUser(validParams({ paystackStatus: 'reversed' }))).rejects.toMatchObject({ code: 'KNOWN_REJECTION' })
     expect(h.db.calls).toContainEqual({ table: 'payments', method: 'eq', args: ['status', 'pending'] })
   })
 

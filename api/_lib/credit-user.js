@@ -22,8 +22,11 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
   }
 
   // 3. Paystack status must be 'success'
-  // Closing the pay box asks Paystack too, and a bank transfer can still land after that. So 'failed' here
-  // only means "not paid yet": step 6 still credits it when Paystack says success later.
+  // Closing the pay box asks Paystack too. Anything but a plain failure ('ongoing', 'abandoned', ...) means
+  // the money may still come, so the payment is left waiting. Step 6 also credits a 'failed' one that pays later.
+  if (paystackStatus !== 'success' && paystackStatus !== 'failed' && paystackStatus !== 'reversed') {
+    return { status: 'pending', reference, tier: payment.tier };
+  }
   if (paystackStatus !== 'success') {
     await markFailed(reference);
     const e = new Error('Paystack status not success: ' + paystackStatus);
