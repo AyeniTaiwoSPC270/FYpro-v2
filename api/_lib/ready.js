@@ -179,6 +179,7 @@ export function joinChecks(review, parsed, text, last = null, others = [], cites
   const same = (a, b) => key(a.title) === key(b.title) || (sentenceAt(a.quote) !== null && sentenceAt(a.quote) === sentenceAt(b.quote));
   const fresh = review.comments.map(({ from_edit, ...c }) => {
     delete c.logic;
+    delete c.added;
     const theirs = !last || theirDoing({ ...c, from_edit });
     return isMust(c) && !theirs ? { ...c, level: 'could', late: true } : c;
   }).filter(c => {
@@ -196,7 +197,7 @@ export function joinChecks(review, parsed, text, last = null, others = [], cites
   const comments = [...points, ...all.filter(c => c.kind === 'repeat'), ...all.filter(c => c.kind === 'good').slice(0, 1)];
   // The summary comes from the main reader, who knows nothing about gaps or what the logic check found.
   const blocking = comments.filter(isMust);
-  const unknown = blocking.length > 0 && !blocking.some(c => c.still || review.comments.some(r => !r.logic && isMust(r) && r.title === c.title));
+  const unknown = blocking.length > 0 && !blocking.some(c => c.still || review.comments.some(r => !r.logic && !r.added && isMust(r) && r.title === c.title));
   // "Ready" and "fix this first" can't stand side by side.
   const calm = () => sentences(review.summary).filter(s => !/\b(?:fix|must|first|before)\b/i.test(s)).join('').trim();
   const count = `${blocking.length === 1 ? 'One thing' : `${blocking.length} things`} must change before this chapter is ready. Start with “${blocking[0]?.title}”.`;
