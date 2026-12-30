@@ -286,6 +286,36 @@ export function docText(doc, { number = null, label } = {}) {
   return (doc?.content ?? []).map(n => block(n)).filter(t => t.trim()).join('\n\n')
 }
 
+/** How the Word file is laid out. A student changes these to match their school. Margins are in inches. */
+export const DEFAULT_PAGE = {
+  font: 'Times New Roman', size: 12, spacing: 2,
+  start: 'chapter', abstract: 'after', number: 'centre',
+  top: 1, bottom: 1, left: 1.25, right: 1,
+}
+
+/** Citations that sit side by side become one: (A, 2014)(B, 2020) is written (A, 2014; B, 2020). "Smith (2020)" stays as it is. */
+export function joinCites(content = []) {
+  const out = []
+  for (let i = 0; i < content.length; i++) {
+    let node = content[i]
+    if (node.type === 'cite' && !node.attrs.named) {
+      let next = i + 1
+      const ids = node.attrs.ids.split(',')
+      for (;;) {
+        const blank = content[next]?.type === 'text' && !content[next].text.trim() ? 1 : 0
+        const other = content[next + blank]
+        if (other?.type !== 'cite' || other.attrs.named) break
+        ids.push(...other.attrs.ids.split(','))
+        i = next + blank
+        next = i + 1
+      }
+      node = { ...node, attrs: { ...node.attrs, ids: [...new Set(ids)].join() } }
+    }
+    out.push(node)
+  }
+  return out
+}
+
 /** Words the student has written. Headings don't count, so a prefilled chapter starts at 0. */
 export function countWords(doc) {
   let words = 0
