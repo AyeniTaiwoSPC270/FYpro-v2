@@ -527,7 +527,7 @@ export default function Write() {
             {misplaced && <p className="wr-own fy-small fy-muted">It looks like a later chapter is in here too. Use “Split into chapters” below.</p>}
             {section.number && (
               <div className="wr-edit">
-                {section.number < 5 && words > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ split: current() }) }}>Split into chapters</button>}
+                {section.number < 5 && words > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ toSplit: current() }) }}>Split into chapters</button>}
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('addSection')}>Add a section</button>
                 {headings.length > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ cut: headingSections(current()) }) }}>Delete a section</button>}
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('chapter')}>Rename, move or delete chapter</button>
@@ -559,7 +559,7 @@ export default function Write() {
         </aside>
       </div>
 
-      {dialog?.split && <SplitDialog doc={dialog.split} current={section.number} nameAt={chapterLabel} hasWriting={n => countWords(docs[sections.find(s => s.number === n)?.key]?.content) > 0} onSplit={splitChapter} onClose={() => setDialog(null)} />}
+      {dialog?.toSplit && <SplitDialog doc={dialog.toSplit} current={section.number} nameAt={chapterLabel} hasWriting={n => countWords(docs[sections.find(s => s.number === n)?.key]?.content) > 0} onSplit={splitChapter} onClose={() => setDialog(null)} />}
       {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} warnings={Object.fromEntries([...[...before, ...AFTER].map(s => [s.key, leftToDo(holds(s.key), s.title)]), ...sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)])])} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
