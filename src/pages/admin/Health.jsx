@@ -6,6 +6,7 @@ import Dialog from '../../components/Dialog'
 import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
 import Visits from './Visits'
 import Helpers from './Helpers'
+import Mail from './Mail'
 import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
 import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
@@ -1295,6 +1296,7 @@ function AdminHealth() {
     { id: 'users',    label: 'Students' },
     { id: 'payments', label: 'Payments' },
     { id: 'helpers',  label: 'Helpers' },
+    { id: 'mail',     label: 'Email' },
     { id: 'vitals',   label: 'Health', count: health?.level ?? 0, bad: true },
     { id: 'logs',     label: 'Logs', count: unreadLogs },
     { id: 'reports',  label: 'Reports', count: openReportCount },
@@ -1439,6 +1441,9 @@ function AdminHealth() {
 
         {/* ═══════════ HELPERS ═══════════ */}
         {activeTab === 'helpers' && <Helpers token={session?.access_token} />}
+
+        {/* ═══════════ EMAIL ═══════════ */}
+        {activeTab === 'mail' && <Mail token={session?.access_token} />}
 
         {/* ═══════════ OVERVIEW ═══════════ */}
         {activeTab === 'overview' && (

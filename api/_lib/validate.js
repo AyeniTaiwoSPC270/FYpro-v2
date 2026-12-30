@@ -31,6 +31,12 @@ export const HelperSchema = z.object({
   code:     z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,12}$/, 'Use 3 to 12 letters or numbers for the code.'),
 });
 
+export const AdminEmailSchema = z.object({
+  to:      z.string().trim().email('That email does not look right.').max(200),
+  subject: z.string().trim().min(1, 'Add a subject.').max(150).regex(/^[^\r\n]*$/, 'Keep the subject on one line.'),
+  message: z.string().trim().min(1, 'Write a message.').max(5000, 'Keep the message under 5,000 characters.'),
+});
+
 export const HelperActiveSchema = z.object({ id: z.string().uuid(), active: z.boolean() });
 
 const saleStatus = z.enum(['owed', 'paid', 'cancelled']);

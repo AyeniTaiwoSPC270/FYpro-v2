@@ -186,6 +186,15 @@ export function announcementHtml(message) {
   })
 }
 
+// One person, written by hand in the admin.
+export function personalHtml(subject, message) {
+  return layout({
+    title: escapeHtml(subject),
+    body: p(escapeHtml(message).replace(/\n/g, '<br>')),
+    footer: `Reply to this email and it reaches us.<br>FYPro, Lagos, Nigeria`,
+  })
+}
+
 // ─── Sign-up and password emails ─────────────────────────────────────────────
 // Supabase sends these, not our code. `npm run emails:auth` writes them to
 // supabase/templates/, to be pasted into Supabase > Authentication > Emails.
