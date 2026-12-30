@@ -40,9 +40,9 @@ export function figureElement(figure, { table, chart, width } = {}) {
   if (figure.show !== 'chart') {
     const scroll = el('div', 'fig__scroll')
     scroll.append(tableElement(figure))
-    box.append(el('p', 'fig__name', `Table${table ? ` ${table}` : ''}: ${figure.title}`), scroll)
+    box.append(el('p', 'fig__name', figure.caption && figure.show === 'table' ? figure.caption : `Table${table ? ` ${table}` : ''}: ${figure.title}`), scroll)
   }
-  if (figure.show !== 'table') box.append(chartElement(figure, { width }), el('p', 'fig__name', `Figure${chart ? ` ${chart}` : ''}: ${figure.title}`))
+  if (figure.show !== 'table') box.append(chartElement(figure, { width }), el('p', 'fig__name', figure.caption || `Figure${chart ? ` ${chart}` : ''}: ${figure.title}`))
   return box
 }
 

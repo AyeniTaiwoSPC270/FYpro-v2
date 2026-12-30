@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { generateLiteratureMap, handleApiError, logFailure } from '../../services/api'
+import { trackEvent } from '../../lib/analytics'
 import { checkAndRecord, refundRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
@@ -83,6 +84,7 @@ export default function LiteratureMap({ chapters, hasPaid }) {
       setBtnDisabled(false)
       return
     }
+    trackEvent('workflow_step_started', { step: 'literature_map' })
     setHasSubmitted(true)
     setSection('loading')
 
@@ -99,6 +101,7 @@ export default function LiteratureMap({ chapters, hasPaid }) {
           )
           if (unwrapped) lmResult = unwrapped
         }
+        trackEvent('workflow_step_completed', { step: 'literature_map' })
         setData(lmResult)
         setSection('result')
         set({ literatureMap: lmResult })

@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { showToast } from '../components/Toast'
 import { supabase } from '../lib/supabase'
 import { trackEvent } from '../lib/analytics'
+import { saveReviewFirstFrom } from '../lib/draftTopic'
 import { useUser } from '../hooks/useUser'
 import AuthLayout from '../components/AuthLayout'
 import { GoogleButton, OrLine, PasswordField } from '../components/AuthFields'
@@ -20,6 +21,8 @@ export default function Signup() {
   const googleClickedRef = useRef(false)
 
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }))
+
+  useEffect(() => { saveReviewFirstFrom(window.location.search) }, [])
 
   // If the user hits Back/Cancel on Google's account picker, the browser
   // restores this page from the bfcache with googleLoading still true —
@@ -83,7 +86,7 @@ export default function Signup() {
         setAuthError(data.error || 'Sign up failed. Please try again.')
       } else {
         setSuccess(true)
-        trackEvent('signed_up')
+        trackEvent('signed_up', { method: 'email' })
       }
     } catch {
       setAuthError('Connection failed. Check your internet and try again.')

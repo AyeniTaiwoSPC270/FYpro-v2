@@ -1,6 +1,7 @@
 // The student's defence slides as plain data, and the sums for fitting text on a slide.
 //   { minutes, items: [{ id, cover, title, points: [], notes, figure }] }
 import { cleanFigure } from '../write/chart.js'
+import { countGaps } from '../write/gaps.js'
 
 export const MINUTES = [5, 10, 15]
 export const MAX_SLIDES = 25
@@ -53,8 +54,7 @@ export function move(items, index, by) {
   return next
 }
 
-const GAP = /\[your [^\]]+\]/gi
-export const gapsIn = items => items.reduce((n, s) => n + ([s.title, ...s.points, s.notes].join(' ').match(GAP) ?? []).length, 0)
+export const gapsIn = items => items.reduce((n, s) => n + countGaps([s.title, ...s.points, s.notes].join(' ')), 0)
 
 // ── Fitting ──────────────────────────────────────────────────────────────────
 // A slide is 960 × 540 points. The page and the PowerPoint file both use these sizes.

@@ -30,6 +30,7 @@ if (!supabaseUrl) {
   }
 }
 
+/** @type {import('@supabase/supabase-js').SupabaseClient} */
 export const supabaseAdmin = _client || new Proxy({}, {
   get() { throw _initError; },
 });

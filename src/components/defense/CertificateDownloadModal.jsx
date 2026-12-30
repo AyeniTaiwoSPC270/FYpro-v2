@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { downloadCertificate } from '../../lib/certificate'
 import { supabase } from '../../lib/supabase'
+import { trackEvent } from '../../lib/analytics'
 import { captureException, withScope } from '../../lib/sentry'
 import { SUPPORT_URL } from '../../data/support'
 import Dialog from '../Dialog'
@@ -61,6 +62,7 @@ export default function CertificateDownloadModal({ isOpen, onClose, defenseSessi
     localStorage.setItem('cert_orientation', orientation)
     try {
       await downloadCertificate(defenseSessionId, style, orientation)
+      trackEvent('certificate_downloaded', { style })
       onClose()
     } catch (err) {
       if (err.message === 'NAME_REQUIRED') {

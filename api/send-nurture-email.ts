@@ -74,19 +74,15 @@ export default async function handler(req: any, res: any) {
   // one-time dedup below — email_log has UNIQUE(user_id, email_type), which
   // would only let the first login per user log cleanly.
   if (emailType !== 'login_alert') {
-    try {
-      await supabaseAdmin.from('email_log').insert({
-        user_id:    userId,
-        email_type: emailType,
-        resend_id:  resendId,
-        status,
-      })
-    } catch (dbErr: any) {
-      if (dbErr?.code === '23505') {
-        return res.status(200).json({ ok: true, alreadySent: true })
-      }
-      console.error('[send-nurture-email] email_log insert failed', { userId, emailType })
-    }
+    // Supabase hands a refusal back rather than throwing it.
+    const { error: dbErr } = await supabaseAdmin.from('email_log').insert({
+      user_id:    userId,
+      email_type: emailType,
+      resend_id:  resendId,
+      status,
+    })
+    if (dbErr?.code === '23505') return res.status(200).json({ ok: true, alreadySent: true })
+    if (dbErr) console.error('[send-nurture-email] email_log insert failed', { userId, emailType })
   }
 
   return res.status(200).json({ ok: status === 'sent', resendId, alreadySent: false })

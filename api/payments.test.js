@@ -39,12 +39,13 @@ vi.mock('./_lib/supabase-admin.js', () => ({
   },
 }));
 vi.mock('./_lib/sentry-server.js', () => ({
-  Sentry: { captureException: vi.fn() },
+  Sentry: { captureException: vi.fn(), captureMessage: vi.fn() },
 }));
 vi.mock('./_lib/rate-limit.js', () => ({
   rateLimitCheck: (...a) => h.rateLimit(...a),
 }));
 vi.mock('./_lib/telegram.js', () => ({
+  escapeTgHtml: s => String(s),
   sendTelegramAlert:     (...a) => h.telegramAlert(...a),
   sendTelegramAlertOnce: (...a) => h.telegramAlertOnce(...a),
 }));
@@ -131,7 +132,7 @@ beforeEach(() => {
   // payments-row lookup for the post-success receipt. Tests override as needed.
   h.getUser   = vi.fn().mockResolvedValue({ data: { user: { id: 'user_1', email: 'student@example.com' } }, error: null });
   h.rateLimit = vi.fn().mockResolvedValue({ allowed: true, reason: '' });
-  h.from      = vi.fn(() => paymentLookupBuilder({ amount_kobo: 200000, tier: 'student_pack' }));
+  h.from      = vi.fn(() => paymentLookupBuilder({ user_id: 'user_1', amount_kobo: 200000, tier: 'student_pack' }));
 });
 
 afterEach(() => {
@@ -286,6 +287,44 @@ describe('webhook — event routing', () => {
   });
 });
 
+// ─── Receipt failures ───────────────────────────────────────────────────────
+// Resend reports a refusal in its reply instead of throwing.
+
+describe('receipt — a send that fails is not silent', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  async function pay() {
+    vi.useFakeTimers();
+    h.creditUser.mockResolvedValue({ status: 'success', tier: 'student_pack' });
+    const res = makeRes();
+    const done = handler(webhookReq(chargeSuccess()), res);
+    await vi.runAllTimersAsync();
+    await done;
+    return res;
+  }
+
+  it('tries again, then tells the owner, and still acknowledges the payment', async () => {
+    h.receiptSend = vi.fn().mockResolvedValue({ data: null, error: { message: 'domain not verified' } });
+    const res = await pay();
+    expect(res.statusCode).toBe(200);
+    expect(h.receiptSend).toHaveBeenCalledTimes(3);
+    expect(h.telegramAlert).toHaveBeenCalledTimes(1);
+    expect(h.telegramAlert.mock.calls[0][0]).toContain('FYP_user_1_123_abcd');
+  });
+
+  it('says nothing when a second try works', async () => {
+    h.receiptSend = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'busy' } })
+      .mockResolvedValue({ data: { id: '1' }, error: null });
+    await pay();
+    expect(h.receiptSend).toHaveBeenCalledTimes(2);
+    expect(h.telegramAlert).not.toHaveBeenCalled();
+    // The same key on every try, so Resend never delivers it twice.
+    const keys = h.receiptSend.mock.calls.map(c => c[1]?.idempotencyKey);
+    expect(keys).toEqual(['receipt/FYP_user_1_123_abcd', 'receipt/FYP_user_1_123_abcd']);
+  });
+});
+
 // ─── verify handler (the browser-initiated credit path) ─────────────────────
 //
 // Same creditUser sink as the webhook, but reached via ?action=verify with a
@@ -299,6 +338,7 @@ function paymentLookupBuilder(row) {
     select() { return b; },
     eq() { return b; },
     single() { return Promise.resolve({ data: row, error: null }); },
+    maybeSingle() { return Promise.resolve({ data: row, error: null }); },
   };
   return b;
 }
@@ -353,6 +393,16 @@ describe('verify — auth + rate-limit gate', () => {
 });
 
 describe('verify — Paystack re-verification', () => {
+  it("does not look up or credit somebody else's payment", async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    h.from = vi.fn(() => paymentLookupBuilder({ user_id: 'user_2' }));
+    const res = makeRes();
+    await handler(actionReq({ body: { reference: 'FYP_user_2_1_a' } }), res);
+    expect(res.statusCode).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(h.creditUser).not.toHaveBeenCalled();
+  });
+
   it('returns 400 and never credits when Paystack verify responds non-ok', async () => {
     stubVerifyFetch(null, { ok: false, status: 400 });
     const req = actionReq({ body: { reference: 'FYP_x' } });
@@ -494,5 +544,48 @@ describe('initiate — retired tiers', () => {
     const res = makeRes();
     await handler(req, res);
     expect(res.statusCode).toBe(400);
+  });
+});
+
+// ─── helper codes never get in the way of a payment ──────────────────────────
+
+describe('initiate — helper code', () => {
+  function start({ code, enabled = 'true', helper = { id: 'h1', email: null }, saleError = null }) {
+    const saved = [];
+    h.from = vi.fn(table => {
+      const q = {
+        select: () => q, eq: () => q,
+        insert: row => { saved.push([table, row]); return Promise.resolve({ error: table === 'helper_sales' ? saleError : null }); },
+        maybeSingle: async () => ({ data: table === 'app_config' ? { value: enabled } : table === 'helpers' ? helper : null, error: null }),
+      };
+      return q;
+    });
+    const res = makeRes();
+    return handler(actionReq({ action: 'initiate', body: { tier: 'student_pack', helper_code: code } }), res)
+      .then(() => ({ res, sales: saved.filter(([t]) => t === 'helper_sales').map(([, row]) => row) }));
+  }
+
+  it('notes the sale at the full price', async () => {
+    const { res, sales } = await start({ code: 'tobi' });
+    expect(res.body.amount_kobo).toBe(200000);
+    expect(sales).toEqual([expect.objectContaining({ helper_id: 'h1', payment_reference: res.body.reference, amount_kobo: 200000, owed_kobo: 40000 })]);
+  });
+
+  it.each([
+    ['a wrong code', { code: 'NOBODY', helper: null }],
+    ['a code that is far too long', { code: 'A'.repeat(500) }],
+    ['something that is not text', { code: { $ne: 1 } }],
+    ['the switch being off', { code: 'TOBI', enabled: 'false' }],
+  ])('still lets them pay with %s', async (_, input) => {
+    const { res, sales } = await start(input);
+    expect(res.statusCode).toBe(200);
+    expect(sales).toEqual([]);
+  });
+
+  it('still lets them pay when saving the code fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { res } = await start({ code: 'TOBI', saleError: { message: 'down' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.reference).toMatch(/^FYP_/);
   });
 });

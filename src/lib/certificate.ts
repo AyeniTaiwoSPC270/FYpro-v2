@@ -51,13 +51,36 @@ export async function downloadCertificate(
   URL.revokeObjectURL(url)
 }
 
-/** Fetch all certificates earned by the signed-in user, newest first. */
-export async function fetchMyCertificates(): Promise<Certificate[]> {
-  const { data, error } = await supabase
-    .from('defense_certificates')
-    .select('*')
-    .order('issued_at', { ascending: false })
+/** A certificate the student earned. It gets its number the first time it is downloaded. */
+export type EarnedCertificate = Pick<Certificate, 'defense_session_id' | 'score' | 'topic_title' | 'issued_at'> & { certificate_number: string | null }
 
+interface PassedDefence {
+  id:           string
+  total_score:  number
+  completed_at: string
+  projects:     { title: string | null } | { title: string | null }[] | null
+}
+
+/** Certificates already made, plus defences that earned one nobody has downloaded yet. Newest first. */
+export function earnedCertificates(certs: Certificate[], passed: PassedDefence[]): EarnedCertificate[] {
+  const made = new Set(certs.map(c => c.defense_session_id))
+  const waiting = passed.filter(s => !made.has(s.id)).map(s => ({
+    defense_session_id: s.id,
+    score:              s.total_score,
+    topic_title:        [s.projects].flat()[0]?.title?.trim() || 'Final Year Research Project',
+    issued_at:          s.completed_at,
+    certificate_number: null,
+  }))
+  return [...certs, ...waiting].sort((a, b) => Date.parse(b.issued_at) - Date.parse(a.issued_at))
+}
+
+/** Every certificate the signed-in user has earned. */
+export async function fetchMyCertificates(): Promise<EarnedCertificate[]> {
+  const [certs, passed] = await Promise.all([
+    supabase.from('defense_certificates').select('*'),
+    supabase.from('defense_sessions').select('id, total_score, completed_at, projects(title)').eq('status', 'completed').gte('total_score', 7),
+  ])
+  const error = certs.error || passed.error
   if (error) throw new Error(error.message)
-  return data ?? []
+  return earnedCertificates(certs.data ?? [], (passed.data ?? []) as PassedDefence[])
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { supabase } from '../../lib/supabase'
+import { SESSION_ENDED } from '../../services/api'
 import Dialog from '../../components/Dialog'
 import LoadingMessages from '../../components/LoadingMessages'
 import {
@@ -34,7 +36,20 @@ function Turn({ turn, latest }) {
   )
 }
 
-export default function DefenceRoom({ turns, answered, phase, error, warned, examiner, draft, setDraft, onSend, onRetry, onFinish, onLeave, hasVoice, voiceOn, onToggleVoice }) {
+// The old session is dropped first, or the sign-in page takes them for signed in and sends them straight back.
+function SignInAgain() {
+  async function go() {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    window.location.assign(`/login?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
+  return <button type="button" className="fy-btn fy-btn--blue" onClick={go}>Sign in again</button>
+}
+
+const AUTO_SEND = 'fypro_auto_send'
+const QUIET_MS = 2500   // long enough to think between two sentences
+const COUNT_MS = 2000
+
+export default function DefenceRoom({ turns, answered, phase, error, warned, examiner, draft, setDraft, onSend, onRetry, onFinish, onLeave, hasVoice, voiceOn, onToggleVoice, onListen }) {
   const [leaving, setLeaving] = useState(false)
   const [tooShort, setTooShort] = useState(false)
   const [listening, setListening] = useState(false)
@@ -43,7 +58,13 @@ export default function DefenceRoom({ turns, answered, phase, error, warned, exa
   const closeDialog = useCallback(() => setLeaving(false), [])
 
   const addWords = useCallback(words => setDraft(prev => trimToWords(`${prev.trimEnd()} ${words}`.trimStart())), [setDraft])
-  const dictation = useDictation(addWords, setListening)
+  // Off unless the student turns it on, and remembered on this device.
+  const [autoSend, setAutoSend] = useState(() => localStorage.getItem(AUTO_SEND) === 'on')
+  const [heard, setHeard] = useState(0)        // goes up each time speech comes in
+  const [counting, setCounting] = useState(false)
+  const stopWaiting = useCallback(() => { setHeard(0); setCounting(false) }, [])
+  const onHeard = useCallback(() => { setHeard(n => n + 1); setCounting(false) }, [])
+  const dictation = useDictation(addWords, setListening, onHeard)
 
   const words = countWords(draft)
   const canAnswer = phase === 'answer'
@@ -59,8 +80,37 @@ export default function DefenceRoom({ turns, answered, phase, error, warned, exa
     if (!canAnswer) return
     if (words < MIN_ANSWER_WORDS) { setTooShort(true); return }
     setTooShort(false)
+    stopWaiting()
     dictation.stop()
     onSend(draft.trim())
+  }
+
+  // Quiet for a moment, then a short count they can stop, then it goes.
+  const sendRef = useRef(send)
+  useEffect(() => { sendRef.current = send })
+  const ready = autoSend && canAnswer && heard > 0 && words >= MIN_ANSWER_WORDS
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(() => setCounting(true), QUIET_MS)
+    return () => clearTimeout(timer)
+  }, [ready, heard])
+  useEffect(() => {
+    if (!counting || !ready) return
+    const timer = setTimeout(() => sendRef.current(), COUNT_MS)
+    return () => clearTimeout(timer)
+  }, [counting, ready])
+
+  function toggleListening() {
+    stopWaiting()
+    // The examiner's voice would otherwise be heard as the answer.
+    if (!listening) onListen?.()
+    dictation.toggle()
+  }
+
+  function toggleAutoSend(on) {
+    localStorage.setItem(AUTO_SEND, on ? 'on' : 'off')
+    setAutoSend(on)
+    stopWaiting()
   }
 
   const lastQuestion = turns.map(t => t.type).lastIndexOf('question')
@@ -96,16 +146,17 @@ export default function DefenceRoom({ turns, answered, phase, error, warned, exa
           ) : phase === 'failed' ? (
             <div className="dr-failed" role="alert">
               <p>{error}</p>
-              <button type="button" className="fy-btn fy-btn--blue" onClick={onRetry}>Try again</button>
+              {error === SESSION_ENDED ? <SignInAgain /> : <button type="button" className="fy-btn fy-btn--blue" onClick={onRetry}>Try again</button>}
             </div>
           ) : (
             <>
               {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
+              {error === SESSION_ENDED && <SignInAgain />}
               {warned && !error && <p className="fy-note dr-warn">The panel is not satisfied so far. One more weak answer ends this early, so give a reason and an example.</p>}
               <textarea
                 ref={boxRef} className="fy-input" rows={3} aria-label="Your answer" placeholder="Answer the way you would in the room"
                 value={draft} disabled={!canAnswer}
-                onChange={e => setDraft(trimToWords(e.target.value))}
+                onChange={e => { stopWaiting(); setDraft(trimToWords(e.target.value)) }}
                 onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); send() } }}
               />
               <div className="dr-send">
@@ -115,12 +166,23 @@ export default function DefenceRoom({ turns, answered, phase, error, warned, exa
                     : `${words} of ${MAX_ANSWER_WORDS} words`}
                 </span>
                 {dictation.supported && (
-                  <button type="button" className="fy-btn fy-btn--line" aria-pressed={listening} disabled={!canAnswer} onClick={dictation.toggle}>
+                  <button type="button" className="fy-btn fy-btn--line" aria-pressed={listening} disabled={!canAnswer} onClick={toggleListening}>
                     {listening ? 'Stop' : 'Speak'}
                   </button>
                 )}
                 <button type="button" className="fy-btn fy-btn--blue" disabled={!canAnswer || words === 0} onClick={send}>Send answer</button>
               </div>
+              {dictation.supported && (counting && ready ? (
+                <div className="dr-auto" role="status">
+                  <span>Sending your answer…</span>
+                  <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={stopWaiting}>Not yet</button>
+                </div>
+              ) : (
+                <label className="dr-auto">
+                  <input type="checkbox" checked={autoSend} onChange={e => toggleAutoSend(e.target.checked)} />
+                  <span>Send when I stop talking</span>
+                </label>
+              ))}
             </>
           )}
         </div>

@@ -39,7 +39,7 @@ import {
   AppShellSkeleton,
 } from './components/skeletons/PageSkeletons'
 
-// These four are the only routes scripts/prerender.mjs ships as static HTML
+// These four, and the pages in lib/earlyPages.js, are the only routes scripts/prerender.mjs ships as static HTML
 // (see vercel.json's rewrite carve-out). Puppeteer-scraped markup has none of
 // the hydration boundary markers real SSR (renderToString) embeds, so a
 // Suspense boundary that "resolved" in that scrape can't hydrate cleanly
@@ -52,6 +52,7 @@ import LandingPage from './pages/LandingPage'
 import Pricing from './pages/Pricing'
 import About from './pages/About'
 import Contact from './pages/Contact'
+import { early } from './lib/earlyPages'
 
 // Lazy-loaded route components
 const Privacy           = safeLazy(() => import('./pages/Privacy'))
@@ -77,6 +78,12 @@ const Guides            = safeLazy(() => import('./pages/Guides'))
 const Slides            = safeLazy(() => import('./pages/Slides'))
 const AppShell          = safeLazy(() => import('./features/shell/AppShell'))
 const AdminHealth       = safeLazy(() => import('./pages/admin/Health'))
+
+// Already loaded when the visitor landed on it (see lib/earlyPages.js), otherwise loaded the usual way.
+const earlyPage = (name, lazyPage) => {
+  const Ready = early[name]
+  return Ready ? <Ready /> : <S fallback={<PublicPageSkeleton />}>{lazyPage}</S>
+}
 
 function S({ fallback, children }) {
   return <Suspense fallback={fallback}>{children}</Suspense>
@@ -136,9 +143,9 @@ function AppRoutes() {
       <Route path="/pricing"     element={<Pricing />} />
       <Route path="/about"       element={<About />} />
       <Route path="/contact"     element={<Contact />} />
-      <Route path="/privacy"     element={<S fallback={<PublicPageSkeleton />}><Privacy /></S>} />
-      <Route path="/terms"       element={<S fallback={<PublicPageSkeleton />}><Terms /></S>} />
-      <Route path="/cookie-policy" element={<S fallback={<PublicPageSkeleton />}><CookiePolicy /></S>} />
+      <Route path="/privacy"     element={earlyPage('privacy', <Privacy />)} />
+      <Route path="/terms"       element={earlyPage('terms', <Terms />)} />
+      <Route path="/cookie-policy" element={earlyPage('cookie-policy', <CookiePolicy />)} />
       <Route path="/maintenance" element={<S fallback={<PublicPageSkeleton />}><MaintenancePage /></S>} />
       <Route path="/verify"              element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
       <Route path="/verify/:certNumber" element={<S fallback={<PublicPageSkeleton />}><VerifyCertificate /></S>} />
@@ -151,13 +158,14 @@ function AppRoutes() {
       <Route path="/account/email-preferences" element={<Navigate to="/settings#emails" replace />} />
       <Route path="/account/certificates"      element={<ProtectedRoute><S fallback={<AccountPageSkeleton />}><MyCertificates /></S></ProtectedRoute>} />
       <Route path="/payment-success"           element={<ProtectedRoute><S fallback={<PublicPageSkeleton />}><PaymentSuccess /></S></ProtectedRoute>} />
+      <Route path="/admin"                     element={<Navigate to="/admin/health" replace />} />
       <Route path="/admin/health"              element={<ProtectedRoute adminOnly><S fallback={<DashboardPageSkeleton />}><AdminHealth /></S></ProtectedRoute>} />
 
       {/* App shell */}
       <Route path="/app"             element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><AppShell /></S></ProtectedRoute>} />
 
-      <Route path="/guides"          element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
-      <Route path="/guides/:slug"    element={<S fallback={<PublicPageSkeleton />}><Guides /></S>} />
+      <Route path="/guides"          element={earlyPage('guides', <Guides />)} />
+      <Route path="/guides/:slug"    element={earlyPage('guides', <Guides />)} />
       <Route path="/slides"          element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Slides /></S></ProtectedRoute>} />
       <Route path="/write"           element={<ProtectedRoute><S fallback={<AppShellSkeleton />}><Write /></S></ProtectedRoute>} />
 
@@ -186,14 +194,7 @@ export default function App() {
       <BrowserRouter>
         <ProjectStateProvider>
         {import.meta.env.VITE_APP_ENV === 'staging' && (
-          <div style={{
-            position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-            background: '#A35200', color: '#000', textAlign: 'center',
-            padding: '4px 0', fontSize: '12px', fontWeight: 600,
-            fontFamily: 'monospace', letterSpacing: '0.03em',
-          }}>
-            ⚠ STAGING — Paystack test mode · throwaway database
-          </div>
+          <div className="fy-staging">Test site. Payments are not real and the data can be wiped.</div>
         )}
         <RouteProgressBar />
         <ToastProvider />

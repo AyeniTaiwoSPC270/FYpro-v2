@@ -6,7 +6,7 @@ const { hydrateSteps } = await import('./useProjectState')
 
 describe('hydrateSteps', () => {
   it('gives an empty project a clean start', () => {
-    expect(hydrateSteps([])).toEqual({ stepsCompleted: [false, false, false, false, false], currentStep: 0 })
+    expect(hydrateSteps([])).toEqual({ stepsCompleted: [false, false, false, false, false], stepsSkipped: [false, false, false, false, false], currentStep: 0 })
   })
 
   it('restores the method the student chose, not only the advice', () => {
@@ -14,6 +14,25 @@ describe('hydrateSteps', () => {
     const fields = hydrateSteps([{ step_type: 'methodology_advisor', result_json: advice }])
     expect(fields.chosenMethodology).toBe('Mixed Methods')
     expect(fields.methodology).toEqual(advice)
+    expect(fields.currentStep).toBe(3)
+  })
+
+  it('shows a suggestion again without counting the step as done', () => {
+    const fields = hydrateSteps([
+      { step_type: 'topic_validator', result_json: { refined_topic: 'My topic', suggested: [{ title: 'A paper' }] } },
+      { step_type: 'chapter_architect', result_json: { chapters: [], not_chosen: true } },
+    ])
+    expect(fields.chapterStructure).toBeTruthy()
+    expect(fields.stepsCompleted).toEqual([true, false, false, false, false])
+    expect(fields.currentStep).toBe(1)
+  })
+
+  it('opens the next step for work they already had, without a made-up result', () => {
+    const fields = hydrateSteps([
+      { step_type: 'topic_validator', result_json: { skipped: true, refined_topic: 'My topic' } },
+      { step_type: 'methodology_advisor', result_json: { skipped: true, chosen_methodology: 'Qualitative' } },
+    ])
+    expect(fields).toMatchObject({ topicValidation: null, methodology: null, chosenMethodology: 'Qualitative', stepsSkipped: [true, false, true, false, false] })
     expect(fields.currentStep).toBe(3)
   })
 

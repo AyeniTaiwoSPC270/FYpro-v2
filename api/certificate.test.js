@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   getUser: null,
   config: {},          // per-table DB responses, set per test
   telegramAlert: null,
+  allowed: true,
 }));
 
 // jsPDF: a Proxy whose every method is a no-op, except the few whose return
@@ -38,6 +39,7 @@ vi.mock('./_lib/telegram.js', () => ({
   sendTelegramAlert: (...a) => h.telegramAlert(...a),
   escapeTgHtml: (s) => String(s),
 }));
+vi.mock('./_lib/rate-limit.js', () => ({ rateLimitCheck: async () => ({ allowed: h.allowed, reason: 'Too many' }) }));
 vi.mock('./_lib/supabase-admin.js', () => ({
   supabaseAdmin: {
     auth: { getUser: (...a) => h.getUser(...a) },
@@ -90,6 +92,7 @@ beforeEach(() => {
     error: null,
   });
   h.config = {};
+  h.allowed = true;
   h.telegramAlert = vi.fn().mockResolvedValue(undefined);
   // Nothing here should touch the network.
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no network in test')));
@@ -100,6 +103,13 @@ afterEach(() => vi.unstubAllGlobals());
 // ─── public verification (GET ?action=verify) ───────────────────────────────
 
 describe('GET verify', () => {
+  it('stops somebody running through every number', async () => {
+    h.allowed = false;
+    const res = makeRes();
+    await handler(makeReq({ method: 'GET', query: { action: 'verify', cert: 'FYP-2026-000001' } }), res);
+    expect(res.statusCode).toBe(429);
+  });
+
   it('returns 400 when the cert parameter is missing', async () => {
     const res = makeRes();
     await handler(makeReq({ method: 'GET', query: { action: 'verify' } }), res);
@@ -114,11 +124,10 @@ describe('GET verify', () => {
     expect(res.body).toMatchObject({ valid: false });
   });
 
-  it('returns the cert but strips user_id / defense_session_id / id, and fills name from profile', async () => {
+  it('returns the cert but never shows who owns it, keeps the name it was issued with, and fills what is missing', async () => {
     h.config = {
       defense_certificates: { maybeSingle: { data: {
-        id: 'c1', user_id: 'u1', defense_session_id: 's1',
-        certificate_number: 'FYP-2026-000001', score: 8,
+        user_id: 'u1', certificate_number: 'FYP-2026-000001', score: 8,
         recipient_name: 'Old Name', faculty: null, department: null,
       } } },
       users: { maybeSingle: { data: { full_name: 'Jane Doe', faculty: 'Science', department: 'CS' } } },
@@ -129,9 +138,7 @@ describe('GET verify', () => {
     expect(res.body.valid).toBe(true);
     const cert = res.body.certificate;
     expect(cert).not.toHaveProperty('user_id');
-    expect(cert).not.toHaveProperty('defense_session_id');
-    expect(cert).not.toHaveProperty('id');
-    expect(cert.recipient_name).toBe('Jane Doe');   // profile overrides stored name
+    expect(cert.recipient_name).toBe('Old Name');   // renaming the account doesn't change it
     expect(cert.faculty).toBe('Science');
   });
 });

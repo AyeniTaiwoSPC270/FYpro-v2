@@ -134,6 +134,7 @@ export default function Slides() {
       </header>
 
       <main id="slides" className="sl-main">
+        {deck && <h1 className="sr-only">Defence slides</h1>}
         {error && <p className="fy-note fy-note--bad sl-note" role="alert">{error}</p>}
 
         {busy === 'making' && <div className="sl-busy"><Working messages={MAKING}><p>This usually takes about a minute.</p></Working></div>}

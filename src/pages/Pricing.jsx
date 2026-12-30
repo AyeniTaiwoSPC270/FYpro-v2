@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import PublicLayout from '../components/PublicLayout'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
 import Faq from '../components/Faq'
+import HelperCode from '../components/HelperCode'
 import { PLANS } from '../data/plans'
 
 const QUESTIONS = [
@@ -59,6 +60,7 @@ export default function Pricing() {
             </div>
           )}
 
+          <HelperCode />
           <div className="lp-plans">
             {PLANS.map(plan => {
               const upgrading = plan.id === 'defense_pack' && isUpgrader

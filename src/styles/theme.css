@@ -31,6 +31,10 @@
   --navy-2:       #1B2959;
   --navy-text:    #B5C0E4;
   --blue-on-navy: #9DB4FF;
+  --placeholder: #6B7694;
+  --dot-amber:   #F08A00;
+  --dot-green:   #0BA36A;
+  --veil:        rgba(10, 20, 51, 0.55);
   --mark-green:   #CDF3E1;
   --mark-blue:    #D5E2FF;
   --font-body:    'Onest', system-ui, sans-serif;

@@ -30,7 +30,7 @@ large. It should feel quick and clear on a phone with a slow connection.
 | `--navy`, `--navy-2`, `--navy-text`, `--blue-on-navy` | Defence room |
 
 Use the variables in CSS. Plain hex is only allowed where variables don't work: emails,
-PDFs, certificates, the admin page, charts (`write/chart.js`, because they become pictures) and the
+PDFs, certificates, charts (`write/chart.js`, because they become pictures) and the
 PowerPoint file (`slides/toSlides.js`).
 
 ## Type
@@ -69,6 +69,7 @@ One prefix per file. Never use a prefix outside its own area.
 | `guides.css` | `gd-` | Project guides |
 | `defence-room.css` | `dr-` | Defence Simulator |
 | `account.css` | `ac-`, `av-` | Profile, settings, certificates |
+| `admin.css` | `ad-` | Admin. Loaded by the admin page only |
 
 ## Motion
 

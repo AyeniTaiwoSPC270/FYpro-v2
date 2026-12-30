@@ -42,6 +42,7 @@ const DEFAULT_STATE = {
 
   // Progress — 5 steps
   stepsCompleted: [false, false, false, false, false],
+  stepsSkipped:   [false, false, false, false, false], // completed, but only because they already had it
   currentStep:    0,
 
   // Bookmarks
@@ -172,6 +173,7 @@ export function AppProvider({ children, storageKey = 'fypro_session' }) {
         ...prev,
         ...extraFields,
         stepsCompleted,
+        stepsSkipped: (prev.stepsSkipped ?? []).map((was, i) => was && i !== stepIndex),
         currentStep: stepIndex + 1,
       }
     })

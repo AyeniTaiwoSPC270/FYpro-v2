@@ -42,3 +42,24 @@ describe('handleApiError AI_INVALID_RESPONSE', () => {
     );
   });
 });
+
+describe('a refusal for too many requests', () => {
+  const refuse = error => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429, headers: { get: () => null }, json: async () => ({ error }) }));
+  const attempt = () => buildChapters({}, 'topic', 'linear', 8000, []).catch(err => err);
+
+  it('says when a daily limit resets, with no countdown', async () => {
+    refuse('Daily limit reached. It resets at 1am, Nigerian time.');
+    const err = await attempt();
+    const showError = vi.fn();
+    handleApiError(err, showError);
+    expect(err.code).toBe('LIMIT_REACHED');
+    expect(showError.mock.calls).toEqual([['Daily limit reached. It resets at 1am, Nigerian time.']]);
+  });
+
+  it('counts down only when FYPro is busy for a moment', async () => {
+    refuse('FYPro is in high demand right now. Please try again in a moment.');
+    expect((await attempt()).code).toBe('RATE_LIMIT');
+    refuse(undefined);
+    expect((await attempt()).code).toBe('RATE_LIMIT');
+  });
+});

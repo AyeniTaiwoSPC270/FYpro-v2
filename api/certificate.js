@@ -11,6 +11,7 @@ import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { Sentry }        from './_lib/sentry-server.js';
 import { sendTelegramAlert, escapeTgHtml } from './_lib/telegram.js';
 import { setCorsHeaders } from './_lib/cors.js';
+import { rateLimitCheck } from './_lib/rate-limit.js';
 import { buildCertificatePDF } from './_lib/certificate-pdf.js';
 
 const SCORE_THRESHOLD = 7;
@@ -25,12 +26,16 @@ export default async function handler(req, res) {
 
   // Public certificate verification — GET /api/certificate?action=verify&cert=FYP-2026-XXXXXX
   if (req.method === 'GET' && req.query.action === 'verify') {
-    const certNumber = (req.query.cert || '').trim().toUpperCase();
+    const certNumber = String(req.query.cert || '').trim().toUpperCase().slice(0, 40);
     if (!certNumber) return res.status(400).json({ error: 'cert parameter required' });
+
+    // A school can check a whole class from one address, but nobody can run through every number.
+    const rl = await rateLimitCheck(req, { userDay: 100, ipDay: 200, prefix: 'cert-verify' });
+    if (!rl.allowed) return res.status(429).json({ error: rl.reason });
 
     const { data, error } = await supabaseAdmin
       .from('defense_certificates')
-      .select('*')
+      .select('certificate_number, recipient_name, topic_title, score, issued_at, faculty, department, user_id')
       .eq('certificate_number', certNumber)
       .maybeSingle();
 
@@ -40,8 +45,8 @@ export default async function handler(req, res) {
     }
     if (!data) return res.status(404).json({ valid: false, error: 'Certificate not found' });
 
-    // Fill in name/faculty/department from current profile — cert record may
-    // have nulls if the user hadn't filled those fields when it was issued
+    // The name is the one it was issued with, so a certificate can't be passed on by renaming the account.
+    // The profile only fills what the record never had.
     let recipientName = data.recipient_name;
     let faculty       = data.faculty;
     let department    = data.department;
@@ -51,13 +56,13 @@ export default async function handler(req, res) {
         .select('full_name, faculty, department')
         .eq('id', data.user_id)
         .maybeSingle();
-      if (profile?.full_name)  recipientName = profile.full_name;
+      if (!recipientName && profile?.full_name) recipientName = profile.full_name;
       if (!faculty    && profile?.faculty)    faculty    = profile.faculty;
       if (!department && profile?.department) department = profile.department;
     }
 
-    // Strip sensitive fields before returning to public callers
-    const { user_id, defense_session_id, id, ...safe } = data;
+    const safe = { ...data };
+    delete safe.user_id;
     return res.status(200).json({ valid: true, certificate: { ...safe, recipient_name: recipientName, faculty, department } });
   }
 
@@ -68,15 +73,19 @@ export default async function handler(req, res) {
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Authentication required' });
 
-  let authResult;
+  let authResult, rl;
   try {
-    authResult = await supabaseAdmin.auth.getUser(token);
+    [authResult, rl] = await Promise.all([
+      supabaseAdmin.auth.getUser(token),
+      rateLimitCheck(req, { userDay: 40, ipDay: 400, prefix: 'certificate' }),
+    ]);
   } catch (err) {
     console.error('[certificate] auth.getUser threw:', err.message);
     return res.status(503).json({ error: 'Authentication service unavailable. Please try again.' });
   }
   const { data: { user }, error: authError } = authResult;
   if (authError || !user) return res.status(401).json({ error: 'Invalid or expired token' });
+  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
 
   // Parse body
   const {
@@ -90,7 +99,7 @@ export default async function handler(req, res) {
   const safeStyle       = validStyles.includes(style)       ? style       : 'modern';
   const safeOrientation = validOrientations.includes(orientation) ? orientation : 'portrait';
 
-  if (!defense_session_id) return res.status(400).json({ error: 'defense_session_id required' });
+  if (!defense_session_id || typeof defense_session_id !== 'string') return res.status(400).json({ error: 'defense_session_id required' });
 
   // Fetch the defense session — ownership check enforced here (service_role bypasses RLS,
   // so we manually filter by user_id to prevent cross-user access)
@@ -160,7 +169,7 @@ export default async function handler(req, res) {
 
     const topicTitle = (project?.title || '').trim() || 'Final Year Research Project';
 
-    // INSERT — the trg_cert_number trigger auto-generates certificate_number from sequence
+    // INSERT — the trg_cert_number trigger makes the certificate_number
     const { data: newCert, error: insertError } = await supabaseAdmin
       .from('defense_certificates')
       .insert({
@@ -197,8 +206,8 @@ export default async function handler(req, res) {
   }
 
   // Generate PDF (stateless — no storage, generated fresh every download).
-  // Precedence: users table (source of truth) → auth metadata → stored recipient_name.
-  const currentName = userProfile?.full_name || user.user_metadata?.full_name || cert.recipient_name;
+  // The name it was issued with, the same one the public check shows.
+  const currentName = cert.recipient_name || userProfile?.full_name || user.user_metadata?.full_name;
   try {
     const pdfBuffer = await buildCertificatePDF({
       recipientName: currentName,
@@ -218,7 +227,7 @@ export default async function handler(req, res) {
     return res.end(pdfBuffer);
   } catch (err) {
     console.error('[certificate] PDF generation failed:', err.message);
-    sendTelegramAlert(`🔴 Certificate PDF failed for user:${user?.email || 'unknown'} (cert exists, download broken) — ${err.message}`).catch(() => null);
+    sendTelegramAlert(`🔴 Certificate PDF failed for user:${escapeTgHtml(user?.email || 'unknown')} (cert exists, download broken): ${escapeTgHtml(err.message)}`).catch(() => null);
     return res.status(500).json({ error: 'PDF generation failed. Please try again.' });
   }
   } catch (err) {

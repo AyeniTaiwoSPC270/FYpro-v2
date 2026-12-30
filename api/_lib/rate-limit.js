@@ -4,6 +4,7 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { guardedCheck } from './failure-policy.js';
+import { clientIp } from './client-ip.js';
 
 export const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL,
@@ -47,12 +48,46 @@ function utcDateKey() {
   return new Date().toISOString().slice(0, 10); // 'YYYY-MM-DD'
 }
 
+const userLimiter = (prefix, userDay) => new Ratelimit({ redis, limiter: Ratelimit.fixedWindow(userDay, '1 d'), prefix: `rl:user:${prefix}` });
+
+/**
+ * How many requests a student has left today on one counter. Reading it uses none up.
+ * Null when it could not be read.
+ */
+export async function leftToday(userId, prefix, userDay) {
+  try {
+    const { remaining } = await userLimiter(prefix, userDay).getRemaining(`${userId}:${utcDateKey()}`);
+    return Math.max(0, Math.min(userDay, remaining));
+  } catch (err) {
+    console.error('[rate-limit] could not read what is left:', err?.message);
+    return null;
+  }
+}
+
+/**
+ * Gives back one request of today's limit, for a try that failed through no fault of the student. Never throws.
+ * A failed try still costs us money, so only so many are given back in a day.
+ * @param {object} req
+ * @param {{ userDay: number, prefix: string, giveBacks: number }} limits - the same userDay and prefix the request was counted with
+ */
+export async function giveBackRequest(req, { userDay, prefix, giveBacks }) {
+  try {
+    const userId = extractUserId(req);
+    if (!userId) return;
+    const dateKey = `${userId}:${utcDateKey()}`;
+    const { success } = await userLimiter(`${prefix}:given-back`, giveBacks).limit(dateKey);
+    if (success) await userLimiter(prefix, userDay).limit(dateKey, { rate: -1 });
+  } catch (err) {
+    console.error('[rate-limit] could not give a request back:', err?.message);
+  }
+}
+
 /**
  * Enforces per-IP and per-user daily rate limits via Upstash Redis fixedWindow counters.
  * Call at the top of any serverless handler. Fails OPEN on any Redis error — a cache
  * outage must never lock out legitimate users; the trip is recorded via guardedCheck
  * (system_logs counter + deduplicated Sentry + Telegram alert). Never throws.
- * @param {object} req            - Vercel request object (reads x-forwarded-for and Authorization)
+ * @param {object} req            - Vercel request object (reads the address and Authorization)
  * @param {object} limits         - Rate limit configuration
  * @param {number} limits.userDay - Max requests per authenticated user per UTC calendar day
  * @param {number} limits.ipDay   - Max requests per IP per UTC calendar day
@@ -74,9 +109,8 @@ export async function rateLimitCheck(req, limits) {
 async function rateLimitCheckUnguarded(req, limits) {
   const { userDay, ipDay, prefix = 'default' } = limits;
 
-  const ip = String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  ).split(',')[0].trim();
+  // Many students share one address (campus Wi-Fi, MTN and other mobile networks), so ipDay has to be several times userDay.
+  const ip = clientIp(req);
 
   const userId = extractUserId(req);
 
@@ -89,22 +123,16 @@ async function rateLimitCheckUnguarded(req, limits) {
 
   const ipResult = await ipLimiter.limit(ip);
   if (!ipResult.success) {
-    return { allowed: false, reason: 'Rate limit exceeded. Try again tomorrow.' };
+    return { allowed: false, reason: 'Too many people on your network have used this today. Try mobile data or another network, or come back after 1am.' };
   }
 
   // User check — fixed calendar-day key resets at UTC midnight.
   // Key: userId:YYYY-MM-DD — each new day gets a fresh Redis entry.
   if (userId) {
-    const userLimiter = new Ratelimit({
-      redis,
-      limiter: Ratelimit.fixedWindow(userDay, '1 d'),
-      prefix: `rl:user:${prefix}`,
-    });
-
     const dateKey = `${userId}:${utcDateKey()}`;
-    const userResult = await userLimiter.limit(dateKey);
+    const userResult = await userLimiter(prefix, userDay).limit(dateKey);
     if (!userResult.success) {
-      return { allowed: false, reason: 'Daily limit reached. Your allowance resets at midnight UTC.' };
+      return { allowed: false, reason: 'Daily limit reached. It resets at 1am, Nigerian time.' };
     }
   }
 

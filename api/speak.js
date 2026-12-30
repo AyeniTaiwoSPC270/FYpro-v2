@@ -8,6 +8,7 @@ import { rateLimitCheck } from './_lib/rate-limit.js';
 import { Sentry }         from './_lib/sentry-server.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { supabaseAdmin }  from './_lib/supabase-admin.js';
+import { getVoiceEnabled } from './_lib/voice.js';
 import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 
 // Body parser config — must be a named `config` export to take effect
@@ -100,7 +101,7 @@ const handler = async (req, res) => {
   try {
     [entResult, rl] = await Promise.all([
       supabaseAdmin.from('user_entitlements').select('paid_features').eq('user_id', user.id).maybeSingle(),
-      rateLimitCheck(req, { userDay: 30, ipDay: 60, prefix: 'speak' }).catch(rlErr => {
+      rateLimitCheck(req, { userDay: 30, ipDay: 300, prefix: 'speak' }).catch(rlErr => {
         console.error('[speak] rate limiter threw (failing open):', rlErr.message);
         return { allowed: true, reason: '' };
       }),
@@ -117,8 +118,11 @@ const handler = async (req, res) => {
   }
   const paidFeatures = Array.isArray(entResult.data?.paid_features) ? entResult.data.paid_features : [];
   if (!paidFeatures.includes('defense_pack') && !paidFeatures.includes('express_defense')) {
-    return res.status(403).json({ error: 'Feature not unlocked. Please purchase the Defense Pack.' });
+    return res.status(403).json({ error: 'This needs the Defence Plan.' });
   }
+
+  // Switched off from the admin page or the bot. The browser reads the question instead.
+  if (!(await getVoiceEnabled())) return res.status(409).json({ error: 'Examiner voices are switched off.' });
 
   // Guard: EL_API_KEY must be set in Vercel environment variables.
   // (The env var name is EL_API_KEY — not ELEVENLABS_API_KEY.)

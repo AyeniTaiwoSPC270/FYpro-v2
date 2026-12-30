@@ -8,7 +8,10 @@ import { useRunLimit } from '../hooks/useRunLimit'
 import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
 import { getAllUserProjects, updateProject, deleteProject } from '../lib/db'
 import { STEPS, SLIDES_BEFORE_STEP, WRITE_BEFORE_STEP, canOpenStep, nextStepIndex, stepNumber } from '../data/steps'
+import { startFrom } from '../data/stages'
 import { planName, planUsage } from '../data/planUsage'
+import { getUsageToday } from '../services/api'
+import { trackEvent } from '../lib/analytics'
 import { showToast } from '../components/Toast'
 import PaymentIssueModal from '../components/PaymentIssueModal'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
@@ -46,18 +49,23 @@ function Screen() {
 
 function PlanCard({ features, runCounts, loading, onPaymentIssue }) {
   const paid = features.length > 0
+  const [today, setToday] = useState(null)
+  useEffect(() => {
+    if (paid) getUsageToday().then(setToday)
+  }, [paid])
   return (
     <section className="hm-card" aria-labelledby="plan-heading">
       <h2 id="plan-heading" className="fy-h3">{loading ? 'Your plan' : planName(features)}</h2>
       {!loading && (
         <dl className="hm-usage">
-          {planUsage(features, runCounts).map(row => (
+          {planUsage(features, runCounts, today).map(row => (
             <div key={row.key} className={row.locked ? 'is-locked' : row.empty ? 'is-empty' : undefined}>
               <dt>{row.label}</dt><dd>{row.value}</dd>
             </div>
           ))}
         </dl>
       )}
+      {!loading && paid && <p className="fy-small fy-muted">Some tools share a daily count. Daily limits reset at 1am, Nigerian time.</p>}
       {!loading && !paid && <Link to="/pricing" className="fy-btn fy-btn--blue fy-btn--wide">Get the Student Plan</Link>}
       <button type="button" className="fy-link fy-small" onClick={onPaymentIssue}>I paid but nothing unlocked</button>
     </section>
@@ -67,7 +75,7 @@ function PlanCard({ features, runCounts, loading, onPaymentIssue }) {
 export default function Dashboard() {
   const navigate = useNavigate()
   const { state, navigateStep, isOnboarded, onboardingResolved } = useApp()
-  const { selectProject, startProject, projectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
+  const { selectProject, startProject, haveAlready, keepTopic, projectId, isLoading: projectStateLoading, loadError, retryLoad } = useProjectState()
   const { user } = useUser()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { runCounts } = useRunLimit(features)
@@ -123,9 +131,14 @@ export default function Dashboard() {
     navigate('/app')
   }
 
-  const createNew = () => run('new', async () => {
+  const createNew = now => run('new', async () => {
     if (!await startProject()) throw new Error('create failed')
-    openStep(0)
+    const start = startFrom(now)
+    if (start.have.topic) await haveAlready(start.have)
+    if (now.topic.trim()) keepTopic(now.topic.trim())
+    navigateStep(start.step)
+    sessionStorage.setItem('intentional_app_entry', 'true')
+    navigate(start.path)
   })
 
   const switchTo = (id) => run(id, async () => {
@@ -141,7 +154,10 @@ export default function Dashboard() {
   })
 
   // The PDF library is large, so it only loads when someone asks for a report.
-  const downloadReport = () => run('report', async () => (await import('../lib/generateReport')).downloadProgressReport(state))
+  const downloadReport = () => run('report', async () => {
+    await (await import('../lib/generateReport')).downloadProgressReport(state)
+    trackEvent('report_downloaded')
+  })
 
   // The load failed and nothing was cached: offer a retry, never a guessed redirect.
   if (loadError) return <FullPageLoadError onRetry={retryLoad} stepName="dashboard" />
@@ -149,12 +165,13 @@ export default function Dashboard() {
   if (projectStateLoading || projectsLoading || !onboardingResolved || linkedProject) return <DashboardPageSkeleton />
   if (!isOnboarded) return <Navigate to="/start" replace />
 
-  const { stepsCompleted } = state
+  const { stepsCompleted, stepsSkipped } = state
+  const finished = stepsCompleted.some((done, i) => done && !stepsSkipped[i])
   const doneCount = stepsCompleted.filter(Boolean).length
   const next = nextStepIndex(stepsCompleted)
   const title = state.validatedTopic || state.roughTopic
   // Once the planning steps are done, the next thing to do is write.
-  const writing = next === WRITE_BEFORE_STEP
+  const writing = next === WRITE_BEFORE_STEP || (stepsSkipped[1] && next < WRITE_BEFORE_STEP)
   const others = projects.filter(p => p.id !== projectId)
   const course = [state.department, state.level && `${state.level} level`].filter(Boolean).join(', ')
 
@@ -170,7 +187,7 @@ export default function Dashboard() {
             <h1>{title || 'Start with the topic you have in mind'}</h1>
           </div>
           <div className="hm-now__next">
-            <div className="hm-meter" role="img" aria-label={`${doneCount} of ${STEPS.length} steps done`}>
+            <div className="hm-meter" role="img" aria-label={`${doneCount} of ${STEPS.length} steps done or already yours`}>
               {STEPS.map((s, i) => <i key={s.key} className={stepsCompleted[i] ? 'is-done' : undefined} />)}
             </div>
             <p>{doneCount === STEPS.length ? 'All five steps done. Keep practising.' : writing ? (words ? `${words.toLocaleString()} words written so far` : 'Next: write your first chapter') : `Next: ${STEPS[next].todo.toLowerCase()}`}</p>
@@ -211,7 +228,7 @@ export default function Dashboard() {
                     <button type="button" disabled={!open} onClick={() => openStep(i)} className={`hm-step${done ? ' is-done' : i === next && !writing ? ' is-next' : ''}`}>
                       <span className="hm-step__mark">{done ? <Tick /> : i + 1}</span>
                       <span className="hm-step__text"><b>{step.name}</b>{step.todo}</span>
-                      <span className="hm-step__state">{done ? 'Done' : open ? 'Open' : `After step ${i}`}</span>
+                      <span className="hm-step__state">{stepsSkipped[i] ? 'You have this' : done ? 'Done' : open ? 'Open' : `After step ${i}`}</span>
                     </button>
                   </li>
                   </Fragment>
@@ -225,8 +242,8 @@ export default function Dashboard() {
             <section className="hm-card" aria-labelledby="report-heading">
               <h2 id="report-heading" className="fy-h3">Progress report</h2>
               <p className="fy-small hm-card__text">A PDF of your topic, outline and method to show your supervisor.</p>
-              <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={downloadReport} disabled={!stepsCompleted[0] || busy === 'report'}>
-                {busy === 'report' ? 'Making the PDF…' : stepsCompleted[0] ? 'Download PDF' : 'Check your topic first'}
+              <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={downloadReport} disabled={!finished || busy === 'report'}>
+                {busy === 'report' ? 'Making the PDF…' : finished ? 'Download PDF' : 'Finish a step first'}
               </button>
             </section>
           </div>

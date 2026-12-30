@@ -1,158 +1,32 @@
-const BG     = '#060E18'
-const CARD   = '#0F2235'
-const BORDER = 'rgba(255,255,255,0.08)'
-const WHITE  = '#FFFFFF'
-const DIM    = 'rgba(255,255,255,0.7)'
-const MUTED  = 'rgba(255,255,255,0.4)'
-const BLUE   = '#0066FF'
-const GREEN  = '#16A34A'
-const RED    = '#DC2626'
-const AMBER  = '#F59E0B'
+import { Empty, Failed, Meter, Section, Table, Waiting } from '../parts'
+import { featureName } from '../format'
 
-const FEATURE_LABELS = {
-  topic_validator:     'Topic Validator',
-  chapter_architect:   'Chapter Architect',
-  methodology_advisor: 'Methodology Advisor',
-  writing_planner:     'Writing Planner',
-  literature_map:      'Literature Map',
-  abstract_generator:  'Abstract Generator',
-  instrument_builder:  'Instrument Builder',
-  project_reviewer:    'Project Reviewer',
-  defense_simulator:   'Defence Simulator',
-}
+// Scores run from -1 (all bad) to 1 (all good).
+const tone = (score) => (score > 0.3 ? 'good' : score > -0.3 ? 'warn' : 'bad')
 
-function scoreColor(score) {
-  if (score === null || score === undefined) return MUTED
-  if (score > 0.3)  return GREEN
-  if (score > -0.3) return AMBER
-  return RED
-}
-
-function ScoreBar({ score }) {
-  const pct   = score === null ? 0 : Math.round(((score + 1) / 2) * 100)
-  const color = scoreColor(score)
+export default function FeatureFeedbackWidget({ data, loading, error, onRetry }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <div style={{
-        flex: 1, height: 4,
-        background: 'rgba(255,255,255,0.08)', borderRadius: 999,
-      }}>
-        <div style={{
-          height: 4, background: color, borderRadius: 999,
-          width: `${pct}%`, transition: 'width 0.4s ease',
-        }} />
-      </div>
-      <span style={{
-        fontFamily:  "'Onest', sans-serif",
-        fontSize:    11, fontWeight: 600,
-        color:       color,
-        width:       40,
-        textAlign:   'right',
-        flexShrink:  0,
-      }}>
-        {score !== null ? (score >= 0 ? '+' : '') + score.toFixed(2) : '—'}
-      </span>
-    </div>
-  )
-}
-
-export default function FeatureFeedbackWidget({ data, loading, error }) {
-  const td = {
-    fontFamily: "'Onest', sans-serif",
-    fontSize: 13, color: DIM,
-    padding: '10px 12px',
-    borderTop: `1px solid ${BORDER}`,
-  }
-  const tdMono = {
-    fontFamily: "'Onest', sans-serif",
-    fontSize: 12, color: WHITE,
-    padding: '10px 12px',
-    borderTop: `1px solid ${BORDER}`,
-  }
-
-  return (
-    <div style={{ marginTop: 40, marginBottom: 40 }}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 12,
-        marginBottom: 16, paddingBottom: 12,
-        borderBottom: `1px solid ${BORDER}`,
-      }}>
-        <h2 style={{
-          fontFamily: "'Onest', sans-serif",
-          fontSize: 22, fontWeight: 600,
-          color: WHITE, margin: 0,
-        }}>
-          Feature Feedback
-        </h2>
-        {!loading && data && (
-          <span style={{
-            fontFamily: "'Onest', sans-serif", fontSize: 11, fontWeight: 600,
-            background: 'rgba(255,255,255,0.07)',
-            color: MUTED,
-            border: `1px solid rgba(255,255,255,0.1)`,
-            borderRadius: 999, padding: '2px 10px',
-          }}>
-            last 30 days
-          </span>
-        )}
-      </div>
-
-      <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 24 }}>
-        {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[0,1,2,3,4].map(i => (
-              <div key={i} style={{ height: 40, background: 'rgba(255,255,255,0.04)', borderRadius: 6 }} />
+    <Section title="Feedback on each feature" note="Last 30 days. A score of 1 means everyone liked it, and -1 means nobody did.">
+      {loading ? <Waiting rows={4} />
+        : error ? <Failed what="Feedback" error={error} onRetry={onRetry} />
+        : !data?.length ? <Empty>No feedback yet</Empty>
+        : (
+          <Table head={['Feature', 'Good', 'Bad', 'Score', 'Total'].map((h) => <th key={h}>{h}</th>)}>
+            {data.map((row) => (
+              <tr key={row.feature}>
+                <td className="is-main">{featureName(row.feature)}</td>
+                <td>{row.up}</td>
+                <td>{row.down}</td>
+                <td>
+                  {row.score == null ? 'No score' : (
+                    <span className="ad-score"><Meter pct={((row.score + 1) / 2) * 100} tone={tone(row.score)} />{row.score.toFixed(2)}</span>
+                  )}
+                </td>
+                <td>{row.total}</td>
+              </tr>
             ))}
-          </div>
-        ) : error ? (
-          <div style={{
-            background: 'rgba(220,38,38,0.1)',
-            border: '1px solid rgba(220,38,38,0.25)',
-            borderRadius: 10, padding: '12px 16px',
-            fontFamily: "'Onest', sans-serif", fontSize: 12, color: '#F87171',
-          }}>
-            Feature Feedback — {error}
-          </div>
-        ) : !data || data.length === 0 ? (
-          <p style={{ fontFamily: "'Onest', sans-serif", fontSize: 13, color: MUTED, margin: 0 }}>
-            No feedback submitted yet.
-          </p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560 }}>
-              <thead>
-                <tr>
-                  {['Feature', '👍', '👎', 'Score (30d)', 'Total'].map(h => (
-                    <th key={h} style={{
-                      fontFamily: "'Onest', sans-serif",
-                      fontSize: 11, fontWeight: 600,
-                      color: MUTED,
-                      textTransform: 'uppercase', letterSpacing: '0.06em',
-                      padding: '10px 12px', textAlign: 'left',
-                      background: '#091420',
-                    }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((row, i) => (
-                  <tr key={row.feature} style={{ background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-                    <td style={{ ...td, color: WHITE, fontWeight: 500 }}>
-                      {FEATURE_LABELS[row.feature] || row.feature}
-                    </td>
-                    <td style={{ ...tdMono, color: GREEN }}>{row.up}</td>
-                    <td style={{ ...tdMono, color: RED }}>{row.down}</td>
-                    <td style={{ ...td, minWidth: 160 }}>
-                      <ScoreBar score={row.score} />
-                    </td>
-                    <td style={tdMono}>{row.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          </Table>
         )}
-      </div>
-    </div>
+    </Section>
   )
 }

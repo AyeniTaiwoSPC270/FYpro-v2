@@ -20,7 +20,7 @@ vi.mock('./telegram.js', () => ({ sendTelegramAlertOnce: vi.fn() }))
 vi.mock('./sentry-server.js', () => ({ Sentry: { captureMessage: vi.fn() } }))
 vi.mock('./system-log.js', () => ({ writeSystemLog: vi.fn() }))
 
-const { rateLimitCheck } = await import('./rate-limit.js')
+const { giveBackRequest, rateLimitCheck } = await import('./rate-limit.js')
 
 function makeReq({ headers = {}, ip = '1.2.3.4', token = null } = {}) {
   const authHeader = token
@@ -46,7 +46,7 @@ describe('rateLimitCheck', () => {
     h.limit = vi.fn().mockResolvedValue({ success: false })
     const r = await rateLimitCheck(makeReq(), { userDay: 10, ipDay: 20, prefix: 'test' })
     expect(r.allowed).toBe(false)
-    expect(r.reason).toMatch(/tomorrow/)
+    expect(r.reason).toMatch(/your network/)
   })
 
   it('skips the user check when there is no authenticated user', async () => {
@@ -66,5 +66,23 @@ describe('rateLimitCheck', () => {
     await expect(
       rateLimitCheck(makeReq(), { userDay: 10, ipDay: 20, prefix: 'test' })
     ).resolves.toBeDefined()
+  })
+})
+
+describe('giveBackRequest', () => {
+  const limits = { userDay: 10, prefix: 'reviewer', giveBacks: 10 }
+
+  it('takes one off the day, and counts that it did', async () => {
+    await giveBackRequest(makeReq({ token: 'user-1' }), limits)
+    expect(h.limit).toHaveBeenCalledTimes(2)
+    expect(h.limit.mock.calls[1]).toEqual([expect.stringMatching(/^user-1:/), { rate: -1 }])
+  })
+
+  it('stops once enough were given back, and never throws', async () => {
+    h.limit = vi.fn().mockResolvedValue({ success: false })
+    await giveBackRequest(makeReq({ token: 'user-1' }), limits)
+    expect(h.limit).toHaveBeenCalledTimes(1)
+    h.limit = vi.fn().mockRejectedValue(new Error('redis down'))
+    await expect(giveBackRequest(makeReq({ token: 'user-1' }), limits)).resolves.toBeUndefined()
   })
 })

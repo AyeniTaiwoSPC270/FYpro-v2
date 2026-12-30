@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import { reviewProjectStream, reviewProjectDOCXStream, reviewProjectPDFStream, uploadReviewerPdf, checkDocumentRelevance, handleApiError, logFailure } from '../../services/api'
 import { recordStepRun, useRunLimit } from '../../hooks/useRunLimit'
 import { usePaidFeatures } from '../../hooks/usePaidFeatures'
@@ -13,6 +14,7 @@ import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { useWritten } from '../write/useWritten'
 import { notifyStepCompleted } from '../../lib/notifications'
+import { isMust } from '../../../api/_lib/ready.js'
 
 const LOADING_MESSAGES = [
   'Reading your draft',
@@ -68,6 +70,33 @@ function extractTextFromFile(file) {
   return extractTXT(file)
 }
 
+// So the same draft gets the same review. Null on the few browsers that can't do it, and then it is simply read again.
+async function fileMark(file) {
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    return Array.from(new Uint8Array(hash).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')
+  } catch { return null }
+}
+
+const EDITOR_FILE = 'What I wrote in FYPro.txt'
+
+function Points({ items, sectionWith, changed, onFix }) {
+  return (
+    <div className="st-notes">
+      {items.map((item, i) => (
+        <div key={i} className="st-note st-note--bad">
+          <b>{item.title}{item.still && <span className="st-tag">Still open</span>}</b>
+          <p>{item.detail}</p>
+          {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
+          {sectionWith(item.quote)
+            ? <button type="button" className="fy-btn fy-btn--line fy-btn--small st-note__go" onClick={() => onFix(item)} aria-label={`Fix this: ${item.title}`}>Fix this</button>
+            : changed && item.quote && <p className="fy-small">You have changed this line since the review.</p>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function stripScoreRange(raw) {
   if (!raw) return ''
   return String(raw).replace(/\s*[—-]\s*\S+\s*$/, '')
@@ -81,7 +110,8 @@ export default function ProjectReviewer() {
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
-  const { written, text: writtenText } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
+  const navigate = useNavigate()
+  const { written, text: writtenText, sectionWith } = useWritten(projectId, user?.id, state.chapterStructure?.chapters)
 
   const { isOverLimit, getRemainingRuns } = useRunLimit(features, featuresLoading)
   const overLimit = isOverLimit('project_reviewer')
@@ -109,23 +139,28 @@ export default function ProjectReviewer() {
 
   const [slowNetworkMessage, setSlowNetworkMessage] = useState(false)
 
-  // Safety timeout — extended to 120s for poor network conditions.
-  // On slow connections, uploading a 4MB PDF as base64 alone can take 40-60s before
-  // Anthropic even starts. A 35s slow-network reassurance fires first.
+  // Safety timeout. A whole project can take the server up to three minutes, and on slow
+  // connections uploading a 4MB PDF alone can take 40-60s before that. A 35s slow-network reassurance fires first.
+  function startTimers() {
+    clearTimeout(loadingTimerRef.current)
+    clearTimeout(slowTimerRef.current)
+    timedOutRef.current = false
+    setSlowNetworkMessage(false)
+    slowTimerRef.current = setTimeout(() => setSlowNetworkMessage(true), 35000)
+    loadingTimerRef.current = setTimeout(() => {
+      timedOutRef.current = true
+      setSection('input')
+      setSlowNetworkMessage(false)
+      setIsProcessing(false)
+      setUploadPct(null)
+      setError('That took too long on your connection. Try one chapter, or a Word copy.')
+      logFailure('Project Reviewer', { message: 'Client timeout (240s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
+    }, 240000)
+  }
+
   useEffect(() => {
     if (section === 'loading') {
-      timedOutRef.current = false
-      setSlowNetworkMessage(false)
-      slowTimerRef.current = setTimeout(() => setSlowNetworkMessage(true), 35000)
-      loadingTimerRef.current = setTimeout(() => {
-        timedOutRef.current = true
-        setSection('input')
-        setSlowNetworkMessage(false)
-        setIsProcessing(false)
-        setUploadPct(null)
-        setError('That took too long on your connection. Try one chapter, or a Word copy.')
-        logFailure('Project Reviewer', { message: 'Client timeout (120s)', code: 'GATEWAY_TIMEOUT' }, processingFileNameRef.current)
-      }, 120000)
+      startTimers()
     } else {
       clearTimeout(loadingTimerRef.current)
       clearTimeout(slowTimerRef.current)
@@ -167,7 +202,7 @@ export default function ProjectReviewer() {
     const isPdf = ext === 'pdf'
     const sizeMB = (file.size / 1024 / 1024).toFixed(1)
     setLargeFileWarning(isPdf && file.size > 2 * 1024 * 1024
-      ? `This PDF is ${sizeMB} MB, so it can take up to 2 minutes and may fail on a slow connection. One chapter, or a Word copy, is faster.`
+      ? `This PDF is ${sizeMB} MB, so it can take up to 3 minutes and may fail on a slow connection. One chapter, or a Word copy, is faster.`
       : null
     )
     setSelectedFile(file)
@@ -211,6 +246,16 @@ export default function ProjectReviewer() {
     setError(null)
     inflightRef.current = true
     setIsProcessing(true)
+
+    const mark = await fileMark(selectedFile)
+    if (mark && savedData?.file_mark === mark) {
+      inflightRef.current = false
+      setIsProcessing(false)
+      setReviewData(savedData)
+      setTruncationWarning('Nothing has changed in this file since the last review, so the answer is the same. It did not use a review.')
+      setSection('result')
+      return
+    }
 
     trackEvent('workflow_step_started', { step: 'project_reviewer' })
     processingFileNameRef.current = selectedFile?.name || ''
@@ -259,22 +304,30 @@ export default function ProjectReviewer() {
         chapterStructure:  state.chapterStructure,
         chosenMethodology: state.chosenMethodology,
         methodology:       state.methodology,
+        ...(savedData && { lastReview: { grade: savedData.grade, score_estimate: savedData.score_estimate, weaknesses: savedData.weaknesses, missing_parts: savedData.missing_parts, seen: savedData.seen } }),
       }
       const onChunk = () => {}
 
-      let data
-      if (result.pdf !== undefined || (selectedFile?.name || '').toLowerCase().endsWith('.pdf')) {
-        // Upload the raw PDF straight to storage (off the 60s function budget),
-        // then review by reference. Two-phase UI: upload % then analysis spinner.
-        setUploadPct(0)
-        const storagePath = await uploadReviewerPdf(selectedFile, (pct) => setUploadPct(pct))
-        setUploadPct(null)
-        data = await reviewProjectPDFStream(studentContext, storagePath, previousSteps, onChunk)
-      } else if (result.docx) {
-        data = await reviewProjectDOCXStream(studentContext, result.docx, previousSteps, onChunk)
-      } else {
-        data = await reviewProjectStream(studentContext, validatedTopic, result.text, previousSteps, onChunk)
+      const send = async () => {
+        if (result.pdf !== undefined || (selectedFile?.name || '').toLowerCase().endsWith('.pdf')) {
+          // Upload the raw PDF straight to storage (off the 60s function budget),
+          // then review by reference. Two-phase UI: upload % then analysis spinner.
+          setUploadPct(0)
+          const storagePath = await uploadReviewerPdf(selectedFile, (pct) => setUploadPct(pct))
+          setUploadPct(null)
+          return reviewProjectPDFStream(studentContext, storagePath, previousSteps, onChunk)
+        }
+        if (result.docx) return reviewProjectDOCXStream(studentContext, result.docx, previousSteps, onChunk)
+        return reviewProjectStream(studentContext, validatedTopic, result.text, previousSteps, onChunk)
       }
+
+      // A long draft sometimes runs out of room before the first point. It uses no review, and a second reading nearly
+      // always finishes, so the student is not asked to press the button again.
+      const data = await send().catch(err => {
+        if (!err.message?.startsWith('The review was too long') || timedOutRef.current) throw err
+        startTimers()
+        return send()
+      })
 
       if (timedOutRef.current) return
       // Merged relevance gate: the single PDF call can return a rejection instead
@@ -298,8 +351,11 @@ export default function ProjectReviewer() {
         return
       }
 
+      if (mark) data.file_mark = mark
+      data.from_editor = selectedFile?.name === EDITOR_FILE
       // Counted only now, so a review that fails never uses one up.
       recordStepRun('project_reviewer')
+      trackEvent('workflow_step_completed', { step: 'project_reviewer' })
       inflightRef.current = false
       setTruncationWarning(data._truncationWarning || null)
       setReviewData(data)
@@ -309,8 +365,10 @@ export default function ProjectReviewer() {
         fileName: selectedFile?.name || 'Uploaded document',
         fileType: (selectedFile?.name || '').split('.').pop().toLowerCase() || 'unknown',
         reviewData: data,
-      } })
+      }, stepsCompleted: state.stepsCompleted.map((was, i) => was || i === 3) })
       saveStep('project_reviewer', { reviewData: data })
+      markStepComplete('project_reviewer')
+      if (!state.stepsCompleted[3]) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
     } catch (err) {
       inflightRef.current = false
       setUploadPct(null)
@@ -329,7 +387,6 @@ export default function ProjectReviewer() {
 
   async function handleConfirm() {
     if (!reviewData) return
-    const isFirstReviewerCompletion = !state.stepsCompleted[3]
     const fileName = selectedFile
       ? selectedFile.name
       : (state.uploadedProject?.fileName || 'uploaded-project')
@@ -338,17 +395,16 @@ export default function ProjectReviewer() {
       : (state.uploadedProject?.fileType || 'unknown')
     completeStep(3, { uploadedProject: { fileName, fileType, reviewData } })
     await saveStep('project_reviewer', {
+      ...reviewData,
       fileName,
-      grade:               reviewData.grade,
-      score_estimate:      reviewData.score_estimate,
-      grade_justification: reviewData.grade_justification,
-      strengths:           reviewData.strengths,
-      weaknesses:          reviewData.weaknesses,
-      examiner_questions:  reviewData.examiner_questions,
     })
-    markStepComplete('project_reviewer')
-    if (isFirstReviewerCompletion) notifyStepCompleted(user?.id, 'project_reviewer', 3).catch(() => {})
     showToast('Review saved')
+  }
+
+  // Opens the chapter in the editor with this point beside it. The new wording is offered there, and nothing changes until they accept.
+  function fixPoint(point) {
+    trackEvent('review_fix_opened', { level: point.level })
+    navigate(`/write?section=${sectionWith(point.quote).key}`, { state: { reviewPoint: point } })
   }
 
   function reviewAnother() {
@@ -367,7 +423,7 @@ export default function ProjectReviewer() {
           </div>
         ) : (
           <Working messages={LOADING_MESSAGES}>
-            {slowNetworkMessage && <p>Still going. This can take 2 minutes on a slow network.</p>}
+            {slowNetworkMessage && <p>Still going. A whole project or a slow network can take about 3 minutes.</p>}
           </Working>
         )}
       </div>
@@ -376,7 +432,14 @@ export default function ProjectReviewer() {
 
   if (section === 'result' && reviewData) {
     const score = stripScoreRange(reviewData.score_estimate)
+    const missing = (Array.isArray(reviewData.missing_parts) ? reviewData.missing_parts : []).filter(part => typeof part === 'string' && part.trim()).slice(0, 8)
     const { strengths = [], weaknesses = [], examiner_questions: questions = [] } = reviewData
+    const must = weaknesses.filter(isMust)
+    const late = weaknesses.filter(item => item.late && !isMust(item))
+    const could = weaknesses.filter(item => !item.late && !isMust(item))
+    const fixing = { sectionWith, changed: Boolean(reviewData.from_editor && written), onFix: fixPoint }
+    const canFix = weaknesses.some(item => sectionWith(item.quote))
+    const fixed = Array.isArray(reviewData.fixed) ? reviewData.fixed : []
     return (
       <div className="st">
         <div className="st-lead">
@@ -387,40 +450,74 @@ export default function ProjectReviewer() {
         {truncationWarning && <p className="st-limit"><span>{truncationWarning}</span></p>}
 
         <section className="st-card">
-          <h2>Fix these first</h2>
-          {weaknesses.length === 0 ? (
-            <p>No big problems found. Read the examiner questions below and prepare your answers.</p>
+          {must.length > 0 ? (
+            <>
+              <h2>Must fix ({must.length})</h2>
+              <p>Your supervisor would send it back for {must.length === 1 ? 'this' : 'these'}.</p>
+              <Points items={must} {...fixing} />
+            </>
+          ) : reviewData.ready === false ? (
+            <>
+              <h2>Nothing stands out on its own</h2>
+              <p>The grade is low because of the draft as a whole. Start with the points below.</p>
+            </>
           ) : (
-            <div className="st-notes">
-              {weaknesses.map((item, i) => (
-                <div key={i} className="st-note st-note--bad">
-                  <b>{item.title}</b>
-                  <p>{item.detail}</p>
-                  {item.fix && <p className="st-fix"><strong>Do this:</strong> {item.fix}</p>}
-                </div>
-              ))}
+            <>
+              <h2 className="st-ready">Ready</h2>
+              <p>FYPro found nothing you must fix in this draft.{missing.length > 0 && ' Check the parts listed below against your department’s format.'} Your supervisor still has the last word.</p>
+            </>
+          )}
+          {late.length > 0 && (
+            <div className="st-late">
+              <h3>We missed {late.length === 1 ? 'this' : 'these'} last time</h3>
+              <p>{late.length === 1 ? 'It was' : 'They were'} there before, so {late.length === 1 ? 'it does' : 'they do'} not stop your draft being ready. Worth fixing if you can.</p>
+              <Points items={late} {...fixing} />
+            </div>
+          )}
+          {could.length > 0 && (
+            <details className="st-more">
+              <summary>Could improve ({could.length})</summary>
+              <p>Better with these, fine without them.</p>
+              <Points items={could} {...fixing} />
+            </details>
+          )}
+          {weaknesses.length > 0 && !canFix && !reviewData.from_editor && written && <p className="fy-small">Want new wording for these? <Link to="/write?start=writing">Put this draft in the editor</Link>, then have it reviewed from there.</p>}
+          {fixed.length > 0 && (
+            <div className="st-fixed">
+              <h3>Fixed since your last review</h3>
+              <ul>{fixed.map(title => <li key={title}>{title}</li>)}</ul>
             </div>
           )}
         </section>
 
-        <section className="st-card">
+        {missing.length > 0 && (
+          <section className="st-card">
+            <h2>Parts we could not find</h2>
+            <p>Not every department asks for all of these. Check your department’s format.</p>
+            <ul className="st-list">{missing.map(part => <li key={part}>{part}</li>)}</ul>
+          </section>
+        )}
+
+        {strengths.length > 0 && <section className="st-card">
           <h2>What is already strong</h2>
           <div className="st-notes">
             {strengths.map((item, i) => <div key={i} className="st-note"><b>{item.title}</b><p>{item.detail}</p></div>)}
           </div>
-        </section>
+        </section>}
 
-        <section className="st-card">
+        {questions.length > 0 && <section className="st-card">
           <h2>What your panel could ask</h2>
           <p>These come from what you wrote. Prepare an answer for each.</p>
           <ol className="st-asks">
             {questions.map((q, i) => <li key={i}><b>{q.question}</b>{q.target && <small>Because of: {q.target}</small>}</li>)}
           </ol>
-        </section>
+        </section>}
+
+        {reviewData.cut_short && <p className="fy-note">This is a long draft, so the review stopped early. What you must fix comes first, but the strengths and panel questions may be missing. Review one chapter at a time to get everything.</p>}
 
         <div className="st-actions">
-          <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>Practise these questions</button>
-          {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review another draft</button>}
+          <button type="button" id="pr-btn-confirm" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleConfirm}>{questions.length ? 'Practise these questions' : 'Go to defence practice'}</button>
+          {!overLimit && <button type="button" className="fy-btn fy-btn--line fy-btn--large" onClick={reviewAnother}>Review it again</button>}
         </div>
         {overLimit && <LimitNote stepKey="project_reviewer" features={features} />}
         <FeedbackThumbs feature="project_reviewer" contextId={projectId || undefined} />
@@ -431,7 +528,7 @@ export default function ProjectReviewer() {
   return (
     <div className="st">
       <StepHead title="Find the weak spots before your supervisor does">
-        Upload one chapter or the whole project. You get a likely grade, what to fix first, and five questions your panel could ask.
+        Upload one chapter or the whole project. You get a likely grade, what you must fix, and five questions your panel could ask.
       </StepHead>
       <div className="st-card st-form">
         {selectedFile ? (
@@ -451,7 +548,7 @@ export default function ProjectReviewer() {
           </button>
         )}
         {!selectedFile && written?.length > 0 && (
-          <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={() => handleFileSelect(new File([writtenText()], 'What I wrote in FYPro.txt', { type: 'text/plain' }))}>
+          <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={() => handleFileSelect(new File([writtenText()], EDITOR_FILE, { type: 'text/plain' }))}>
             Use what I wrote in FYPro ({written.length} {written.length === 1 ? 'section' : 'sections'})
           </button>
         )}
@@ -466,7 +563,7 @@ export default function ProjectReviewer() {
         ) : (
           <div className="st-actions" style={{ marginTop: 0 }}>
             <button type="button" id="pr-btn-review" className="fy-btn fy-btn--blue fy-btn--large" disabled={!selectedFile || isProcessing} onClick={handleReview}>Review my draft</button>
-            {remainingReviews !== null && <span className="st-hint">{remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left</span>}
+            {remainingReviews !== null && <span className="st-hint">{remainingReviews} {remainingReviews === 1 ? 'review' : 'reviews'} left on your plan</span>}
           </div>
         )}
       </div>

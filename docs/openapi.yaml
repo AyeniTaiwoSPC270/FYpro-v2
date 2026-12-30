@@ -573,37 +573,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-    get:
-      tags: [Research]
-      operationId: researchUserCount
-      summary: User count — public social proof counter
-      description: |
-        Returns the total number of registered users. No authentication required.
-
-        CDN-cached for 1 hour (`Cache-Control: s-maxage=3600, stale-while-revalidate=3600`).
-        Fails open — returns `{ count: 0 }` on database error rather than exposing a 5xx to the landing page.
-
-      parameters:
-        - name: action
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [user-count]
-
-      responses:
-        '200':
-          description: Total registered user count. Always returns 200 (fails open on database error).
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [count]
-                properties:
-                  count:
-                    type: integer
-                    example: 1247
-
   # ──────────────────────────────────────────────────────────────────────────────
   # /api/project-reviewer  (POST)
   # ──────────────────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findQuote } from './quote.js'
+import { findQuote, sentences, sentenceRange } from './quote.js'
 
 const text = 'Traders in Mushin handle cash daily.  “Many of them” do not\nsave regularly — this is a problem.'
 const cut = (quote) => { const r = findQuote(text, quote); return r && text.slice(r.from, r.to) }
@@ -20,4 +20,20 @@ describe('findQuote', () => {
     expect(findQuote(text, 'a')).toBeNull()
     expect(findQuote(text, undefined)).toBeNull()
   })
+})
+
+describe('sentences', () => {
+  it('splits and joins back to the same text', () => {
+    const text = 'Obi et al. (2021) saw it, e.g. in Fig. 3. It rose by 4.5% [P1]. Cost fell. [add a source: cost] Why? [your figure: n] people said so.'
+    expect(sentences(text)).toEqual(['Obi et al. (2021) saw it, e.g. in Fig. 3. ', 'It rose by 4.5% [P1]. ', 'Cost fell. [add a source: cost] ', 'Why? ', '[your figure: n] people said so.'])
+    expect(sentences(text).join('')).toBe(text)
+  })
+})
+
+it('sentenceRange widens to whole sentences', () => {
+  const text = 'One is here. Two is there. Three ends.'
+  const at = (from, to) => { const r = sentenceRange(text, { from, to }); return text.slice(r.from, r.to) }
+  expect(at(17, 20)).toBe('Two is there.')
+  expect(at(4, 16)).toBe('One is here. Two is there.')
+  expect(at(30, 35)).toBe('Three ends.')
 })

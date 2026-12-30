@@ -13,8 +13,13 @@ import { reliably } from './_lib/reliable-async.js'
 import { setCorsHeaders } from './_lib/cors.js'
 import { setMaintenanceMode } from './_lib/maintenance.js'
 import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-report-pref.js'
+import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText } from './_lib/voice.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
+import { rateLimitCheck } from './_lib/rate-limit.js'
+import { clientIp } from './_lib/client-ip.js'
+import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js'
+import { siteNumbers, RANGES } from './_lib/posthog.js'
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -173,8 +178,8 @@ async function cmdRevenue() {
 
   return `💰 <b>Revenue Breakdown</b>
 
-✅ Student Pack: <b>${tiers.student_pack.count}x</b> → ${ngn(tiers.student_pack.kobo)}
-🛡️ Defense Pack: <b>${tiers.defense_pack.count}x</b> → ${ngn(tiers.defense_pack.kobo)}
+✅ Student Plan: <b>${tiers.student_pack.count}x</b> → ${ngn(tiers.student_pack.kobo)}
+🛡️ Defence Plan: <b>${tiers.defense_pack.count}x</b> → ${ngn(tiers.defense_pack.kobo)}
 🔄 Project Reset: <b>${tiers.project_reset.count}x</b> → ${ngn(tiers.project_reset.kobo)}
 
 💵 Total: <b>${ngn(totalKobo)}</b>`
@@ -280,8 +285,8 @@ async function cmdPayments() {
   )
 
   const TIER = {
-    student_pack:  'Student Pack',
-    defense_pack:  'Defense Pack',
+    student_pack:  'Student Plan',
+    defense_pack:  'Defence Plan',
     project_reset: 'Project Reset',
   }
 
@@ -412,8 +417,9 @@ async function cmdProjects() {
     topic_validator:     'Step 1',
     chapter_architect:   'Step 2',
     methodology_advisor: 'Step 3',
-    writing_planner:     'Step 5',
-    defense_prep:        'Step 6',
+    project_reviewer:    'Step 4',
+    defense_prep:        'Step 5',
+    writing_planner:     'Old Writing Planner', // removed, but old projects are still saved at it
   }
 
   const lines = rows.map(r => {
@@ -516,6 +522,31 @@ async function cmdMaintenance(args) {
     return `🔧 Maintenance mode ${status}`
   } catch (err) {
     return `❌ Failed to toggle maintenance mode: ${err.message}`
+  }
+}
+
+async function cmdVoice(args) {
+  const onOff = args[0]?.toLowerCase()
+  if (onOff === 'on' || onOff === 'off') {
+    try {
+      await setVoiceEnabled(onOff === 'on')
+    } catch (err) {
+      return `❌ Failed to switch the voices: ${err.message}`
+    }
+  }
+  const [enabled, usage] = await Promise.all([getVoiceEnabled(), voiceUsage()])
+  const status = enabled
+    ? '🔊 <b>ON</b> — students hear the ElevenLabs examiners'
+    : '🔈 <b>OFF</b> — their own browser reads the questions'
+  return `🗣 <b>Examiner voices</b>\n\nStatus: ${status}\n${voiceText(usage)}`
+}
+
+function voiceKeyboard(enabled) {
+  return {
+    inline_keyboard: [
+      [enabled ? { text: '🔈 Turn OFF', callback_data: 'voice_off' } : { text: '🔊 Turn ON', callback_data: 'voice_on' }],
+      [{ text: '⬅️ Menu', callback_data: 'help' }],
+    ],
   }
 }
 
@@ -867,8 +898,39 @@ async function handleIncomingPhoto(chatId, fileId, contentType = 'image/jpeg') {
   }
 }
 
+// Visits and what people use, from PostHog. No number: today and the last 7 days.
+const visitLine = t => `<b>${t.visits}</b> visits, <b>${t.visitors}</b> visitors, <b>${t.views}</b> page views`
+const topList = (rows, field) => rows.slice(0, 5).map(r => `• ${escapeTgHtml(r.name)}: <b>${r[field]}</b>`).join('\n') || '• Nothing yet'
+
+export async function cmdVisits(args = []) {
+  const asked = Number(args[0])
+  const days  = RANGES.includes(asked) ? asked : 7
+  const [n, today] = await Promise.all([siteNumbers(days), days === 1 ? null : siteNumbers(1)])
+
+  if (!n.ready) return `👀 <b>Visits</b>\n\nNot set up yet. Add POSTHOG_PERSONAL_API_KEY in Vercel, then redeploy.`
+  if (n.error)  return `👀 <b>Visits</b>\n\n❌ ${escapeTgHtml(n.error)}`
+
+  return [
+    `👀 <b>Visits</b>`,
+    ``,
+    ...(today?.total ? [`Today: ${visitLine(today.total)}`] : []),
+    `${days === 1 ? 'Today' : `Last ${days} days`}: ${visitLine(n.total)}`,
+    ``,
+    `<b>Where visits come from</b>`, topList(n.sources, 'visits'),
+    ``,
+    `<b>Most seen pages</b>`, topList(n.pages, 'views'),
+    ``,
+    `<b>Tools, by people</b>`, topList(n.tools, 'visitors'),
+    ``,
+    `<b>On the way to paying</b>`, topList(n.path, 'visitors'),
+    ``,
+    `<i>Only people who allowed cookies. /visits 1, 30 or 90 for other periods.</i>`,
+  ].join('\n')
+}
+
 function cmdHelp() {
   return `<b>📊 Analytics</b>
+/visits — visits, page views, sources and tools used (/visits 30 for 30 days)
 /stats — signup + active user counts
 /revenue — total payments, revenue by tier
 /users — recent signups
@@ -887,6 +949,7 @@ function cmdHelp() {
 <b>🔧 Controls</b>
 /maintenance on|off — toggle maintenance mode (blocks all AI generation)
 /alerts on|off — toggle the daily 9PM WAT report
+/voice on|off — examiner voices: how much is used, and switch them off
 
 <b>⚙️ Admin</b>
 /resolve &lt;id&gt; — mark error resolved
@@ -900,6 +963,9 @@ Use the buttons below for quick access:`
 
 const KEYBOARD = {
   inline_keyboard: [
+    [
+      { text: '👀 Visits',    callback_data: 'visits'    },
+    ],
     [
       { text: '📋 Today',     callback_data: 'today'     },
       { text: '🏥 Health',    callback_data: 'health'    },
@@ -932,6 +998,9 @@ const KEYBOARD = {
     [
       { text: '📊 Alerts', callback_data: 'alerts' },
     ],
+    [
+      { text: '🗣 Voices', callback_data: 'voice' },
+    ],
   ],
 }
 
@@ -939,6 +1008,7 @@ const KEYBOARD = {
 
 async function runCommand(key, args = []) {
   if      (key === 'today'       ) return cmdToday()
+  else if (key === 'visits'      ) return cmdVisits(args)
   else if (key === 'stats'       ) return cmdStats()
   else if (key === 'revenue'     ) return cmdRevenue()
   else if (key === 'users'       ) return cmdUsers()
@@ -954,6 +1024,7 @@ async function runCommand(key, args = []) {
   else if (key === 'reports'         ) return cmdReports()
   else if (key === 'maintenance'     ) return cmdMaintenance(args)
   else if (key === 'alerts'          ) return cmdAlerts(args)
+  else if (key === 'voice'           ) return cmdVoice(args)
   else if (key === 'data'            ) return cmdData(args)
   else if (key === 'help'            ) return cmdHelp()
   return null
@@ -990,12 +1061,14 @@ async function handleTelegramBot(req, res) {
     let cbArgs = []
     if (cbKey === 'alerts_on')  { cbKey = 'alerts'; cbArgs = ['on'] }
     if (cbKey === 'alerts_off') { cbKey = 'alerts'; cbArgs = ['off'] }
+    if (cbKey === 'voice_on')  { cbKey = 'voice'; cbArgs = ['on'] }
+    if (cbKey === 'voice_off') { cbKey = 'voice'; cbArgs = ['off'] }
     const isAlertsFlow = cbKey === 'alerts'
 
     try {
       const reply = await runCommand(cbKey, cbArgs)
       if (reply) {
-        const kb     = isAlertsFlow ? alertsKeyboard(await getDailyReportEnabled()) : KEYBOARD
+        const kb     = isAlertsFlow ? alertsKeyboard(await getDailyReportEnabled()) : cbKey === 'voice' ? voiceKeyboard(await getVoiceEnabled()) : KEYBOARD
         const edited = await editMessage(chatId, msgId, reply, kb)
         if (!edited) await sendReply(chatId, reply, kb)
       }
@@ -1121,24 +1194,10 @@ async function handleNotify(req, res) {
   const email = user.email || 'unknown'
 
   if (action === 'oauth_login') {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+    const ip = clientIp(req)
     const userAgent = String(req.headers['user-agent'] || '')
 
-    if (UPSTASH_URL && UPSTASH_TOKEN) {
-      const hourBucket = new Date().toISOString().slice(0, 13) // e.g. '2026-07-24T14'
-      const userKey = `rl:oauthlogin:user:${user.id}:${hourBucket}`
-      const r = await fetch(`${UPSTASH_URL}/incr/${userKey}`, {
-        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-      }).then(x => x.json()).catch(() => null)
-      if ((r?.result ?? 0) > 20) {
-        return res.status(429).json({ error: 'Too many requests' })
-      }
-      if (r?.result === 1) {
-        fetch(`${UPSTASH_URL}/expire/${userKey}/3600`, {
-          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-        }).catch(() => null)
-      }
-    }
+    if (!await shouldAnnounceLogin(user.id, deviceFor(req, res))) return res.status(200).json({ ok: true })
 
     try {
       // Telegram is awaited (matches the sibling oauth_signup branch above).
@@ -1175,20 +1234,17 @@ async function handleNotify(req, res) {
     }
   }
 
-  if (action === 'defense_completed') {
-    const score = Number(payload?.score)
-    if (!isNaN(score)) {
-      await sendTelegramAlert(`🎓 Defense completed: ${escapeTgHtml(email)} scored <b>${score}/10</b>`)
-    }
-  }
+  // 'defense_completed' still comes from tabs opened before December 2026. The server sends that alert itself now, with the real score.
 
   if (action === 'project_created') {
     const title = String(payload?.title || 'untitled').slice(0, 80)
-    await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
+    const { allowed } = await rateLimitCheck(req, { userDay: 5, ipDay: 100, prefix: 'notify-project' })
+    if (allowed) await sendTelegramAlert(`📁 New project: ${escapeTgHtml(email)} started '<b>${escapeTgHtml(title)}</b>'`)
   }
 
   if (action === 'oauth_signup') {
-    await sendTelegramAlert(`👤 New signup: ${escapeTgHtml(email)} (Google, free)`)
+    await rememberDevice(user.id, deviceFor(req, res))
+    await sendTelegramAlertOnce(`👤 New signup: ${escapeTgHtml(email)} (Google, free)`, `tg:oauth-signup:${user.id}`)
   }
 
   // Relays failures the server never sees — client-side timeouts and network
@@ -1214,9 +1270,7 @@ async function handleNotify(req, res) {
 // ─── Contact form handler (public — no JWT required) ─────────────────────────
 
 async function handleContact(req, res) {
-  const ip = String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  ).split(',')[0].trim()
+  const ip = clientIp(req)
 
   // Simple per-IP daily cap to prevent abuse
   const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
@@ -1251,7 +1305,7 @@ async function handleContact(req, res) {
 
   const safeName    = name.trim().slice(0, 120)
   const safeEmail   = email.trim().slice(0, 254)
-  const safeSubject = (subject || 'General Question').slice(0, 120)
+  const safeSubject = String(subject || 'General Question').replace(/\s+/g, ' ').slice(0, 120)
   const safeMessage = message.trim().slice(0, 5000)
 
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -1292,7 +1346,7 @@ async function handleSubmitReport(req, res) {
   if (authError || !user) return res.status(401).json({ error: 'Unauthorized' })
 
   // Rate limiting via Upstash
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+  const ip = clientIp(req)
   if (UPSTASH_URL && UPSTASH_TOKEN) {
     const today   = new Date().toISOString().slice(0, 10)
     const userKey = `rl:report:user:${user.id}:${today}`

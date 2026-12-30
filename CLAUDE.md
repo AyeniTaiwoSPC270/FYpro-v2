@@ -26,7 +26,7 @@ defence slides at /slides. Neither is a numbered step. Free project guides are p
 separate product, Defence Brief, Writing Planner, Abstract Generator, Instrument Builder,
 Supervisor Meeting Prep, Supervisor Email, achievements/ranks/badges/momentum ring, rating
 pop-ups, web push, referrals, share cards, changelog, roadmap, onboarding tour, paid Project Reset.
-Their database tables and rows were kept. The plan is docs/plans/2026-12-22-fypro-relaunch.md.
+Their database tables and rows were kept. Helper codes (section 7) are a different, smaller thing the owner asked for. The plan is docs/plans/2026-12-22-fypro-relaunch.md.
 
 **Past buyers keep access.** `express_defense` is no longer sold, but accounts that hold it get
 the Project Reviewer and Defense Simulator everywhere `defense_pack` does. Never drop it from an
@@ -51,7 +51,7 @@ Related products (same founder, different problems):
 ## 2. TECH STACK
 
 Frontend:    React (Vite) — NOT vanilla HTML/CSS/JS (v1 artifacts were removed from the repo May 2026)
-Styling:     Plain CSS files in src/styles with variables from theme.css (Tailwind stays for the admin page)
+Styling:     Plain CSS files in src/styles with variables from theme.css (Tailwind is still installed for its reset and `sr-only`)
 Routing:     React Router v7 (upgraded from v6 June 2026 to patch a DoS vulnerability)
 Hosting:     Vercel (Hobby plan — 12 serverless function limit, 1 cron job limit)
 Auth:        Supabase (email/password with email confirmation required + Google OAuth)
@@ -78,11 +78,14 @@ DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng �
 fypro-v2/
 ├── src/
 │   ├── App.jsx                    # Routes. /, /pricing, /about, /contact are imported statically (prerendered)
+│   │                              #   Guides and the legal pages are prerendered too, loaded first by lib/earlyPages.js. A new guide needs chapterGuides.js,
+│   │                              #   its place in ORDER (guides.js), sitemap.xml, llms.txt and a share picture. A new app route must be added to
+│   │                              #   vercel.json (rewrite and noindex header), or it is a 404 on the live site. scripts/routes.test.js checks
 │   ├── main.jsx / index.css       # Entry. index.css only has @imports
 │   ├── pages/                     # One file per route
 │   │   ├── LandingPage, Pricing, About, Contact, Privacy, Terms, CookiePolicy
 │   │   ├── Login, Signup, ForgotPassword, ResetPassword, VerifyEmail, auth/AuthConfirm
-│   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, rough topic
+│   │   ├── SplashOnboarding.jsx   # /start: school, faculty, department, level, and where the student is now (WhereNow)
 │   │   ├── Dashboard.jsx          # Current project first, older projects below
 │   │   ├── Profile, Settings, account/MyCertificates
 │   │   ├── Write.jsx              # /write: chapters, page, AI Supervisor / Draft / Plan panels
@@ -90,27 +93,37 @@ fypro-v2/
 │   │   ├── Guides.jsx             # /guides and /guides/:slug, public
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
-│   │   └── admin/Health.jsx       # Mission Control. Keeps its own dark look, only the owner sees it
+│   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
+│   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes
+│   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)
 │   │   ├── topicValidator/ chapterArchitect/ literatureMap/ methodology/ projectReviewer/
 │   │   ├── write/                 # Editor: store.js (saving), doc.js + sources.js + reading.js (pure),
 │   │   │                          #   extensions.js (TipTap), toWord/fromWord, panels, useWritten (for other tools)
 │   │   │                          #   chart.js (figure data + shapes), drawFigure.js (shapes to SVG/PNG), FigureDialog, SourcesPanel
+│   │   │                          #   endMatter.js (pure: preliminary pages, references and appendices from an imported file)
+│   │   │                          #   wordExtras.js + pictures.js: what mammoth drops on import (pictures, Word charts, equations,
+│   │   │                          #   footnotes, centred text, colour, widths). Check survive.test.js when changing import or download
+│   │   │                          #   A whole-project download has page numbers worked out by docx/layout (about 350 KB, loaded only then; close, not
+│   │   │                          #   always exact, and Word recounts them) and blank certification, dedication and acknowledgements pages. A chart's
+│   │   │                          #   numbers sit in the file's own properties (chart.js), never in the picture's description
+│   │   │                          #   memory.js (pure: what a check remembers for the next one)
+│   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
-│   │   ├── guides/                # guides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
+│   │   ├── guides/                # guides.js + questions.js + chapterGuides.js (all the text), guideFor.js (department to guide; safe to import anywhere)
 │   │   ├── defensePrep/           # DefensePrep (flow), DefenceRoom (full screen), DefenceResults,
 │   │   │                          #   PastSessions, useExaminerVoice (speech + dictation)
 │   │   ├── dashboard/             # DashTopBar, DashModals
 │   │   └── account/               # AccountLayout, EmailSettings, DeleteCards
-│   ├── components/                # Shared: Dialog, AuthLayout, PublicLayout, SchoolFields, PaidFeatureGate,
+│   ├── components/                # Shared: Dialog, AuthLayout, PublicLayout, SchoolFields, WhereNow, PaidFeatureGate,
 │   │                              #   NotificationPanel, ReportButton, Toast, FyproLogo, skeletons/, icons/ ...
-│   ├── data/                      # steps.js, plans.js, planUsage.js, defence.js, universities.js, support.js
+│   ├── data/                      # steps.js, stages.js (where the student starts), plans.js, planUsage.js, defence.js, universities.js, support.js
 │   ├── hooks/                     # useProjectState (project loading), usePaidFeatures, usePaystackCheckout, useRunLimit ...
 │   ├── context/                   # AppContext (project state), AuthContext
 │   ├── lib/                       # supabase, analytics, sentry, certificate, generateReport, db, offline-snapshot ...
 │   ├── services/                  # api.js, prompts.js (defense + reviewer prompts live SERVER-side)
-│   └── styles/                    # base, theme (tokens), site, landing, home, workspace, steps, defence-room, account
+│   └── styles/                    # base, theme (tokens), site, landing, home, workspace, steps, defence-room, account, admin (not in index.css)
 ├── api/                           # Vercel serverless functions (12 max on Hobby plan)
 │   ├── admin.js                   # Admin data + Sentry + Telegram commands + ping + error-check + maintenance toggle
 │   │                              #   + data-tab (KPIs, 8 chart datasets, 29 table counts)
@@ -140,6 +153,10 @@ fypro-v2/
 │   │   ├── credit-user.js         # Grant entitlements after verified payment
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
+│   │   ├── client-ip.js           # The visitor's own address behind Cloudflare. Every per-address limit uses it, never the raw header
+│   │   ├── login-alert.js         # At most one login alert a day per address for one account
+│   │   ├── defence-rules.js       # Questions, answers and words in a defence (shared with the browser)
+│   │   ├── defence-talk.js        # The panel's prompts, and the seal that proves what was said was not changed
 │   │   ├── usage-tracker.js       # Daily token/cost tracking
 │   │   ├── emails.js              # Every email we send: layout, words, escaping
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
@@ -148,15 +165,24 @@ fypro-v2/
 │   │   ├── workspace-ai.js        # Editor AI: chapter checks, section drafts, slides (/api/ai?action=workspace)
 │   │   ├── certificate-pdf.js     # Draws the certificate: 3 designs, upright or sideways
 │   │   ├── pdf-brand.js           # Logo, colours, font and text clean-up for our PDFs (shared with the browser)
+│   │   ├── ready.js               # When work is "Ready", must fix or could improve, and what the last check said (shared with the browser)
+│   │   ├── exact-lines.js         # The paper's own words behind each citation in a draft or a fix
+│   │   ├── read-twice.js          # Second reader for the first check of a chapter or draft
+│   │   ├── founders.js            # Where well-known theories, formulas and scales come from, with checked references
+│   │   ├── placeholders.js        # Finds "SAMPLE/2026/014", "XXX" and "insert name here", no AI (shared with the browser)
+│   │   ├── sums.js                # Works out the sums behind an AI comment (shared with the browser)
+│   │   ├── repeats.js             # Finds near-copy paragraphs, no AI (shared with the browser)
+│   │   ├── names.js               # Author names written with the initials last (shared with the browser)
 │   │   ├── quote.js               # Finds an AI comment's quote in the text (shared with the browser)
 │   │   ├── ai-prompts.js          # SERVER-side system prompts (defense + reviewer — never trust client prompts)
 │   │   ├── anthropic-proxy.js     # Shared Anthropic call wrapper
 │   │   ├── validate.js            # Shared Zod validation schemas
 │   │   ├── trace.js               # Request trace ID generator + prefixed logger
+│   │   ├── posthog.js             # Visits and tools used, from PostHog: admin Visits tab, /visits in the bot, daily report
 │   │   ├── maintenance.js         # Redis-backed maintenance mode kill switch
 │   │   └── system-log.js
 ├── migrations/                    # SQL files — run in Supabase SQL Editor
-│   └── 0002 through 0044_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
+│   └── 0002 through 0047_*.sql    # (0015 app_config, 0019 notifications, 0025 push_subscriptions,
 │                                  #  0026 user_achievements,
 │                                  #  0030 project_mode, 0031 achievements_project_scope,
 │                                  #  0032 onboarding_questions,
@@ -174,18 +200,23 @@ fypro-v2/
 │   ├── staging-schema.sql         # Schema dump for the staging Supabase project
 │   ├── load-env.js
 │   ├── generate-pwa-icons.mjs / generate-pwa-screenshots.mjs
-│   └── screenshot-*.mjs           # OG image / flyer screenshot scripts
+│   ├── make-share-images.mjs
+│   ├── page-schema.mjs           # Structured data for each prerendered page. Only describe what is on the page
+│   └── indexnow.mjs              # `npm run indexnow` after a release that changes public pages: tells Bing (ChatGPT search, Copilot)
 ├── supabase/
 │   ├── config.toml                # Local dev config — additional_redirect_urls set to www.fypro.com.ng
-│   ├── functions/                 # Supabase Edge Functions
 │   └── migrations/                # Supabase-managed migrations
 ├── public/
 │   ├── favicon.svg, favicon-*.png, icons/   # Current shield logo
 │   ├── email-logo.png             # Logo in emails
 │   ├── fypro-logo.png             # Logo for search engines
 │   ├── fonts/                     # Onest as TTF, for the certificate and progress report PDFs
-│   ├── fypro-og-image.png         # Picture shown when a link is shared
-│   ├── manifest.json, screenshots/, brain.html, brain.js, robots.txt, sitemap.xml, llms.txt, pricing.md
+│   ├── og/                        # Picture shown when a link is shared, one per public page. Drawn by
+│   │                              #   `npm run share-images`. A new guide needs one or the build stops
+│   ├── manifest.json, screenshots/, robots.txt, sitemap.xml, llms.txt, pricing.md
+├── docs/images/                   # Pictures in README.md (sample data only)
+├── links/                         # Link in bio page, links.fypro.com.ng. Plain HTML, its own Vercel project (fypro-links)
+├── marketing/                     # Logos, profile pictures and text, wallpapers. Nothing here is served
 ├── design-system/
 │   └── fypro/
 │       └── MASTER.md              # Design system — ALWAYS read before any UI work
@@ -226,12 +257,15 @@ fypro-v2/
 - SENTRY_ORG                       ← org slug: "fypro"
 - SENTRY_PROJECT                   ← project slug
 - RESEND_API_KEY
+- POSTHOG_PERSONAL_API_KEY         ← read-only (endpoint:read). Without it the Visits tab and /visits say "not set up"
 - DAILY_CAP_USD                    ← $10/day default
 - ADMIN_EMAIL                      ← server-side admin checks in api/ endpoints
 - CRON_SECRET                      ← gates send-nurture-email + daily-report + error-check crons
 - TELEGRAM_BOT_TOKEN               ← @fypro_admin_bot token
 - TELEGRAM_CHAT_ID                 ← Taiwo's personal Telegram chat ID
 - TELEGRAM_WEBHOOK_SECRET          ← bot rejects ALL inbound updates if unset (fails closed)
+- OPENALEX_API_KEY, SEMANTIC_SCHOLAR_API_KEY ← free, optional. Without the first, OpenAlex allows about 100 searches a
+  day and refuses several at once, so drafts find fewer papers
 - GMAIL_USER                       ← unused, kept for future use
 - GMAIL_APP_PASSWORD               ← unused, kept for future use
 
@@ -282,10 +316,9 @@ All tables have RLS enabled. Zero tables with rowsecurity=false (verified).
 - id (uuid)
 - project_id (FK → projects)
 - user_id (FK → users)
-- step_name (text)
-- result (jsonb)
-- completed_at
-- updated_at (auto-updated via trigger — added migration 0022)
+- step_type (text) — one row per project and step
+- result_json (jsonb), input_summary (text, nullable)
+- created_at, updated_at (auto-updated via trigger — added migration 0022)
 
 ### defense_sessions
 - id (uuid)
@@ -308,7 +341,7 @@ All tables have RLS enabled. Zero tables with rowsecurity=false (verified).
 - id (uuid)
 - user_id (FK → users)
 - session_id (FK → defense_sessions)
-- certificate_number (text, unique — format: FYP-2026-XXXXXX)
+- certificate_number (text, unique — format: FYP-2026-XXXXXX, random letters and digits since migration 0046, never a counter)
 - issued_at
 - faculty (text, nullable — added migration 0033)
 - department (text, nullable — added migration 0033)
@@ -393,6 +426,13 @@ No longer read by the app: old express projects show in My Projects like any oth
 ### system_logs
 - General server-side event log (27 rows in prod)
 
+### What a browser may write (migrations 0046 and 0047)
+- Students write to projects, project_steps, workspace_documents, notifications, users and a few more tables directly, so limits live in the
+  database: rows a day, rows in all, row size, 50 MB of writing for one account, 20 waiting uploads. Errors use code 23514 (check_violation).
+- role, email, institution_id, referral_code, supervisor_id and created_at are put back to what they were if a browser changes them.
+- defense_turns, and any change to defense_sessions, are server only. New functions in public start closed: GRANT EXECUTE to who needs it.
+- A new table needs its own policies, and its own limit_client_rows trigger if a browser can write to it.
+
 ### user_progress
 - Tracks per-user workflow progress state (6 rows in prod)
 
@@ -417,7 +457,7 @@ No longer read by the app: old express projects show in My Projects like any oth
 - context (jsonb, default '{}')
 - status (text, CHECK IN ('open', 'acknowledged', 'resolved'), default 'open')
 - created_at
-- Users can INSERT and SELECT own rows. NO client UPDATE/DELETE — status managed server-side.
+- Users can SELECT own rows. NO client INSERT/UPDATE/DELETE — written and managed server-side.
 - Submitted via ReportButton → /api/notify?action=submit-report. Fires Telegram alert on insert.
 
 ### dead_letter_queue (migration 0042)
@@ -432,12 +472,20 @@ No longer read by the app: old express projects show in My Projects like any oth
 
 ### workspace_documents (migration 0044)
 - id, project_id (FK → projects, CASCADE), user_id (FK → users, CASCADE)
-- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style), 'sources' (cited papers),
-  'slides' ({ minutes, items })
+- section_key (text) — 'abstract', 'chapter-1'..'chapter-12', 'settings' (page and citation style; also { chapters: [{n,title}], removed } once the student edits the chapter list, number = position), 'sources' (cited papers),
+  'titlepage', 'declaration', 'certification', 'dedication', 'acknowledgements', 'abbreviations', 'appendices', and 'front-1'..'front-99'
+  (pages the student added; an empty title means removed). These are the pages around the chapters;
+  never in sectionList, so no AI check or draft reads them),
+  'slides' ({ minutes, items }), 'endmatter' (preliminary pages, reference list and appendices of an imported Word file, put back by the whole-project download)
 - title, content (jsonb, TipTap JSON, 3 MB cap), comments (jsonb: Supervisor summary + items), words
 - version (integer) — a save only lands if the row still has the version the browser started from
 - UNIQUE (project_id, section_key). Own-row SELECT/INSERT/UPDATE/DELETE policies; the client writes it directly.
 - Until the table exists the editor saves on the device only and says so.
+
+### helpers and helper_sales (migration 0045)
+- helpers: name, whatsapp, email, code (unique), active. helper_sales: one row per payment started with a code, with the
+  20% worked out then (owed_kobo), confirmed_at once Paystack confirms, status 'owed' | 'paid' | 'cancelled'
+- Service-role only, no client policies. The switch is app_config 'helpers_enabled' (no row means off)
 
 ### ai_call_log (migration 0043)
 - id (uuid)
@@ -466,13 +514,13 @@ Key policy patterns:
 - users: SELECT/UPDATE own row only
 - user_entitlements: SELECT own row, NO client writes (service_role only)
 - projects: SELECT/INSERT/UPDATE/DELETE own rows only
-- project_steps: SELECT/INSERT/UPDATE own rows only
+- project_steps: SELECT/INSERT/UPDATE own rows only, inside own projects only
 - payments: SELECT own rows only (service_role writes via webhook)
 - institutions: readable by all authenticated users (reference data)
 - defense_certificates: service role inserts only
 - referrals/defense_credits: service role writes only
-- user_ratings: INSERT + SELECT own rows; admin reads all via service_role
-- user_reports: INSERT + SELECT own rows; service_role manages status field
+- defense_turns: SELECT own rows only. defense_sessions: SELECT, and INSERT of a new one in progress
+- user_ratings, user_reports, payment_issues: no client INSERT (reports go through /api/notify)
 
 The three mistakes this project has been designed to prevent:
 1. Storing subscription status on a user-writable table (leads to free premium exploit)
@@ -505,9 +553,16 @@ Payment flow:
 9. Telegram alert sent
 
 CRITICAL: bodyParser must be disabled in payments.js for raw body HMAC verification.
-Idempotency: paystack_reference UNIQUE constraint + .eq('status','pending') guard prevents double-crediting.
+Idempotency: paystack_reference UNIQUE constraint + a status guard (pending or failed) prevents double-crediting. A payment marked failed can
+still be credited, because a bank transfer can arrive after the student closes the pay box. If the plan can't be given, the payment goes back to
+pending and Paystack tries again.
 Race condition: Both verify and webhook paths are safe due to idempotency guard.
 All payment actions are rate-limited.
+
+Helper codes (api/_lib/helpers.js): a student can enter the code of whoever told them about FYPro, or arrive by
+/?ref=CODE. It is optional, never changes the price and must never stop a payment, so nothing in it throws. A sale counts only
+after Paystack confirms, and nobody earns on their own payment. The owner pays helpers by bank transfer and marks it in the
+admin Helpers tab, which also has the switch for everyone and one for each helper.
 
 Checkout UX: PaidFeatureGate opens the Paystack inline popup DIRECTLY (no navigation
 to /pricing). PostHog paywall_shown event fires when the gate renders.
@@ -526,15 +581,86 @@ The ANTHROPIC_API_KEY is NEVER in the frontend.
 Actions handled by /api/ai:
 - general workflow (topic_validator, chapter_architect, etc.)
 - defense (Defense Simulator turns; reads the student's chapters from the editor)
+  The browser sends { stage, defenseContext, sessionId, said, seal, answer }, never a prompt, a message list, a turn number or a score. Each
+  reply comes with a seal over everything said (defence-talk.js). A changed word, project or session breaks it and the server answers 409. The
+  first mark for a question is the one that counts, and a final score needs 3 marked answers. A free account gets 14 panel replies in all.
 - workspace (editor): mode 'review' = AI Supervisor comments, 'draft' = section draft, 'slides' = defence
   slides from the chapters. Drafts cite only
   papers from our own search, and stay marked in the editor until the student says they checked them.
   A draft reads inside the papers that have a free copy (paper-text.js, up to 8, about 5 usually open) and
   falls back to the summary for the rest. The panel says which. Links come from outside: only open them through
   paper-text.js, which refuses private addresses and checks every redirect.
+  A claim with no source is searched for after the draft is written (fillGaps). It is cited only when a paper's own words,
+  checked in code, back it up. Otherwise it is cut and listed under "Left out". If the search was refused, the gap stays.
+  Claims that something "has not been studied" are cut too (dropNotStudied). Redrafting a section replaces it by default.
+  Every draft is then read a second time only to find mistakes (secondRead): claims their paper doesn't make and
+  conclusions that don't follow. Sure ones are corrected or cut, and code rejects a correction that adds a number or a
+  paper. Doubts go to the student under "Before you use it". If there was no time, the student is told.
+  The Supervisor runs a separate reasoning check beside the main one (REASONING_SYSTEM). In one prompt it was missed.
+  Repeated paragraphs: near copies are found in the browser without AI (repeats.js), reworded ones by the Supervisor
+  (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
+  Beside the second read, exact-lines.js finds the paper's own words behind each citation. Code checks they are really in the
+  paper and copies them from there. A citation with no line says so and never borrows one from a similar sentence. The words
+  are kept on the citation itself (`lines` on the cite node), and clicking a citation opens them in the Sources panel.
+  mode 'fix' = new wording for one Supervisor comment. The student sees old and new and accepts. No run is used when
+  there is nothing to offer.
+  A fix is shown the rest of its paragraph, and dropRestated() cuts any sentence that says it again. dropCopies() does the
+  same for near-copy paragraphs in a draft. noBrief() keeps our own instructions out of comments.
+  Removing a repeat: removalWarning() in doc.js says when a section would lose its opening.
+  mode 'corrections' = what a real supervisor wrote, pasted in, turned into a checklist (comment kind 'supervisor').
+  cleanCorrections() drops any correction that is not in the pasted words and adds any the AI missed. The list is kept
+  with the chapter's comments and survives a new check and a new import (keepCorrections). Paste only, no photos.
+  founders.js cites the original of a well-known theory, formula or scale (TAM, Yamane, Cronbach's alpha and about 30 more). The student
+  is told FYPro has not read it. Check a new entry on Crossref before adding it.
+  A draft leaves at most 3 gaps, a fix at most 2, and none inside brackets as a note to the student: those go to "Before you use it".
+  A student's own heading goes where it belongs (draftPlace in doc.js): inside a review as a subheading, or before the closing sections.
+  An abstract has no headings, so sectionOf() treats all of it as one section. It may not exist yet: keep the doc?.content guards.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
-  Time budget: 14 s to find and read papers, 41 s to write, inside Vercel's 60.
+  Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
+
+One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared by the Supervisor, Reviewer and drafts):
+- A point is "must" (a real supervisor would send it back) or "could". A must has to name one of six rules, or code makes it a
+  "could". No must left means "Ready". There is no fixed number of points: up to 10, and none is a fine answer.
+- "Ready" means FYPro found nothing that must change, not that the supervisor will approve. The screens say so.
+- The first check is read by two readers at once (read-twice.js), so more comes out at the start. After that the list is locked.
+  On a later check only two things can block "Ready": a point still open, or a fault the student's own change caused. Code decides
+  that by comparing sentences (changeFinder in ready.js), not the AI. Anything else new is marked `late`, shown under "We missed
+  this last time" and doesn't block. A PDF scan has no text to compare, so there the AI's word is taken.
+- A point only counts as fixed when the student changed something about it. The AI names the line in "by" and code checks it (reallyFixed).
+  When part of it is fixed, "left" says what remains.
+- A placeholder left in the work (placeholders.js) is always a must, on every check, whatever the AI said about it.
+- On a first review, code also looks for a paragraph used twice across chapters (usedTwice).
+- A review that ran out of room before its first point is asked for again by the page. It uses no review.
+- The Reviewer's score can't go down unless the student's changes brought in a new "must". It climbs towards 68 as the musts are fixed
+  (earnedScore in ready.js), because the AI only moved it by a mark or so. The AI is not shown its old grade.
+- Any point that says a figure is wrong comes with its working. sums.js does the arithmetic and drops the point when the draft is right.
+- Reviewer points carry a `quote`. "Fix this" opens that chapter in the editor with the point beside it and asks for new wording
+  (withReviewPoint in memory.js). The student accepts or refuses. An uploaded file has to be imported into the editor first.
+- A whole project can use up the review's room, because the thinking counts toward it. The reviewer has 180 s and about 23,000
+  tokens (api/project-reviewer.js), and sends a line every 10 s so a slow connection isn't dropped. If it still runs out,
+  rescueReview() keeps what was finished, so weaknesses must stay ahead of strengths and questions in REVIEW_SHAPE. Don't tell it to think less: it then invents faults and marks too low.
+- The Supervisor and Reviewer are sent their last check. Fixed points are listed, open ones keep their words, and unchanged
+  text only gets a new point if it is a must. The reasoning check can't hold back lines it passed before.
+- The same text or file again gives the same answer, with no AI call and no run used. So does a topic FYPro suggested itself
+  (topicValidator/lastCheck.js). A topic is a title: missing levels, mixes or sample sizes are not faults in it.
+- When changing a prompt, check a sound chapter several times (it should be "Ready"), then the same one with a false claim added.
+
+Citations the student typed (citations.js, code only, no AI): one with no entry in any reference list is a must. A listed one that
+is in neither Crossref nor OpenAlex is a "could" that says we couldn't find it, never that it is fake: many Nigerian works aren't
+listed. Papers added through FYPro and founders.js works are not questioned. When the lookup fails, it says nothing.
+OpenAlex sometimes gives one article another's summary, so wrongSummary() in papers.js drops a summary that shares almost
+nothing with its title. A chapter check has 90 s (Cloudflare gives up on a silent reply at about 100).
+
+Defence marking (HOW TO SCORE in ai-prompts.js): an answer is marked only on the question that was asked. Before
+December 2026 good answers lost marks for things nobody asked. When changing it, compare weak, wrong and bluffing
+answers (should stay at 1 to 4) with strong ones (7 or more).
+The panel works out any sum in "sums_check" before it marks, because it once told a student a correct figure was wrong. The
+student never sees that field. Keep it first in the JSON, so it is written before the scores. "asked_check" comes next: what the
+question asked for and whether each part was given. An answer that gives every part gets at least 7.
+An examiner's reaction only comments. nextQuestion() in defence.js cuts any asking out of it, so nothing is asked twice.
+Each examiner's final mark is the average of the marks they gave (withExaminerMarks), like the overall score on the server.
+A workspace answer that comes back broken is asked for once more when there is time.
 
 Hardening (June 2026):
 - Defense + reviewer SYSTEM PROMPTS are resolved server-side from api/_lib/ai-prompts.js.
@@ -549,10 +675,12 @@ Hardening (June 2026):
 
 Rate limits (enforced via Upstash Redis):
 - General: 30 req/IP/hour, 30 req/user/day
-- Defense: 5 sessions/user/day
+- Defense: 5 sessions/user/day, counted on the server from first answers (defencesToday in api/ai.js), and 50 requests
+- ipDay limits are several times userDay on purpose: a campus Wi-Fi or a mobile network is one address for many students
 - Free-tier per-step run limits: Chapter Architect and Methodology Advisor allow 3 free runs
-- Project Reviewer: 1 free review, counted on the server only when it succeeds (FREE_REVIEWS)
-- Editor: 3 free chapter checks, 3 free section drafts and 1 free set of slides; 40, 40 and 10 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
+- Project Reviewer: 1 free review, 10 on the Student Plan, no total on the Defence Plan. Counted on the server only when it succeeds (REVIEW_LIMITS).
+  10 requests a day for everyone. A failed try is given back (giveBackRequest, up to 10 a day), and the quick check on a text file is counted apart
+- Editor: 3 free chapter checks, 3 free section drafts, 5 free fixes, 1 free set of slides and 2 free correction lists; 40, 40, 100, 10 and 20 on the Student Plan (WORKSPACE_LIMITS in api/_lib/free-limits.js)
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
@@ -573,16 +701,20 @@ Cache key = SHA-256 hash of (system prompt + user prompt + parameters).
 APIs used (all free, no key required):
 - Semantic Scholar: api.semanticscholar.org (primary)
 - OpenAlex: api.openalex.org (fallback when <3 results from Semantic Scholar)
-- Crossref: api.crossref.org (metadata enrichment)
+- Crossref: api.crossref.org (metadata enrichment, and the backup when OpenAlex refuses; slow, 4 to 20 s)
 
 Shared module: /api/_lib/papers.js
 
 Long titles: OpenAlex needs every word to match, so searchQueries() cuts a long title to key words before
 searching. The Sources panel still searches for exactly what was typed.
+A title that studies several things ("... on the hardness, strength and corrosion of ...") gets one search each (topicParts).
 
 Nigerian research quirk: Strip geographic modifiers like "in Nigeria" before OpenAlex
 fallback — broadens search and returns more results. Sparse local literature is framed
 as an originality opportunity in the UI, not a failure.
+
+onTopic() leaves out papers that share only the topic's common words (never below 8). It is not used in the Sources panel.
+A paper with no journal is looked up by title (sameWork). If that fails, the student is told to add the journal.
 
 Used in:
 - Topic Validator: fetch papers → pass as context to Claude
@@ -612,6 +744,7 @@ Outbound alerts (fire automatically):
 
 Inbound commands (tap buttons or type):
 - /start or /help → shows inline keyboard with all commands
+- /visits [1|7|30|90] → visits, page views, sources, pages and tools used, from PostHog
 - /stats, /revenue, /users, /spend, /errors, /payments, /health
 - /broadcast <message> → email all users; /broadcast_paid <message> → email paid users only
 - /alerts [on|off] → mute/unmute the daily 9PM WAT report (tappable toggle button; state
@@ -645,7 +778,12 @@ Old /express*, /supervisor-prep, /changelog and /roadmap URLs redirect.
 
 Dashboard flow:
 - The current project is at the top with its next step. Older projects are listed below.
-- "New project" is free. It archives the current project and starts another.
+- Steps 1 to 3 can be skipped by a student who already has a topic, chapters or a method. The project_steps row then has
+  result_json { skipped: true, ... }, the step says "You already have this" (state.stepsSkipped), it uses no run and it
+  does not count as done. Their topic is kept word for word, and checking it later never changes it.
+- A suggestion the student has not chosen yet is saved with result_json { not_chosen: true }. It shows again after a reload and does
+  not count as done. Don't call that field "suggested": topic results already have a `suggested` list of papers.
+- "New project" is free. It asks where the student is now. It archives the current project and starts another.
 - /account/email-preferences redirects to /settings#emails (old emails link to it).
 
 Defence flow: paid students can run the weak-spot scan first. Free students go straight in,
@@ -671,6 +809,9 @@ and the error-spike check.
 UptimeRobot handles uptime pings (/api/admin?action=ping, accepts HEAD).
 
 If adding a new endpoint: must merge an existing one first.
+
+Build script: `build:site`, set as buildCommand in vercel.json. Never name a script `vercel-build`: Vercel runs a script with
+that name again for every function, which made each build take 9 minutes instead of about 2.
 Safe merge candidates: supervisor-prep already merged into ai.js, notify.js handles both outbound alerts and inbound webhook.
 
 ---
@@ -696,6 +837,8 @@ Current style-src includes:
 - https://fonts.googleapis.com
 - https://paystack.com
 
+Also base-uri 'self' and frame-ancestors 'none' (nobody can put FYPro inside their own page).
+
 If adding a new third-party service, update vercel.json CSP before deploying.
 
 ---
@@ -705,9 +848,11 @@ If adding a new third-party service, update vercel.json CSP before deploying.
 Read design-system/fypro/MASTER.md before any UI work. In short:
 - One light theme: white, bright blue (--blue), navy text (--ink). No dark mode.
 - Font: Onest everywhere.
-- Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and the admin page.
+- Colours come from src/styles/theme.css. Hex only in emails, PDFs, certificates and charts that become pictures.
 - Reuse the fy- classes, Dialog.jsx and the layouts before writing new CSS.
 - Plain words, British spelling, no long dashes, no made-up numbers or reviews.
+- Flyers, posts and other marketing: read .claude/skills/fypro-brand/SKILL.md. Every flyer carries the social accounts,
+  the logo and fypro.com.ng. Flyer templates, captions and the posting schedule stay out of this public repo.
 
 ---
 
@@ -792,7 +937,7 @@ Session discipline:
 
 CSS naming prefixes (one per file, never mix):
 fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
-wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css
+wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css · ad- admin.css (imported by Health.jsx, so students never download it)
 
 index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
 of the stylesheet).
@@ -804,6 +949,13 @@ Page weight matters, students are on mobile data:
 - Import from src/lib/sentry.ts, never `import *` or `import('@sentry/react')`. Either one puts
   about 380 KB back in the main file for everyone.
 - Analytics loads only after a visitor accepts cookies. Never send PostHog an email or name.
+  Page visits are counted, and every event goes through src/lib/cleanUrls.js, which strips sign-in and reset codes
+  from addresses and keeps only utm_ tags. Keep that step. It also drops automatic clicks outside the public pages,
+  because PostHog saves the words that were clicked and those can be a student's topic. Never send research text.
+- Every event carries app_version, plan and visitor ('team' on a device that has opened /admin, left out of the numbers).
+  payment_completed is sent by trackPayment() on the payment success page, once per payment.
+- The admin and bot numbers come from the PostHog endpoint site_numbers (project 417184). Its query is kept in
+  docs/posthog/site_numbers.sql. Change both, then raise VERSION in api/_lib/posthog.js. A new event needs adding there too.
 
 ---
 
@@ -824,9 +976,9 @@ v3 target:        December 2026
 
 ### ESLint suppression baseline (added 2026-08-01)
 
-`eslint-suppressions.json` freezes **95 pre-existing lint errors across 28 files** (December 2026) as a
+`eslint-suppressions.json` freezes **70 pre-existing lint errors across 25 files** (December 2026) as a
 baseline via ESLint 9's bulk-suppressions feature, so `npm run lint` is a real CI/deploy
-gate against *new* violations without blocking on an unbounded cleanup. Most of what is left
+gate against *new* violations without blocking on an unbounded cleanup. The largest share
 is in `src/pages/admin/Health.jsx`.
 
 Fixing one: run `npm run lint:prune` after the fix and commit the updated

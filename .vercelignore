@@ -10,7 +10,7 @@
 # Vercel's own zero-config API detection already ignores underscore-prefixed
 # directories like api/_lib/ (see scripts/lint-api-functions.js's own doc
 # comment) — those test files were never at risk, and excluding them anyway
-# strips them from the vercel-build container, so `npm run test` silently ran
+# strips them from the Vercel build container, so `npm run test` silently ran
 # a smaller suite there than in CI (18/33 files, missing the payments/auth/
 # credit suites under api/_lib/). Only the 5 top-level api/*.test.* files pose
 # the actual function-count risk.

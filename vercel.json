@@ -1,7 +1,8 @@
 {
+  "buildCommand": "npm run build:site",
   "functions": {
     "api/ai.js": {
-      "maxDuration": 60
+      "maxDuration": 100
     },
     "api/certificate.js": {
       "includeFiles": "public/fonts/*.ttf"
@@ -13,32 +14,24 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    { "source": "/express", "destination": "/dashboard", "permanent": true },
+    { "source": "/express/:path*", "destination": "/dashboard", "permanent": true },
+    { "source": "/express-onboarding", "destination": "/dashboard", "permanent": true },
+    { "source": "/supervisor-prep", "destination": "/dashboard", "permanent": true },
+    { "source": "/account/achievements", "destination": "/dashboard", "permanent": true },
+    { "source": "/account/referrals", "destination": "/dashboard", "permanent": true },
+    { "source": "/referrals", "destination": "/", "permanent": true },
+    { "source": "/changelog", "destination": "/", "permanent": true },
+    { "source": "/roadmap", "destination": "/", "permanent": true },
+    { "source": "/fypro-og-image.png", "destination": "/og/home.png", "permanent": true }
+  ],
   "rewrites": [
-    { "source": "/((?!api/|assets/).*)", "destination": "/shell.html" }
+    { "source": "/((?:login|signup|forgot-password|reset-password|verify-email|auth|maintenance|verify|dashboard|start|profile|settings|account|payment-success|admin|app|slides|write)(?:/.*)?)", "destination": "/shell.html" }
   ],
   "headers": [
     {
-      "source": "/login",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/signup",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/forgot-password",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/reset-password",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/verify-email",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-    },
-    {
-      "source": "/payment-success",
+      "source": "/((?:login|signup|forgot-password|reset-password|verify-email|auth|maintenance|verify|dashboard|start|profile|settings|account|payment-success|admin|app|slides|write)(?:/.*)?)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
@@ -74,7 +67,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-srBYVOf7H1vIZJhrpsDE36nw05bbMdtdlQPYWWWp+Dk=' https://js.paystack.co https://us-assets.i.posthog.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://paystack.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.anthropic.com https://*.supabase.co wss://*.supabase.co https://api.elevenlabs.io https://api.paystack.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io wss://*.ingest.sentry.io https://us.i.posthog.com https://us-assets.i.posthog.com https://accounts.google.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src https://js.paystack.co https://checkout.paystack.com https://accounts.google.com; media-src 'self' blob:; object-src 'none';"
+          "value": "default-src 'self'; script-src 'self' 'sha256-srBYVOf7H1vIZJhrpsDE36nw05bbMdtdlQPYWWWp+Dk=' https://js.paystack.co https://us-assets.i.posthog.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://paystack.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.anthropic.com https://*.supabase.co wss://*.supabase.co https://api.elevenlabs.io https://api.paystack.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io wss://*.ingest.sentry.io https://us.i.posthog.com https://us-assets.i.posthog.com https://accounts.google.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src https://js.paystack.co https://checkout.paystack.com https://accounts.google.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
         }
       ]
     }

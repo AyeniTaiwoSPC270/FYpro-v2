@@ -4,6 +4,7 @@
 import { jsPDF } from 'jspdf'
 import { STEPS } from '../data/steps'
 import { scoreBand } from '../data/defence'
+import { isMust } from '../../api/_lib/ready.js'
 import {
   addOnest, cleanText, drawLogo,
   AMBER, AMBER_WASH, BLUE, BLUE_DARK, BLUE_WASH, GREEN, GREEN_WASH, INK, INK_2, INK_3, RED, RED_WASH, RULE, WHITE,
@@ -132,7 +133,7 @@ function writer(doc, font) {
 }
 
 function heading(doc, w, font, state) {
-  const done = STEPS.map((_, i) => Boolean(state.stepsCompleted?.[i]))
+  const done = STEPS.map((_, i) => Boolean(state.stepsCompleted?.[i] && !state.stepsSkipped?.[i]))
   drawLogo(doc, PAGE.side, w.y(), 11)
   doc.setFont(font, 'normal'); doc.setFontSize(10); doc.setTextColor(INK_3)
   doc.text(today(), PAGE.width - PAGE.side, w.y() + 6.8, { align: 'right' })
@@ -208,9 +209,14 @@ function reviewStep(w, review, fileName) {
   if (fileName) w.text(`File: ${fileName}`, { colour: INK_3 })
   w.text(review?.grade_justification)
   if (review?.grade) w.text('This is FYPro’s estimate. Your department gives the real grade.', { size: 9, colour: INK_3 })
-  const fixes = list(review?.weaknesses)
-  if (fixes.length) w.label('Fix these')
+  const fixes = list(review?.weaknesses).filter(isMust)
+  if (fixes.length) w.label('Must fix')
   fixes.forEach(item => w.point(item.title, [item.detail, item.fix && `What to do: ${item.fix}`], AMBER))
+  const could = list(review?.weaknesses).filter(item => !isMust(item))
+  if (could.length) w.label('Could improve')
+  could.forEach(item => w.point(item.title, [item.detail, item.fix && `What to do: ${item.fix}`], AMBER))
+  const missing = list(review?.missing_parts).filter(part => typeof part === 'string')
+  if (missing.length) { w.label('Parts we could not find'); missing.forEach(part => w.text(part)) }
   const strengths = list(review?.strengths)
   if (strengths.length) w.label('What is working')
   strengths.forEach(item => w.point(item.title, [item.detail], GREEN))
@@ -249,7 +255,7 @@ function footers(doc, font) {
 export function buildReport(state, fonts = {}, doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })) {
   const font = addOnest(doc, fonts.regular, fonts.bold)
   const w = writer(doc, font)
-  const done = state.stepsCompleted || []
+  const done = (state.stepsCompleted || []).map((d, i) => d && !state.stepsSkipped?.[i])
   const review = state.uploadedProject?.reviewData ?? (state.uploadedProject?.grade ? state.uploadedProject : null)
   // Older projects saved the weak spots inside an object.
   const flags = list(Array.isArray(state.redFlags) ? state.redFlags : state.redFlags?.flags)
@@ -260,7 +266,7 @@ export function buildReport(state, fonts = {}, doc = new jsPDF({ unit: 'mm', for
   if (done[0]) topicStep(w, state)
   if (done[1] && state.chapterStructure) chapterStep(w, state)
   if (state.literatureMap) literature(w, state)
-  if (done[2] && (state.methodology || state.chosenMethodology)) methodStep(w, state)
+  if (state.stepsCompleted?.[2] && (state.methodology || state.chosenMethodology)) methodStep(w, state)
   if (review || (done[3] && state.uploadedProject?.fileName)) reviewStep(w, review, state.uploadedProject?.fileName)
   if (state.defenseSummary || flags.length) defenceStep(w, state.defenseSummary, flags)
   footers(doc, font)

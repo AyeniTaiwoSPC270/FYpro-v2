@@ -22,8 +22,23 @@ export const FREE_STEP_LIMITS = {
 export const WORKSPACE_LIMITS = {
   chapter_check: { free: 3, student_pack: 40 },
   chapter_draft: { free: 3, student_pack: 40 },
+  comment_fix:   { free: 5, student_pack: 100 },
   project_slides: { free: 1, student_pack: 10 },
+  supervisor_corrections: { free: 2, student_pack: 20 },
 };
 
-// One full Project Reviewer review on a free account. Enforced in api/project-reviewer.js.
-export const FREE_REVIEWS = 1;
+// Full Project Reviewer reviews, per plan. Enforced in api/project-reviewer.js. The Defence Plan has only the daily limit.
+export const REVIEW_LIMITS = { free: 1, student_pack: 10 };
+
+// Requests a day for each counter, per student. Some tools share a counter. The server enforces
+// these and the plan card shows what is left of them.
+export const DAILY_LIMITS = {
+  'topic-validator': 10,
+  'literature-map':  20,
+  claude:            30, // Chapter Architect and Methodology Advisor
+  workspace:         40, // chapter checks, section drafts, slides and supervisor corrections
+  'workspace-fix':   60,
+  reviewer:          10,
+};
+
+export const DEFENCES_A_DAY = 5;

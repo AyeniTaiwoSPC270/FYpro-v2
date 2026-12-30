@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { trackEvent } from '../../lib/analytics'
 import AuthLayout from '../../components/AuthLayout'
 
 
@@ -122,6 +123,7 @@ export default function AuthConfirm() {
           // account, which would otherwise cause a false "new signup" alert on every login.
           const accountAgeMs = Date.now() - new Date(u.created_at).getTime()
           const isNewGoogleSignup = accountAgeMs < 2 * 60 * 1000
+          trackEvent(isNewGoogleSignup ? 'signed_up' : 'logged_in', { method: 'google' })
           if (isNewGoogleSignup && oauthData.session?.access_token) {
             fetch('/api/notify', {
               method: 'POST',

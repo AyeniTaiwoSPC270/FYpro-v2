@@ -10,6 +10,7 @@
 //   saving / saved
 
 import { countWords } from './doc.js'
+import { END_KEY } from './endMatter.js'
 
 const SAVE_DELAY = 1500
 const RETRY_DELAY = 15000
@@ -149,13 +150,13 @@ export class WritingStore {
 
   async saveAll() {
     if (this.deviceOnly) return
+    let failed = false
     for (const key of [...this.dirty]) {
       if (this.conflicts[key]) continue
       const doc = this.docs[key]
       try {
         const result = await this.db.save(key, { ...doc, words: countWords(doc.content) }, doc.version ?? null)
-        this.failed = false
-        this.unsafe = false
+        if (!failed) { this.failed = false; this.unsafe = false }
         if (result.conflict) {
           const theirs = fromRow(result.conflict)
           // Our own save got through but its answer was lost on the way back.
@@ -165,9 +166,9 @@ export class WritingStore {
           this.settled(key, doc, result.version)
         }
       } catch {
-        this.failed = true
+        // One part that won't save must not hold back the others.
+        failed = this.failed = true
         if (!this.backUp(key)) this.unsafe = true
-        return
       }
     }
   }
@@ -182,7 +183,7 @@ export class WritingStore {
 
   // ── Two devices ──
   clash(key, theirs) {
-    if (key === 'sources' || key === 'settings') {
+    if (key === 'sources' || key === 'settings' || key === END_KEY) {
       const mine = this.docs[key]
       this.docs[key] = { ...mine, version: theirs.version, content: key === 'sources' ? mergeSources(mine.content, theirs.content) : mine.content }
       return

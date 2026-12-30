@@ -7,18 +7,34 @@ import { showToast } from '../../components/Toast'
 import { useProjectState } from '../../hooks/useProjectState'
 import LiteratureMap from '../literatureMap/LiteratureMap'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
 import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
+import { plannedWords, pagesFor, ASSUMED_WORDS, WORDS_PER_PAGE } from './words.js'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
+
+const TOO_SHORT = {
+  words: 'Enter 5,000 words or more, or leave the box empty.',
+  pages: `Enter ${Math.ceil(5000 / WORDS_PER_PAGE)} pages or more, or leave the box empty.`,
+}
 
 const LOADING_MESSAGES = [
   'Laying out your chapters',
   'Sharing the words between them',
   'Almost done',
 ]
+
+// What the number in the box comes to, in the other measure.
+function lengthHint(typed, unit) {
+  const planned = plannedWords(typed, unit)
+  if (!planned) return TOO_SHORT[unit]
+  if (planned.assumed) return `Don't know it? Leave this empty and we'll plan around ${ASSUMED_WORDS.toLocaleString()} words, about ${pagesFor(ASSUMED_WORDS)} pages.`
+  return unit === 'pages'
+    ? `About ${planned.words.toLocaleString()} words.`
+    : `About ${pagesFor(planned.words)} pages of text. Pictures and tables add more.`
+}
 
 function ChapterRow({ chapter, idx, isOpen, isEditing, draft, onToggle, onEdit, onSave, onDraftChange }) {
   const points = chapter.key_content || []
@@ -68,8 +84,8 @@ function ChapterRow({ chapter, idx, isOpen, isEditing, draft, onToggle, onEdit, 
 }
 
 export default function ChapterArchitect() {
-  const { state, studentContext, completeStep } = useApp()
-  const { saveStep, projectId } = useProjectState()
+  const { state, studentContext, completeStep, navigateStep } = useApp()
+  const { saveStep, haveAlready, projectId } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
@@ -77,13 +93,21 @@ export default function ChapterArchitect() {
   const { isOverLimit } = useRunLimit(features, featuresLoading)
   const overLimit   = isOverLimit('chapter_architect')
 
-  const restored = Boolean(state.stepsCompleted[1] && state.chapterStructure)
+  const restored = Boolean(state.chapterStructure)
 
   // ── Main card state ───────────────────────────────────────────────────────
   const [hasSubmitted, setHasSubmitted]     = useState(false)
   const [section, setSection]               = useState(restored ? 'result' : 'input')
   const [structureType, setStructureType]   = useState(state.structureType || 'standard-5')
-  const [wordCount, setWordCount]           = useState(String(state.totalWordCount || state.chapterStructure?.total_word_count || ''))
+  const [wordCount, setWordCount]           = useState(String(state.totalWordCount || (!state.chapterStructure?.assumed_words && state.chapterStructure?.total_word_count) || ''))
+  // The box holds words or pages. What is saved is always words.
+  const [unit, setUnit]                     = useState('words')
+  const switchUnit = next => {
+    if (next === unit) return
+    const number = parseInt(wordCount, 10)
+    if (number) setWordCount(String(next === 'pages' ? pagesFor(number) : number * WORDS_PER_PAGE))
+    setUnit(next)
+  }
   const [error, setError]                   = useState(null)
   const [resultError, setResultError]       = useState(null)
   const [btnDisabled, setBtnDisabled]       = useState(false)
@@ -157,11 +181,12 @@ export default function ChapterArchitect() {
 
   async function handleGenerate() {
     if (caInflightRef.current) return
-    const wc = parseInt(wordCount, 10)
-    if (!wc || wc < 5000) {
-      setError('Enter a word count of 5,000 or more.')
+    const planned = plannedWords(wordCount, unit)
+    if (!planned) {
+      setError(TOO_SHORT[unit])
       return
     }
+    const { words: wc, assumed } = planned
     setError(null)
     caInflightRef.current = true
     setBtnDisabled(true)
@@ -186,9 +211,11 @@ export default function ChapterArchitect() {
     setSection('loading')
 
     buildChapters(studentContext, state.validatedTopic, structureType, wc, features)
-      .then(result => {
+      .then(reply => {
+        const result = { ...reply, assumed_words: assumed }
         if (caTimedOutRef.current) return
         caInflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'chapter_architect' })
         setData(result)
         setChapters(result.chapters || [])
         setOpenChapters({ 0: true })
@@ -196,7 +223,7 @@ export default function ChapterArchitect() {
         setResultError(null)
         setSection('result')
         setBtnDisabled(false)
-        saveStep('chapter_architect', result)
+        saveStep('chapter_architect', result, undefined, { suggestion: true })
       })
       .catch(err => {
         caInflightRef.current = false
@@ -218,21 +245,30 @@ export default function ChapterArchitect() {
   function handleRegenerate() {
     if (regenInflightRef.current) return
     regenInflightRef.current = true
-    const wc = parseInt(wordCount, 10) || 0
+    const planned = plannedWords(wordCount, unit)
+    if (!planned) {
+      regenInflightRef.current = false
+      setResultError(TOO_SHORT[unit])
+      return
+    }
+    const { words: wc, assumed } = planned
     setResultError(null)
+    trackEvent('workflow_step_started', { step: 'chapter_architect', again: true })
     setHasSubmitted(true)
     setSection('loading')
 
     buildChapters(studentContext, state.validatedTopic, structureType, wc)
-      .then(result => {
+      .then(reply => {
+        const result = { ...reply, assumed_words: assumed }
         if (caTimedOutRef.current) return
         regenInflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'chapter_architect' })
         setData(result)
         setChapters(result.chapters || [])
         setOpenChapters({ 0: true })
         setEditingChapter(null)
         setSection('result')
-        saveStep('chapter_architect', result)
+        saveStep('chapter_architect', result, undefined, { suggestion: true })
       })
       .catch(err => {
         if (caTimedOutRef.current) return
@@ -246,6 +282,18 @@ export default function ChapterArchitect() {
   }
 
   // ── Confirm ───────────────────────────────────────────────────────────────
+
+  async function handleHaveChapters() {
+    setError(null)
+    setBtnDisabled(true)
+    try {
+      await haveAlready({ plan: true })
+      navigateStep(2)
+    } catch {
+      setError('That was not saved. Check your connection and try again.')
+      setBtnDisabled(false)
+    }
+  }
 
   async function handleConfirm() {
     if (!data) return
@@ -268,6 +316,7 @@ export default function ChapterArchitect() {
       <div className="st">
         <StepHead title="Your chapter plan">{data.structure_note}</StepHead>
         <ApiErrorBox error={resultError} />
+        {data.assumed_words && <p className="st-hint">We planned around {ASSUMED_WORDS.toLocaleString()} words, about {pagesFor(ASSUMED_WORDS)} pages, because you left this empty. Check what your department asks for.</p>}
         <ol className="st-folds">
           {chapters.map((chapter, idx) => (
             <ChapterRow
@@ -306,13 +355,27 @@ export default function ChapterArchitect() {
           {structureType === 'standard-5' && <p className="st-hint">Introduction, Literature Review, Methodology, Results, Conclusion</p>}
         </fieldset>
         <div className="fy-field">
-          <label htmlFor="ca-word-count">Total words your department asks for</label>
-          <input id="ca-word-count" className="fy-input" style={{ maxWidth: 220 }} type="number" inputMode="numeric" min="5000" step="500" placeholder="15000" value={wordCount} onChange={e => setWordCount(e.target.value)} />
+          <label htmlFor="ca-word-count">How long does your department ask for? (optional)</label>
+          <div className="fy-choices">
+            {[['words', 'Words'], ['pages', 'Pages']].map(([value, label]) => (
+              <label key={value} className="fy-choice">
+                <input type="radio" name="length-unit" checked={unit === value} onChange={() => switchUnit(value)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <input id="ca-word-count" className="fy-input" style={{ maxWidth: 220 }} type="number" inputMode="numeric" min="1" placeholder={unit === 'pages' ? String(pagesFor(ASSUMED_WORDS)) : String(ASSUMED_WORDS)} value={wordCount} onChange={e => setWordCount(e.target.value)} />
+          <p className="st-hint">{lengthHint(wordCount, unit)}</p>
         </div>
         <ApiErrorBox error={error} onRetry={handleGenerate} />
         {overLimit
           ? <LimitNote stepKey="chapter_architect" features={features} />
           : <button type="button" id="btn-generate" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleGenerate} disabled={btnDisabled}>Plan my chapters</button>}
+        {!state.stepsCompleted[1] && (
+          <HaveThis title="Already have your chapters?">
+            <button type="button" className="fy-btn fy-btn--line" onClick={handleHaveChapters} disabled={btnDisabled}>Skip to my method</button>
+          </HaveThis>
+        )}
       </div>
     </div>
   )

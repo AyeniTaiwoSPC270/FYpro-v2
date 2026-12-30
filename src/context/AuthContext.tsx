@@ -4,6 +4,7 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { clearRoutingCache } from '../lib/routingCache'
 import { clearUserLocalStorage } from '../lib/storage'
+import { identifyUser } from '../lib/analytics'
 
 export interface AuthContextValue {
   user: User | null
@@ -33,7 +34,7 @@ async function forceSignOut(): Promise<void> {
   if (signingOut) return
   signingOut = true
   try {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' }) // the default also signs out their other devices
   } catch {
     // ignore — user may already be deleted or token invalid
   } finally {
@@ -56,6 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     sessionRef.current = session
   }, [session])
+
+  // However they signed in. The id only, never the email.
+  useEffect(() => { identifyUser(user?.id) }, [user?.id])
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session: initial } }) => {

@@ -17,25 +17,23 @@ export interface NotificationIconStyle {
 }
 
 // SINGLE SOURCE OF TRUTH for which glyph + colors each notification type
-// uses. Read by NotificationPanel.jsx. `bg` is the icon chip's circle
-// background (0.15 alpha tint); `fill` is the glyph's own duotone paint
-// (0.35 alpha, same hue) — kept distinct so the glyph reads clearly against
-// its chip instead of blending into it.
+// uses. Read by NotificationPanel.jsx. `bg` is the circle behind the
+// icon and `fill` is a deeper tint of the same colour, so the icon stands out.
 export const NOTIFICATION_ICONS: Record<NotificationType, NotificationIconStyle> = {
-  welcome:               { glyph: 'seedling', bg: 'rgba(21, 86, 255,0.15)',  stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
-  step_completed:        { glyph: 'flag',      bg: 'rgba(21, 86, 255,0.15)',  stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
-  payment_confirmed:     { glyph: 'diamond',   bg: 'rgba(10, 122, 79,0.15)',  stroke: '#0A7A4F', fill: 'rgba(10, 122, 79,0.35)' },
-  certificate_unlocked:  { glyph: 'trophy',    bg: 'rgba(163, 82, 0,0.15)', stroke: '#A35200', fill: 'rgba(163, 82, 0,0.35)' },
-  referral_join:         { glyph: 'network',   bg: 'rgba(21, 86, 255,0.15)', stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
-  referral_credit:       { glyph: 'star',      bg: 'rgba(21, 86, 255,0.15)', stroke: '#1556FF', fill: 'rgba(21, 86, 255,0.35)' },
-  announcement:          { glyph: 'megaphone', bg: 'rgba(236, 72, 153,0.15)', stroke: '#EC4899', fill: 'rgba(236, 72, 153,0.35)' },
+  welcome:               { glyph: 'seedling', bg: 'var(--blue-wash)', stroke: 'var(--blue)', fill: 'var(--mark-blue)' },
+  step_completed:        { glyph: 'flag',      bg: 'var(--blue-wash)', stroke: 'var(--blue)', fill: 'var(--mark-blue)' },
+  payment_confirmed:     { glyph: 'diamond',   bg: 'var(--green-wash)', stroke: 'var(--green)', fill: 'var(--mark-green)' },
+  certificate_unlocked:  { glyph: 'trophy',    bg: 'var(--amber-wash)', stroke: 'var(--amber)', fill: 'var(--mark-amber)' },
+  referral_join:         { glyph: 'network',   bg: 'var(--blue-wash)', stroke: 'var(--blue)', fill: 'var(--mark-blue)' },
+  referral_credit:       { glyph: 'star',      bg: 'var(--blue-wash)', stroke: 'var(--blue)', fill: 'var(--mark-blue)' },
+  announcement:          { glyph: 'megaphone', bg: 'var(--blue-wash)', stroke: 'var(--blue)', fill: 'var(--mark-blue)' },
 }
 
 const FALLBACK: NotificationIconStyle = {
   glyph: 'bell',
   bg: 'var(--ground-deep)',
   stroke: 'var(--ink-3)',
-  fill: 'rgba(100, 105, 115,0.25)',
+  fill: 'var(--rule-strong)',
 }
 
 // Safe lookup — never throws, so unknown/future notification types degrade

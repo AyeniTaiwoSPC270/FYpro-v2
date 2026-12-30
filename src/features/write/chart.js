@@ -3,6 +3,20 @@
 //   { kind: 'bar' | 'pie' | 'line', show: 'both' | 'chart' | 'table', title, first,
 //     series: ['Frequency'], rows: [{ label, values: [12] }], percent: true }
 
+// A downloaded Word file keeps each chart's numbers in its own properties, under the name its picture has, so importing the
+// file again gives back the chart. Nothing about it shows in the document. Word cuts a long property short, so they are in pieces.
+export const OURS = 'fypro-chart:' // files made before December 2026 had it all in the picture's title
+export const chartName = n => `FYPro chart ${n}`
+const PIECE = 200
+export const chartProperties = figures => figures.flatMap((figure, i) => JSON.stringify(figure).match(new RegExp(`.{1,${PIECE}}`, 'gsu'))
+  .map((value, k) => ({ name: `${chartName(i + 1)}.${k + 1}`, value })))
+
+/** The chart saved under this picture's name, as JSON, or '' when there is none. `properties` is a Map of name to value. */
+export function chartIn(properties, name) {
+  let json = ''
+  for (let k = 1; /^FYPro chart \d+$/.test(name ?? '') && properties.has(`${name}.${k}`); k++) json += properties.get(`${name}.${k}`)
+  return json
+}
 export const MAX_ROWS = 20
 export const MAX_SERIES = 3
 export const MAX_SLICES = 6
@@ -16,7 +30,7 @@ const MUTED = '#4A5578'
 const GRID = '#DDE3F0'
 const PAPER = '#FFFFFF'
 
-export const EMPTY_FIGURE = { kind: 'bar', show: 'both', title: '', first: 'Response', series: ['Frequency'], rows: [], percent: true }
+export const EMPTY_FIGURE = { kind: 'bar', show: 'both', title: '', first: 'Response', series: ['Frequency'], rows: [], percent: false }
 
 const oneOf = (value, list) => (list.includes(value) ? value : list[0])
 const words = (value, max) => String(value ?? '').slice(0, max)
@@ -28,7 +42,7 @@ export function cleanFigure(raw) {
   if (!series.length) return null
   return {
     kind: oneOf(raw.kind, ['bar', 'pie', 'line']), show: oneOf(raw.show, ['both', 'chart', 'table']),
-    title: words(raw.title, 200), first: words(raw.first, 80), series, percent: Boolean(raw.percent),
+    title: words(raw.title, 200), ...(raw.caption && { caption: words(raw.caption, 300) }), first: words(raw.first, 80), series, percent: Boolean(raw.percent),
     rows: raw.rows.slice(0, MAX_ROWS).map(r => ({ label: words(r?.label, 120), values: series.map((_, s) => (Number.isFinite(r?.values?.[s]) ? r.values[s] : 0)) })),
   }
 }

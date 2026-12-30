@@ -16,13 +16,15 @@ const SECTIONS = [
       { name: 'Supabase auth session', purpose: 'Keeps you logged in', duration: 'Session / 1 week', type: 'Essential' },
       { name: 'PostHog analytics', purpose: 'Understands how students use FYPro so we can improve it', duration: 'Up to 1 year', type: 'Analytics' },
       { name: 'cookie_consent', purpose: 'Remembers your cookie preference so we do not ask again', duration: 'Indefinite (localStorage)', type: 'Functional' },
+      { name: 'fy_device', purpose: 'Recognises a browser you have logged in on, so we only warn you about a new one', duration: '1 year', type: 'Essential' },
+      { name: 'fypro_helper_code', purpose: 'Remembers the code of the person who told you about FYPro, so you do not have to type it when you pay', duration: '30 days (localStorage)', type: 'Functional' },
     ],
   },
   {
     heading: '3. Analytics Cookies (PostHog)',
     paras: [
       'We use PostHog to understand how students navigate FYPro — which features are used, where students drop off, and how the product can be improved. PostHog collects anonymous usage data such as page views, click events, and session duration.',
-      'PostHog does not collect your name, email address, or research content. All data is pseudonymised. We have configured PostHog to operate within PostHog\'s EU cloud (app.posthog.com) and have a data processing agreement in place.',
+      'PostHog does not collect your name, email address, or research content. Your account is shown to it only as a random ID, with the plan you are on. PostHog stores this data in the United States.',
     ],
   },
   {
@@ -52,7 +54,7 @@ export default function CookiePolicy() {
     <PublicLayout>
       <article className="fy-wrap fy-wrap--text fy-prose" style={{ paddingBlock: '64px 88px' }}>
         <h1 className="fy-h1">Cookie Policy</h1>
-        <p className="fy-small" style={{ margin: '12px 0 22px' }}>Last updated: May 11, 2026</p>
+        <p className="fy-small" style={{ margin: '12px 0 22px' }}>Last updated: December 27, 2026</p>
         <p>FYPro uses a small number of cookies. This policy explains what they are, why we use them, and how you can control them, in compliance with the Nigeria Data Protection Act 2023.</p>
         {SECTIONS.map(({ heading, paras, table }) => (
           <section key={heading}>

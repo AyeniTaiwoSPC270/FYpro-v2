@@ -1,17 +1,16 @@
+import { trackEvent } from '../lib/analytics'
 import {
   buildTopicValidatorPrompt,
   buildChapterArchitectPrompt,
   buildMethodologyAdvisorPrompt,
   buildRedFlagPrompt,
-  THREE_EXAMINER_FIRST_QUESTION_PROMPT,
-  buildThreeExaminerFollowUpPrompt, THREE_EXAMINER_SUMMARY_PROMPT,
   buildLiteratureMapPrompt,
   buildProjectReviewerPrompt,
-  buildProjectReviewerPDFPrompt,
   buildDocumentRelevanceCheckPrompt,
 } from './prompts.js';
 import { supabase } from '../lib/supabase';
 import { setTraceId } from '../lib/sentry';
+import { warnOnLeave } from '../lib/leaveWarning';
 
 const ENDPOINT                  = '/api/ai';
 const TOPIC_VALIDATOR_ENDPOINT  = '/api/research?action=validate';
@@ -24,7 +23,15 @@ async function getAccessToken() {
   return session?.access_token ?? null;
 }
 
-async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
+// A refusal for too many requests. Only a busy moment is worth counting down for. A limit for the day or the plan says so itself.
+async function tooMany(res) {
+  const body = await res.json().catch(() => ({}));
+  const says = typeof body?.error === 'string' ? body.error : '';
+  const busy = !says || /in a moment/i.test(says);
+  return Object.assign(new Error(busy ? 'Rate limited' : says), { code: busy ? 'RATE_LIMIT' : 'LIMIT_REACHED' });
+}
+
+const callClaude = warnOnLeave(async (step, messages, maxTokens = 2000, extraParams = {}) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -45,11 +52,7 @@ async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
   const traceId = res.headers.get('X-Trace-Id');
   if (traceId) setTraceId(traceId);
 
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 503) {
     const err = new Error('Service temporarily unavailable. Please try again.');
     err.code = 'SERVICE_UNAVAILABLE';
@@ -101,10 +104,10 @@ async function callClaude(step, messages, maxTokens = 2000, extraParams = {}) {
   }
 
   return parsed;
-}
+});
 
 // Calls /api/research?action=validate — passes raw topic for paper fetching
-async function callTopicValidator(messages, topic) {
+const callTopicValidator = warnOnLeave(async (messages, topic) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -125,11 +128,7 @@ async function callTopicValidator(messages, topic) {
     err.code = 'UNAUTHORIZED';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -159,10 +158,10 @@ async function callTopicValidator(messages, topic) {
   }
 
   return parsed;
-}
+});
 
 // Calls /api/research?action=lit-map — passes topic for real-paper fetching; handles no_papers_found
-async function callLiteratureMap(messages, topic) {
+const callLiteratureMap = warnOnLeave(async (messages, topic) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   if (!token) {
@@ -189,11 +188,7 @@ async function callLiteratureMap(messages, topic) {
     err.code = 'NO_PAPERS';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -222,12 +217,12 @@ async function callLiteratureMap(messages, topic) {
   }
 
   return parsed;
-}
+});
 
 // Auth-aware variant — attaches user JWT so server can verify entitlement.
 // No `system` parameter: defense + reviewer system prompts are resolved
 // server-side from `extra.promptType` + structured context.
-async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) {
+const callClaudeAuth = warnOnLeave(async (endpoint, messages, maxTokens = 2000, extra = {}) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
@@ -251,11 +246,7 @@ async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) 
     err.code = serverCode === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -288,18 +279,18 @@ async function callClaudeAuth(endpoint, messages, maxTokens = 2000, extra = {}) 
   }
 
   return parsed;
-}
+});
 
-async function callClaudeAuthRaw(endpoint, messages, maxTokens = 2000, extra = {}) {
+const askPanel = warnOnLeave(async (body) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(endpoint, {
+  const res = await fetch(DEFENSE_ENDPOINT, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ messages, max_tokens: maxTokens, ...extra }),
+    body: JSON.stringify({ promptType: 'panel', ...body }),
   });
 
   if (res.status === 401) {
@@ -314,11 +305,7 @@ async function callClaudeAuthRaw(endpoint, messages, maxTokens = 2000, extra = {
     err.code = serverCode === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw err;
   }
-  if (res.status === 429) {
-    const err = new Error('Rate limited');
-    err.code = 'RATE_LIMIT';
-    throw err;
-  }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) {
     const err = new Error('Gateway timeout');
     err.code = 'GATEWAY_TIMEOUT';
@@ -347,11 +334,11 @@ async function callClaudeAuthRaw(endpoint, messages, maxTokens = 2000, extra = {
     throw err;
   }
 
-  return { parsed, rawText: text };
-}
+  return { parsed, rawText: text, seal: raw.seal };
+});
 
 // ── Streaming helper (SSE reader for project-reviewer) ───────────────────────
-async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra = {}, onChunk) {
+const callClaudeAuthStream = warnOnLeave(async (endpoint, messages, maxTokens = 2000, extra = {}, onChunk) => {
   if (!navigator.onLine) { const e = new Error('offline'); e.code = 'OFFLINE'; throw e }
   const token = await getAccessToken();
   const headers = { 'Content-Type': 'application/json' };
@@ -370,7 +357,7 @@ async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra 
     e.code = body?.error === 'FREE_TRIAL_USED' ? 'FREE_TRIAL_USED' : 'FORBIDDEN';
     throw e;
   }
-  if (res.status === 429) { const e = new Error('Rate limited'); e.code = 'RATE_LIMIT'; throw e; }
+  if (res.status === 429) throw await tooMany(res);
   if (res.status === 504) { const e = new Error('Gateway timeout'); e.code = 'GATEWAY_TIMEOUT'; throw e; }
   if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.code = 'HTTP_ERROR'; e.status = res.status; throw e; }
 
@@ -407,12 +394,12 @@ async function callClaudeAuthStream(endpoint, messages, maxTokens = 2000, extra 
   const e = new Error('Stream ended without a result. Please try again.');
   e.code = 'HTTP_ERROR';
   throw e;
-}
+});
 
 // ── Step 1: Topic Validator ──────────────────────────────────────────────────
-export async function validateTopic(studentCtx, roughTopic) {
+export async function validateTopic(studentCtx, roughTopic, last = null) {
   return callTopicValidator(
-    [{ role: 'user', content: buildTopicValidatorPrompt(studentCtx, roughTopic) }],
+    [{ role: 'user', content: buildTopicValidatorPrompt(studentCtx, roughTopic, last) }],
     roughTopic
   );
 }
@@ -455,48 +442,15 @@ export async function checkDocumentRelevance(studentCtx, extractedText) {
   );
 }
 
-// ── Step 5: Project Reviewer (text) ─────────────────────────────────────────
-export async function reviewProject(studentCtx, validatedTopic, extractedText, previousSteps = {}) {
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [{ role: 'user', content: buildProjectReviewerPrompt(studentCtx, extractedText) }],
-    3000,
-    { promptType: 'review', previousSteps }
-  );
-}
+// ── Step 4: Project Reviewer ────────────────────────────
+// Room for ten points and a long think before them, on a whole project. The server allows up to 14,000.
+const REVIEW_TOKENS = 12000;
 
-// ── Step 5: Project Reviewer (DOCX base64) ────────────────────────────────────
-// Raw DOCX bytes are sent to the server; mammoth extracts the full text there.
-// This avoids the 12k-character client-side truncation that affected the old path.
-export async function reviewProjectDOCX(studentCtx, base64Data, previousSteps = {}) {
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [],
-    3000,
-    { promptType: 'review', previousSteps, docx_base64: base64Data, student_context: studentCtx }
-  );
-}
-
-// ── Step 5: Project Reviewer (PDF base64) ────────────────────────────────────
-export async function reviewProjectPDF(studentCtx, validatedTopic, base64Data, mediaType = 'application/pdf', previousSteps = {}) {
-  const userContent = [
-    { type: 'document', source: { type: 'base64', media_type: mediaType, data: base64Data } },
-    { type: 'text', text: buildProjectReviewerPDFPrompt(studentCtx) },
-  ];
-  return callClaudeAuth(
-    REVIEWER_ENDPOINT,
-    [{ role: 'user', content: userContent }],
-    3000,
-    { promptType: 'review', previousSteps }
-  );
-}
-
-// ── Step 5: Project Reviewer (streaming variants) ────────────────────────────
 export async function reviewProjectStream(studentCtx, validatedTopic, extractedText, previousSteps = {}, onChunk) {
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [{ role: 'user', content: buildProjectReviewerPrompt(studentCtx, extractedText) }],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review', previousSteps },
     onChunk
   );
@@ -506,7 +460,7 @@ export async function reviewProjectDOCXStream(studentCtx, base64Data, previousSt
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review', previousSteps, docx_base64: base64Data, student_context: studentCtx },
     onChunk
   );
@@ -551,13 +505,13 @@ export async function reviewProjectPDFStream(studentCtx, pdfStoragePath, previou
   return callClaudeAuthStream(
     REVIEWER_ENDPOINT + '?stream=1',
     [],
-    3000,
+    REVIEW_TOKENS,
     { promptType: 'review-with-relevance', previousSteps, pdf_storage_path: pdfStoragePath, student_context: studentCtx },
     onChunk
   );
 }
 
-// ── Step 6: Red Flag Detector ────────────────────────────────────────────────
+// ── Step 5: Red Flag Detector ────────────────────────────────────────────────
 export async function detectRedFlags(studentCtx, validatedTopic, methodology, chapterStructure, uploadedReview, writing) {
   return callClaudeAuth(
     DEFENSE_ENDPOINT,
@@ -567,52 +521,27 @@ export async function detectRedFlags(studentCtx, validatedTopic, methodology, ch
   );
 }
 
-// ── Step 6: Three-Examiner Panel — first question ────────────────────────────
-// The server rebuilds the panel system prompt from defenseContext on every turn;
-// the client only holds the structured context, never the prompt text.
-export async function panelFirstQuestion(studentCtx, redFlags, uploadedReview, writing) {
-  const defenseContext = { studentCtx, redFlags, uploadedReview, writing };
-  const { parsed, rawText } = await callClaudeAuthRaw(
-    DEFENSE_ENDPOINT,
-    [{ role: 'user', content: THREE_EXAMINER_FIRST_QUESTION_PROMPT }],
-    2000,
-    { promptType: 'panel', defenseContext }
-  );
-  return { parsed, rawText, defenseContext };
+// ── Step 5: the panel ───────────────────────────────────────────────────────
+// `talk` is { defenseContext, sessionId, said, seal }. The server writes the prompts, marks the answer and saves it. The
+// browser only keeps what was said and hands it back with the server's seal, which stops working if a word is changed.
+
+/** Opens a defence. Returns the panel's first reply and the talk to carry on with. */
+export async function startPanel(context, sessionId) {
+  const defenseContext = JSON.parse(JSON.stringify(context));
+  const { parsed, rawText, seal } = await askPanel({ stage: 'first', defenseContext, sessionId });
+  return { parsed, talk: { defenseContext, sessionId, said: [rawText], seal } };
 }
 
-// ── Step 6: Three-Examiner Panel — follow-up ─────────────────────────────────
-// `persistTurn` (optional) carries the transcript metadata for THIS answered turn.
-// When present, the server parses the examiner scores from its own copy of the AI
-// response and persists the defense_turns row — the browser never writes the scores
-// that later drive the certificate (see api/ai.js finalize-defense).
-export async function panelFollowUp(defenseContext, apiMessages, studentAnswer, persistTurn) {
-  const messages = [
-    ...apiMessages,
-    { role: 'user', content: buildThreeExaminerFollowUpPrompt(studentAnswer) },
-  ];
-  const answerWordCount = studentAnswer.trim() === '' ? 0 : studentAnswer.trim().split(/\s+/).length;
-  const extra = { answerWordCount, promptType: 'panel', defenseContext };
-  if (persistTurn) extra.persistTurn = persistTurn;
-  const { parsed, rawText } = await callClaudeAuthRaw(
-    DEFENSE_ENDPOINT,
-    messages,
-    2000,
-    extra
-  );
-  return { parsed, rawText };
+export async function answerPanel(talk, answer) {
+  const { parsed, rawText, seal } = await askPanel({ stage: 'answer', ...talk, answer });
+  return { parsed, talk: { ...talk, said: [...talk.said, answer, rawText], seal } };
 }
 
-// ── Step 6: Three-Examiner Panel — summary ───────────────────────────────────
-export async function panelSummary(defenseContext, apiMessages) {
-  const messages = [
-    ...apiMessages,
-    { role: 'user', content: THREE_EXAMINER_SUMMARY_PROMPT },
-  ];
-  return callClaudeAuth(DEFENSE_ENDPOINT, messages, 2000, { promptType: 'panel', defenseContext });
+export async function panelVerdict(talk) {
+  return (await askPanel({ stage: 'summary', ...talk })).parsed;
 }
 
-// ── Step 6: finalize the defense session (server-authoritative score) ────────
+// ── Step 5: finalize the defense session (server-authoritative score) ────────
 // The certificate score is computed SERVER-side from stored turn scores. This must
 // be called to mark the session completed — the browser can no longer write
 // defense_sessions.total_score / status (blocked by DB trigger, migration 0037).
@@ -639,6 +568,8 @@ export async function finalizeDefense(defenseSessionId) {
 
 // ── Error handler (call from components) ─────────────────────────────────────
 // Returns true if error was handled, false if caller should do fallback
+export const SESSION_ENDED = 'Your session has expired. Please sign in again.';
+
 const AI_ERRORS = {
   rate_limit:       'FYPro is in high demand right now. Your progress is saved — please try again in {secs} seconds.',
   timeout:          'This is taking longer than expected. Your progress is saved. Please click Try Again.',
@@ -648,17 +579,12 @@ const AI_ERRORS = {
   json_parse:       'Received an unexpected response. Your progress is saved. Please try again.',
   invalid_response: "FYPro's AI returned an unusable response. This attempt didn't use one of your free generations — please try again.",
   forbidden:        'This feature requires a paid upgrade. Please visit the Pricing page to unlock it.',
-  unauthorized:     'Your session has expired. Please sign in again.',
+  unauthorized:     SESSION_ENDED,
   unavailable:      'FYPro is temporarily unavailable. Your progress is saved. Please try again in a moment.',
 };
 
 // Module-level handle for the rate-limit countdown so components can clear it on unmount.
 let _rateLimitInterval = null;
-
-export function clearRateLimitCountdown() {
-  clearInterval(_rateLimitInterval);
-  _rateLimitInterval = null;
-}
 
 export function handleApiError(err, showError) {
   if (err.code === 'OFFLINE') {
@@ -675,6 +601,10 @@ export function handleApiError(err, showError) {
   }
   if (err.code === 'UNAUTHORIZED') {
     showError(AI_ERRORS.unauthorized);
+    return true;
+  }
+  if (err.code === 'LIMIT_REACHED') {
+    showError(err.message);
     return true;
   }
   if (err.code === 'RATE_LIMIT') {
@@ -728,6 +658,7 @@ export function handleApiError(err, showError) {
 // ── Failure logging ───────────────────────────────────────────────────────────
 // Call from every feature's catch block. Never throws — never affects UX.
 export async function logFailure(feature, err, inputPreview = '') {
+  trackEvent('tool_failed', { tool: feature.toLowerCase().replace(/ /g, '_'), reason: err?.code ?? 'other' })
   let session;
   try {
     const { data } = await supabase.auth.getSession();
@@ -735,7 +666,7 @@ export async function logFailure(feature, err, inputPreview = '') {
     await supabase.from('generation_failures').insert({
       user_id:       session?.user?.id || null,
       feature,
-      error_type:    err?.code === 'RATE_LIMIT'      ? 'rate_limit'
+      error_type:    err?.code === 'RATE_LIMIT' || err?.code === 'LIMIT_REACHED' ? 'rate_limit'
                    : err?.code === 'GATEWAY_TIMEOUT' ? 'timeout'
                    : 'generic',
       error_message: err?.message || 'Unknown error',
@@ -761,6 +692,14 @@ export async function logFailure(feature, err, inputPreview = '') {
   }
 }
 
-// ── Defence Brief ─────────────────────────────────────────────────────────────
-
-
+/** What is left of today's limits. Null if it could not be read: the card then shows the daily maximum. */
+export async function getUsageToday() {
+  try {
+    const token = await getAccessToken();
+    if (!token) return null;
+    const res = await fetch(`${ENDPOINT}?action=usage`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}

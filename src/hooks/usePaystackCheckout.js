@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { trackEvent } from '../lib/analytics'
+import { helperCode } from '../lib/helperCode'
 
 export function resolveFailurePayload(data, { tier, reference }) {
   if (!data) return null
@@ -46,6 +47,14 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
       script.onerror = () => reject(new Error('Failed to load Paystack script'))
       document.head.appendChild(script)
     })
+  }, [])
+
+  // The check every 3 seconds and closing the window can both report the same decline.
+  const declinedRef = useRef(null)
+  const declined = useCallback((failure) => {
+    if (declinedRef.current !== failure.reference) trackEvent('payment_failed', { tier: failure.tier })
+    declinedRef.current = failure.reference
+    setFailedPayment(failure)
   }, [])
 
   const handlePay = useCallback(async (tier) => {
@@ -102,7 +111,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
       const res = await fetch('/api/payments?action=initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ tier }),
+        body: JSON.stringify({ tier, helper_code: helperCode() || undefined }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to initiate payment')
@@ -131,7 +140,6 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
             })
             const vData = await vRes.json()
             if (vRes.ok && (vData.status === 'success' || vData.status === 'already_processed')) {
-              trackEvent('payment_completed', { tier })
               navigate(`/payment-success?reference=${transaction.reference}`)
             } else {
               setPayError('Payment received but verification failed. Please contact support.')
@@ -167,7 +175,8 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
                   return
                 }
                 const failure = resolveFailurePayload(data, { tier, reference: pendingReference })
-                if (failure) setFailedPayment(failure)
+                if (failure) declined(failure)
+                else trackEvent('payment_closed', { tier })
               })
               .catch(() => {})
             })
@@ -189,7 +198,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
           } else if (pollData.status === 'failed') {
             stopPolling()
             const failure = resolveFailurePayload(pollData, { tier, reference: pendingReference })
-            if (failure) setFailedPayment(failure)
+            if (failure) declined(failure)
           }
         } catch {
           // keep polling
@@ -201,7 +210,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
       setPaying(null)
       setPayError(err.message)
     }
-  }, [navigate, loginReturnUrl, loadScript, stopPolling])
+  }, [navigate, loginReturnUrl, loadScript, stopPolling, declined])
 
   const retryFailedPayment = useCallback(() => {
     if (!failedPayment?.tier) return

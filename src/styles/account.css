@@ -34,7 +34,7 @@
 
 .ac-certs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 legend.fy-label + div { margin-top: 8px; }
-.ac-certs__one { display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--rule-strong); border-radius: 14px; text-align: center; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.ac-certs__one { position: relative; display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--rule-strong); border-radius: 14px; text-align: center; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
 .ac-certs__one:has(:checked) { border-color: var(--blue); background: var(--blue-wash); color: var(--blue-dark); }
 .ac-certs__one:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ac-certs__one input { position: absolute; opacity: 0; width: 1px; height: 1px; }

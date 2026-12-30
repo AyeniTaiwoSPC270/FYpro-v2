@@ -3,7 +3,7 @@
 // relevance and produce the full review (halves PDF token cost).
 
 import { describe, it, expect } from 'vitest'
-import { getReviewerSystemPrompt, buildPdfReviewerUserTextBlock } from './ai-prompts.js'
+import { getReviewerSystemPrompt, getWorkspaceSystemPrompt, buildPdfReviewerUserTextBlock } from './ai-prompts.js'
 
 describe('getReviewerSystemPrompt — review-with-relevance', () => {
   it('prepends the relevance gate to the full reviewer prompt', () => {
@@ -29,18 +29,27 @@ describe('getReviewerSystemPrompt — review-with-relevance', () => {
   })
 })
 
-describe('getReviewerSystemPrompt — weakness count', () => {
-  it('instructs 1 to 3 genuine weaknesses, never fabricated to fill 3', () => {
+describe('one bar for every tool', () => {
+  const bar = 'the method cannot answer the objectives'
+
+  it('asks the reviewer for every real weakness and no fixed number', () => {
     const sys = getReviewerSystemPrompt('review', {})
-    expect(sys).toContain('1 to 3 genuine weaknesses')
-    expect(sys).toContain('Never invent a weakness just to reach 3')
-    expect(sys).not.toContain('Exactly 3 weaknesses')
+    expect(sys).toContain('There is no number to reach')
+    expect(sys).toContain('1 to 5 specific strengths')
+    expect(sys).toContain('Exactly 5 examiner questions')
+    expect(sys).toContain(bar)
   })
 
-  it('leaves strengths and examiner questions at their fixed counts', () => {
-    const sys = getReviewerSystemPrompt('review', {})
-    expect(sys).toContain('Exactly 3 specific strengths')
-    expect(sys).toContain('Exactly 5 examiner questions')
+  it('gives the Supervisor and the drafter the same bar', () => {
+    expect(getWorkspaceSystemPrompt('review', 'method')).toContain(bar)
+    expect(getWorkspaceSystemPrompt('draft', 'method')).toContain(bar)
+  })
+
+  it('shows the reviewer its last review only when there was one, and clips it', () => {
+    expect(getReviewerSystemPrompt('review', {})).not.toContain('YOUR LAST REVIEW')
+    const sys = getReviewerSystemPrompt('review', { previousSteps: { lastReview: { grade: 'Merit', weaknesses: [{ title: 'No sample size', detail: 'x'.repeat(5000), fix: 'Show it.' }, 'junk'] } } })
+    expect(sys).toContain('1. (must) No sample size')
+    expect(sys).not.toContain('x'.repeat(601))
   })
 })
 

@@ -18,7 +18,6 @@ export async function getCached(key) {
     const res  = await fetch(`${UPSTASH_URL}/get/${key}`, { headers: authHeaders() });
     const json = await res.json();
     if (json.result == null) return null;
-    incrementHits();
     return JSON.parse(json.result);
   } catch {
     return null;
@@ -57,13 +56,4 @@ export function buildCacheKey(prefix, systemPrompt, userPrompt) {
   return createHash('sha256')
     .update(prefix + systemPrompt + userPrompt)
     .digest('hex');
-}
-
-function incrementHits() {
-  if (!UPSTASH_URL || !UPSTASH_TOKEN) return;
-  const today = new Date().toISOString().slice(0, 10);
-  fetch(`${UPSTASH_URL}/incr/stats:cache_hits:${today}`, {
-    method: 'POST',
-    headers: authHeaders(),
-  }).catch(() => {});
 }

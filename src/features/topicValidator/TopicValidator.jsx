@@ -5,7 +5,7 @@ import { usePaidFeatures } from '../../hooks/usePaidFeatures'
 import { useApp } from '../../context/AppContext'
 import { showToast } from '../../components/Toast'
 import ApiErrorBox from '../../components/ApiErrorBox'
-import { StepHead, Working, LimitNote } from '../shell/StepParts'
+import { HaveThis, StepHead, Working, LimitNote } from '../shell/StepParts'
 import { paperLine } from '../../lib/paperLine'
 import { useProjectState } from '../../hooks/useProjectState'
 import FeedbackThumbs from '../../components/feedback/FeedbackThumbs'
@@ -13,6 +13,7 @@ import { markStepComplete } from '../../lib/progress'
 import { trackEvent } from '../../lib/analytics'
 import { useUser } from '../../hooks/useUser'
 import { notifyStepCompleted } from '../../lib/notifications'
+import { keepCheck, knownAnswer } from './lastCheck.js'
 
 const LOADING_MESSAGES = [
   'Reading your topic',
@@ -30,16 +31,22 @@ const VERDICTS = {
 }
 
 export default function TopicValidator() {
-  const { state, studentContext, completeStep, set } = useApp()
-  const { saveStep, projectId } = useProjectState()
+  const { state, studentContext, completeStep, navigateStep, set } = useApp()
+  const { saveStep, haveAlready, projectId, keepTopic } = useProjectState()
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { user } = useUser()
 
   // If already completed, restore straight to result section
-  const restored = Boolean(state.stepsCompleted[0] && state.topicValidation)
+  const restored = Boolean(state.topicValidation)
 
   const [section, setSection]           = useState(restored ? 'result' : 'input')
-  const [topic, setTopic]               = useState(state.roughTopic || '')
+  const [topic, setTopic]               = useState(state.roughTopic || state.validatedTopic || '')
+  // The saved topic can arrive after the box has been drawn.
+  const [seenRough, setSeenRough]       = useState(state.roughTopic)
+  if (state.roughTopic !== seenRough) {
+    setSeenRough(state.roughTopic)
+    if (!topic) setTopic(state.roughTopic)
+  }
   const [error, setError]               = useState(null)
   const [btnDisabled, setBtnDisabled]   = useState(false)
   const [data, setData]                 = useState(restored ? state.topicValidation : null)
@@ -94,6 +101,17 @@ export default function TopicValidator() {
     }
 
     setError(null)
+    // Our own suggestion, or the same words again: no need to ask the AI, and no run is used.
+    const known = knownAnswer(trimmed, state.topicValidation)
+    if (known) {
+      set({ topicValidation: known })
+      keepTopic(trimmed)
+      setData(known)
+      setIsEditing(false)
+      setSection('result')
+      saveStep('topic_validator', known, trimmed, { suggestion: true })
+      return
+    }
     inflightRef.current = true
     setBtnDisabled(true)
 
@@ -112,20 +130,22 @@ export default function TopicValidator() {
     }
 
     trackEvent('workflow_step_started', { step: 'topic_validator' })
-    set({ roughTopic: trimmed })
+    keepTopic(trimmed)
     localStorage.setItem('fypro_autosave_topic_validator', JSON.stringify({ topic: trimmed }))
     setHasSubmitted(true)
     setSection('loading')
 
-    validateTopic(studentContext, trimmed)
-      .then(result => {
+    validateTopic(studentContext, trimmed, state.topicValidation)
+      .then(answer => {
         if (timedOutRef.current) return
         inflightRef.current = false
+        trackEvent('workflow_step_completed', { step: 'topic_validator' })
+        const result = keepCheck(answer, trimmed, state.topicValidation)
         set({ topicValidation: result })
         setData(result)
         setSection('result')
         setBtnDisabled(false)
-        saveStep('topic_validator', result, trimmed)
+        saveStep('topic_validator', result, trimmed, { suggestion: true })
       })
       .catch(err => {
         inflightRef.current = false
@@ -163,10 +183,25 @@ export default function TopicValidator() {
     showToast('Topic saved')
   }
 
+  // Their department has already said yes, so there is nothing to check.
+  async function handleApproved() {
+    const mine = topic.trim()
+    if (mine.length < 5) { setError('Type your approved topic first.'); return }
+    setError(null)
+    setBtnDisabled(true)
+    try {
+      await haveAlready({ topic: mine })
+      navigateStep(1)
+    } catch {
+      setError('Your topic was not saved. Check your connection and try again.')
+      setBtnDisabled(false)
+    }
+  }
+
   // ── Select alternative ────────────────────────────────────────────────────
   function handleSelectAlternative(altTopic) {
     setTopic(altTopic)
-    set({ roughTopic: altTopic })
+    keepTopic(altTopic)
     setError(null)
     setSection('input')
   }
@@ -182,7 +217,8 @@ export default function TopicValidator() {
 
   if (section === 'result' && data) {
     const verdict = VERDICTS[data.verdict] ?? { tone: 'mid', title: data.verdict }
-    const problems = Array.isArray(data.problems) ? data.problems.filter(p => typeof p === 'string') : []
+    const works = data.verdict === 'Researchable'
+    const problems = !works && Array.isArray(data.problems) ? data.problems.filter(p => typeof p === 'string') : []
     return (
       <div className="st">
         <div className={`st-lead st-lead--${verdict.tone}`}>
@@ -191,7 +227,7 @@ export default function TopicValidator() {
         </div>
 
         <section className="st-card">
-          <h2>{data.verdict === 'Not Suitable' ? 'A version that could work' : 'Your topic, sharpened'}</h2>
+          <h2>{data.verdict === 'Not Suitable' ? 'A version that could work' : works ? 'Your topic' : 'Your topic, sharpened'}</h2>
           {isEditing ? (
             <textarea
               className="fy-input" style={{ marginTop: 14 }} rows={3} aria-label="Edit your topic" autoFocus
@@ -262,11 +298,15 @@ export default function TopicValidator() {
             id="tv-textarea" className="fy-input" rows={4} placeholder="Mobile money and savings among market traders in Mushin"
             value={topic} onChange={e => setTopic(e.target.value.split(/(\s+)/).slice(0, MAX_WORDS * 2 - 1).join(''))}
           />
+          <span className="fy-small fy-muted">No topic yet? Type an area you like and we will suggest one.</span>
         </div>
         <ApiErrorBox error={error} onRetry={handleValidate} />
         {overLimit
           ? <LimitNote stepKey="topic_validator" features={features} />
           : <button type="button" id="btn-validate" className="fy-btn fy-btn--blue fy-btn--large" onClick={handleValidate} disabled={btnDisabled}>Check my topic</button>}
+        <HaveThis title="Already approved?">
+          <button type="button" className="fy-btn fy-btn--line" onClick={handleApproved} disabled={btnDisabled}>Use my topic as it is</button>
+        </HaveThis>
       </div>
     </div>
   )

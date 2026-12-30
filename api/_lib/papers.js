@@ -3,7 +3,10 @@
 
 import { createHash } from 'crypto';
 import { getCached, setCached } from './cache.js';
+import { titleKey } from './repeats.js';
 
+// The findings come at the end of an abstract, so a short limit cuts off the part that matters.
+const ABSTRACT_MAX = 2500;
 const TTL_VALIDATOR = 7 * 24 * 3600;  // 7 days
 const TTL_LITMAP    = 3 * 24 * 3600;  // 3 days
 const TTL_CITE      = 7 * 24 * 3600;  // 7 days
@@ -11,11 +14,98 @@ const TTL_CITE      = 7 * 24 * 3600;  // 7 days
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export async function fetchPapersForValidation(topic) {
-  return fetchWithCache(topic, 5, 'validator', TTL_VALIDATOR);
+  const found = await fetchWithCache(topic, 10, 'validator', TTL_VALIDATOR);
+  const papers = sharingTopic(found.papers, topic).slice(0, 5);
+  return { ...found, papers, status: papers.length ? found.status : 'no_papers_found', sparse_literature: papers.length < 3 };
 }
 
 export async function fetchPapersForLitMap(topic) {
   return fetchWithCache(topic, 20, 'litmap', TTL_LITMAP);
+}
+
+/**
+ * One narrow search for the editor's drafts: a claim that needs a source, or one part of the topic.
+ * @returns {Promise<Array|null>} null when we could not search, which is not the same as finding nothing
+ */
+export async function fetchPapersForClaim(words) {
+  const query = sanitizeOutbound(searchQueries(words)[0]);
+  if (!query) return [];
+  const cacheKey = `papers:claim:${createHash('sha256').update(query.toLowerCase()).digest('hex')}`;
+  const cached = await getCached(cacheKey);
+  if (cached) return cached;
+  const found = await searchOpenAlex(query, 6);
+  if (found?.length) {
+    const papers = dedupe(found);
+    setCached(cacheKey, papers, TTL_CITE);
+    return papers;
+  }
+  const backup = await tryCrossref(query, 6, true);
+  return backup.length ? backup : found;
+}
+
+/** Fills in the journal, volume and pages that a paper we found is missing. Returns the paper as it was if it can't. */
+export async function completeReference(paper) {
+  if (paper.type === 'thesis' || (paper.venue && paper.volume && paper.pages)) return paper;
+  const found = paper.doi ? (await fetchPapersToCite(paper.doi))[0] : await sameWork(paper);
+  if (!found) return paper;
+  const out = { ...paper };
+  for (const f of ['doi', 'venue', 'volume', 'issue', 'pages', 'publisher']) out[f] ??= found[f];
+  return Object.fromEntries(Object.entries(out).filter(([, value]) => value !== undefined));
+}
+
+// The same paper with its journal, for one that came without a DOI. The title, the year and an author all have to match.
+async function sameWork(paper) {
+  const last = name => String(name ?? '').toLowerCase().split(/[\s,]+/).filter(part => part.length > 2);
+  const authors = new Set((paper.authors ?? []).flatMap(last));
+  const same = p => p.venue && titleKey(p.title) === titleKey(paper.title) && Math.abs((p.year ?? 0) - (paper.year ?? 0)) <= 1 && p.authors.some(a => last(a).some(part => authors.has(part)));
+  const lists = [searchOpenAlex(sanitizeOutbound(paper.title), 5), tryCrossref(sanitizeOutbound(paper.title), 5)];
+  // OpenAlex answers sooner, so Crossref is only waited for when it has nothing.
+  return (await lists[0])?.find(same) ?? (await lists[1]).find(same);
+}
+
+// Crossref refuses a second question while it is still on the first, so they wait their turn.
+let crossrefTurn = Promise.resolve();
+function inTurn(ask) {
+  const answer = crossrefTurn.then(ask);
+  crossrefTurn = answer.catch(() => {});
+  return answer;
+}
+
+/**
+ * Does a typed reference turn up? The title has to be inside the entry. Null when we couldn't look, which is not the same as no.
+ * OpenAlex answers several at once and fast, so Crossref is only asked about what OpenAlex doesn't have.
+ * @param {string} entry - one whole reference, in any style
+ * @param {number} [timeoutMs] - for everything, waiting for a turn included
+ */
+export async function referenceExists(entry, timeoutMs = 25000) {
+  const until = Date.now() + timeoutMs;
+  const flat = t => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const whole = flat(entry);
+  const asked = sanitizeOutbound(entry).slice(0, 300);
+  // The title usually follows the year. OpenAlex is asked for that, Crossref for the whole line.
+  const title = /\b(?:19|20)\d\d[a-z]?\)?[.,]?\s*['‘"“]?([^.'’"”]{15,200})/.exec(asked)?.[1].replace(/\s*\([^)]*$/, '') || asked; // "(7th ed" is not part of it
+  // The indexes sometimes keep a footnote number on the end ("a unified view1"), and students leave subtitles out.
+  const inside = theirs => {
+    const listed = flat(theirs).replace(/\d+$/, '');
+    return (listed.length > 14 && whole.includes(listed.slice(0, 80))) || (flat(title).length > 20 && listed.startsWith(flat(title)));
+  };
+  const get = async (url, tries = 3) => {
+    const left = until - Date.now();
+    if (left < 500) return null;
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' }, signal: AbortSignal.timeout(left) });
+      if (res.status === 429 && tries > 1) {
+        await new Promise(r => setTimeout(r, 1000));
+        return get(url, tries - 1);
+      }
+      return res.ok ? await res.json() : null;
+    } catch { return null; }
+  };
+  const openalex = await get(`https://api.openalex.org/works?filter=title.search:${encodeURIComponent(title.replace(/[^\p{L}\p{N} ]+/gu, ' '))}&per_page=5&mailto=hello@fypro.app${openAlexKey()}`);
+  if (openalex?.results?.some(w => inside(w.title))) return true;
+  const crossref = await inTurn(() => get(`https://api.crossref.org/works?query.bibliographic=${encodeURIComponent(asked)}&rows=5&select=title`));
+  if (crossref?.message?.items?.some(w => inside(w.title?.[0]))) return true;
+  return crossref && openalex ? false : null;
 }
 
 // For the editor's Sources panel. A DOI, or a link with one in it, finds that exact work.
@@ -29,7 +119,7 @@ export async function fetchPapersToCite(query) {
   const work = await getJson(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
   let paper = work?.message ? fromCrossref(work.message) : null;
   if (!paper) {
-    const other = await getJson(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}`);
+    const other = await getJson(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}${openAlexKey().replace('&', '?')}`);
     paper = other ? fromOpenAlex(other) : null;
   }
   const papers = paper ? [paper] : [];
@@ -67,7 +157,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   const hash     = createHash('sha256').update(normalized).digest('hex');
-  const cacheKey = `papers:v3:${feature}:${hash}`;
+  const cacheKey = `papers:v6:${feature}:${hash}`;
 
   const cached = await getCached(cacheKey);
   if (cached) {
@@ -75,7 +165,7 @@ async function fetchWithCache(topic, count, feature, ttl) {
   }
 
   // In the Sources panel people paste whole titles, so search for exactly what they typed.
-  const result = await fetchPapers(topic, normalized, count, feature === 'cite' ? [topic] : searchQueries(topic));
+  const result = await fetchPapers(topic, normalized, count, feature === 'cite' ? null : searchQueries(topic));
 
   if (result.papers.length > 0) {
     setCached(cacheKey, result, ttl); // fire and forget
@@ -86,8 +176,9 @@ async function fetchWithCache(topic, count, feature, ttl) {
 
 // ── Core fallback chain ───────────────────────────────────────────────────────
 
-async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
+async function fetchPapers(rawTopic, normalizedTopic, count, searches) {
   const outbound = sanitizeOutbound(rawTopic);
+  const queries = searches ?? [rawTopic];
   if (!outbound) {
     return { papers: [], status: 'no_papers_found', sparse_literature: false };
   }
@@ -99,7 +190,7 @@ async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
   ]);
   // Take turns, so a long topic's second search isn't cut off by the first.
   const oaPapers = oaLists[0].flatMap((p, i) => [p, ...oaLists.slice(1).map(l => l[i])]).concat(...oaLists.slice(1).map(l => l.slice(oaLists[0].length))).filter(Boolean);
-  let papers = dedupe([...ssPapers, ...oaPapers]);
+  let papers = dedupe([...ssPapers, ...oaPapers].filter(p => !wholeIssue(p)));
 
   // Phase 2: still sparse — broadened SS + Crossref in parallel
   if (papers.length < 3) {
@@ -108,10 +199,10 @@ async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
       (broadened && broadened !== outbound) ? trySemanticScholar(broadened, count) : Promise.resolve([]),
       tryCrossref(outbound, count),
     ]);
-    papers = dedupe([...papers, ...broadenedPapers, ...crPapers]);
+    papers = dedupe([...papers, ...broadenedPapers, ...crPapers].filter(p => !wholeIssue(p)));
   }
 
-  const final  = papers.slice(0, count);
+  const final  = (searches ? onTopic(papers, rawTopic, Math.min(count, 8)) : papers).slice(0, count);
   const sparse = final.length < 3;
   const allMetadataOnly = final.length > 0 && final.every(p => !p.abstract && p.source === 'crossref');
   const status = final.length === 0 ? 'no_papers_found'
@@ -126,7 +217,8 @@ async function fetchPapers(rawTopic, normalizedTopic, count, queries) {
 async function trySemanticScholar(topic, count) {
   const fields = 'title,abstract,authors,year,externalIds,citationCount,tldr,venue,journal,publicationTypes,openAccessPdf';
   const url    = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(topic)}&limit=${count}&fields=${fields}`;
-  const hdrs   = { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' };
+  const key    = process.env.SEMANTIC_SCHOLAR_API_KEY;
+  const hdrs   = { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)', ...(key && { 'x-api-key': key }) };
 
   try {
     let res = await fetch(url, { headers: hdrs, signal: AbortSignal.timeout(8000) });
@@ -149,10 +241,10 @@ async function trySemanticScholar(topic, count) {
     return json.data
       .filter(p => p && typeof p.title === 'string')
       .map(p => ({
-        title:         sanitizeString(p.title, 300),
+        title:         calmTitle(sanitizeString(p.title, 300)),
         authors:       (p.authors || []).map(a => sanitizeString(a.name, 100)).filter(Boolean),
         year:          typeof p.year === 'number' ? p.year : null,
-        abstract:      sanitizeString(p.abstract || p.tldr?.text || null, 1000),
+        abstract:      sanitizeString(p.abstract || p.tldr?.text || null, ABSTRACT_MAX),
         doi:           p.externalIds?.DOI || null,
         url:           sanitizeUrl(`https://www.semanticscholar.org/paper/${p.paperId}`),
         citationCount: typeof p.citationCount === 'number' ? p.citationCount : 0,
@@ -168,31 +260,40 @@ async function trySemanticScholar(topic, count) {
 
 // ── OpenAlex ──────────────────────────────────────────────────────────────────
 
-async function tryOpenAlex(topic, count) {
-  const url = `https://api.openalex.org/works?search=${encodeURIComponent(topic)}&per_page=${count}&mailto=hello@fypro.app`;
+// Without a key OpenAlex allows about 100 searches a day and refuses several at once.
+const openAlexKey = () => (process.env.OPENALEX_API_KEY ? `&api_key=${encodeURIComponent(process.env.OPENALEX_API_KEY)}` : '');
+
+const tryOpenAlex = async (topic, count) => (await searchOpenAlex(topic, count)) ?? [];
+
+/** null when the service refused or failed */
+async function searchOpenAlex(topic, count) {
+  const url = `https://api.openalex.org/works?search=${encodeURIComponent(topic)}&per_page=${count}&mailto=hello@fypro.app${openAlexKey()}`;
 
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'FYPro/2.0 (mailto:hello@fypro.app)' },
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.warn(`[papers] OpenAlex ${res.status}`);
+      return null;
+    }
 
     const json = await res.json();
-    if (!json.results || !Array.isArray(json.results)) return [];
+    if (!json.results || !Array.isArray(json.results)) return null;
 
     return json.results
       .map(fromOpenAlex)
       .filter(Boolean);
   } catch {
-    return [];
+    return null;
   }
 }
 
 // ── Crossref ──────────────────────────────────────────────────────────────────
 
-async function tryCrossref(topic, count) {
-  const url = `https://api.crossref.org/works?query=${encodeURIComponent(topic)}&rows=${count}`;
+async function tryCrossref(topic, count, withSummary = false) {
+  const url = `https://api.crossref.org/works?query=${encodeURIComponent(topic)}&rows=${count}${withSummary ? '&filter=has-abstract:true' : ''}`;
 
   try {
     const res = await fetch(url, {
@@ -240,26 +341,50 @@ function freeCopies(links, pmcid) {
   return fullText.length ? { fullText } : {};
 }
 
+// Words too common in titles to show that a summary belongs to one.
+const ANY_TITLE = new Set('study studies effect effects impact impacts analysis among between case from with their using based approach role review evidence selected towards into some factors this that what nigeria nigerian state'.split(' '));
+
+/**
+ * OpenAlex sometimes gives one article the summary of another, mostly from a whole journal issue. A summary that shares
+ * fewer than two real words with a long title is not trusted, so nothing is ever cited for what it says.
+ */
+export function wrongSummary(title, abstract) {
+  if (!abstract || abstract.length < 200) return false;
+  const stems = t => new Set((String(t).toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter(w => !ANY_TITLE.has(w)).map(w => w.slice(0, 5)));
+  const asked = stems(title);
+  if (asked.size < 4) return false;
+  const there = stems(abstract);
+  return [...asked].filter(w => there.has(w)).length < 2;
+}
+
+// A journal issue listed as if it were one paper: "October 2020", or "... Volume 6 Number 4".
+const ISSUE_TITLE = /^(?:january|february|march|april|may|june|july|august|september|october|november|december),?\s+(?:19|20)\d\d$|\bvol(?:ume|\.)\s*\d+\s*[,:.]?\s*(?:number|no\.|issue)\s*\d+/i;
+const wholeIssue = paper => ISSUE_TITLE.test(paper.title ?? '');
+
 function fromOpenAlex(w) {
-  const title = typeof w?.title === 'string' ? sanitizeString(w.title, 300) : null;
+  if (w?.is_paratext) return null;
+  const title = typeof w?.title === 'string' ? calmTitle(sanitizeString(w.title, 300)) : null;
   if (!title) return null;
   const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
+  const abstract = sanitizeString(reconstructAbstract(w.abstract_inverted_index), ABSTRACT_MAX);
+  const mixedUp = wrongSummary(title, abstract);
   return {
     title,
     authors:       (w.authorships || []).map(a => sanitizeString(a.author?.display_name, 100)).filter(Boolean),
     year:          typeof w.publication_year === 'number' ? w.publication_year : null,
-    abstract:      sanitizeString(reconstructAbstract(w.abstract_inverted_index), 1000),
+    abstract:      mixedUp ? '' : abstract,
     doi:           w.doi ? w.doi.replace('https://doi.org/', '') : null,
     url:           sanitizeUrl(w.primary_location?.landing_page_url || null),
     citationCount: typeof w.cited_by_count === 'number' ? w.cited_by_count : 0,
     source:        'openalex',
-    ...freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid),
-    ...details({ type: w.type, venue: w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first }),
+    ...(!mixedUp && freeCopies([w.best_oa_location, ...(w.locations || [])].map(l => l?.pdf_url), w.ids?.pmcid)),
+    ...details({ type: /\((?:[\w' ]+ )?(?:thesis|dissertation)\)/i.test(title) ? 'dissertation' : w.type, venue: w.primary_location?.source?.type === 'repository' ? null : w.primary_location?.source?.display_name, volume, issue, pages: first && last && first !== last ? `${first}-${last}` : first,
+      publisher: w.type === 'dissertation' ? w.authorships?.[0]?.institutions?.[0]?.display_name : null }),
   };
 }
 
 function fromCrossref(item) {
-  const title = typeof item?.title?.[0] === 'string' ? sanitizeString(item.title[0], 300) : null;
+  const title = typeof item?.title?.[0] === 'string' ? calmTitle(sanitizeString(item.title[0], 300)) : null;
   if (!title) return null;
   const year = item.published?.['date-parts']?.[0]?.[0] ?? null;
   const kind = TYPES[item.type];
@@ -269,7 +394,7 @@ function fromCrossref(item) {
       .map(a => sanitizeString([a.given, a.family].filter(Boolean).join(' ') || a.name, 100))
       .filter(Boolean),
     year:          typeof year === 'number' ? year : null,
-    abstract:      null,
+    abstract:      sanitizeString(item.abstract?.replace(/^\s*<jats:title>[^<]*<\/jats:title>/, ''), ABSTRACT_MAX),
     doi:           item.DOI || null,
     url:           sanitizeUrl(item.URL || null),
     citationCount: 0,
@@ -304,6 +429,59 @@ export function searchQueries(topic) {
   if (words.length < 2) return [text];
   if (words.length <= PER_SEARCH + 2) return [words.join(' ')];
   return [words.slice(0, PER_SEARCH).join(' '), words.slice(-PER_SEARCH).join(' ')];
+}
+
+/**
+ * "Effect of heat treatment on the hardness, strength and corrosion of Al alloys" is about three things.
+ * One search for the whole title misses papers on just one of them, so each gets its own.
+ * @returns {string[]} up to four searches, or none when the title has a single part
+ */
+export function topicParts(topic) {
+  const found = /^(.*?)\bon\s+(?:the\s+)?(.+?)\s+(?:of|in|among|for)\s+(.+)$/i.exec(String(topic ?? '').replace(/\s+/g, ' ').trim());
+  if (!found) return [];
+  const parts = found[2].split(/\s*(?:,|;|&|\band\b)\s*/i).map(p => p.trim()).filter(p => p.length > 3);
+  if (parts.length < 2) return [];
+  const about = found[3].replace(/[:;(].*$/, '').replace(/\s+(?:in|at|within|used|produced|from)\s+.*$/i, '');
+  const key = (text, max) => (text.toLowerCase().match(/[\p{L}\d][\p{L}\d-]+/gu) ?? []).filter(w => w.length > 2 && !FRAMING.has(w)).slice(0, max);
+  // A short cause ("social media") belongs in the search. A long one would make it find nothing.
+  const cause = key(found[1], 9);
+  const rest = cause.length && cause.length <= 3 ? [...cause, ...key(about, 1)] : key(about, 4);
+  return [...new Set(parts.map(p => [...key(p, 2), ...rest].join(' ')))].slice(0, 4);
+}
+
+const ON_TOPIC = 0.45;
+
+const stem = w => (w.length > 5 ? w.replace(/(?:ations?|ings?|ies|es|s|ed|e)$/, '') : w);
+const topicWords = topic => [...new Set((String(topic ?? '').toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(w => !FRAMING.has(w)).map(stem))];
+
+/**
+ * For the topic check, where a short honest list beats a full one: a paper stays only if it has two of the
+ * topic's own words, or the one word a very short topic has.
+ */
+export function sharingTopic(papers, topic) {
+  const words = topicWords(topic);
+  if (!words.length) return papers;
+  const need = Math.min(2, words.length);
+  return papers.filter(p => { const text = `${p.title} ${p.abstract ?? ''}`.toLowerCase(); return words.filter(w => text.includes(w)).length >= need; });
+}
+
+/**
+ * Leaves out papers that share only the topic's common words. For "cassava peel ash in concrete", a paper on brick
+ * concrete matches on "concrete", which every result has. A word counts for more the better it tells the results apart.
+ * @param {number} atLeast - the best this many stay, however thin the literature is
+ */
+export function onTopic(papers, topic, atLeast) {
+  const words = topicWords(topic);
+  const texts = papers.map(p => `${p.title} ${p.abstract ?? ''}`.toLowerCase());
+  const weights = words.map(w => { const share = texts.filter(t => t.includes(w)).length / texts.length; return share * (1 - share); });
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (papers.length <= atLeast || !total) return papers;
+  const score = texts.map((t, i) => {
+    const found = words.reduce((sum, w, n) => sum + (t.includes(w) ? weights[n] : 0), 0) / total;
+    return papers[i].abstract ? found : found * 1.5; // a title alone holds fewer words
+  });
+  const bar = Math.min(ON_TOPIC, [...score].sort((a, b) => b - a)[atLeast - 1]);
+  return papers.filter((_, i) => score[i] >= bar);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -367,6 +545,15 @@ function reconstructAbstract(invertedIndex) {
   return text.length >= 10 ? text : null;
 }
 
+const PLACE = /\b(nigeria\w*|africa\w*|lagos|abuja|kano|ibadan|kaduna|enugu|ogun|oyo|osun|ekiti|kwara|ghana|kenya|india|portland)\b/g;
+
+// Some journals send titles in capitals. Short forms in brackets, and anything with a number in it, stay as they are.
+function calmTitle(title) {
+  if (!title || !/\p{Lu}{4}/u.test(title) || /\p{Ll}{2}/u.test(title)) return title;
+  const calm = title.split(/(\([^)]*\)|\S*\d\S*)/).map((part, i) => (i % 2 && (/\d/.test(part) || part.length <= 8) ? part : part.toLowerCase())).join('');
+  return calm.replace(PLACE, w => w[0].toUpperCase() + w.slice(1)).replace(/^[^\p{L}]*\p{L}|[:?]\s+\p{L}/gu, start => start.toUpperCase());
+}
+
 // The services describe the same paper differently, so a repeat fills in what the first copy lacks.
 export function dedupe(papers) {
   const byDoi   = new Map();
@@ -375,7 +562,7 @@ export function dedupe(papers) {
 
   for (const p of papers) {
     const doi   = p.doi?.toLowerCase().trim();
-    const title = (p.title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const title = titleKey(p.title);
     const seen  = (doi && byDoi.get(doi)) || byTitle.get(title);
     if (seen) {
       for (const f of ['doi', 'abstract', 'venue', 'volume', 'issue', 'pages', 'publisher', 'fullText']) seen[f] ??= p[f];

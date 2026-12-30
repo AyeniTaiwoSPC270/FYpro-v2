@@ -5,6 +5,7 @@ import { usePaystackCheckout } from '../hooks/usePaystackCheckout'
 import { trackEvent } from '../lib/analytics'
 import PaymentFailedBanner from './PaymentFailedBanner'
 import Spinner from './Spinner'
+import HelperCode from './HelperCode'
 
 const OFFERS = {
   student_pack: {
@@ -55,6 +56,7 @@ function UpgradeCard({ requiredPack, isUpgrader, checkout }) {
           <b>{isUpgrader ? '₦1,500' : offer.price}</b>
           <span>{isUpgrader ? 'You already have the Student Plan, so you only pay the difference.' : 'You pay once. It is not a subscription.'}</span>
         </p>
+        <HelperCode />
         {payError && <p className="fy-note fy-note--bad" role="alert">{payError}</p>}
         {blockInfo
           ? <p className="fy-note">{blockInfo.message}</p>

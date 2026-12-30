@@ -52,13 +52,16 @@
 }
 .fy-input:hover { border-color: var(--ink-3); }
 .fy-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-wash); }
-.fy-input::placeholder { color: #6B7694; }
+.fy-input::placeholder { color: var(--placeholder); }
 textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-note { border-radius: 12px; background: var(--blue-wash); padding: 13px 16px; font-size: 0.9rem; line-height: 1.55; color: var(--ink); }
 .fy-note--bad { background: var(--red-wash); }
 .fy-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .fy-error p { flex: 1 1 240px; color: var(--ink) !important; }
 .fy-note--good { background: var(--green-wash); }
+.fy-code__says { min-height: 1.4em; font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
+.fy-code__says--good { color: var(--green); }
+.fy-code__says--bad { color: var(--red); }
 
 /* Public header */
 .fy-head { position: sticky; top: 0; z-index: 200; background: var(--surface); }
@@ -111,7 +114,10 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-auth__sheet--wide { max-width: 620px; }
 @media (max-width: 480px) { .fy-auth__sheet { padding: 24px 20px; } }
 .fy-choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.fy-choice { cursor: pointer; }
+.fy-choices--stack { display: grid; }
+.fy-choices--stack .fy-choice span { width: 100%; }
+/* Anchors the hidden input. Without it, tapping one scrolls the wrong box and leaves a panel blank. */
+.fy-choice { position: relative; cursor: pointer; }
 .fy-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .fy-choice span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1.5px solid var(--rule-strong); border-radius: 12px; background: var(--surface); font-weight: 600; font-size: 0.9375rem; }
 .fy-choice:hover span { border-color: var(--ink-3); }
@@ -119,8 +125,8 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-choice input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* Dialogs */
-.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(10, 20, 51, 0.55); }
-.fy-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
+.fy-veil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: var(--veil); }
+.fy-dialog { width: 100%; max-width: 440px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-radius: 24px; padding: 30px; box-shadow: var(--lift-shadow); }
 .fy-dialog--wide { max-width: 980px; }
 .fy-dialog p { margin-top: 10px; color: var(--ink-2); overflow-wrap: anywhere; }
 .fy-dialog__row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
@@ -140,6 +146,7 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
 .fy-cookies > div, .fy-bar > div { display: flex; gap: 8px; flex: none; }
 .fy-bar b { display: block; color: var(--ink); }
 
+.fy-staging { position: fixed; z-index: 9999; left: 0; right: 0; bottom: 0; padding: 4px 16px; background: var(--amber); color: #fff; font-size: 0.875rem; font-weight: 600; text-align: center; pointer-events: none; }
 .fy-offline .fy-link { white-space: nowrap; }
 .fy-offline { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 20px; background: var(--amber-wash); color: var(--amber); font-weight: 600; font-size: 0.9375rem; text-align: center; }
 
@@ -155,3 +162,15 @@ textarea.fy-input { min-height: 140px; resize: vertical; }
   .fy-cookies .fy-btn, .fy-bar .fy-btn { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .fy-toast, .skeleton-shimmer { animation: none; } }
+
+/* The founder, on the About page */
+.fy-founder { display: grid; gap: 24px; margin: 36px 0 8px; padding: 20px; background: var(--ground); border-radius: 20px; }
+.fy-founder__photo { aspect-ratio: 4 / 5; background: var(--ground-deep); border-radius: 14px; overflow: hidden; }
+.fy-founder__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.fy-prose .fy-founder h2 { margin: 0; }
+.fy-prose .fy-founder p { margin-top: 14px; }
+.fy-prose .fy-founder .fy-founder__role { margin-top: 4px; font-weight: 600; color: var(--blue); }
+.fy-prose .fy-founder .fy-founder__school { margin-top: 2px; font-size: 14px; color: var(--ink-3); }
+@media (min-width: 640px) {
+  .fy-founder { grid-template-columns: 270px 1fr; gap: 28px; align-items: center; }
+}

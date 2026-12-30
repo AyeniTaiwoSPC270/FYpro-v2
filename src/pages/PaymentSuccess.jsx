@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { trackPayment } from '../lib/analytics'
+import { keepHelperCode } from '../lib/helperCode'
 import AuthLayout from '../components/AuthLayout'
 import PaymentFailedBanner from '../components/PaymentFailedBanner'
 
@@ -44,6 +46,10 @@ export default function PaymentSuccess() {
           return
         }
         if (!cancelled) {
+          if (['success', 'already_processed'].includes(data.status)) {
+            trackPayment(reference, data.tier)
+            keepHelperCode('') // used, so it doesn't count again by itself
+          }
           setTier(data.tier)
           // Invalidate entitlement cache so usePaidFeatures re-fetches on next mount.
           window.dispatchEvent(new Event('fypro_entitlements_updated'))

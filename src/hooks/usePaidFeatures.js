@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useUser } from './useUser'
+import { setPlan } from '../lib/analytics'
 import { getCachedEntitlements, invalidateCachedEntitlements } from '../lib/entitlements-cache'
 
 export function usePaidFeatures() {
@@ -19,6 +20,7 @@ export function usePaidFeatures() {
     try {
       const data = await getCachedEntitlements(userId)
       setFeatures(data?.paid_features ?? [])
+      setPlan(data?.paid_features ?? [])
       setError(false)
     } catch {
       // Fetch failed — features are unknown, NOT necessarily empty. Callers that make

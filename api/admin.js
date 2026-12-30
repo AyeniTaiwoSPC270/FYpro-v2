@@ -7,11 +7,16 @@ import { supabaseAdmin }       from './_lib/supabase-admin.js';
 import { writeSystemLog }      from './_lib/system-log.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }       from './_lib/cors.js';
-import { sendTelegramAlert }   from './_lib/telegram.js';
+import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
+import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText, voiceWarning } from './_lib/voice.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
 import { verifyAdmin } from './_lib/admin-auth.js';
+import { siteNumbers } from './_lib/posthog.js';
+import { addHelper, listHelpers, setHelperActive, setHelpersEnabled, setSaleStatus } from './_lib/helpers.js';
+import { mergeRunCounts } from './_lib/run-counts.js';
+import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema } from './_lib/validate.js';
 
 const ALLOWED_TABLES = new Set([
   'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
@@ -55,20 +60,23 @@ function mapSentryLevel(level) {
   return 'info';
 }
 
-const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL;
-const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
-
-async function readCacheHits() {
-  if (!UPSTASH_URL || !UPSTASH_TOKEN) return 0;
+// AI answers served from the cache today, out of all AI answers today. Counted from the
+// AI log: the Redis cache also holds paper searches, which never cost money.
+// Returns null when the log cannot be read.
+async function readAiReuse() {
+  const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const count = () => supabaseAdmin
+    .from('ai_call_log')
+    .select('*', { count: 'exact', head: true })
+    .gte('created_at', todayStart);
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const res  = await fetch(`${UPSTASH_URL}/get/stats:cache_hits:${today}`, {
-      headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
-    });
-    const json = await res.json();
-    return parseInt(json.result || '0', 10);
+    const [all, reused] = await Promise.all([count(), count().eq('cache_hit', true)]);
+    if (all.error || reused.error) return null;
+    const total = all.count || 0;
+    const hits  = reused.count || 0;
+    return { hits, total, pct: total ? parseFloat(((hits / total) * 100).toFixed(1)) : 0 };
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -83,7 +91,7 @@ async function handleHealth(req, res) {
     const weekAgo    = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const cap        = parseFloat(process.env.DAILY_CAP_USD || '10');
 
-    const [usageRes, paymentsRes, signupsTodayRes, signupsWeekRes, cacheHits] = await Promise.all([
+    const [usageRes, paymentsRes, signupsTodayRes, signupsWeekRes, aiReuse] = await Promise.all([
       supabaseAdmin
         .from('daily_usage')
         .select('total_cost_usd, request_count, total_tokens_in, total_tokens_out')
@@ -106,7 +114,7 @@ async function handleHealth(req, res) {
         .select('*', { count: 'exact', head: true })
         .gte('created_at', weekAgo),
 
-      readCacheHits(),
+      readAiReuse(),
     ]);
 
     const usage           = usageRes.data;
@@ -132,7 +140,7 @@ async function handleHealth(req, res) {
         count_this_week: signupsWeekRes.count  || 0,
       },
       cache: {
-        hits_total: cacheHits,
+        hits_total: aiReuse?.hits ?? null,
       },
     });
   } catch (err) {
@@ -241,16 +249,16 @@ async function handleDashboard(req, res) {
     const threeDaysAgoISO = new Date(now - MS3).toISOString();
 
     // run_counts live in user_entitlements, not projects — fetch both
-    const [authUsers, paymentsRes, projectsRes, entitlementsRes, usageRes, cacheHits, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
+    const [authUsers, paymentsRes, projectsRes, entitlementsRes, usageRes, aiReuse, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
       listAllAuthUsers(),
       supabaseAdmin.from('payments').select('user_id, amount_kobo, status, created_at, tier').eq('status', 'success'),
       supabaseAdmin.from('projects').select('user_id, created_at, mode'),
       supabaseAdmin.from('user_entitlements').select('user_id, run_counts, paid_features, banned_until'),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
-      readCacheHits(),
+      readAiReuse(),
       supabaseAdmin.from('payments').select('*', { count: 'exact', head: true }).neq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', yesterdayStart).lt('created_at', todayStart),
-      supabaseAdmin.from('project_steps').select('user_id, step_name, completed_at').not('completed_at', 'is', null).order('completed_at', { ascending: false }).limit(20),
+      supabaseAdmin.from('project_steps').select('user_id, step_type, updated_at').is('result_json->>skipped', null).order('updated_at', { ascending: false }).limit(20),
     ]);
 
     const payments     = paymentsRes.data    || [];
@@ -265,16 +273,10 @@ async function handleDashboard(req, res) {
       remaining_usd: parseFloat(Math.max(0, cap - spentUsd).toFixed(4)),
       request_count: usageRow?.request_count || 0,
     };
-    // hit_rate = cached / (cached + fresh).  Both counters are now daily-scoped:
-    //   cacheHits        — daily Redis key stats:cache_hits:YYYY-MM-DD
-    //   request_count    — daily_usage rows (trackUsage only fires for fresh Anthropic calls)
-    const freshCalls    = usageRow?.request_count || 0;
-    const totalCalls    = cacheHits + freshCalls;
     const cacheHitRate = {
-      hits_total:   cacheHits,
-      hit_rate_pct: totalCalls > 0
-        ? Math.min(100, parseFloat(((cacheHits / totalCalls) * 100).toFixed(1)))
-        : 0,
+      hits_total:   aiReuse?.hits ?? null,
+      answers_total: aiReuse?.total ?? null,
+      hit_rate_pct: aiReuse?.pct ?? null,
     };
     const failedPaymentsToday = failedPaymentsRes.count || 0;
     const signupsYesterday    = signupsYesterdayRes.count || 0;
@@ -473,9 +475,9 @@ async function handleDashboard(req, res) {
         })),
       ...recentSteps.map(s => ({
         type: 'feature',
-        label: (s.step_name || 'step').replace(/_/g, ' '),
+        label: (s.step_type || 'step').replace(/_/g, ' '),
         user_prefix: (userEmailMap[s.user_id] || '…').split('@')[0],
-        time: s.completed_at,
+        time: s.updated_at,
       })),
     ]
       .sort((a, b) => new Date(b.time) - new Date(a.time))
@@ -649,8 +651,11 @@ async function handleResetRunCounts(req, res) {
       freeRunKey('methodology_advisor', userId),
       freeRunKey('chapter_check', userId),
       freeRunKey('chapter_draft', userId),
+      freeRunKey('comment_fix', userId),
       freeRunKey('project_slides', userId),
+      freeRunKey('supervisor_corrections', userId),
       freeRunKey('project_reviewer', userId),
+      freeRunKey('free_defence', userId),
     ).catch(err => console.error('[admin/reset-run-counts] redis del failed:', err?.message));
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -702,6 +707,21 @@ async function handleDeleteUser(req, res) {
   }
 }
 
+// auth_attempts has no user id, only the email each sign-in used
+async function lastSignInIp(userId) {
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const email = data?.user?.email;
+  if (!email) return null;
+  const { data: attempts } = await supabaseAdmin
+    .from('auth_attempts')
+    .select('ip')
+    .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
+    .eq('success', true)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  return attempts?.[0]?.ip ?? null;
+}
+
 // action: "reset-usage" — clears Upstash rate limit keys for a user so they can make requests again
 // Clears both user-day keys (matched by userId) and IP keys (matched by last known IP from auth_attempts)
 async function handleResetUsage(req, res) {
@@ -726,13 +746,7 @@ async function handleResetUsage(req, res) {
 
     // 2. IP rate limit keys — look up last known IP from auth_attempts
     let ipRlKeys = [];
-    const { data: attempts } = await supabaseAdmin
-      .from('auth_attempts')
-      .select('ip')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    const lastIp = attempts?.[0]?.ip ?? null;
+    const lastIp = await lastSignInIp(userId);
     if (lastIp) {
       const ipFound = await redis.keys(`*${lastIp}*`);
       // Only clear Claude-API IP keys, not auth login keys
@@ -770,13 +784,7 @@ async function handleDiagnoseUser(req, res) {
     const userRlKeys  = ((await redis.keys(`*${userId}*`)) || []).filter(k => k.startsWith('rl:'));
 
     // 2. Find user's last known IP from auth_attempts, then check IP limit keys
-    const { data: attempts } = await supabaseAdmin
-      .from('auth_attempts')
-      .select('ip, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    const lastIp   = attempts?.[0]?.ip ?? null;
+    const lastIp   = await lastSignInIp(userId);
     let   ipRlKeys = [];
     if (lastIp) {
       ipRlKeys = ((await redis.keys(`*${lastIp}*`)) || []).filter(k => k.startsWith('rl:'));
@@ -1028,7 +1036,16 @@ async function handleSelfDelete(req, res) {
       }
     }
 
-    // 3. Delete auth user — cascades through public.users to all dependent tables.
+    // 3. Their files: the profile photo, and any project that was uploaded and never reviewed.
+    try {
+      const { data: files } = await supabaseAdmin.storage.from('project-uploads').list(userId, { limit: 1000 });
+      if (files?.length) await supabaseAdmin.storage.from('project-uploads').remove(files.map(f => `${userId}/${f.name}`));
+      await supabaseAdmin.storage.from('avatars').remove([`${userId}.jpg`]);
+    } catch (fileErr) {
+      console.error('[admin/self-delete] file cleanup non-fatal:', fileErr.message);
+    }
+
+    // 4. Delete auth user — cascades through public.users to all dependent tables.
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (error) throw error;
 
@@ -1149,8 +1166,9 @@ async function handleReportPaymentIssue(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { transactionRef, description } = req.body || {};
-  const ref = transactionRef?.trim() ?? '';
+  const { transactionRef } = req.body || {};
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 2000) : '';
+  const ref = typeof transactionRef === 'string' ? transactionRef.trim() : '';
   if (!ref) return res.status(400).json({ error: 'Transaction reference is required.' });
   if (!/^[A-Za-z0-9_-]{8,100}$/.test(ref)) return res.status(400).json({ error: 'Transaction reference format is invalid.' });
 
@@ -1158,7 +1176,7 @@ async function handleReportPaymentIssue(req, res) {
     const { error: insertError } = await supabaseAdmin.from('payment_issues').insert({
       user_id:         userId,
       transaction_ref: ref,
-      description:     description?.trim() || null,
+      description:     description || null,
     });
     if (insertError) throw insertError;
   } catch (err) {
@@ -1175,12 +1193,12 @@ async function handleReportPaymentIssue(req, res) {
       html: inboxHtml({
         title: 'A student says they paid but have no access',
         facts: [['Email', userEmail], ['User ID', userId], ['Reference', ref], ['Reported at', new Date().toISOString()]],
-        message: description?.trim(),
+        message: description,
         footer: 'Resolve it in the <a href="https://www.fypro.com.ng/admin/health">admin dashboard</a>.',
       }),
     }).catch(e => console.error('[admin/report-payment-issue] resend error:', e.message)),
     sendTelegramAlert(
-      `🚨 Payment issue reported: ${userEmail} says they paid but don't have access.\nRef: ${ref}\nCheck Paystack dashboard.`
+      `🚨 Payment issue reported: ${escapeTgHtml(userEmail)} says they paid but don't have access.\nRef: ${ref}\nCheck Paystack dashboard.`
     ).catch(e => console.error('[admin/report-payment-issue] telegram error:', e.message)),
   ]);
 
@@ -1218,6 +1236,10 @@ async function handleSentryWebhook(req, res, rawBody) {
   // Issue lifecycle webhooks (issue.created, issue.unresolved, etc.) use data.issue.
   // Error Alert Rule webhooks use data.event. Support both.
   const event      = payload?.data?.event || payload?.data?.issue || {};
+  // Sentry also calls us when an issue is marked resolved or ignored. That is not a new error,
+  // and logging it brought back the one that had just been sorted. A returning error arrives as unresolved.
+  if (event.status === 'resolved' || event.status === 'ignored') return res.status(200).json({ ok: true, skipped: true });
+
   const level      = event.level || 'error';
   const title      = String(event.title || event.metadata?.value || 'Unknown Sentry event').slice(0, 200);
   const tags       = Array.isArray(event.tags) ? event.tags : [];
@@ -1233,9 +1255,9 @@ async function handleSentryWebhook(req, res, rawBody) {
   });
 
   if (level === 'fatal' || level === 'error') {
-    await sendTelegramAlert(`🚨 Sentry ${level}: [${feature}]\n${title}`);
+    await sendTelegramAlert(`🚨 Sentry ${escapeTgHtml(level)}: [${escapeTgHtml(feature)}]\n${escapeTgHtml(title)}`);
   } else if (level === 'warning') {
-    await sendTelegramAlert(`⚠️ Sentry warning: [${feature}]\n${title}`);
+    await sendTelegramAlert(`⚠️ Sentry warning: [${escapeTgHtml(feature)}]\n${escapeTgHtml(title)}`);
   }
 
   return res.status(200).json({ ok: true });
@@ -1337,7 +1359,6 @@ async function handleTestAllAlerts(req, res) {
     { key: 'spend_cap_hit',          message: '⚠️ [TEST] Spend cap hit: $10.00 spent today. Claude requests blocked.' },
     { key: 'gen_failed_general',     message: '🔴 [TEST] Generation failed: topic-validator for anonymous — timeout' },
     { key: 'gen_failed_defense',     message: '🔴 [TEST] Generation failed: defense-simulator for test@example.com — timeout' },
-    { key: 'gen_failed_supervisor',  message: '🔴 [TEST] Generation failed: supervisor-prep — timeout' },
     { key: 'defense_completed',      message: '🎓 [TEST] Defense completed: test@example.com scored 7/10' },
     { key: 'project_created',        message: '📁 [TEST] New project: test@example.com started \'My Research Project\'' },
   ];
@@ -1584,6 +1605,14 @@ async function handlePruneAiCostLog(req, res) {
 // Triggered by Vercel cron or external cron (cron-job.org).
 // Accepts either Vercel-native (Authorization: Bearer) or x-cron-secret header.
 // Aggregates today's key metrics and posts a summary to Telegram.
+// action: "visits". Page views, visits, sources and tools, from PostHog. ?days=1, 7, 30 or 90
+async function handleVisits(req, res) {
+  const caller = await verifyAdmin(req, res);
+  if (!caller) return;
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json(await siteNumbers(req.query.days));
+}
+
 async function handleDailyReport(req, res) {
   if (!verifyCronSecret(req, res)) return;
 
@@ -1601,20 +1630,21 @@ async function handleDailyReport(req, res) {
       defenseRes,
       projectsRes,
       stepFeaturesRes,
-      cacheHits,
+      aiReuse,
       newUsersRes,
       totalUsersRes,
       orphanedPaymentsRes,
+      visits,
     ] = await Promise.all([
       listAllAuthUsers(),
       supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success'),
       supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
       supabaseAdmin.from('generation_failures').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
+      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('completed_at', todayStart),
       supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('project_steps').select('step_name').gte('completed_at', todayStart),
-      readCacheHits(),
+      supabaseAdmin.from('project_steps').select('step_type').is('result_json->>skipped', null).gte('updated_at', todayStart),
+      readAiReuse(),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
       supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
       supabaseAdmin
@@ -1624,6 +1654,7 @@ async function handleDailyReport(req, res) {
         .lt('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false })
         .limit(10),
+      siteNumbers(1),
     ]);
 
     const activeToday = authUsers.filter(u => u.last_sign_in_at >= todayStart).length;
@@ -1640,9 +1671,6 @@ async function handleDailyReport(req, res) {
     const generationsToday = usageRow?.request_count || 0;
     const failedToday      = failedGenRes.count || 0;
 
-    const totalCalls  = cacheHits + generationsToday;
-    const cacheHitPct = totalCalls > 0 ? Math.round((cacheHits / totalCalls) * 100) : 0;
-
     const defensesToday = defenseRes.count  || 0;
     const projectsToday = projectsRes.count || 0;
 
@@ -1650,11 +1678,11 @@ async function handleDailyReport(req, res) {
     const stepRows   = stepFeaturesRes.data || [];
     const stepCounts = {};
     for (const row of stepRows) {
-      if (row.step_name) stepCounts[row.step_name] = (stepCounts[row.step_name] || 0) + 1;
+      if (row.step_type) stepCounts[row.step_type] = (stepCounts[row.step_type] || 0) + 1;
     }
     const topEntry = Object.entries(stepCounts).sort((a, b) => b[1] - a[1])[0];
     const topFeatureLabel = topEntry
-      ? `${topEntry[0].replace(/_/g, ' ')} (${topEntry[1]} runs)`
+      ? `${topEntry[0].replace(/_/g, ' ')} (${topEntry[1]} saved)`
       : 'None yet';
 
     const orphanedRows = orphanedPaymentsRes.data || [];
@@ -1687,12 +1715,21 @@ async function handleDailyReport(req, res) {
       `- Today: ₦${todayRevNgn.toLocaleString()} | Total: ₦${totalRevNgn.toLocaleString()} | Payments: ${todayPayments.length}`,
       ``,
       `🤖 AI Usage`,
-      `- Runs: ${generationsToday} | Failed: ${failedToday} | Spend: $${spentUsd.toFixed(2)}/$${cap.toFixed(0)} | Cache: ${cacheHitPct}%`,
+      `- Runs: ${generationsToday} | Failed: ${failedToday} | Spend: $${spentUsd.toFixed(2)}/$${cap.toFixed(0)} | Reused: ${aiReuse ? `${Math.round(aiReuse.pct)}%` : 'not known'}`,
       ``,
       `🎓 Academic`,
       `- Defenses: ${defensesToday} | Projects: ${projectsToday}`,
       ``,
+      `🗣 Examiner voices: ${await getVoiceEnabled() ? 'on' : 'OFF'}`,
+      `- ${voiceText(await voiceUsage())}`,
+      ``,
       `📈 Top feature: ${topFeatureLabel}`,
+      ...(visits.total ? [
+        ``,
+        `👀 Visits`,
+        `- Visits: ${visits.total.visits} | Visitors: ${visits.total.visitors} | Page views: ${visits.total.views}`,
+        ...(visits.sources.length > 0 ? [`- From: ${visits.sources.slice(0, 3).map(s => `${s.name} ${s.visits}`).join(' | ')}`] : []),
+      ] : []),
       ...orphanedSection,
     ].join('\n');
 
@@ -1783,6 +1820,26 @@ async function handleGetMaintenanceMode(req, res) {
   }
 }
 
+// action: "voice" — admin only. GET reads the switch and the usage, POST turns the voices on or off.
+async function handleVoice(req, res) {
+  const caller = await verifyAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    if (req.method === 'POST') {
+      const { enabled } = req.body || {};
+      if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled (boolean) required' });
+      await setVoiceEnabled(enabled);
+      sendTelegramAlert(`🗣 Examiner voices switched ${enabled ? 'ON' : 'OFF'} by admin`).catch(() => {});
+    }
+    const [enabled, usage] = await Promise.all([getVoiceEnabled(), voiceUsage()]);
+    return res.status(200).json({ enabled, usage: voiceText(usage), percent: usage.ready ? usage.percent : null });
+  } catch (err) {
+    console.error('[admin/voice] error:', err.message);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
 // action: "set-maintenance-mode" — admin only
 async function handleSetMaintenanceMode(req, res) {
   const caller = await verifyAdmin(req, res);
@@ -1856,21 +1913,17 @@ async function handleSyncRunCounts(req, res) {
   try {
     const { data: existing } = await supabaseAdmin
       .from('user_entitlements')
-      .select('run_counts')
+      .select('run_counts, paid_features')
       .eq('user_id', user.id)
       .maybeSingle();
 
     const serverCounts = (existing?.run_counts && typeof existing.run_counts === 'object')
       ? existing.run_counts
       : {};
+    // The same plans api/ai.js treats as paid.
+    const paid = ['student_pack', 'defense_pack', 'express_defense'].some(f => existing?.paid_features?.includes(f));
 
-    const merged = { ...serverCounts };
-    for (const k of Object.keys(run_counts)) {
-      if (k === '_reset_at') { merged[k] = run_counts[k]; continue; }
-      const clientVal = typeof run_counts[k] === 'number' ? run_counts[k] : 0;
-      const serverVal = typeof serverCounts[k] === 'number' ? serverCounts[k] : 0;
-      merged[k] = Math.max(clientVal, serverVal);
-    }
+    const merged = mergeRunCounts(serverCounts, run_counts, paid);
 
     const { error } = await supabaseAdmin
       .from('user_entitlements')
@@ -1918,6 +1971,10 @@ async function handleErrorCheck(req, res) {
     console.error('[admin/error-check] DB query failed:', err.message);
     return res.status(500).json({ error: 'DB query failed' });
   }
+
+  // Runs every few hours, so this is where a nearly empty voice allowance is noticed.
+  const warning = voiceWarning(await voiceUsage());
+  if (warning) await sendTelegramAlertOnce(warning.text, `tg:${warning.key}`, 40 * 24 * 3600).catch(() => null);
 
   if (errorCount <= ERROR_SPIKE_THRESHOLD) {
     return res.status(200).json({ ok: true, error_count: errorCount, alert_sent: false });
@@ -2141,7 +2198,7 @@ async function handleDataBrowse(req, res) {
 
     // Build orFilter once — used by both count and main query
     const orFilter = (search && textColumns.length > 0)
-      ? textColumns.map(col => `${col}.ilike.%${search}%`).join(',')
+      ? textColumns.map(col => `${col}.ilike."%${search.replace(/[\\"]/g, '\\$&')}%"`).join(',')
       : null
 
     // Get total count — with search filter applied when present
@@ -2210,6 +2267,45 @@ async function handleUpdateFounderPhoto(req, res) {
   return res.status(200).json({ ok: true })
 }
 
+// ─── action: helpers ──────────────────────────────────────────────────────────
+// GET lists everything. POST makes one change, named in `change`.
+
+async function handleHelpers(req, res) {
+  if (!(await verifyAdmin(req, res))) return;
+  try {
+    if (req.method === 'GET') return res.status(200).json(await listHelpers());
+
+    const body = req.body || {};
+    if (body.change === 'switch') {
+      if (typeof body.enabled !== 'boolean') return res.status(400).json({ error: 'Say on or off.' });
+      await setHelpersEnabled(body.enabled);
+      return res.status(200).json({ ok: true });
+    }
+    if (body.change === 'add') {
+      const v = validate(HelperSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      const problem = await addHelper(v.data);
+      return problem ? res.status(409).json({ error: problem }) : res.status(200).json({ ok: true });
+    }
+    if (body.change === 'active') {
+      const v = validate(HelperActiveSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      await setHelperActive(v.data.id, v.data.active);
+      return res.status(200).json({ ok: true });
+    }
+    if (body.change === 'sale') {
+      const v = validate(HelperSaleSchema, body);
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      const done = await setSaleStatus(v.data.id, v.data.from, v.data.to);
+      return done ? res.status(200).json({ ok: true }) : res.status(409).json({ error: 'That sale has changed since this page loaded.' });
+    }
+    return res.status(400).json({ error: 'Unknown change' });
+  } catch (err) {
+    console.error('[admin/helpers]', err.message);
+    return res.status(500).json({ error: 'Please try again.' });
+  }
+}
+
 export default async function handler(req, res) {
   try {
   setCorsHeaders(req, res);
@@ -2271,10 +2367,13 @@ export default async function handler(req, res) {
   if (action === 'get-maintenance-mode')    return handleGetMaintenanceMode(req, res);
   if (action === 'set-maintenance-mode')    return handleSetMaintenanceMode(req, res);
   if (action === 'maintenance-info')        return handleMaintenanceInfo(req, res);
+  if (action === 'voice')                   return handleVoice(req, res);
   if (action === 'sync-run-counts') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     return handleSyncRunCounts(req, res);
   }
+  if (action === 'visits')      return handleVisits(req, res);
+  if (action === 'helpers')     return handleHelpers(req, res);
   if (action === 'data-tab')    return handleDataTab(req, res);
   if (action === 'data-browse') return handleDataBrowse(req, res);
   if (action === 'get-founder-photo-upload-url') return handleGetFounderPhotoUploadUrl(req, res)

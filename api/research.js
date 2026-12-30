@@ -5,6 +5,7 @@
 
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, buildClaudeBody, keepTextBlocks, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
+import { DAILY_LIMITS } from './_lib/free-limits.js';
 import { setCorsHeaders }                 from './_lib/cors.js';
 import { checkDailyCap, checkUserCap, trackUsage, trackUserUsage } from './_lib/usage-tracker.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
@@ -58,8 +59,8 @@ async function userCapBlocked(userId, res, knownIsPaid) {
   if (!userCap.allowed) {
     res.status(429).json({
       error: isPaid
-        ? "You've reached today's usage limit. It resets at midnight UTC."
-        : "You've reached today's free usage limit. Upgrade for more, or try again after midnight UTC.",
+        ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
+        : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.",
     });
     return true;
   }
@@ -106,7 +107,7 @@ async function handleValidate(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 10, ipDay: 30, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: DAILY_LIMITS['topic-validator'], ipDay: 200, prefix: 'topic-validator' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -158,7 +159,7 @@ async function handleValidate(req, res) {
   const serverCount = typeof dbRunCounts.topic_validator === 'number' ? dbRunCounts.topic_validator : 0;
 
   if (!isPaidUser && serverCount >= freeLimit) {
-    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+    return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
   }
 
   // Atomic run reservation — closes the concurrency race where N parallel requests
@@ -174,7 +175,7 @@ async function handleValidate(req, res) {
       reservedCount = await redis.incr(key);
       runKey = key;
       if (reservedCount > freeLimit) {
-        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Pack to continue.' });
+        return res.status(429).json({ error: 'Free tier limit reached for this feature. Upgrade to the Student Plan to continue.' });
       }
     } catch (redisErr) {
       traceLog(traceId, 'error', '[research/validate] run reservation failed (failing open):', redisErr?.message);
@@ -333,7 +334,7 @@ async function handleLitMap(req, res) {
   try {
     [authResult, rl, cap, claudeCached] = await Promise.all([
       supabaseAdmin.auth.getUser(token),
-      rateLimitCheck(req, { userDay: 20, ipDay: 60, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
+      rateLimitCheck(req, { userDay: DAILY_LIMITS['literature-map'], ipDay: 200, prefix: 'literature-map' }).catch(() => ({ allowed: true, reason: '' })),
       checkDailyCap().catch(() => ({ allowed: true })),
       getCached(claudeKey).catch(() => null),
     ]);
@@ -388,7 +389,7 @@ async function handleLitMap(req, res) {
 
     const augmentedSystem = LITERATURE_MAP_SYSTEM +
       `\n\nReal papers in this area:\n${papersList}\n\n` +
-      `Cluster these real papers into 4–6 themes. Use ONLY the papers provided. ` +
+      `Cluster these real papers into 3 to 6 themes. Use ONLY the papers provided. ` +
       `Do NOT invent papers or add citations not in this list. ` +
       `Each theme should contain the paper numbers (1-based indices) that belong to it — ` +
       `include a "paper_indices" array of integers in each thematic_area object.` +
@@ -472,27 +473,13 @@ async function handleCite(req, res) {
 
   const [{ data, error }, rl] = await Promise.all([
     supabaseAdmin.auth.getUser(token),
-    rateLimitCheck(req, { userDay: 100, ipDay: 300, prefix: 'cite' }),
+    rateLimitCheck(req, { userDay: 100, ipDay: 1000, prefix: 'cite' }),
   ]);
   if (error || !data?.user) return res.status(401).json({ error: 'Please log in again.' });
   if (!rl.allowed) return res.status(429).json({ error: rl.reason });
 
   const papers = await fetchPapersToCite(req.body.q);
   return res.status(200).json({ papers });
-}
-
-async function handleUserCount(req, res) {
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=3600');
-  try {
-    const { count, error } = await supabaseAdmin
-      .from('users')
-      .select('*', { count: 'exact', head: true });
-    if (error) throw error;
-    return res.status(200).json({ count: count ?? 0 });
-  } catch (err) {
-    console.error('[research/user-count]', err.message);
-    return res.status(200).json({ count: 0 });
-  }
 }
 
 export default async function handler(req, res) {
@@ -506,14 +493,12 @@ export default async function handler(req, res) {
 
     const { action } = req.query;
 
-    if (action === 'user-count') return handleUserCount(req, res);
-
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     if (action === 'validate') return handleValidate(req, res);
     if (action === 'lit-map')  return handleLitMap(req, res);
     if (action === 'cite')     return await handleCite(req, res);
-    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, ?action=cite, or ?action=user-count' });
+    return res.status(400).json({ error: 'Unknown action. Use ?action=validate, ?action=lit-map, or ?action=cite' });
   } catch (err) {
     Sentry.captureException(err, { tags: { trace_id: res.getHeader('X-Trace-Id') } });
     console.error('[api/research] unhandled error:', err);

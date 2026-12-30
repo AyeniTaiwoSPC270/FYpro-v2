@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /brain.html
 
 Sitemap: https://www.fypro.com.ng/sitemap.xml
