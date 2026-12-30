@@ -235,6 +235,14 @@ describe('how a whole project is laid out', () => {
     expect(doc).toContain('w:headerReference')
     expect(doc).not.toContain('w:footerReference')
   })
+  it('puts no page break of its own after a list, which would leave a blank page when the list is full', async () => {
+    for (const abstract of ['after', 'before']) {
+      const doc = await xml({ ...DEFAULT_PAGE, abstract })
+      expect(doc).not.toMatch(/<\/w:sdt><w:p><w:r><w:br w:type="page"\/>/)
+      expect(doc).not.toContain('<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent>')
+      expect(doc).toContain('<w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent>')
+    }
+  })
   it('writes one set of brackets where two citations touch', async () => {
     const content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'cite', attrs: { ids: 'a' } }, { type: 'text', text: ' ' }, { type: 'cite', attrs: { ids: 'b,a' } }] }] }
     const blob = await toWord({ sections: [{ key: 'chapter-1', number: 1, title: 'Introduction', content }], label: ids => `(${ids})`, references: [] })
