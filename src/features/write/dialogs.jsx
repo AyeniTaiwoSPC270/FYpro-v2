@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import Dialog from '../../components/Dialog'
 import Spinner from '../../components/Spinner'
 import { chapterLabel, countWords } from './doc.js'
@@ -221,10 +221,10 @@ export function ImportDialog({ section, docs, onRead, onImport, onClose }) {
 
 export function PageDialog({ page, onSave, onClose }) {
   const [draft, setDraft] = useState(page)
-  const field = (id, label, options) => (
+  const field = (id, label, options, off) => (
     <div className="fy-field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} className="fy-input" value={draft[id]} onChange={e => setDraft({ ...draft, [id]: id === 'font' ? e.target.value : Number(e.target.value) })}>
+      <select id={id} className="fy-input" value={draft[id]} disabled={off} onChange={e => setDraft({ ...draft, [id]: typeof options[0][0] === 'number' ? Number(e.target.value) : e.target.value })}>
         {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select>
     </div>
@@ -236,6 +236,16 @@ export function PageDialog({ page, onSave, onClose }) {
         {field('font', 'Font', ['Times New Roman', 'Arial', 'Calibri', 'Georgia'].map(f => [f, f]))}
         {field('size', 'Size', [11, 12, 13, 14].map(s => [s, String(s)]))}
         {field('spacing', 'Line spacing', [[1, 'Single'], [1.15, '1.15'], [1.5, '1.5 lines'], [2, 'Double']])}
+      </div>
+      <p><b>The Word file for your whole project</b></p>
+      <div className="wr-page-form">
+        {field('abstract', 'Abstract goes', [['after', 'Just before Chapter One'], ['before', 'Before the contents page']])}
+        {field('start', 'Page 1 is', draft.abstract === 'before' ? [['chapter', 'Chapter One']] : [['chapter', 'Chapter One'], ['abstract', 'The abstract']], draft.abstract === 'before')}
+        {field('number', 'Page numbers', [['centre', 'Bottom centre'], ['right', 'Bottom right'], ['top', 'Top right']])}
+      </div>
+      <p><b>Margins, in inches</b></p>
+      <div className="wr-page-form wr-page-form--two">
+        {[['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']].map(([side, name]) => <Fragment key={side}>{field(side, name, [0.75, 1, 1.25, 1.5].map(n => [n, String(n)]))}</Fragment>)}
       </div>
       <div className="fy-dialog__row">
         <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>

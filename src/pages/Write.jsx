@@ -31,11 +31,10 @@ import { toOmml } from '../features/write/equation'
 import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addChapter, addDraft, chapterLabel, citedIds, countWords, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { addChapter, addDraft, chapterLabel, citedIds, countWords, DEFAULT_PAGE, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
-const DEFAULT_PAGE = { font: 'Times New Roman', size: 12, spacing: 2 }
 const NO_SOURCES = []
 const NO_REVIEW = {}
 

@@ -162,7 +162,9 @@ describe('the whole project in one file', () => {
     expect(await text()).toContain('LIST OF FIGURES')
     expect(await text()).not.toContain('LIST OF TABLES')
     expect((await make()).xml).toContain('FigureTitle')
-    expect(await text({ front: [p('LIST OF FIGURES')] })).not.toMatch(/LIST OF FIGURES[\s\S]*LIST OF FIGURES/)
+    // The contents page names the list too, so count the headings, not the words.
+    const { value } = await mammoth.convertToHtml({ buffer: (await make({ front: [p('LIST OF FIGURES')] })).buffer })
+    expect(value.match(/<h1>(?:<a[^>]*><\/a>)*LIST OF FIGURES/g)).toHaveLength(1)
     expect(await text({ cover: null })).not.toContain('LIST OF FIGURES')
   })
   it('reads its own front pages and appendices back, without the lists it makes itself', async () => {
@@ -201,4 +203,60 @@ describe('the whole project in one file', () => {
     const { end } = splitProject(tidyBlocks([p('MOBILE MONEY'), ...frontForWord([], cover).added, p('CHAPTER ONE'), p('INTRODUCTION'), long], true))
     expect(frontForWord(end.front, cover).added).toEqual([])
   })
+})
+
+describe('how a whole project is laid out', () => {
+  const sections = [
+    { key: 'abstract', number: null, title: 'Abstract', content: { type: 'doc', content: [long] } },
+    { key: 'chapter-1', number: 1, title: 'Introduction', content: { type: 'doc', content: [long, long] } },
+  ]
+  const cover = { topic: 'Mobile money', name: 'Ada Obi', department: 'Economics', university: 'UNILAG' }
+  const make = page => toWord({ sections, label: () => '', references: [], page, cover })
+  const xml = async (page, file = 'word/document.xml') => (await (await JSZip.loadAsync(await (await make(page)).arrayBuffer())).file(file).async('string'))
+  // Where each run of page numbers starts, so we can tell which pages a heading is in.
+  const numbering = doc => [...doc.matchAll(/<w:pgNumType [^>]*w:fmt="(\w+)"/g)].map(m => m[1])
+  const sectionOfText = (doc, text) => doc.slice(0, doc.lastIndexOf(text)).split('<w:sectPr').length - 1
+
+  it('numbers from Chapter One unless the student asks for the abstract', async () => {
+    const usual = await xml(DEFAULT_PAGE)
+    expect(numbering(usual)).toEqual(['lowerRoman', 'decimal'])
+    expect(sectionOfText(usual, '>ABSTRACT<')).toBe(0)
+    expect(sectionOfText(await xml({ ...DEFAULT_PAGE, start: 'abstract' }), '>ABSTRACT<')).toBe(1)
+  })
+  it('can put the abstract before the contents page', async () => {
+    const doc = await xml({ ...DEFAULT_PAGE, abstract: 'before', start: 'abstract' })
+    expect(doc.indexOf('>ABSTRACT<')).toBeLessThan(doc.indexOf('>TABLE OF CONTENTS<'))
+    expect(sectionOfText(doc, '>ABSTRACT<')).toBe(0)
+  })
+  it('uses the margins and number position chosen', async () => {
+    const doc = await xml({ ...DEFAULT_PAGE, left: 1.5, top: 0.75, number: 'top' })
+    expect(doc).toMatch(/w:pgMar[^>]*w:left="2160"/)
+    expect(doc).toMatch(/w:pgMar[^>]*w:top="1080"/)
+    expect(doc).toContain('w:headerReference')
+    expect(doc).not.toContain('w:footerReference')
+  })
+  it('writes one set of brackets where two citations touch', async () => {
+    const content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'cite', attrs: { ids: 'a' } }, { type: 'text', text: ' ' }, { type: 'cite', attrs: { ids: 'b,a' } }] }] }
+    const blob = await toWord({ sections: [{ key: 'chapter-1', number: 1, title: 'Introduction', content }], label: ids => `(${ids})`, references: [] })
+    const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(await blob.arrayBuffer()) })
+    expect(value).toContain('(a,b)')
+    expect(value).not.toContain(')(')
+  })
+  for (const abstract of ['after', 'before']) {
+    it(`comes back into FYPro with the abstract ${abstract} the contents`, async () => {
+      const buffer = Buffer.from(await (await make({ ...DEFAULT_PAGE, abstract })).arrayBuffer())
+      const { value } = await mammoth.convertToHtml({ buffer })
+      const blocks = [...value.matchAll(/<(p|h\d|li)[^>]*>(.*?)<\/\1>/gs)].map(([, tag, inner]) => {
+        const text = inner.replace(/<br \/>/g, '\n').replace(/<[^>]+>/g, '')
+        return /^h/.test(tag) ? { type: 'heading', attrs: { level: Number(tag[1]) }, content: [{ type: 'text', text }] } : p(text)
+      })
+      const { sections: found, end } = splitProject(blocks)
+      expect(found.map(s => s.key)).toEqual(['abstract', 'chapter-1'])
+      expect(countWords(found[0].content)).toBe(countWords(sections[0].content))
+      expect(found[1].title.toLowerCase()).toBe('introduction')
+      const front = JSON.stringify(end.front).toUpperCase()
+      expect(front.match(/"DEDICATION"/g)).toHaveLength(1)
+      expect(front).not.toContain('TABLE OF CONTENTS')
+    })
+  }
 })
