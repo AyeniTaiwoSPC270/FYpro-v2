@@ -3,6 +3,7 @@ import Dialog from '../../components/Dialog'
 import Spinner from '../../components/Spinner'
 import { chapterLabel, countWords } from './doc.js'
 import { endWords } from './endMatter.js'
+import { splitAt, startLines, suggestStarts } from './splitChapter.js'
 
 const nameOf = s => (s.number ? chapterLabel(s.number) : s.title)
 
@@ -148,6 +149,57 @@ export function RemoveSectionDialog({ sections, onRemove, onClose }) {
       <div className="fy-dialog__row">
         <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
         {picked && <button type="button" className="fy-btn fy-btn--blue" onClick={() => onRemove(picked)}>Delete section</button>}
+      </div>
+    </Dialog>
+  )
+}
+
+// Writing that landed in one chapter goes to the chapters it belongs to. The student checks where each one starts.
+export function SplitDialog({ doc, current, nameAt, hasWriting, onSplit, onClose }) {
+  const [lines] = useState(() => startLines(doc))
+  const [starts, setStarts] = useState(() => suggestStarts(lines, current))
+  const targets = [...Array.from({ length: Math.max(0, 5 - current) }, (_, i) => String(current + 1 + i)), 'references', 'appendices']
+  const label = what => (what === 'references' ? 'References' : what === 'appendices' ? 'Appendices' : nameAt(Number(what)))
+  const picked = Object.values(starts)
+  const twice = new Set(picked).size < picked.length
+  const out = twice || !picked.length ? null : splitAt(doc, starts)
+  const wordsIn = what => (what === 'references' ? countWords({ content: out.references }) : what === 'appendices' ? countWords({ content: out.appendices[0]?.blocks }) : out.chapters.find(c => String(c.number) === what)?.words ?? 0)
+
+  function pick(what, value) {
+    const next = { ...starts, [what]: Number(value) }
+    if (value === '') delete next[what]
+    setStarts(next)
+  }
+
+  return (
+    <Dialog title="Split into chapters" onClose={onClose}>
+      <p>Choose the line where each part starts. That line and everything under it moves there, up to the next part.</p>
+      <div className="wr-stack wr-gap">
+        {targets.map(what => (
+          <div key={what} className="fy-field">
+            <label htmlFor={`split-${what}`}>{label(what)} {Number(what) ? 'starts' : 'start'} at</label>
+            <select id={`split-${what}`} className="fy-input" value={starts[what] ?? ''} onChange={e => pick(what, e.target.value)}>
+              <option value="">Not in this chapter</option>
+              {lines.map(l => <option key={l.index} value={l.index}>{l.text.slice(0, 80)}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      {twice && <p className="fy-note fy-note--bad wr-gap" role="alert">The same line is chosen twice.</p>}
+      {out && (
+        <>
+          <ul className="wr-found">
+            <li><b>Stays in {nameAt(current)}</b><span>{countWords(out.stay).toLocaleString()} words</span></li>
+            {targets.filter(what => what in starts).map(what => <li key={what}><b>{label(what)}</b><span>{wordsIn(what).toLocaleString()} words</span></li>)}
+          </ul>
+          {out.chapters.some(c => hasWriting(c.number)) && <p className="fy-note wr-warn">Where a chapter already has writing, this goes below it. Nothing there is replaced.</p>}
+          {(out.references.length > 0 || out.appendices.length > 0) && <p className="wr-gap">{out.appendices.length ? 'Appendices get their own page here. ' : ''}{out.references.length ? 'References are kept and put back in your whole project download.' : ''}</p>}
+          <p className="fy-note wr-gap">Nothing is deleted, the writing only moves. The Undo button can’t move it back, so check the list first.</p>
+        </>
+      )}
+      <div className="fy-dialog__row">
+        <button type="button" className="fy-btn fy-btn--line" onClick={onClose}>Cancel</button>
+        <button type="button" className="fy-btn fy-btn--blue" disabled={!out} onClick={() => onSplit(out)}>Move the writing</button>
       </div>
     </Dialog>
   )

@@ -1,0 +1,97 @@
+import { describe, it, expect } from 'vitest'
+import { startLines, suggestStarts, splitAt, shareComments, joinOn } from './splitChapter.js'
+
+const p = (text, bold) => ({ type: 'paragraph', content: [{ type: 'text', text, ...(bold && { marks: [{ type: 'bold' }] }) }] })
+const h = (text, level = 2) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
+const doc = (...content) => ({ type: 'doc', content })
+const text = node => (node.content ?? []).map(c => c.text ?? text(c)).join('')
+const all = d => d.content.map(text)
+
+const everything = doc(
+  h('Background to the Study'),
+  p('Pipelines carry oil and gas together and the flow takes different shapes.'),
+  h('LITERATURE REVIEW'),
+  h('Flow regimes', 3),
+  p('Several authors have described slug flow in a riser.'),
+  p('METHODOLOGY', true),
+  p('The data was collected from a test rig over three weeks.'),
+  h('REFERENCES'),
+  p('Taitel, Y. and Dukler, A. E. (1976). A model for predicting flow regime transitions.'),
+)
+
+describe('startLines', () => {
+  it('offers headings and short bold or capital lines, not sentences', () => {
+    expect(startLines(everything).map(l => l.text)).toEqual(['Background to the Study', 'LITERATURE REVIEW', 'Flow regimes', 'METHODOLOGY', 'REFERENCES'])
+  })
+})
+
+describe('suggestStarts', () => {
+  it('finds the later chapters and the references by their usual names', () => {
+    expect(suggestStarts(startLines(everything), 1)).toEqual({ 2: 2, 3: 5, references: 7 })
+  })
+  it('only suggests chapters after this one', () => {
+    expect(suggestStarts(startLines(everything), 2)).toEqual({ 3: 5, references: 7 })
+  })
+  it('reads CHAPTER lines and leaves a contents list at the top alone', () => {
+    const lines = startLines(doc(p('CHAPTER TWO', true), p('CHAPTER TWO', true), p('words here.')))
+    expect(suggestStarts(lines, 1)).toEqual({ 2: 1 })
+  })
+})
+
+describe('splitAt', () => {
+  const out = splitAt(everything, { 2: 2, 3: 5, references: 7 })
+
+  it('leaves what is before the first start', () => {
+    expect(all(out.stay)).toEqual(['Background to the Study', 'Pipelines carry oil and gas together and the flow takes different shapes.'])
+  })
+  it('makes each chapter without its title line, with its headings moved up a level', () => {
+    expect(out.chapters.map(c => [c.key, c.title])).toEqual([['chapter-2', 'LITERATURE REVIEW'], ['chapter-3', 'METHODOLOGY']])
+    expect(out.chapters[0].content.content[0]).toEqual(h('Flow regimes'))
+    expect(all(out.chapters[1].content)).toEqual(['The data was collected from a test rig over three weeks.'])
+  })
+  it('keeps the references without their heading', () => {
+    expect(out.references).toHaveLength(1)
+  })
+  it('loses no words', () => {
+    const words = blocks => blocks.map(text).join(' ')
+    const moved = words([...out.stay.content, ...out.chapters.flatMap(c => c.content.content), ...out.references])
+    for (const block of everything.content.filter(b => ![2, 5, 7].includes(everything.content.indexOf(b)))) expect(moved).toContain(text(block))
+  })
+  it('takes a CHAPTER line above the chosen heading along with it', () => {
+    const d = doc(p('intro words.'), p('CHAPTER TWO', true), h('Literature Review'), p('review words.'))
+    const split = splitAt(d, { 2: 2 })
+    expect(all(split.stay)).toEqual(['intro words.'])
+    expect(split.chapters[0].title).toBe('Literature Review')
+  })
+  it('takes the title under a bare CHAPTER line', () => {
+    const d = doc(p('intro words.'), p('CHAPTER TWO', true), h('Literature Review'), p('review words.'))
+    const split = splitAt(d, { 2: 1 })
+    expect(split.chapters[0].title).toBe('Literature Review')
+    expect(all(split.chapters[0].content)).toEqual(['review words.'])
+  })
+  it('keeps appendices with their own titles', () => {
+    const d = doc(p('intro words.'), h('APPENDIX A: DATA'), p('a table.'))
+    expect(splitAt(d, { appendices: 1 }).appendices).toEqual([{ title: 'APPENDIX A: DATA', blocks: [p('a table.')] }])
+  })
+})
+
+describe('shareComments', () => {
+  const comments = { seen: ['x'], items: [{ id: 'a', quote: 'slug flow in a riser' }, { id: 'b', quote: 'Pipelines carry oil' }, { id: 'c', quote: '' }] }
+  const { chapters } = splitAt(everything, { 2: 2, 3: 5, references: 7 })
+  const shared = shareComments(comments, chapters)
+
+  it('moves a comment with the line it is about and keeps the rest', () => {
+    expect(shared.moved['chapter-2'].map(c => c.id)).toEqual(['a'])
+    expect(shared.stay.items.map(c => c.id)).toEqual(['b', 'c'])
+    expect(shared.stay.seen).toEqual(['x'])
+  })
+})
+
+describe('joinOn', () => {
+  it('replaces a chapter that only has starter headings', () => {
+    expect(joinOn(doc(h('Introduction'), { type: 'paragraph' }), doc(p('new.')))).toEqual(doc(p('new.')))
+  })
+  it('adds below writing that is already there', () => {
+    expect(all(joinOn(doc(p('old.')), doc(p('new.'))))).toEqual(['old.', 'new.'])
+  })
+})
