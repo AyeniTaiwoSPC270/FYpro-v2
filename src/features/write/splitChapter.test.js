@@ -75,6 +75,30 @@ describe('splitAt', () => {
   })
 })
 
+describe('a title page above Chapter One', () => {
+  const d = doc(h('UNIVERSITY OF EXAMPLE'), p('FINAL YEAR PROJECT'), p(' INTRODUCTION'), p('intro words.'), p('2.0 LITERATURE REVIEW'), p('review words.'))
+
+  it('is suggested when the lines above look like a title page', () => {
+    expect(suggestStarts(startLines(d), 1)).toEqual({ front: 2, 2: 4 })
+  })
+  it('is not suggested for an Introduction with ordinary writing above it', () => {
+    const plain = doc(p('Pipelines carry oil.'), h('Introduction'), p('words.'))
+    expect(suggestStarts(startLines(plain), 1)).toEqual({})
+  })
+  it('moves to the front pages and drops the chapter title line', () => {
+    const out = splitAt(d, { front: 2, 2: 4 })
+    expect(all(out.front)).toEqual(['UNIVERSITY OF EXAMPLE', 'FINAL YEAR PROJECT'])
+    expect(out.front.content[0]).toEqual({ type: 'paragraph', attrs: { textAlign: 'center' }, content: [{ type: 'text', text: 'UNIVERSITY OF EXAMPLE', marks: [{ type: 'bold' }] }] })
+    expect(all(out.stay)).toEqual(['intro words.'])
+    expect(out.chapters.map(c => c.key)).toEqual(['chapter-2'])
+  })
+  it('can be moved without any later chapter', () => {
+    const out = splitAt(d, { front: 2 })
+    expect(all(out.front)).toHaveLength(2)
+    expect(all(out.stay)).toEqual(['intro words.', '2.0 LITERATURE REVIEW', 'review words.'])
+  })
+})
+
 describe('shareComments', () => {
   const comments = { seen: ['x'], items: [{ id: 'a', quote: 'slug flow in a riser' }, { id: 'b', quote: 'Pipelines carry oil' }, { id: 'c', quote: '' }] }
   const { chapters } = splitAt(everything, { 2: 2, 3: 5, references: 7 })

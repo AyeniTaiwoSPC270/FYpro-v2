@@ -20,6 +20,8 @@ const isBlank = node => node.type === 'paragraph' && !plain(node).trim() && !nod
 function headingContent(node, cut) {
   const out = []
   for (const child of node.content ?? []) {
+    // A line break in front counts as one of the characters being cut, or the heading loses its first letter.
+    if (child.type === 'hardBreak' && cut > 0) { cut--; continue }
     if (child.type !== 'text') { out.push(child); continue }
     const skip = Math.min(cut, child.text.length)
     cut -= skip

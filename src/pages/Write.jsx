@@ -370,8 +370,9 @@ export default function Write() {
     // An Appendices page they have typed on is the one that gets downloaded.
     const page = store.docs.appendices?.content
     if (out.appendices.length && page) store.update('appendices', { title: 'Appendices', content: joinOn(page, appendixDoc(out.appendices)) }, { outside: true })
-    if (out.references.length || (out.appendices.length && !page)) {
-      store.update(END_KEY, { title: 'References and appendices', content: { ...end, references: [...(end.references ?? []), ...out.references], appendices: [...(end.appendices ?? []), ...(page ? [] : out.appendices)] } }, { outside: true })
+    const front = out.front.content
+    if (front.length || out.references.length || (out.appendices.length && !page)) {
+      store.update(END_KEY, { title: 'References and appendices', content: { ...end, front: [...(end.front ?? []), ...front], references: [...(end.references ?? []), ...out.references], appendices: [...(end.appendices ?? []), ...(page ? [] : out.appendices)] } }, { outside: true })
     }
     store.update(key, { title: section.title, content: out.stay, comments: stay }, { outside: true })
     setDialog(null)

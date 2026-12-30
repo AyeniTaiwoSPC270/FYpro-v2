@@ -158,12 +158,12 @@ export function RemoveSectionDialog({ sections, onRemove, onClose }) {
 export function SplitDialog({ doc, current, nameAt, hasWriting, onSplit, onClose }) {
   const [lines] = useState(() => startLines(doc))
   const [starts, setStarts] = useState(() => suggestStarts(lines, current))
-  const targets = [...Array.from({ length: Math.max(0, 5 - current) }, (_, i) => String(current + 1 + i)), 'references', 'appendices']
-  const label = what => (what === 'references' ? 'References' : what === 'appendices' ? 'Appendices' : nameAt(Number(what)))
+  const targets = [...(current === 1 ? ['front'] : []), ...Array.from({ length: Math.max(0, 5 - current) }, (_, i) => String(current + 1 + i)), 'references', 'appendices']
+  const label = what => (what === 'front' ? `${nameAt(current)} itself` : what === 'references' ? 'References' : what === 'appendices' ? 'Appendices' : nameAt(Number(what)))
   const picked = Object.values(starts)
   const twice = new Set(picked).size < picked.length
   const out = twice || !picked.length ? null : splitAt(doc, starts)
-  const wordsIn = what => (what === 'references' ? countWords({ content: out.references }) : what === 'appendices' ? countWords({ content: out.appendices[0]?.blocks }) : out.chapters.find(c => String(c.number) === what)?.words ?? 0)
+  const wordsIn = what => (what === 'front' ? countWords(out.front) : what === 'references' ? countWords({ content: out.references }) : what === 'appendices' ? countWords({ content: out.appendices[0]?.blocks }) : out.chapters.find(c => String(c.number) === what)?.words ?? 0)
 
   function pick(what, value) {
     const next = { ...starts, [what]: Number(value) }
@@ -177,9 +177,9 @@ export function SplitDialog({ doc, current, nameAt, hasWriting, onSplit, onClose
       <div className="wr-stack wr-gap">
         {targets.map(what => (
           <div key={what} className="fy-field">
-            <label htmlFor={`split-${what}`}>{label(what)} {Number(what) ? 'starts' : 'start'} at</label>
+            <label htmlFor={`split-${what}`}>{label(what)} {Number(what) || what === 'front' ? 'starts' : 'start'} at</label>
             <select id={`split-${what}`} className="fy-input" value={starts[what] ?? ''} onChange={e => pick(what, e.target.value)}>
-              <option value="">Not in this chapter</option>
+              <option value="">{what === 'front' ? 'At the very top' : 'Not in this chapter'}</option>
               {lines.map(l => <option key={l.index} value={l.index}>{l.text.slice(0, 80)}</option>)}
             </select>
           </div>
@@ -190,7 +190,7 @@ export function SplitDialog({ doc, current, nameAt, hasWriting, onSplit, onClose
         <>
           <ul className="wr-found">
             <li><b>Stays in {nameAt(current)}</b><span>{countWords(out.stay).toLocaleString()} words</span></li>
-            {targets.filter(what => what in starts).map(what => <li key={what}><b>{label(what)}</b><span>{wordsIn(what).toLocaleString()} words</span></li>)}
+            {targets.filter(what => what in starts).map(what => <li key={what}><b>{what === 'front' ? 'To the front pages' : label(what)}</b><span>{wordsIn(what).toLocaleString()} words</span></li>)}
           </ul>
           {out.chapters.some(c => hasWriting(c.number)) && <p className="fy-note wr-warn">Where a chapter already has writing, this goes below it. Nothing there is replaced.</p>}
           {(out.references.length > 0 || out.appendices.length > 0) && <p className="wr-gap">{out.appendices.length ? 'Appendices get their own page here. ' : ''}{out.references.length ? 'References are kept and put back in your whole project download.' : ''}</p>}
