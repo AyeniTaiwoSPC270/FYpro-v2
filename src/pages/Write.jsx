@@ -22,7 +22,7 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
-import { allReferences, appendixDoc, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
+import { allReferences, appendixDoc, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, stillFromFile, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { CaptionDialog, EquationDialog } from '../features/write/InputDialogs'
@@ -469,7 +469,7 @@ export default function Write() {
                 <li>
                   <button type="button" aria-current={s.key === key ? 'page' : undefined} onClick={() => open(s.key)}>
                     <b>{s.number ? `${s.number}. ${s.title}` : s.title}</b>
-                    <span>{count === 0 ? 'Not started' : isPageKey(s.key) && !docs[s.key]?.content ? 'Ready to fill in' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
+                    <span>{stillFromFile(s.key, docs, docs[END_KEY]?.content) ? 'From your file' : count === 0 ? 'Not started' : isPageKey(s.key) && !docs[s.key]?.content ? 'Ready to fill in' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
                     {s.target > 0 && count > 0 && <i style={{ transform: `scaleX(${Math.min(1, count / s.target)})` }} />}
                   </button>
                   {s.key === key && headings.some(h => h.text.trim()) && (
