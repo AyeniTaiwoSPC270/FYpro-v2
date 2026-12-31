@@ -136,6 +136,7 @@ Every key is listed in [`.env.example`](.env.example). Names that start with `VI
 | `npm run build` | Builds the site |
 | `npm run preview` | Opens the built site |
 | `npm run test` | Runs the tests |
+| `npm run e2e` | Goes through the whole site in a browser, like a student would ([how it works](e2e/README.md)) |
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code style |
 | `npm run share-images` | Redraws the pictures shown when a link is shared |
