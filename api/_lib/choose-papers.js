@@ -37,7 +37,7 @@ const project = ({ topic, chapter, section, notes }) => `THE PROJECT: ${topic}\n
 export const ideasMessage = about => project(about);
 export const choiceMessage = (about, papers) => `${project(about)}\n\nPAPERS\n${papers.map((p, i) => `${i + 1}. ${p.title}${p.venue ? ` (${p.venue}, ${p.year})` : ` (${p.year})`}\n${p.abstract.slice(0, 450)}`).join('\n\n')}`;
 
-// The answer is kept to a word a paper: with more to write, it ran out of time.
+// The answer is a word a paper and is given without thinking first: with either, half the drafts ran out of time and kept every paper.
 /** The papers that may be used, closest first. One the AI passed over stays, after the ones it chose. */
 export function usefulPapers(papers, answers) {
   const said = new Map(answers.map(a => /^\s*(\d+)\W+(direct|support|no)\b/i.exec(String(a))).filter(Boolean).map(m => [Number(m[1]), m[2].toLowerCase()]));

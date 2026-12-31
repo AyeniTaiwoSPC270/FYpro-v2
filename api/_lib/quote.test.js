@@ -28,6 +28,11 @@ describe('sentences', () => {
     expect(sentences(text)).toEqual(['Obi et al. (2021) saw it, e.g. in Fig. 3. ', 'It rose by 4.5% [P1]. ', 'Cost fell. [add a source: cost] ', 'Why? ', '[your figure: n] people said so.'])
     expect(sentences(text).join('')).toBe(text)
   })
+
+  it('starts a new sentence at a source that is its subject', () => {
+    const text = 'Models explain why groups last. [P5] shows that members gain. [P6] finds less. Costs fell. [P2] They rose.'
+    expect(sentences(text)).toEqual(['Models explain why groups last. ', '[P5] shows that members gain. ', '[P6] finds less. ', 'Costs fell. [P2] ', 'They rose.'])
+  })
 })
 
 it('sentenceRange widens to whole sentences', () => {
