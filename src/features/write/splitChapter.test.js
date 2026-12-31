@@ -99,6 +99,26 @@ describe('a title page above Chapter One', () => {
   })
 })
 
+describe('faults found on the live site', () => {
+  it('starts a chapter at its title, not at a later heading with the same name', () => {
+    const d = doc(p('words.'), p('4.0 RESULTS AND DISCUSSION'), p('results.'), h('SUMMARY, CONCLUSION AND RECOMMENDATIONS'), h('Summary'), p('summary.'), h('Recommendations'))
+    expect(suggestStarts(startLines(d), 1)).toEqual({ 4: 1, 5: 3 })
+    const mixed = doc(p('words.'), h('Literature Review'), p('a.'), h('Methodology'), p('b.'), h('Summary, Conclusion and Recommendations'), h('Conclusion'), p('c.'))
+    expect(suggestStarts(startLines(mixed), 1)).toEqual({ 2: 1, 3: 3, 5: 5 })
+  })
+  it('still skips a contents list above the chapters', () => {
+    const d = doc(p('LITERATURE REVIEW'), p('METHODOLOGY'), p('LITERATURE REVIEW'), p('a.'), p('METHODOLOGY'), p('b.'))
+    expect(suggestStarts(startLines(d), 1)).toEqual({ 2: 2, 3: 4 })
+  })
+  it('keeps a typed contents list off the front pages and gives the abstract its own place', () => {
+    const d = doc(h('UNIVERSITY OF EXAMPLE'), p('DEDICATION', true), p('To my family.'), p('TABLE OF CONTENTS', true), p('Introduction ........ 1'), p('ABSTRACT', true), p('the abstract.'), p('INTRODUCTION', true), p('intro words.'))
+    const out = splitAt(d, { front: 7 })
+    expect(all(out.front)).toEqual(['UNIVERSITY OF EXAMPLE', 'DEDICATION', 'To my family.'])
+    expect(out.chapters.map(c => [c.key, all(c.content)])).toEqual([['abstract', ['the abstract.']]])
+    expect(all(out.stay)).toEqual(['intro words.'])
+  })
+})
+
 describe('shareComments', () => {
   const comments = { seen: ['x'], items: [{ id: 'a', quote: 'slug flow in a riser' }, { id: 'b', quote: 'Pipelines carry oil' }, { id: 'c', quote: '' }] }
   const { chapters } = splitAt(everything, { 2: 2, 3: 5, references: 7 })

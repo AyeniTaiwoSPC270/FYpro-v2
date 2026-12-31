@@ -559,7 +559,7 @@ export default function Write() {
         </aside>
       </div>
 
-      {dialog?.toSplit && <SplitDialog doc={dialog.toSplit} current={section.number} nameAt={chapterLabel} hasWriting={n => countWords(docs[sections.find(s => s.number === n)?.key]?.content) > 0} onSplit={splitChapter} onClose={() => setDialog(null)} />}
+      {dialog?.toSplit && <SplitDialog doc={dialog.toSplit} current={section.number} nameAt={chapterLabel} hasWriting={n => countWords(docs[n ? sections.find(s => s.number === n)?.key : 'abstract']?.content) > 0} onSplit={splitChapter} onClose={() => setDialog(null)} />}
       {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} warnings={Object.fromEntries([...[...before, ...AFTER].map(s => [s.key, leftToDo(holds(s.key), s.title)]), ...sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)])])} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
