@@ -924,7 +924,7 @@ export async function handleWorkspace(req, res) {
     const checked = async parsed => {
       const review = cleanReview(parsed, body.text, await reasoning);
       const missed = alsoRead ? await alsoRead(review.comments.filter(c => c.kind !== 'good' && c.kind !== 'repeat'), timeLeft) : [];
-      const more = missed.map(({ rule, ...p }) => ({ ...p, kind: rule === 'source' ? 'source' : 'problem', level: 'must' }));
+      const more = missed.map(({ rule, ...p }) => ({ ...p, kind: rule === 'source' ? 'source' : 'problem', level: 'must', added: true }));
       return joinChecks({ ...review, comments: [...more, ...review.comments] }, parsed, body.text, body.last, body.others, await cites);
     };
     const result = !json.ok ? null
