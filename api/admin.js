@@ -1,7 +1,7 @@
 import crypto           from 'crypto';
 import { Sentry }      from './_lib/sentry-server.js';
 import { Resend }              from 'resend';
-import { STUDENT_EMAIL_SUBJECTS, inboxHtml, renderHtml, renderText } from './_lib/emails.js';
+import { STUDENT_EMAIL_SUBJECTS, inboxHtml, personalHtml, renderHtml, renderText } from './_lib/emails.js';
 import { Redis }               from '@upstash/redis';
 import { supabaseAdmin }       from './_lib/supabase-admin.js';
 import { writeSystemLog }      from './_lib/system-log.js';
@@ -16,7 +16,7 @@ import { verifyAdmin } from './_lib/admin-auth.js';
 import { siteNumbers } from './_lib/posthog.js';
 import { addHelper, listHelpers, setHelperActive, setHelpersEnabled, setSaleStatus } from './_lib/helpers.js';
 import { mergeRunCounts } from './_lib/run-counts.js';
-import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema } from './_lib/validate.js';
+import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema, AdminEmailSchema } from './_lib/validate.js';
 
 const ALLOWED_TABLES = new Set([
   'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
@@ -2306,6 +2306,28 @@ async function handleHelpers(req, res) {
   }
 }
 
+// ─── action: send-email ───────────────────────────────────────────────────────
+// One email to one person, from hello@. Never a list: that is what /broadcast is for.
+
+export async function handleSendEmail(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!(await verifyAdmin(req, res))) return;
+  const rl = await rateLimitCheck(req, { userDay: 50, ipDay: 80, prefix: 'admin:send-email' });
+  if (!rl.allowed) return res.status(429).json({ error: rl.reason });
+
+  const v = validate(AdminEmailSchema, req.body || {});
+  if (!v.ok) return res.status(400).json({ error: v.error });
+  const { to, subject, message } = v.data;
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: 'FYPro <hello@fypro.com.ng>', to, subject, text: message, html: personalHtml(subject, message),
+  });
+  if (error) {
+    console.error('[admin/send-email]', error.message);
+    return res.status(502).json({ error: 'The email could not be sent. Please try again.' });
+  }
+  return res.status(200).json({ ok: true });
+}
+
 export default async function handler(req, res) {
   try {
   setCorsHeaders(req, res);
@@ -2374,6 +2396,7 @@ export default async function handler(req, res) {
   }
   if (action === 'visits')      return handleVisits(req, res);
   if (action === 'helpers')     return handleHelpers(req, res);
+  if (action === 'send-email')  return handleSendEmail(req, res);
   if (action === 'data-tab')    return handleDataTab(req, res);
   if (action === 'data-browse') return handleDataBrowse(req, res);
   if (action === 'get-founder-photo-upload-url') return handleGetFounderPhotoUploadUrl(req, res)
