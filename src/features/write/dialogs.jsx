@@ -190,9 +190,10 @@ export function SplitDialog({ doc, current, nameAt, hasWriting, onSplit, onClose
         <>
           <ul className="wr-found">
             <li><b>Stays in {nameAt(current)}</b><span>{countWords(out.stay).toLocaleString()} words</span></li>
+            {out.chapters.some(c => c.key === 'abstract') && <li><b>Abstract</b><span>{out.chapters.find(c => c.key === 'abstract').words.toLocaleString()} words</span></li>}
             {targets.filter(what => what in starts).map(what => <li key={what}><b>{what === 'front' ? 'To the front pages' : label(what)}</b><span>{wordsIn(what).toLocaleString()} words</span></li>)}
           </ul>
-          {out.chapters.some(c => hasWriting(c.number)) && <p className="fy-note wr-warn">Where a chapter already has writing, this goes below it. Nothing there is replaced.</p>}
+          {out.chapters.some(c => hasWriting(c.key === 'abstract' ? 0 : c.number)) && <p className="fy-note wr-warn">Where a chapter already has writing, this goes below it. Nothing there is replaced.</p>}
           {(out.references.length > 0 || out.appendices.length > 0) && <p className="wr-gap">{out.appendices.length ? 'Appendices get their own page here. ' : ''}{out.references.length ? 'References are kept and put back in your whole project download.' : ''}</p>}
           <p className="fy-note wr-gap">Nothing is deleted, the writing only moves. The Undo button can’t move it back, so check the list first.</p>
         </>
