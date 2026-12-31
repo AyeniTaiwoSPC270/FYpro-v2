@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ claims: [], inside: {}, ent: null, claude: null, papers: [], run: null, synced: null }))
+const h = vi.hoisted(() => ({ searched: [], claims: [], inside: {}, ent: null, claude: null, papers: [], run: null, synced: null }))
 vi.mock('./supabase-admin.js', () => ({ supabaseAdmin: {
   auth: { getUser: async t => t === 'good' ? { data: { user: { id: 'user-1' } }, error: null } : { data: {}, error: { message: 'bad' } } },
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.ent, error: null }) }) }) }),
@@ -11,12 +11,14 @@ vi.mock('./run-reservation.js', () => ({ reserveRun: (...a) => h.run(...a), sync
 vi.mock('./telegram.js', () => ({ sendTelegramAlert: async () => {}, sendTelegramAlertOnce: async () => {} }))
 vi.mock('./anthropic-proxy.js', () => ({ callAnthropic: (...a) => h.claude(...a) }))
 vi.mock('./generation-failure.js', () => ({ logServerGenerationFailure: async () => {} }))
-vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async () => h.claims, fetchPapersForValidation: async () => ({ papers: [] }), referenceExists: async () => null, fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
+vi.mock('./papers.js', () => ({ topicParts: () => [], completeReference: async p => p, fetchPapersForClaim: async words => { h.searched.push(words); return h.claims }, fetchPapersForValidation: async () => ({ papers: [] }), referenceExists: async () => null, fetchPapersForLitMap: async () => ({ papers: h.papers }) }))
 vi.mock('./paper-text.js', () => ({ readPapers: async papers => papers.map(p => ({ ...p, passages: h.inside[p.title] ?? [] })) }))
 
-const { handleWorkspace, aroundPassage, dropRestated, dropCopies, secondRead, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
+const { handleWorkspace, aroundPassage, dropRestated, dropCopies, secondRead, placeFlags, plainNotes, dropNotStudied, dropSpill, cleanReview, cleanCorrections, whole, cleanNumbers, ADD_FIGURE, cleanCitations, cleanDraft, cleanSlides, citablePapers, otherChapters, workspaceLimit, ADD_SOURCE } = await import('./workspace-ai.js')
 const { chapterKind, getWorkspaceSystemPrompt } = await import('./ai-prompts.js')
 
+// What the main call was sent. The papers are chosen before it.
+const sentDraft = () => h.claude.mock.calls.map(c => c[0]).find(c => !['search-words', 'paper-choice'].includes(c.feature))
 const words = n => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
 const paper = (n, extra) => ({ title: `Paper ${n}`, authors: ['Ada Obi'], year: 2020 + n, abstract: 'Savings rose.', doi: `10.1/${n}`, url: null, venue: 'Journal', citationCount: 5, ...extra })
 const reply = json => ({ response: { ok: true, status: 200 }, data: { content: [{ type: 'text', text: JSON.stringify(json) }] } })
@@ -33,6 +35,7 @@ beforeEach(() => {
   h.papers = []
   h.inside = {}
   h.claims = []
+  h.searched = []
   h.synced = null
   h.refund = vi.fn(async () => {})
   h.run = vi.fn(async () => ({ allowed: true, reservedCount: 1, refund: h.refund }))
@@ -101,7 +104,7 @@ describe('section drafts', () => {
     const res = await call(draft)
     expect(res.out.blocks[0].text).toBe('Trust matters [P1]. It grows [P2][P1].')
     expect(res.out.sources.map(s => s.title)).toEqual(['Paper 3', 'Paper 1'])
-    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('[P3] Paper 3 (2023)')
+    expect(sentDraft().messages[0].content).toContain('[P3] Paper 3 (2023)')
   })
 
   it('gives the AI passages from inside a paper, and says which papers it read', async () => {
@@ -109,7 +112,7 @@ describe('section drafts', () => {
     h.inside = { 'Paper 1': ['We surveyed 300 traders in Kano.'] }
     h.claude = vi.fn(async () => reply({ blocks: [{ type: 'paragraph', text: 'One [P2]. Two [P1].' }], check: [] }))
     const res = await call(draft)
-    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('"We surveyed 300 traders in Kano."')
+    expect(sentDraft().messages[0].content).toContain('"We surveyed 300 traders in Kano."')
     expect(res.out.readInside).toEqual([false, true])
     expect(JSON.stringify(res.out.sources)).not.toMatch(/passages|fullText|surveyed/)
   })
@@ -123,7 +126,7 @@ describe('section drafts', () => {
     ], check: [] }))
     const results = { ...draft, section: 'chapter-4', title: 'Results and Discussion', heading: 'Use of mobile money', notes: '1200 people answered. 65% use it. Mean 3.72' }
     const { out } = await call(results)
-    expect(h.claude.mock.calls[0][0].system).toContain('Use every figure they gave')
+    expect(sentDraft().system).toContain('Use every figure they gave')
     expect(out.blocks.map(b => b.text)).toEqual([
       `Of the 1,200 respondents, 65% used mobile money, as Table 4.1 shows. The mean was 3.72 and ${ADD_FIGURE} saved.`,
       'This is close to the 71% found in Kano [P1].',
@@ -140,7 +143,7 @@ describe('section drafts', () => {
     ], check: [] }))
     const res = await call({ ...draft, section: 'chapter-1', title: 'Introduction', heading: 'Statement of the Problem', sections: ['Aim and Objectives', 'Scope and Limitations'] })
     expect(res.out.blocks.map(b => b.text)).toEqual(['Ash builds up.', 'Why it matters', 'Walls crack.'])
-    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('- Scope and Limitations')
+    expect(sentDraft().messages[0].content).toContain('- Scope and Limitations')
   })
 
   it('never drops a whole draft, or a part no other section covers', () => {
@@ -205,18 +208,18 @@ describe('claims without a source', () => {
     expect(out.blocks[0].text).toBe('Hardness rises with ageing [P1]. Scrap costs 40% less than new metal [P2]. Fuel use falls when cars are lighter [P1]. The alloy is cast in sand.')
     expect(out.sources.map(s => s.title)).toEqual(['Paper 1', 'Scrap prices'])
     expect(out.leftOut).toEqual(['Cast engines crack early.'])
-    expect(h.claude).toHaveBeenCalledTimes(4) // the draft, the claims, the second read, the exact lines
+    expect(h.claude).toHaveBeenCalledTimes(6) // the searches, the papers, the draft, the claims, the second read, the exact lines
     // Nobody found lines for Paper 1, but the words that proved the claim are kept.
     expect(out.lines).toEqual([null, { quote: 'scrap aluminium costs 40% less than primary metal', inside: false }, null])
     expect(out.check.join(' ')).not.toContain('exact line')
   })
 
-  it('sends the paper’s own words with each citation, and names the papers it found none in', async () => {
+  it('sends the paper’s own words with each citation, and flags a sentence it found none for', async () => {
     h.claude = vi.fn(async a => reply(a.feature === 'exact-lines' ? { lines: [{ n: 1, paper: 1, quote: 'Hardness rose from 60 to 95 HV' }, { n: 2, paper: 1, quote: 'made up words that are not in it' }] } : { blocks: [{ type: 'paragraph', text: 'Hardness rises with ageing [P1]. Fuel use falls when cars are lighter [P1].' }], check: [] }))
     h.papers = [paper(1, { abstract: 'Hardness rose from 60 to 95 HV after ageing.' })]
     const { out } = await call(draft)
     expect(out.lines).toEqual([{ quote: 'Hardness rose from 60 to 95 HV', inside: false }, null])
-    expect(out.check.join(' ')).toContain('exact line behind every citation of Obi (2021)')
+    expect(out.flags).toEqual([{ quote: 'Fuel use falls when cars are lighter [P1].', why: 'We could not find a line in Obi (2021) that says this. Open the paper and check.' }])
   })
 
   it('does not trust a quote that is not in the paper, or a paper from another claim', async () => {
@@ -253,8 +256,8 @@ describe('claims without a source', () => {
   it('tells the AI what the draft replaces, without its old paper numbers', async () => {
     h.claude = writer([])
     await call({ ...draft, text: 'It softened (P13).', replacing: 'Old text with 14 samples.' })
-    expect(h.claude.mock.calls[0][0].messages[0].content).not.toContain('P13')
-    expect(h.claude.mock.calls[0][0].messages[0].content).toContain('Old text with 14 samples.')
+    expect(sentDraft().messages[0].content).not.toContain('P13')
+    expect(sentDraft().messages[0].content).toContain('Old text with 14 samples.')
   })
 })
 
@@ -272,7 +275,7 @@ describe('the second read', () => {
     ])
     expect(out.blocks[1].text).toBe(`${lines[0]} The safe range therefore lies below 490 °C. ${lines[3]} ${lines[4]}`)
     expect(out.corrected).toEqual(['Something went wrong at 490 °C.', 'The paper does not name towns.'])
-    expect(out.doubts).toEqual(['“Engines are made of aluminium.” Some are cast iron.'])
+    expect(out.doubts).toEqual([{ line: lines[3], why: 'Some are cast iron.' }])
     expect(read.asked).toContain('2. The safe range therefore starts at 490 °C.')
   })
   it('never lets a correction bring in a number, a paper or a gap of its own', async () => {
@@ -289,6 +292,20 @@ describe('the second read', () => {
     expect(out).toMatchObject({ blocks, corrected: [] })
     expect(out.doubts).toHaveLength(4)
   })
+  it('cuts a fact that nothing backs, even when it is not sure, and says what it cut', async () => {
+    const out = await read([{ n: 4, why: 'No source says this.', sure: false, unbacked: true }])
+    expect(out.blocks[1].text).not.toContain('Engines are made')
+    expect(out.cut).toEqual(['Engines are made of aluminium.'])
+    expect(out.doubts).toEqual([])
+  })
+  it('only doubts it when a citation has its line in the paper, or the next sentence leans on it', async () => {
+    const found = [{ said: lines[2], title: 'Paper 2', quote: 'Savings rose.' }]
+    const kept = await secondRead(blocks, papers, '', { ask: async () => [{ n: 3, why: 'Not said.', unbacked: true }], timeLeft: () => 30000, lines: found })
+    expect([kept.blocks, kept.cut, kept.doubts.length]).toEqual([blocks, [], 1])
+    const leaning = [{ type: 'paragraph', text: 'Income is irregular. This makes saving hard. Traders were asked about it. They answered in Yoruba.' }]
+    const out = await secondRead(leaning, papers, '', { ask: async () => [{ n: 1, why: 'Not said.', unbacked: true }], timeLeft: () => 30000 })
+    expect([out.blocks, out.doubts.length]).toEqual([leaning, 1])
+  })
   it('is part of every draft, and says so when it could not happen', async () => {
     h.papers = papers
     h.claude = vi.fn(async ({ feature }) => (feature === 'second-read' ? reply({ problems: [{ n: 1, why: 'P1 says otherwise.', sure: true, text: 'Hardness rose [P1].' }] }) : reply({ blocks: [{ type: 'paragraph', text: 'Hardness fell [P1]. It was measured twice.' }], check: [] })))
@@ -302,6 +319,61 @@ describe('the second read', () => {
   it('puts notes in the student\'s terms', () => {
     const used = [{ type: 'paragraph', text: 'Hardness rose [P1].' }]
     expect(plainNotes(['The paper P1 is old.', 'P2 was left out.', 'Replace each [add a source] gap.', 'Sentence 3 clashes.'], papers, used)).toEqual(['Obi (2021) is old.', 'An earlier line clashes.'])
+  })
+})
+
+describe('lines to decide on', () => {
+  const blocks = [{ type: 'paragraph', text: 'Hardness rose [P1]. Engines vary.' }, { type: 'list', items: ['Cost is low.', 'Supply is good [P2].'] }]
+  it('points at the sentence as it reads now, whatever its citations are numbered', () => {
+    expect(placeFlags(blocks, [{ line: 'Supply is good [P9].', why: 'Not said.' }, { line: 'Gone now.', why: 'x' }])).toEqual({ flags: [{ quote: 'Supply is good [P2].', why: 'Not said.' }], lost: [{ line: 'Gone now.', why: 'x' }] })
+  })
+  it('gives one flag to a sentence with two doubts', () => {
+    expect(placeFlags(blocks, [{ line: 'Engines vary.', why: 'First.' }, { line: 'Engines vary.', why: 'Second.' }]).flags).toEqual([{ quote: 'Engines vary.', why: 'First.' }])
+  })
+  it('comes with the draft, for a doubt and for a citation with no line in its paper', async () => {
+    h.papers = [paper(1), paper(2)]
+    h.claude = vi.fn(async ({ feature }) => reply(
+      feature === 'second-read' ? { problems: [{ n: 3, why: 'It may not.', sure: false }] }
+        : feature === 'exact-lines' ? { lines: [{ n: 1, paper: 1, quote: null }] }
+          : { blocks: [{ type: 'paragraph', text: 'Trust grew [P1]. The study is small. Costs may fall.' }], check: [] }))
+    const { out } = await call(draft)
+    expect(out.flags.map(f => f.quote)).toEqual(['Trust grew [P1].', 'Costs may fall.'])
+    expect(out.flags[0].why).toMatch(/Obi \(2021\)/)
+    expect(out.check.join(' ')).not.toMatch(/It may not/)
+  })
+})
+
+describe('choosing the papers', () => {
+  const choosing = (papers, searches = []) => vi.fn(async ({ feature }) => reply(
+    feature === 'search-words' ? { searches } : feature === 'paper-choice' ? { papers } : { blocks: [{ type: 'paragraph', text: 'Savings rose [P1].' }], check: [] }))
+  it('never shows the writer a paper that does not help, and puts the closest first', async () => {
+    h.papers = [1, 2, 3, 4, 5, 6].map(n => paper(n))
+    h.claude = choosing(['1 no', '2 support', '3 direct', '4 direct', '5 direct', '6 direct'])
+    const { out } = await call(draft)
+    const sent = sentDraft().messages[0].content
+    expect(sent).not.toContain('Paper 1 ')
+    expect(sent).toContain('[P1] Paper 3')
+    expect(sent).toContain('[P5] Paper 2')
+    expect(out.check.join(' ')).not.toMatch(/close enough/)
+  })
+  it('asks for a shorter section and tells the student when little is left', async () => {
+    h.papers = [1, 2, 3].map(n => paper(n))
+    h.claude = choosing(['1 no', '2 no', '3 direct'])
+    const { out } = await call(draft)
+    expect(sentDraft().messages[0].content).toMatch(/shorter/)
+    expect(out.check[0]).toMatch(/only 1 paper close enough/)
+  })
+  it('keeps every paper when the choice could not be made', async () => {
+    h.papers = [paper(1), paper(2)]
+    h.claude = choosing(null)
+    await call(draft)
+    expect(sentDraft().messages[0].content).toContain('[P2] Paper 2')
+  })
+  it('searches for each idea, in a few words, and ignores anything odd', async () => {
+    h.claude = choosing([], ['saving behaviour traders', 'one two three four five six seven', 7, 'x', 'informal savings groups'])
+    await call(draft)
+    expect(h.searched.slice(0, 2)).toEqual(['saving behaviour traders', 'informal savings groups'])
+    expect(h.searched).not.toContain('x')
   })
 })
 
@@ -364,7 +436,7 @@ describe('fixes for comments', () => {
     expect(aroundPassage(body)).toEqual({ before, after: 'More work is needed.' })
     h.claude = vi.fn(async () => reply({ text: 'The best level is between 5% and 10% [S1]. Another study found blocks at 5% and 10% reached 95% and 90% of the control. The 20% level has no support.', note: 'Smaller claim.' }))
     expect((await call(body)).out.text).toBe('The best level is between 5% and 10% [S1]. The 20% level has no support.')
-    expect(h.claude.mock.calls[0][0].messages[0].content).toContain(`<before>\n${before}\n</before>`)
+    expect(sentDraft().messages[0].content).toContain(`<before>\n${before}\n</before>`)
   })
   it('leaves a fix alone when nothing in it is said beside it', () => {
     const text = 'Of 120 traders, 71% save weekly. The rest save monthly.'
@@ -390,7 +462,7 @@ describe('defence slides', () => {
     expect(res.out.slides).toHaveLength(4)
     expect(res.out.slides[0].figure).toBe(0)
     expect(h.synced).toMatchObject({ dbKey: 'project_slides' })
-    const sent = h.claude.mock.calls[0][0]
+    const sent = sentDraft()
     expect(sent.system).toContain('slides')
     expect(sent.messages[0].content).toContain('word249')
     expect(sent.messages[0].content).toContain('[1] Table: Age')

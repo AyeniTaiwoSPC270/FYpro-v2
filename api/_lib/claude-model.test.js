@@ -15,6 +15,12 @@ describe('buildClaudeBody', () => {
     expect(body.max_tokens).toBeGreaterThanOrEqual(2000 + 4000)
   })
 
+  it('can answer without thinking first, with no room kept for it', () => {
+    const body = buildClaudeBody({ max_tokens: 100, system: 's', messages: [], effort: 'none' })
+    expect(body.thinking).toEqual({ type: 'disabled' })
+    expect(body.output_config).toEqual({ effort: 'low' })
+    expect(body.max_tokens).toBe(135)
+  })
   it('only sets stream when asked', () => {
     expect(body).not.toHaveProperty('stream')
     expect(buildClaudeBody({ max_tokens: 1, stream: true }).stream).toBe(true)

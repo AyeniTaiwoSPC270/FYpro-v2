@@ -293,6 +293,16 @@ export const DraftMark = Extension.create({
   }),
 })
 
+// A drafted sentence the student has to decide on: keep it, change it or take it out. `why` says what is wrong.
+export const Doubt = Mark.create({
+  name: 'doubt',
+  inclusive: false,
+  excludes: '',
+  addAttributes: () => ({ why: { default: '', parseHTML: el => el.dataset.doubt, renderHTML: a => ({ 'data-doubt': a.why }) } }),
+  parseHTML: () => [{ tag: 'span[data-doubt]' }],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+})
+
 // ── Section numbers ──────────────────────────────────────────────────────────
 
 export const SectionNumbers = Extension.create({
@@ -429,7 +439,7 @@ export function extensions(chapter = null) {
     TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
     Highlight, TextStyle, Color, TableKit.configure({ table: { resizable: false } }), TableCaption,
     Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write here') }),
-    Cite, DraftMark,
+    Cite, DraftMark, Doubt,
     Superscript, Subscript, Picture, Equation, Footnote, NewPage, ListLetters,
     Figure.configure({ chapter }),
     SectionNumbers.configure({ chapter }),

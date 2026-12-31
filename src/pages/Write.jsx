@@ -30,8 +30,8 @@ import { hasRoom, pictureFromFile } from '../features/write/pictures'
 import { toOmml } from '../features/write/equation'
 import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog, SplitDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
-import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
-import { addChapter, addDraft, chapterLabel, citedIds, countWords, DEFAULT_PAGE, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { decide, insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
+import { addChapter, addDraft, chapterLabel, citedIds, countWords, DEFAULT_PAGE, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, openDoubts, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
 import { joinOn, shareComments, startLines, suggestStarts } from '../features/write/splitChapter'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
@@ -107,6 +107,7 @@ export default function Write() {
   const isPage = isPageKey(key)
   const own = key.startsWith('front-')
   const cover = { topic: state.validatedTopic || state.roughTopic || 'Project title', name: state.name || 'Your name', department: state.department, university: state.university }
+  const doubts = useMemo(() => openDoubts(doc?.content), [doc?.content])
   const holds = k => {
     if (!isPageKey(k)) return docs[k]?.content
     const content = pageContent(k, docs, docs[END_KEY]?.content, cover)
@@ -283,8 +284,8 @@ export default function Write() {
   }
 
   // ── Drafts ──
-  function putDraft(heading, { blocks, sources: papers, lines }, replace) {
-    const options = { replace, lines, order: usualHeadings(section.title) }
+  function putDraft(heading, { blocks, sources: papers, lines, flags }, replace) {
+    const options = { replace, lines, flags, order: usualHeadings(section.title) }
     const { items, ids } = addSources(store.docs.sources?.content?.items ?? [], papers)
     if (papers.length) store.update('sources', { content: { ...store.docs.sources?.content, items } })
     if (editor && !editor.isDestroyed) { insertDraft(editor, { heading, blocks, ids, ...options }); return }
@@ -505,7 +506,20 @@ export default function Write() {
               <div className="fy-note wr-bar wr-bar--draft">
                 <p><b>The shaded text is an AI draft.</b> Click a citation to see what its paper says, check the facts, and put it in your own words.</p>
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => editor.commands.removeDrafts()}>Remove it</button>
-                <button type="button" className="fy-btn fy-btn--blue fy-btn--small" onClick={() => editor.commands.acceptDrafts()}>I have checked it</button>
+                <button type="button" className="fy-btn fy-btn--blue fy-btn--small" disabled={doubts.length > 0} aria-describedby={doubts.length > 0 ? 'wr-doubt' : undefined} onClick={() => editor.commands.acceptDrafts()}>I have checked it</button>
+              </div>
+            )}
+            {doubts.length > 0 && editor && (
+              <div className="fy-note wr-bar wr-warn wr-doubt" id="wr-doubt" role="group" aria-label="Highlighted lines">
+                <p><b>{doubts.length === 1 ? 'One highlighted line for you to decide on' : `${doubts.length} highlighted lines for you to decide on`}</b></p>
+                <p className="wr-doubt__line">{doubts[0].text}</p>
+                <p>{doubts[0].why}</p>
+                <div>
+                  <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => decide(editor, 'show')}>Show it</button>
+                  <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => decide(editor, 'keep')}>Keep it</button>
+                  <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => decide(editor, 'remove')}>Remove it</button>
+                </div>
+                <p className="fy-small">You can also change the line yourself, then choose Keep it.</p>
               </div>
             )}
             {own && <p className="wr-own"><button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('ownPage')}>Rename, move or remove this page</button></p>}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { usualHeadings, sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
+import { openDoubts, usualHeadings, sectionList, headingNumbers, headingsDoc, docText, countWords, isEmpty, draftToNodes, hasDraft, citedIds, heading, paragraph, addDraft, draftInline, leftToDo, missingSections, removalWarning, repeatedBlocks, sectionOf, withoutSection, EMPTY_DOC } from './doc.js'
 
 const doc = (...content) => ({ type: 'doc', content })
 
@@ -235,4 +235,29 @@ it('writes the author into the sentence before any past-tense verb', () => {
   expect(named('[P1] surveyed 400 adults.')).toEqual([true])
   expect(named('In Ilorin, [P1] interviewed residents.')).toEqual([true])
   expect(named('Electric shock is common [P1] and dangerous.')).toEqual([false])
+})
+
+describe('lines to decide on', () => {
+  const blocks = [{ type: 'paragraph', text: 'Trust grew [P1]. Costs may fall [P2]. The end.' }, { type: 'list', items: ['Cheap.', 'Fast.'] }]
+  const nodes = draftToNodes(blocks, ['a', 'b'], 3, [null, null], [{ quote: 'Costs may fall [P2].', why: 'Not said.' }, { quote: 'Fast.', why: 'Says who?' }])
+  it('marks the whole sentence, its citation too, and nothing else', () => {
+    const marked = nodes[0].content.filter(n => n.marks?.some(m => m.type === 'doubt'))
+    expect(marked.map(n => n.text ?? n.attrs.ids)).toEqual(['Costs may fall ', 'b', '.'])
+    expect(marked[0].marks).toEqual([{ type: 'doubt', attrs: { why: 'Not said.' } }])
+  })
+  it('lists what is still open, one for each sentence', () => {
+    expect(openDoubts(doc(...nodes)).map(d => d.why)).toEqual(['Not said.', 'Says who?'])
+    expect(openDoubts(doc(...draftToNodes(blocks, ['a', 'b'])))).toEqual([])
+    expect(openDoubts(undefined)).toEqual([])
+    expect(openDoubts(doc(...nodes))[0].text).toBe('Costs may fall.')
+  })
+  it('reads the same as a draft with no doubts', () => {
+    expect(docText(doc(...nodes))).toBe(docText(doc(...draftToNodes(blocks, ['a', 'b']))))
+  })
+  it('stay with a draft written while another chapter was open', () => {
+    expect(openDoubts(addDraft(null, 'Trust', blocks, ['a', 'b'], { flags: [{ quote: 'Fast.', why: 'Says who?' }] }))).toHaveLength(1)
+  })
+  it('stay on the to-do list before a download', () => {
+    expect(leftToDo(doc(...nodes), 'Two')).toContain('Two: 2 highlighted lines to decide on')
+  })
 })

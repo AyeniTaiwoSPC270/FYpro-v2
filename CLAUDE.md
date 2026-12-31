@@ -152,6 +152,7 @@ fypro-v2/
 │   │   ├── telegram.js            # sendTelegramAlert(), sendTelegramAlertOnce(), broadcast helpers
 │   │   ├── pricing.js             # Plan definitions and kobo amounts
 │   │   ├── papers.js              # Semantic Scholar + OpenAlex fetch logic
+│   │   ├── choose-papers.js       # Which papers a draft may use, decided before it is written
 │   │   ├── paper-text.js          # Reads inside free copies of papers for drafts (PDF or Europe PMC XML)
 │   │   ├── credit-user.js         # Grant entitlements after verified payment
 │   │   ├── cache.js               # Upstash response caching
@@ -593,12 +594,15 @@ Actions handled by /api/ai:
   A draft reads inside the papers that have a free copy (paper-text.js, up to 8, about 5 usually open) and
   falls back to the summary for the rest. The panel says which. Links come from outside: only open them through
   paper-text.js, which refuses private addresses and checks every redirect.
+  Papers are chosen before anything is written (choose-papers.js): the AI suggests short searches, then says which papers the
+  section may cite, and code drops the rest. Fewer than 4 left means a shorter section and a note to the student.
   A claim with no source is searched for after the draft is written (fillGaps). It is cited only when a paper's own words,
   checked in code, back it up. Otherwise it is cut and listed under "Left out". If the search was refused, the gap stays.
   Claims that something "has not been studied" are cut too (dropNotStudied). Redrafting a section replaces it by default.
   Every draft is then read a second time only to find mistakes (secondRead): claims their paper doesn't make and
   conclusions that don't follow. Sure ones are corrected or cut, and code rejects a correction that adds a number or a
-  paper. Doubts go to the student under "Before you use it". If there was no time, the student is told.
+  paper. A fact nothing backs is cut and listed under "Left out". Doubts, and citations with no line in their paper, are highlighted
+  in the text (the `doubt` mark), and the draft can't be marked as checked until each is kept, changed or removed. If there was no time, the student is told.
   The Supervisor runs a separate reasoning check beside the main one (REASONING_SYSTEM). In one prompt it was missed.
   Repeated paragraphs: near copies are found in the browser without AI (repeats.js), reworded ones by the Supervisor
   (kind 'repeat'). The student compares the two and picks. Nothing is removed without them.
@@ -620,7 +624,7 @@ Actions handled by /api/ai:
   An abstract has no headings, so sectionOf() treats all of it as one section. It may not exist yet: keep the doc?.content guards.
   Results, conclusion and abstract drafts use the student's own figures. cleanNumbers() replaces any number that
   is in neither their work nor a paper cited in the same paragraph with a gap. Keep that check.
-  Time budget: 14 s to find and read papers, 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
+  Time budget: 18 s to find, choose and read papers, up to 41 s to write, and gaps and the second read share whatever is left of 55 s (Vercel stops at 60).
 
 One bar for every tool (api/_lib/ready.js, and MUST_FIX in ai-prompts.js, shared by the Supervisor, Reviewer and drafts):
 - A point is "must" (a real supervisor would send it back) or "could". A must has to name one of six rules, or code makes it a

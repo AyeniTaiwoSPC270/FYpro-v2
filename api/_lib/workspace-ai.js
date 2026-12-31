@@ -25,6 +25,7 @@ import { findQuote, sentenceRange, sentences } from './quote.js';
 import { isNearCopy, titleKey } from './repeats.js';
 import { MAX_POINTS, breaksRule, changedChapters, changedSentences, isMust, joinChecks, mostlyNew, pointsToRecheck } from './ready.js';
 import { secondReader } from './read-twice.js';
+import { SEARCH_WORDS_SYSTEM, PAPER_CHOICE_SYSTEM, searchIdeas, ideasMessage, choiceMessage, usefulPapers } from './choose-papers.js';
 import { checkSums } from './sums.js';
 import { initialsLast } from './names.js';
 import { exactLines, lineIn, placeLines } from './exact-lines.js';
@@ -44,11 +45,16 @@ const MAX_REPEATS = 5;
 const MAX_REASONING = 3;
 const MAX_CORRECTIONS = 40;
 const MAX_PROBLEMS = 8;
-const MAX_DOUBTS = 4;
+const MAX_DOUBTS = 6;
 const OTHER_CHAPTERS_CHARS = 120000; // about 30k tokens, which keeps us in the cheaper price band
 // Drafting has to finish inside Vercel's 60 seconds: find papers, read them, then write.
 const PAPER_WAIT_MS = 9000;
-const PAPERS_AND_READING_MS = 14000;
+const PAPERS_AND_READING_MS = 18000;
+const IDEAS_MS = 4000;
+const CHOICE_MS = 6000;
+const POOL = 26;    // papers looked at
+const USED = 14;    // papers the writer sees
+const FEW = 4;      // fewer than this and the student is told
 const DRAFT_WAIT_MS = 41000;
 // Then, with what is left, look for a source for each claim that has none.
 const ALL_DONE_MS = 55000;
@@ -459,7 +465,7 @@ export function dropRestated(text, passage, around) {
 // Paper numbers left in a chapter belong to an older list, and would point at the wrong paper in this one.
 const noNumbers = text => String(text ?? '').replace(PAPER_CITATION, '');
 
-function draftMessage(body, papers) {
+function draftMessage(body, papers, few) {
   const rest = String(body.text ?? '').replace(str(body.replacing, 20000) || /$^/, '');
   const told = p => rest.includes(surnameOf(p.authors?.[0])) && rest.includes(String(p.year));
   const list = papers.length
@@ -491,19 +497,20 @@ ${noNumbers(str(body.replacing, 20000))}
 ${str(body.notes, 6000) || 'None.'}
 </notes>
 
-Write the section "${str(body.heading, 200)}" in about ${body.length} words, as JSON.`;
+Write the section "${str(body.heading, 200)}" in about ${body.length} words, as JSON.${few ? ` Only ${few} ${few === 1 ? 'paper is' : 'papers are'} close to this topic, so a shorter section is right. Do not stretch what ${few === 1 ? 'it says' : 'they say'} to fill the length.` : ''}`;
 }
 
 // Only papers we can cite honestly: an abstract to go on, a named author and a year. Theses go last.
-export function citablePapers(...lists) {
+const citableIn = (max, ...lists) => {
   const seen = new Set();
   return lists.flat().filter(p => {
     const key = titleKey(p?.title);
     if (!key || seen.has(key) || !p.abstract || !p.year || !p.authors?.length) return false;
     seen.add(key);
     return true;
-  }).sort((a, b) => (a.type === 'thesis') - (b.type === 'thesis')).slice(0, 14);
-}
+  }).sort((a, b) => (a.type === 'thesis') - (b.type === 'thesis')).slice(0, max);
+};
+export const citablePapers = (...lists) => citableIn(USED, ...lists);
 
 // The first of each list, then the second of each, at most two from any one.
 const takeTurns = lists => [0, 1].flatMap(i => lists.map(l => l?.[i])).filter(Boolean);
@@ -638,23 +645,32 @@ const citedIn = text => [...new Set(citesInOrder(text))];
 
 /**
  * Reads a finished draft again, only to find mistakes: claims their paper doesn't make and conclusions that don't
- * follow. A sure one is corrected or taken out. The rest are passed to the student.
+ * follow. A sure one is corrected or taken out, and so is a fact that nothing backs. The rest are for the student to
+ * decide on.
  * @param {string} facts - what the student gave, so their own figures aren't questioned
- * @returns {Promise<{ blocks: Array, corrected: string[], doubts: string[], read: boolean }>}
+ * @param {object} tools - lines = what exactLines found in the papers, or a promise of it
+ * @returns {Promise<{ blocks: Array, corrected: string[], cut: string[], doubts: Array<{ line, why }>, read: boolean }>}
  */
-export async function secondRead(blocks, papers, facts, { ask, timeLeft }) {
-  const asItWas = { blocks, corrected: [], doubts: [], read: false };
+export async function secondRead(blocks, papers, facts, { ask, timeLeft, lines: found = null }) {
+  const asItWas = { blocks, corrected: [], cut: [], doubts: [], read: false };
   if (timeLeft() < SECOND_READ_NEEDS_MS) return asItWas;
   const lines = [];
-  const draft = blocks.map(b => (b.type === 'heading' ? `HEADING: ${b.text}` : parts(b).map(t => sentences(t).map(s => `${lines.push(s)}. ${s.trim()}`).join('\n')).join('\n'))).join('\n\n');
+  const leanedOn = new Set(); // sentences the next one needs
+  const draft = blocks.map(b => (b.type === 'heading' ? `HEADING: ${b.text}` : parts(b).map(t => sentences(t).map((s, i, all) => {
+    if (LEANS.test(all[i + 1] ?? '')) leanedOn.add(s);
+    return `${lines.push(s)}. ${s.trim()}`;
+  }).join('\n')).join('\n'))).join('\n\n');
   const cited = citedIn(lines.join(' ')).filter(n => papers[n - 1]);
   const problems = await ask(`THE STUDENT'S OWN FACTS\n${facts || 'None given.'}\n\nPAPERS THE DRAFT CITES\n${cited.map(n => `[P${n}] ${paperBlock(papers[n - 1])}`).join('\n\n') || 'None.'}\n\nTHE DRAFT, one numbered sentence to a line\n${draft}`, Math.min(SECOND_READ_MS, timeLeft()));
   if (!problems) return asItWas;
+  // A paper's own words behind a sentence outweigh a reader who missed them.
+  const shown = new Set((await found ?? []).filter(l => l.quote).map(l => l.said.trim()));
 
   const changes = new Map();
   const corrected = [];
+  const cut = [];
   const doubts = [];
-  const doubt = (line, why) => doubts.push(`“${whole(line.replace(/\s*\[P\d+\]/g, '').trim(), 260)}” ${why}`);
+  const doubt = (line, why) => doubts.push({ line: line.trim(), why });
   for (const p of problems.slice(0, MAX_PROBLEMS)) {
     const line = lines[Number(p?.n) - 1];
     const why = whole(p?.why, 300);
@@ -663,14 +679,36 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft }) {
     // New wording may not bring in a paper, a number or a gap of its own.
     const known = [facts, draft, ...citedIn(line).map(n => paperBlock(papers[n - 1] ?? {}))].join('\n');
     const safe = citedIn(text).every(n => cited.includes(n)) && (GAP.test(line) || !GAP.test(text)) && cleanNumbers(text, known) === text && wordCount(text) <= wordCount(line) * 2 + 10;
-    if (p.sure !== true || !safe || text === line.trim()) { doubt(line, why); continue; }
+    if (p.sure !== true || !safe || text === line.trim()) {
+      if (p.unbacked === true && !shown.has(line.trim()) && !leanedOn.has(line)) { changes.set(line, ''); cut.push(line); } else doubt(line, why);
+      continue;
+    }
     changes.set(line, text && `${text} `);
     corrected.push(why);
   }
   const out = rewrite(blocks, s => changes.get(s) ?? s);
   const size = list => list.flatMap(parts).reduce((sum, t) => sum + wordCount(t), 0);
-  if (size(out) < size(blocks) / 2) return { blocks, corrected: [], doubts: [...corrected, ...doubts], read: true };
-  return { blocks: out, corrected, doubts, read: true };
+  if (size(out) < size(blocks) / 2) {
+    return { blocks, corrected: [], cut: [], doubts: problems.map(p => ({ line: lines[Number(p?.n) - 1], why: whole(p?.why, 300) })).filter(d => d.line && d.why), read: true };
+  }
+  return { blocks: out, corrected, cut: cut.map(plainLine), doubts, read: true };
+}
+
+const LEANS = /^\s*(?:this|these|those|that|such|it|they|its|their|he|she|however|therefore|thus|hence)\b/i;
+const plainLine = line => tidy(line.replace(/\s*\[[^\]]*\]/g, ''));
+const sameWords = line => plainLine(line).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * Finds each doubted sentence in the finished draft, so the editor can highlight it there.
+ * @param {Array<{ line, why }>} doubts
+ * @returns {{ flags: Array<{ quote, why }>, lost: Array<{ line, why }> }} quote = the sentence exactly as it now reads
+ */
+export function placeFlags(blocks, doubts) {
+  const now = blocks.filter(b => b.type !== 'heading').flatMap(parts).flatMap(sentences).map(s => s.trim());
+  const at = doubts.map(d => now.findIndex(s => sameWords(s) === sameWords(d.line)));
+  const flags = now.flatMap((quote, i) => { const first = at.indexOf(i); return first === -1 ? [] : [{ quote, why: doubts[first].why }]; });
+  const lost = doubts.filter((_, i) => at[i] === -1);
+  return { flags, lost };
 }
 
 const NUMBERED_PAPER = /\[?\bP(\d{1,2})\b\]?/g;
@@ -694,19 +732,30 @@ export function plainNotes(notes, papers, blocks) {
 
 const CITES_NOTHING_NEW = ['abstract', 'conclusion'];
 
-async function findPapers(body) {
+// The papers a draft or a fix may cite. `few` is how many there are when that is worth telling the student, or null.
+async function findPapers(body, { askIdeas, askChoice }) {
+  const none = { papers: [], few: null };
   const topic = str(body.student?.topic, 500);
-  if (!topic) return [];
+  if (!topic) return none;
   const kind = chapterKind(body.section, body.title);
-  if (CITES_NOTHING_NEW.includes(kind)) return [];
+  if (CITES_NOTHING_NEW.includes(kind)) return none;
   const started = Date.now();
-  const search = Promise.all([
-    Promise.all(topicParts(topic).map(fetchPapersForClaim)).then(takeTurns),
-    kind === 'literature' ? fetchPapersForValidation(`${str(body.heading, 120)} ${topic}`.slice(0, 200)) : { papers: [] },
-    fetchPapersForLitMap(topic),
-  ]).then(results => citablePapers(...results.map(r => (Array.isArray(r) ? r : r.papers))));
-  const papers = await within(search, PAPER_WAIT_MS, []);
-  return readPapers(papers, `${body.heading ?? body.passage} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
+  const about = { topic, chapter: str(body.title, 200), section: str(body.heading ?? body.passage, 400), notes: str(body.notes, 600) };
+  const inTurns = searches => Promise.all(searches.map(fetchPapersForClaim)).then(takeTurns);
+  // Each list is kept as it comes in, so one slow search doesn't lose the rest.
+  const lists = [[], [], [], []];
+  const keep = (i, search) => search.then(r => { lists[i] = Array.isArray(r) ? r : r.papers; }).catch(() => {});
+  await within(Promise.all([
+    keep(0, inTurns(topicParts(topic))),
+    keep(1, askIdeas(ideasMessage(about), IDEAS_MS).then(found => inTurns(searchIdeas(found)))),
+    keep(2, kind === 'literature' ? fetchPapersForValidation(`${str(body.heading, 120)} ${topic}`.slice(0, 200)) : Promise.resolve([])),
+    keep(3, fetchPapersForLitMap(topic)),
+  ]), PAPER_WAIT_MS, null);
+  const found = citableIn(POOL, ...lists);
+  const answers = found.length ? await askChoice(choiceMessage(about, found), CHOICE_MS) : null;
+  const papers = (answers ? usefulPapers(found, answers) : found).slice(0, USED);
+  const read = await readPapers(papers, `${about.section} ${topic} ${str(body.notes, 1000)}`, { ms: PAPERS_AND_READING_MS - (Date.now() - started) });
+  return { papers: read, few: answers && papers.length < FEW ? papers.length : null };
 }
 
 const surnameOf = name => { const full = initialsLast(name); return full.includes(',') ? full.split(',')[0] : full.split(' ').pop(); };
@@ -752,7 +801,7 @@ async function finish(body, parsed, papers, kind, tools) {
   blocks = blocks.map(b => (b.type === 'heading' ? b : withParts(b, parts(b).map(t => cleanCitations(naming ? clearFounders(t) : t, papers.length, own).text))));
   const filled = CITES_NOTHING_NEW.includes(kind) ? { blocks, papers, leftOut: [], lines: [] } : await fillGaps(blocks, papers, { ...tools, topic: str(body.student?.topic, 600) });
   const findLines = list => exactLines(list, filled.papers, { ask: tools.askLines, timeLeft: tools.timeLeft, show: paperBlock });
-  let result, exact;
+  let result, exact, doubts = [];
   if (body.mode === 'fix') {
     exact = await findLines(filled.blocks);
     result = cleanFix({ ...parsed, text: dropRestated(filled.blocks[0]?.text ?? '', body.passage, aroundPassage(body)) }, filled.papers, body);
@@ -762,13 +811,16 @@ async function finish(body, parsed, papers, kind, tools) {
     const usesResults = ['results', 'conclusion', 'abstract'].includes(kind);
     const facts = [projectBlock(body), str(body.notes, 6000), usesResults ? otherChapters(body.others, 40000) : ''].filter(Boolean).join('\n\n');
     // Side by side, so the lines cost no extra time.
-    const [read, found] = await Promise.all([secondRead(said.blocks, filled.papers, facts, { ask: tools.askAgain, timeLeft: tools.timeLeft }), findLines(said.blocks)]);
+    const looking = findLines(said.blocks);
+    const [read, found] = await Promise.all([secondRead(said.blocks, filled.papers, facts, { ask: tools.askAgain, timeLeft: tools.timeLeft, lines: looking }), looking]);
     exact = found;
-    result = { ...cleanDraft({ ...parsed, blocks: read.blocks }, filled.papers, usesResults ? studentWork(body) : null), leftOut: filled.leftOut };
+    result = { ...cleanDraft({ ...parsed, blocks: read.blocks }, filled.papers, usesResults ? studentWork(body) : null), leftOut: [...filled.leftOut, ...read.cut] };
     const notes = list => plainNotes(list, filled.papers, read.blocks);
+    doubts = read.doubts.slice(0, MAX_DOUBTS).flatMap(d => notes([d.why]).map(why => ({ line: d.line, why })));
     result.corrected = notes(read.corrected);
-    result.check = [...notes(read.doubts.slice(0, MAX_DOUBTS)), ...(read.read ? [] : ['FYPro could not read this draft a second time. Check its conclusions, and what it says each paper found.']), ...notes(result.check)];
+    result.check = [...(read.read ? [] : ['FYPro could not read this draft a second time. Check its conclusions, and what it says each paper found.']), ...notes(result.check)];
     result.check = [...result.check, ...draftReminders(body, result, kind)];
+    if (tools.few !== null) result.check.unshift(tools.few ? `FYPro found only ${tools.few} ${tools.few === 1 ? 'paper' : 'papers'} close enough to your topic, so this section may be short. Ask your supervisor or your library for more, and add them in Sources.` : 'FYPro found no paper close enough to your topic for this section. Ask your supervisor or your library for some, and add them in Sources.');
     if (said.check) result.check = ['It says something has not been studied. Search for it yourself before you claim that.', ...result.check];
   }
   if (naming) {
@@ -783,10 +835,18 @@ async function finish(body, parsed, papers, kind, tools) {
     }
   }
   result.lines = placeLines(result.blocks ?? [{ type: 'paragraph', text: result.text }], result.sources, [...(exact ?? []), ...filled.lines]);
-  if (exact && result.check) {
-    const cites = result.blocks.flatMap(b => (b.type === 'heading' ? [] : parts(b))).flatMap(citesInOrder);
-    const missing = [...new Set(cites.filter((n, i) => !result.lines[i] && result.readInside[n - 1] !== null))].map(n => authorAndYear(result.sources[n - 1]));
-    if (missing.length) result.check.push(`We could not find the exact line behind every citation of ${missing.join(' or ')}. Open ${missing.length === 1 ? 'the paper' : 'those papers'} and check the sentence says what ${missing.length === 1 ? 'it says' : 'they say'}.`);
+  if (result.check) {
+    // A citation with no line behind it is a doubt about its own sentence.
+    if (exact) {
+      let at = 0;
+      for (const line of result.blocks.flatMap(b => (b.type === 'heading' ? [] : parts(b))).flatMap(sentences)) {
+        const missing = [...new Set(citesInOrder(line).filter(n => !result.lines[at++] && result.readInside[n - 1] !== null))].map(n => authorAndYear(result.sources[n - 1]));
+        if (missing.length) doubts.push({ line, why: `We could not find a line in ${missing.join(' or ')} that says this. Open the paper and check.` });
+      }
+    }
+    const { flags, lost } = placeFlags(result.blocks, doubts);
+    result.flags = flags;
+    result.check.unshift(...lost.map(d => `“${whole(plainLine(d.line), 260)}” ${d.why}`));
   }
   result.sources = await Promise.all(result.sources.map(s => within(completeReference(s), Math.min(REFERENCE_WAIT_MS, tools.timeLeft()), s)));
   const bare = result.sources.filter(s => (s.type ?? 'article') === 'article' && !s.venue);
@@ -813,7 +873,7 @@ export function cleanFix(parsed, papers, body) {
 /**
  * @param {object} req - body: WorkspaceSchema (mode, section, title, text, others, student, plan; for drafts heading, notes,
  *   length, replacing; for a second check last; for fixes comment, passage, cited)
- * @param {object} res - 200: { summary, comments, fixed, ready, seen }, { blocks, sources, readInside, lines, check, leftOut, corrected } or { text, sources, lines, note } or { corrections, ignored },
+ * @param {object} res - 200: { summary, comments, fixed, ready, seen }, { blocks, sources, readInside, lines, flags, check, leftOut, corrected } or { text, sources, lines, note } or { corrections, ignored },
  *   with runsUsed
  */
 export async function handleWorkspace(req, res) {
@@ -878,7 +938,6 @@ export async function handleWorkspace(req, res) {
 
   try {
     const writes = body.mode === 'draft' || body.mode === 'fix';
-    const papers = writes ? await findPapers(body) : [];
     const kind = chapterKind(body.section, body.title);
     // A check on what the main call reads or writes. Null when it fails: the rest is still worth having.
     const checker = (name, system, list, effort, max_tokens = 2500) => async (content, timeoutMs) => {
@@ -891,6 +950,7 @@ export async function handleWorkspace(req, res) {
         return null;
       }
     };
+    const { papers, few } = writes ? await findPapers(body, { askIdeas: checker('search-words', SEARCH_WORDS_SYSTEM, 'searches', 'low', 600), askChoice: checker('paper-choice', PAPER_CHOICE_SYSTEM, 'papers', 'none', 600) }) : { papers: [], few: null };
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
     // The first time a chapter is read, a second reader looks for what must be fixed. Later checks keep to the list.
     const alsoRead = body.mode === 'review' && mostlyNew(body.text, body.last?.seen) ? secondReader({ userId: user.id, traceId, content: reviewMessage(body), text: body.text }) : null;
@@ -899,10 +959,10 @@ export async function handleWorkspace(req, res) {
     const write = timeoutMs => callAnthropic({
       feature, userId: user.id, max_tokens: maxTokens, effort, traceId,
       system:   getWorkspaceSystemPrompt(body.mode, kind),
-      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers) }],
+      messages: [{ role: 'user', content: body.mode === 'review' ? reviewMessage(body) : body.mode === 'slides' ? slidesMessage(body) : body.mode === 'corrections' ? correctionsMessage(body) : body.mode === 'fix' ? fixMessage(body, papers) : draftMessage(body, papers, few) }],
       ...(timeoutMs && { timeoutMs }),
     });
-    const { response, data } = await write(writes ? DRAFT_WAIT_MS : body.mode === 'review' ? REVIEW_WRITE_MS : undefined);
+    const { response, data } = await write(writes ? Math.min(DRAFT_WAIT_MS, timeLeft() - 1000) : body.mode === 'review' ? REVIEW_WRITE_MS : undefined);
 
     if (!response.ok) {
       await run.refund();
@@ -931,7 +991,7 @@ export async function handleWorkspace(req, res) {
       : body.mode === 'review' ? await checked(json.parsed)
       : body.mode === 'corrections' ? cleanCorrections(json.parsed, body.corrections, body.chapters, body.section)
       : body.mode === 'slides' ? cleanSlides(json.parsed, body.minutes, (body.figures ?? []).length)
-      : await finish(body, json.parsed, papers, kind, { ask, askAgain, askLines, timeLeft });
+      : await finish(body, json.parsed, papers, kind, { ask, askAgain, askLines, timeLeft, few });
     const usable = result && (result.blocks?.length || result.note || result.text || result.slides?.length >= 3 || result.summary || result.comments?.length || result.corrections?.length || result.ignored?.length);
     if (!usable) {
       await run.refund();

@@ -36,7 +36,7 @@ export function findQuote(text, quote) {
   return { from: at[start], to: at[start + needle.length - 1] + 1 };
 }
 
-const SENTENCE_END = /[.!?]["'\u201D\u2019)]*(?:\s*\[(?!your\b)[^\]]*\])*\s+(?=["\u201C\u2018(]?(?:[A-Z\u20A6\d]|\[your\b))/g;
+const SENTENCE_END = /[.!?]["'\u201D\u2019)]*(?:\s*\[(?!your\b)[^\]]*\])*\s+(?=["\u201C\u2018(]?(?:[A-Z\u20A6\d]|\[your\b|\[P\d+\](?:['\u2019]s)?,?\s+[a-z]))/g;
 const ABBREVIATION = /(?:^|[\s(])(?:al|e\.g|i\.e|etc|vs|cf|figs?|eqs?|nos?|vol|pp?|approx|ca|dr|mrs?|ms|prof|st|eds?|[a-z])$/i;
 
 /** Splits a paragraph into sentences that join back into exactly the same text. A source after the full stop stays with its sentence. */

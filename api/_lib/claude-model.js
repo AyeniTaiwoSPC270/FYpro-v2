@@ -21,17 +21,18 @@ export const REFUSAL_MESSAGE =
  * @param {number} o.max_tokens - Budget for the visible answer
  * @param {string} o.system
  * @param {Array}  o.messages
- * @param {'low'|'medium'|'high'} [o.effort='low'] - How much the model thinks first
+ * @param {'none'|'low'|'medium'|'high'} [o.effort='low'] - How much the model thinks first. 'none' is for quick sorting jobs
  * @param {boolean} [o.stream]
  */
 export function buildClaudeBody({ max_tokens, system, messages, effort = 'low', stream = false }) {
+  const thinks = effort !== 'none';
   return {
     model: CLAUDE_MODEL,
-    max_tokens: Math.ceil(max_tokens * TOKENIZER_GROWTH) + THINKING_HEADROOM,
+    max_tokens: Math.ceil(max_tokens * TOKENIZER_GROWTH) + (thinks ? THINKING_HEADROOM : 0),
     system,
     messages,
-    thinking: { type: 'adaptive' },
-    output_config: { effort },
+    thinking: { type: thinks ? 'adaptive' : 'disabled' },
+    output_config: { effort: thinks ? effort : 'low' },
     ...(stream ? { stream: true } : {}),
   };
 }

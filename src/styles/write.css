@@ -69,6 +69,9 @@
 .wr-warn ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .wr-bar--draft { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .wr-bar--draft p { flex: 1 1 280px; }
+.wr-doubt { position: sticky; top: -12px; z-index: 5; display: grid; gap: 6px; box-shadow: var(--card-shadow); }
+.wr-doubt > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.wr-doubt__line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
 
 .wr-text { min-height: 420px; outline: none; overflow-wrap: anywhere; }
 .wr-text > * + * { margin-top: 0.7em; }
@@ -97,6 +100,7 @@
 .wr-text .selectedCell::after { content: ''; position: absolute; inset: 0; background: var(--blue); opacity: .14; pointer-events: none; }
 .wr-text .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--placeholder); pointer-events: none; }
 .wr-text [data-draft] { background: var(--blue-wash); box-shadow: -10px 0 0 var(--blue-wash), 10px 0 0 var(--blue-wash), -13px 0 0 var(--blue); }
+.wr-text [data-doubt] { background: var(--mark-amber); box-shadow: 0 2px 0 var(--dot-amber); }
 .wr-figure { position: relative; padding: 6px 0; }
 .wr-text .wr-figure { padding-top: 44px; border-radius: 8px; cursor: default; }
 .wr-text .wr-figure > button { position: absolute; top: 0; right: 0; font-family: var(--font-body); }
