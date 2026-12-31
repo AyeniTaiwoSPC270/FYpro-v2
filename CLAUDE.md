@@ -159,6 +159,8 @@ fypro-v2/
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
 │   │   ├── client-ip.js           # The visitor's own address behind Cloudflare. Every per-address limit uses it, never the raw header
+│   │   ├── backup.js              # A locked copy of the database every night (with the daily report), kept 28 days in Cloudflare KV.
+│   │   │                          #   Open one: scripts/open-backup.mjs. Pictures, uploaded files and passwords are not in it
 │   │   ├── login-alert.js         # At most one login alert a day per address for one account
 │   │   ├── defence-rules.js       # Questions, answers and words in a defence (shared with the browser)
 │   │   ├── defence-talk.js        # The panel's prompts, and the seal that proves what was said was not changed
@@ -199,6 +201,7 @@ fypro-v2/
 │                                  #  0041_user_ratings (renumbered from 0034 2026-08-01 — collided
 │                                  #    with 0034_add_defense_brief_step_type; star ratings + RLS))
 ├── scripts/                       # Dev/ops scripts — NOT deployed
+│   ├── open-backup.mjs           # Unlocks a nightly backup and writes restore.sql
 │   ├── verify-rls-after-refactor.js  # RLS regression test
 │   ├── flush-reviewer-rate-limits.js
 │   ├── register-telegram-webhook.js
@@ -271,6 +274,7 @@ fypro-v2/
 - TELEGRAM_WEBHOOK_SECRET          ← bot rejects ALL inbound updates if unset (fails closed)
 - OPENALEX_API_KEY, SEMANTIC_SCHOLAR_API_KEY ← free, optional. Without the first, OpenAlex allows about 100 searches a
   day and refuses several at once, so drafts find fewer papers
+- BACKUP_PASSWORD, BACKUP_CF_ACCOUNT, BACKUP_CF_STORE, BACKUP_CF_TOKEN ← nightly backup. Nothing is saved until all four are set
 - GMAIL_USER                       ← unused, kept for future use
 - GMAIL_APP_PASSWORD               ← unused, kept for future use
 

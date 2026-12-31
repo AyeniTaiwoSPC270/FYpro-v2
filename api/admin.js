@@ -10,6 +10,7 @@ import { setCorsHeaders }       from './_lib/cors.js';
 import { testAccounts, saveTestAccounts, realOnly, without } from './_lib/test-accounts.js';
 import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
+import { runBackup } from './_lib/backup.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
 import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText, voiceWarning } from './_lib/voice.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
@@ -1623,8 +1624,22 @@ async function handleVisits(req, res) {
   return res.status(200).json(await siteNumbers(req.query.days));
 }
 
+// Goes with the nightly report, but a muted report doesn't stop it. A failure always sends its own alert.
+async function nightlyBackup() {
+  try {
+    const done = await runBackup();
+    return done.saved ? `saved (${done.rows.toLocaleString()} rows, ${done.megabytes} MB)` : done.reason;
+  } catch (err) {
+    console.error('[admin/daily-report] backup failed:', err.message);
+    Sentry.captureException(err);
+    await sendTelegramAlert(`🔴 Tonight's backup failed: ${escapeTgHtml(err.message)}`);
+    return 'FAILED';
+  }
+}
+
 async function handleDailyReport(req, res) {
   if (!verifyCronSecret(req, res)) return;
+  const backup = await nightlyBackup();
 
   try {
     const today      = new Date().toISOString().slice(0, 10);
@@ -1735,6 +1750,8 @@ async function handleDailyReport(req, res) {
       `- ${voiceText(await voiceUsage())}`,
       ``,
       `📈 Top feature: ${topFeatureLabel}`,
+      ``,
+      `💾 Backup: ${backup}`,
       ...(visits.total ? [
         ``,
         `👀 Visits`,
