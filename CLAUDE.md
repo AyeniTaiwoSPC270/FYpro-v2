@@ -109,6 +109,7 @@ fypro-v2/
 │   │   │                          #   always exact, and Word recounts them) and blank certification, dedication and acknowledgements pages. A chart's
 │   │   │                          #   numbers sit in the file's own properties (chart.js), never in the picture's description
 │   │   │                          #   memory.js (pure: what a check remembers for the next one)
+│   │   │                          #   splitChapter.js (pure: moves later chapters, references and appendices out of a chapter)
 │   │   │                          #   Corrections (paste window) + corrections.js (pure: the real supervisor's list)
 │   │   ├── slides/                # deck.js (pure: data + sizes), SlideView (preview), toSlides.js (PowerPoint, lazy)
 │   │   ├── guides/                # guides.js + questions.js + chapterGuides.js (all the text), guideFor.js (department to guide; safe to import anywhere)

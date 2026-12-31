@@ -22,16 +22,17 @@ import { isCorrection, placeCorrections } from '../features/write/corrections'
 import { afterCheck, afterImport, closeComment, withReviewPoint } from '../features/write/memory'
 import { askWorkspace } from '../features/write/ai'
 import { trackEvent } from '../lib/analytics'
-import { allReferences, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, typedReferences } from '../features/write/endMatter'
+import { allReferences, appendixDoc, END_KEY, END_PAGES, endWords, FRONT_PAGES, inImport, isPageKey, movePage, nextPageKey, ownPages, pageContent, splitAppendices, stillFromFile, typedReferences } from '../features/write/endMatter'
 import FigureDialog from '../features/write/FigureDialog'
 import { drawPicture } from '../features/write/drawFigure'
 import { CaptionDialog, EquationDialog } from '../features/write/InputDialogs'
 import { hasRoom, pictureFromFile } from '../features/write/pictures'
 import { toOmml } from '../features/write/equation'
-import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog } from '../features/write/dialogs'
+import { ConflictDialog, DownloadDialog, AddSectionDialog, ChapterDialog, ImportDialog, OwnPageDialog, RemoveSectionDialog, PageDialog, RepeatDialog, SplitDialog } from '../features/write/dialogs'
 import { extensions, locate, paragraphOf, passageAt } from '../features/write/extensions'
 import { insertDraft, putFix, removeParagraph, scrollToPos } from '../features/write/insertDraft'
 import { addChapter, addDraft, chapterLabel, citedIds, countWords, DEFAULT_PAGE, docHeadings, docText, EMPTY_DOC, hasDraft, headingNumbers, headingSections, headingsDoc, inlineText, isEmpty, leftToDo, MAX_CHAPTERS, missingSections, moveChapter, placeImport, removalWarning, removeChapter, renameChapter, repeatedBlocks, restoreChapter, sectionList, sectionOf, usualHeadings, withoutSection } from '../features/write/doc'
+import { joinOn, shareComments, startLines, suggestStarts } from '../features/write/splitChapter'
 import { addSources, citer, plainReference } from '../features/write/sources'
 
 const PANELS = [['comments', 'Supervisor'], ['draft', 'Draft'], ['sources', 'Sources'], ['plan', 'Plan']]
@@ -351,6 +352,33 @@ export default function Write() {
     showToast(parts.length === 1 ? 'Imported' : `${parts.length} sections imported`)
   }
 
+  // ── Splitting a chapter that holds more than itself ──
+  const misplaced = section.number > 0 && section.number < 5 && Object.keys(suggestStarts(startLines(doc?.content), section.number)).some(what => Number(what) > 0)
+  function splitChapter(out) {
+    const coming = out.chapters.map(c => ({ key: c.key, title: c.title, content: c.content }))
+    const { parts, settings } = placeImport(coming, sections, store.docs)
+    if (parts.length < coming.length) { showToast('There is no room for another chapter, so nothing was moved'); return }
+    const { stay, moved } = shareComments(store.docs[key]?.comments, parts, label)
+    if (settings) saveChapters(settings)
+    // Where it is going is saved first, so nothing is ever only on its way.
+    for (const p of parts) {
+      const there = store.docs[p.key]
+      const comments = moved[p.key] ? { ...there?.comments, items: [...(there?.comments?.items ?? []), ...moved[p.key]] } : there?.comments ?? {}
+      store.update(p.key, { title: sections.find(s => s.key === p.key)?.title ?? p.title, content: joinOn(there?.content, p.content), comments }, { outside: true })
+    }
+    const end = store.docs[END_KEY]?.content ?? { front: [], references: [], appendices: [] }
+    // An Appendices page they have typed on is the one that gets downloaded.
+    const page = store.docs.appendices?.content
+    if (out.appendices.length && page) store.update('appendices', { title: 'Appendices', content: joinOn(page, appendixDoc(out.appendices)) }, { outside: true })
+    const front = out.front.content
+    if (front.length || out.references.length || (out.appendices.length && !page)) {
+      store.update(END_KEY, { title: 'References and appendices', content: { ...end, front: [...(end.front ?? []), ...front], references: [...(end.references ?? []), ...out.references], appendices: [...(end.appendices ?? []), ...(page ? [] : out.appendices)] } }, { outside: true })
+    }
+    store.update(key, { title: section.title, content: out.stay, comments: stay }, { outside: true })
+    setDialog(null)
+    showToast('Moved. Check each chapter from the list')
+  }
+
   // ── Chapters and sections ──
   const saveChapters = ({ chapters, removed }) => store.update('settings', { content: { ...store.docs.settings?.content, chapters, removed } })
   function changeChapters(next, to) {
@@ -441,7 +469,7 @@ export default function Write() {
                 <li>
                   <button type="button" aria-current={s.key === key ? 'page' : undefined} onClick={() => open(s.key)}>
                     <b>{s.number ? `${s.number}. ${s.title}` : s.title}</b>
-                    <span>{count === 0 ? 'Not started' : isPageKey(s.key) && !docs[s.key]?.content ? 'Ready to fill in' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
+                    <span>{stillFromFile(s.key, docs, docs[END_KEY]?.content) ? 'From your file' : count === 0 ? 'Not started' : isPageKey(s.key) && !docs[s.key]?.content ? 'Ready to fill in' : s.target ? `${count.toLocaleString()} of ${s.target.toLocaleString()} words` : `${count.toLocaleString()} words`}</span>
                     {s.target > 0 && count > 0 && <i style={{ transform: `scaleX(${Math.min(1, count / s.target)})` }} />}
                   </button>
                   {s.key === key && headings.some(h => h.text.trim()) && (
@@ -496,8 +524,10 @@ export default function Write() {
                 onChange={content => store.update(key, { title: section.title, content })} onReady={editorReady}
               />
             </article>
+            {misplaced && <p className="wr-own fy-small fy-muted">It looks like a later chapter is in here too. Use “Split into chapters” below.</p>}
             {section.number && (
               <div className="wr-edit">
+                {section.number < 5 && words > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ toSplit: current() }) }}>Split into chapters</button>}
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('addSection')}>Add a section</button>
                 {headings.length > 0 && <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => { handOver.current?.(); setDialog({ cut: headingSections(current()) }) }}>Delete a section</button>}
                 <button type="button" className="fy-btn fy-btn--line fy-btn--small" onClick={() => setDialog('chapter')}>Rename, move or delete chapter</button>
@@ -529,6 +559,7 @@ export default function Write() {
         </aside>
       </div>
 
+      {dialog?.toSplit && <SplitDialog doc={dialog.toSplit} current={section.number} nameAt={chapterLabel} hasWriting={n => countWords(docs[sections.find(s => s.number === n)?.key]?.content) > 0} onSplit={splitChapter} onClose={() => setDialog(null)} />}
       {dialog === 'download' && <DownloadDialog kept={endWords(docs[END_KEY]?.content)} section={section} warnings={Object.fromEntries([...[...before, ...AFTER].map(s => [s.key, leftToDo(holds(s.key), s.title)]), ...sections.map(s => [s.key, leftToDo(docs[s.key]?.content, nameOf(s), s.title, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => c.kind === 'repeat' && !(s.key === key && stale.has(c.id))).length, (docs[s.key]?.comments?.items ?? NO_SOURCES).filter(c => isCorrection(c) && !c.done).length)])])} onDownload={download} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog section={section} docs={docs} onRead={readWord} onImport={importParts} onClose={closeImport} />}
       {dialog === 'corrections' && <CorrectionsDialog hasWriting={sections.some(s => countWords(docs[s.key]?.content) > 0)} onSend={sendCorrections} onImport={() => { setCorrectNext(true); setDialog('import') }} onShow={showCorrections} onClose={() => setDialog(null)} runs={runs('supervisor_corrections')} features={features} />}
