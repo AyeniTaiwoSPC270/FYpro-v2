@@ -44,6 +44,7 @@ const SECTIONS = [
       'Supabase: stores your account and project data securely.',
       'Paystack: processes all payments. Paystack\'s privacy policy applies.',
       'Vercel: hosts the FYPro application.',
+      'Cloudflare: protects the website and keeps a locked backup of our database each night. Each backup is deleted after 28 days.',
     ],
     footer: 'We have data processing agreements in place with each of these providers.',
   },
