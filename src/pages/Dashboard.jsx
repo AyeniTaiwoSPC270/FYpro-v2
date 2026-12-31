@@ -80,7 +80,7 @@ export default function Dashboard() {
   const { features, loading: featuresLoading } = usePaidFeatures()
   const { runCounts } = useRunLimit(features)
   const words = useWordTotal(projectId, user?.id)
-  const { payError, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
+  const { payError, waiting, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout({ loginReturnUrl: '/dashboard' })
 
   const [projects, setProjects] = useState([])
   const [projectsLoading, setProjectsLoading] = useState(true)
@@ -109,6 +109,7 @@ export default function Dashboard() {
   }, [linkedProject, projectStateLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (payError) showToast(payError) }, [payError])
+  useEffect(() => { if (waiting) showToast(waiting) }, [waiting])
 
   // Runs one action at a time, so a double tap cannot create two projects.
   async function run(name, action) {

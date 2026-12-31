@@ -21,6 +21,7 @@ export default function PaymentSuccess() {
   const [tier, setTier] = useState(null)
   const [verifying, setVerifying] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [waiting, setWaiting] = useState(false)
   const [failReason, setFailReason] = useState(null)
 
   useEffect(() => {
@@ -46,6 +47,11 @@ export default function PaymentSuccess() {
           return
         }
         if (!cancelled) {
+          if (data.status === 'pending') {
+            setWaiting(true)
+            setVerifying(false)
+            return
+          }
           if (['success', 'already_processed'].includes(data.status)) {
             trackPayment(reference, data.tier)
             keepHelperCode('') // used, so it doesn't count again by itself
@@ -74,6 +80,17 @@ export default function PaymentSuccess() {
       <div className="fy-page fy-auth">
         <PaymentFailedBanner tier={null} reference={reference} reason={failReason} onRetry={() => navigate('/pricing')} />
       </div>
+    )
+  }
+
+  if (waiting) {
+    return (
+      <AuthLayout
+        title="We are waiting for your payment" intro="Paystack has not confirmed it yet. If you paid, your plan will switch on by itself once it does."
+        below={<>Money left your account and still no plan? <Link to="/contact" className="fy-link">Contact us</Link> with this reference: <span style={{ overflowWrap: 'anywhere' }}>{reference}</span></>}
+      >
+        <button type="button" className="fy-btn fy-btn--blue fy-btn--wide" onClick={() => window.location.reload()}>Check again</button>
+      </AuthLayout>
     )
   }
 
