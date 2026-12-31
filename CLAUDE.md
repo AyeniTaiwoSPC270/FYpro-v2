@@ -95,7 +95,7 @@ fypro-v2/
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
 │   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes, Mail.jsx = email one person,
-│   │                              #   TestAccounts.jsx = the owner ticks test accounts (app_config test_accounts, api/_lib/test-accounts.js).
+│   │                              #   SecondStep.jsx = the authenticator code, TestAccounts.jsx = the owner ticks test accounts (app_config test_accounts, api/_lib/test-accounts.js).
 │   │                              #   A new money, sign-up or project number must leave them out
 │   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
@@ -883,6 +883,8 @@ Read design-system/fypro/MASTER.md before any UI work. In short:
 
 8. Admin route: /admin/health client-gated via ProtectedRoute adminOnly; real enforcement
    is server-side (ADMIN_EMAIL checks in api/ endpoints). Bans enforced at auth level.
+   It also needs a code from an authenticator app: SecondStep.jsx asks, and verifyAdmin() and is_admin() refuse a sign-in
+   without it (aal2). Lost the phone: delete the factor under Supabase → Authentication → Users, and the page sets up a new one.
 
 9. AI system prompts (defense + reviewer) resolved
    server-side from api/_lib/ai-prompts.js — never accept prompt text from the client.
