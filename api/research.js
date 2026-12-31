@@ -39,7 +39,7 @@ const MAX_TOKENS_LIMIT = 4096; // hard cap on client-requested output tokens (ma
  * @param {boolean} [knownIsPaid] - If provided, skips the entitlement fetch (caller already knows the tier).
  * @returns {Promise<boolean>} true if the request was blocked (response sent)
  */
-async function userCapBlocked(userId, res, knownIsPaid) {
+async function userCapBlocked(userId, res, day, knownIsPaid) {
   let isPaid = knownIsPaid;
   if (typeof isPaid !== 'boolean') {
     try {
@@ -55,10 +55,10 @@ async function userCapBlocked(userId, res, knownIsPaid) {
       isPaid = false;
     }
   }
-  const userCap = await checkUserCap(userId, isPaid);
+  const userCap = await checkUserCap(userId, isPaid, day);
   if (!userCap.allowed) {
     res.status(429).json({
-      error: isPaid
+      error: userCap.message ? userCap.message : isPaid
         ? "You've reached today's usage limit. It resets at 1am, Nigerian time."
         : "You've reached today's free usage limit. Upgrade for more, or try again after 1am, Nigerian time.",
     });
@@ -149,7 +149,7 @@ async function handleValidate(req, res) {
   const isPaidUser = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
 
   // Per-user spend gate on cache miss (cache hits above cost nothing).
-  if (await userCapBlocked(user.id, res, isPaidUser)) return;
+  if (await userCapBlocked(user.id, res, cap, isPaidUser)) return;
 
   // Server-side free-tier run limit for Topic Validator. The client enforces the
   // same limit, but the client check is bypassable — this is the authoritative
@@ -359,7 +359,7 @@ async function handleLitMap(req, res) {
   }
 
   // Per-user spend gate on cache miss (cache hits above cost nothing).
-  if (await userCapBlocked(user.id, res)) return;
+  if (await userCapBlocked(user.id, res, cap)) return;
 
   try {
 

@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ getUser: null, rateLimit: null, alert: null, claude: null, reserve: null, refund: null, paid: true, session: true, turns: [], started: new Set() }));
+const h = vi.hoisted(() => ({ getUser: null, rateLimit: null, alert: null, claude: null, reserve: null, refund: null, paid: true, session: true, turns: [], started: new Set(), voice: null }));
 
 vi.mock('./_lib/supabase-admin.js', () => ({
   supabaseAdmin: {
@@ -22,6 +22,7 @@ vi.mock('./_lib/usage-tracker.js', () => ({
   trackUsage: vi.fn(), trackUserUsage: vi.fn(),
   checkUserCap: vi.fn().mockResolvedValue({ allowed: true, spent: 0, cap: 10 }),
 }));
+vi.mock('./_lib/voice.js', () => ({ allowVoice: (...a) => h.voice(...a) }));
 vi.mock('./_lib/cache.js', () => ({
   getCached: vi.fn().mockResolvedValue(null), setCached: vi.fn(), buildCacheKey: () => 'k',
 }));
@@ -78,10 +79,25 @@ beforeEach(() => {
   h.getUser = vi.fn().mockResolvedValue({ data: { user: { id: 'u1', email: 'e@x.com' } }, error: null });
   h.rateLimit = vi.fn().mockResolvedValue({ allowed: true, reason: '' });
   h.alert = vi.fn();
+  h.voice = vi.fn();
   h.claude = vi.fn();
   h.refund = vi.fn().mockResolvedValue();
   h.reserve = vi.fn().mockResolvedValue({ allowed: true, reservedCount: 1, refund: h.refund });
   Object.assign(h, { today: 0, paid: true, session: true, turns: [], started: new Set() });
+});
+
+describe('what the voices may read', () => {
+  it('is each question as the student hears it', async () => {
+    const talk = await open();
+    says(marked(8, 'Question 2'));
+    await send({ stage: 'answer', ...talk, answer: 'An answer' });
+    expect(h.voice.mock.calls).toEqual([['u1', 'Why 120 farmers?'], ['u1', 'Fair. Question 2']]);
+  });
+  it('is nothing on a free try, which has no voices', async () => {
+    h.paid = false;
+    await open();
+    expect(h.voice).not.toHaveBeenCalled();
+  });
 });
 
 describe('a defence', () => {

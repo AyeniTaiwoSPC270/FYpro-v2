@@ -3,7 +3,7 @@ import { Sentry }              from './_lib/sentry-server.js';
 import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { expectedAmountKobo } from './_lib/pricing.js';
-import { creditUser } from './_lib/credit-user.js';
+import { creditUser, takeBack } from './_lib/credit-user.js';
 import { cleanCode, findHelper, helpersEnabled, noteHelperSale } from './_lib/helpers.js';
 import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { rateLimitCheck } from './_lib/rate-limit.js';
@@ -135,8 +135,42 @@ async function handleWebhook(req, res, rawBody) {
         return res.status(500).json({ error: 'Internal error' });
       }
     }
+    case 'refund.processed':
+    case 'charge.dispute.create':
+    case 'charge.dispute.resolve':
+      return handleMoneyBack(event, res);
     default:
       return res.status(200).json({ received: true, ignored: event.event });
+  }
+}
+
+// These events only tell us which payment to look at. What happened to the money comes from Paystack's own record
+// of it, because a refund can be for part of the price and a dispute can end in our favour.
+async function handleMoneyBack({ event, data }, res) {
+  const reference = [data?.transaction_reference, data?.transaction?.reference, data?.reference]
+    .find(r => typeof r === 'string' && r.startsWith('FYP_'));
+  try {
+    if (!reference) {
+      await sendTelegramAlert(`⚠️ Paystack sent ${escapeTgHtml(event)} but FYPro can't tell which payment it is for. Check Paystack.`);
+    } else if (event === 'charge.dispute.create') {
+      await sendTelegramAlert(`⚠️ A student opened a dispute with their bank. Answer it in Paystack before it runs out.\nRef: ${escapeTgHtml(reference)}`);
+    } else {
+      const answer = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        { headers: { Authorization: 'Bearer ' + process.env.PAYSTACK_SECRET_KEY }, signal: AbortSignal.timeout(10000) });
+      if (!answer.ok) throw new Error('Paystack answered ' + answer.status);
+      const { data: transaction } = await answer.json();
+      if (transaction?.status === 'reversed') {
+        const taken = await takeBack(reference);
+        if (taken) await sendTelegramAlert(`↩️ Refund: the money went back to the student. Plan taken back: ${PLAN_DISPLAY_NAMES[taken.tier] || taken.tier}.\nRef: ${escapeTgHtml(reference)}`);
+      } else if (event === 'refund.processed') {
+        await sendTelegramAlert(`⚠️ A refund went out, but Paystack still counts the payment as paid, so the student keeps the plan. Check if that is right.\nRef: ${escapeTgHtml(reference)}`);
+      }
+    }
+    return res.status(200).json({ received: true });
+  } catch (err) {
+    console.error('[webhook] money back failed', { event, reference, message: err.message });
+    await sendTelegramAlert(`🚨 A refund could not be handled. Paystack will send it again.\nRef: ${escapeTgHtml(reference)}\nError: ${escapeTgHtml(err.message)}`);
+    return res.status(500).json({ error: 'Internal error' });
   }
 }
 

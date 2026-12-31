@@ -1,6 +1,7 @@
 import { supabaseAdmin } from './supabase-admin.js';
 import { redis }         from './rate-limit.js';
 import { guardedCheck } from './failure-policy.js';
+import { sendTelegramAlertOnce } from './telegram.js';
 
 // Per-model pricing (USD per token). Unknown or omitted models fall back to
 // Sonnet rates — over-estimating spend is safe: a typo'd model ID can tighten
@@ -28,6 +29,10 @@ export function pricingFor(model) {
 // (a full workflow + defense day runs ~$1–2).
 const FREE_USER_DAILY_CAP_USD = 0.75;
 const PAID_USER_DAILY_CAP_USD = 4;
+// Free students share this much of the day's budget. The rest is kept for paying students, so a crowd of
+// free accounts can't shut them out.
+const FREE_SHARE_OF_DAY = 0.7;
+const FREE_SHARE_USED = 'Free use is full for today. It opens again at 1am, Nigerian time. Students on a plan can carry on.';
 // TTL comfortably past UTC midnight so the per-user counter self-expires; the key
 // is date-stamped so a new day always starts from zero regardless of TTL timing.
 const USER_COST_TTL_SECONDS   = 60 * 60 * 36; // 36h
@@ -179,9 +184,15 @@ export async function trackUserUsage(userId, tokensIn, tokensOut, model) {
  * Sentry + Telegram alert).
  * @param {string}  userId - Verified Supabase user id
  * @param {boolean} isPaid - true if the user holds any paid entitlement
- * @returns {Promise<{ allowed: boolean, spent: number, cap: number, isPaid: boolean }>}
+ * @param {{ spent?: number, cap?: number }} [day] - what checkDailyCap() gave. With it, a free student is also
+ *   stopped once free students have used their share of the day, and `message` says so.
+ * @returns {Promise<{ allowed: boolean, spent: number, cap: number, isPaid: boolean, message?: string }>}
  */
-export async function checkUserCap(userId, isPaid) {
+export async function checkUserCap(userId, isPaid, day) {
+  if (!isPaid && day?.spent >= day?.cap * FREE_SHARE_OF_DAY) {
+    await sendTelegramAlertOnce(`🔶 Free students are paused for today: $${day.spent.toFixed(2)} of $${day.cap.toFixed(2)} is used. Paying students can carry on.`, `tg:spend:free:${todayDate()}`);
+    return { allowed: false, spent: day.spent, cap: day.cap, isPaid: false, message: FREE_SHARE_USED };
+  }
   const cap = isPaid ? PAID_USER_DAILY_CAP_USD : FREE_USER_DAILY_CAP_USD;
   if (!userId) return { allowed: true, spent: 0, cap, isPaid: !!isPaid };
 

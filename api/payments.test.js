@@ -24,6 +24,7 @@ process.env.PAYSTACK_PUBLIC_KEY = 'pk_test_public';
 // Mutable handles so each test can program dependency behaviour.
 const h = vi.hoisted(() => ({
   creditUser: null,
+  takeBack: null,
   telegramAlert: null,
   telegramAlertOnce: null,
   receiptSend: null,
@@ -51,6 +52,7 @@ vi.mock('./_lib/telegram.js', () => ({
 }));
 vi.mock('./_lib/credit-user.js', () => ({
   creditUser: (...a) => h.creditUser(...a),
+  takeBack: (...a) => h.takeBack(...a),
 }));
 vi.mock('resend', () => ({
   Resend: class {
@@ -125,6 +127,7 @@ function chargeSuccess(overrides = {}) {
 
 beforeEach(() => {
   h.creditUser        = vi.fn();
+  h.takeBack          = vi.fn().mockResolvedValue({ user_id: 'user_1', tier: 'student_pack' });
   h.telegramAlert     = vi.fn().mockResolvedValue(undefined);
   h.telegramAlertOnce = vi.fn().mockResolvedValue(undefined);
   h.receiptSend       = vi.fn().mockResolvedValue({});
@@ -587,5 +590,56 @@ describe('initiate — helper code', () => {
     const { res } = await start({ code: 'TOBI', saleError: { message: 'down' } });
     expect(res.statusCode).toBe(200);
     expect(res.body.reference).toMatch(/^FYP_/);
+  });
+});
+
+describe('webhook — money that goes back', () => {
+  const REF = 'FYP_user_1_123_abcd';
+  const paystackSays = status => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ data: { status, amount: 200000 } }) })));
+  const send = async event => { const res = makeRes(); await handler(webhookReq(event), res); return res; };
+
+  it.each([
+    ['refund.processed', { transaction_reference: REF }],
+    ['refund.processed', { transaction: { reference: REF } }],
+    ['charge.dispute.resolve', { transaction: { reference: REF } }],
+  ])('takes the plan back on %s once Paystack confirms it', async (event, data) => {
+    paystackSays('reversed');
+    expect((await send({ event, data })).statusCode).toBe(200);
+    expect(fetch.mock.calls[0][0]).toBe(`https://api.paystack.co/transaction/verify/${REF}`);
+    expect(h.takeBack).toHaveBeenCalledWith(REF);
+    expect(h.telegramAlert.mock.calls[0][0]).toContain('Plan taken back');
+  });
+  it('only tells the owner when Paystack still counts it as paid (part of it went back)', async () => {
+    paystackSays('success');
+    await send({ event: 'refund.processed', data: { transaction_reference: REF } });
+    expect(h.takeBack).not.toHaveBeenCalled();
+    expect(h.telegramAlert).toHaveBeenCalledTimes(1);
+  });
+  it('says nothing when a dispute ends in our favour', async () => {
+    paystackSays('success');
+    await send({ event: 'charge.dispute.resolve', data: { transaction: { reference: REF } } });
+    expect(h.takeBack).not.toHaveBeenCalled();
+    expect(h.telegramAlert).not.toHaveBeenCalled();
+  });
+  it('tells the owner about a new dispute, and takes nothing away yet', async () => {
+    await send({ event: 'charge.dispute.create', data: { transaction: { reference: REF } } });
+    expect(h.takeBack).not.toHaveBeenCalled();
+    expect(h.telegramAlert.mock.calls[0][0]).toMatch(/dispute/i);
+  });
+  it('tells the owner when it cannot tell which payment it was', async () => {
+    await send({ event: 'refund.processed', data: { reference: 'other' } });
+    expect(h.takeBack).not.toHaveBeenCalled();
+    expect(h.telegramAlert).toHaveBeenCalledTimes(1);
+  });
+  it('answers 500 when it did not work, so Paystack sends it again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down'); }));
+    expect((await send({ event: 'refund.processed', data: { transaction_reference: REF } })).statusCode).toBe(500);
+    expect(h.takeBack).not.toHaveBeenCalled();
+  });
+  it('ignores a refund nobody signed', async () => {
+    const res = makeRes();
+    await handler(webhookReq({ event: 'refund.processed', data: { transaction_reference: REF } }, { signature: 'a'.repeat(128) }), res);
+    expect(res.statusCode).toBe(400);
+    expect(h.takeBack).not.toHaveBeenCalled();
   });
 });

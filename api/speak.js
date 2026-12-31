@@ -8,7 +8,7 @@ import { rateLimitCheck } from './_lib/rate-limit.js';
 import { Sentry }         from './_lib/sentry-server.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { supabaseAdmin }  from './_lib/supabase-admin.js';
-import { getVoiceEnabled } from './_lib/voice.js';
+import { getVoiceEnabled, mayVoice } from './_lib/voice.js';
 import { sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 
 // Body parser config — must be a named `config` export to take effect
@@ -149,6 +149,9 @@ const handler = async (req, res) => {
     if (text.length > 1500) {
       return res.status(400).json({ error: 'Text too long for TTS.' });
     }
+
+    // 409 sends the student to their phone's own voice, without reporting a failure.
+    if (!(await mayVoice(user.id, text))) return res.status(409).json({ error: 'Only the panel’s own questions can be read out.' });
 
     // Resolve the correct ElevenLabs voice ID for this examiner
     const voiceKey = resolveVoiceKey(examiner);

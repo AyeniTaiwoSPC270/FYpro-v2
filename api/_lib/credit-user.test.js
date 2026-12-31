@@ -20,7 +20,7 @@ vi.mock('./supabase-admin.js', () => ({
   supabaseAdmin: { from: (...args) => h.db.from(...args) },
 }))
 
-const { creditUser } = await import('./credit-user.js')
+const { creditUser, takeBack } = await import('./credit-user.js')
 
 // ─── Fluent Supabase mock ───────────────────────────────────────────────────
 //
@@ -352,5 +352,43 @@ describe('creditUser — successful grant', () => {
     expect(update).toBeDefined()
     expect(update.args[0]).toMatchObject({ status: 'success' })
     expect(update.args[0].webhook_verified_at).toBeTruthy()
+  })
+})
+
+describe('takeBack, when the money went back to the student', () => {
+  const taken = (tier, others, features) => makeSupabaseMock({
+    payments: [{ data: [{ user_id: 'user_1', tier, amount_kobo: PRICING_KOBO[tier] }] }, { data: others.map(t => ({ tier: t })) }],
+    user_entitlements: [{ data: { paid_features: features, defense_packs_remaining: 1, total_lifetime_paid_ngn: 3500 } }, { error: null }],
+  })
+  const saved = () => findCall('update', 'user_entitlements')?.args[0]
+
+  it('takes the plan away and marks the payment refunded', async () => {
+    h.db = taken('defense_pack', [], ['defense_pack'])
+    expect(await takeBack('ref')).toEqual({ user_id: 'user_1', tier: 'defense_pack' })
+    expect(findCall('update', 'payments').args[0].status).toBe('refunded')
+    expect(saved()).toMatchObject({ paid_features: [], defense_packs_remaining: 0, total_lifetime_paid_ngn: 0 })
+  })
+  it('keeps the Student Plan when only the upgrade was refunded', async () => {
+    h.db = taken('defense_pack_upgrade', ['student_pack'], ['student_pack', 'defense_pack'])
+    await takeBack('ref')
+    expect(saved().paid_features).toEqual(['student_pack'])
+  })
+  it('keeps a plan that another payment still covers', async () => {
+    h.db = taken('student_pack', ['student_pack'], ['student_pack'])
+    await takeBack('ref')
+    expect(saved().paid_features).toEqual(['student_pack'])
+  })
+  it('does nothing for a payment that was never paid, or was already taken back', async () => {
+    h.db = makeSupabaseMock({ payments: [{ data: [] }] })
+    expect(await takeBack('ref')).toBeNull()
+    expect(saved()).toBeUndefined()
+  })
+  it('puts the payment back when the plan could not be changed, so Paystack tries again', async () => {
+    h.db = makeSupabaseMock({
+      payments: [{ data: [{ user_id: 'user_1', tier: 'student_pack', amount_kobo: 200000 }] }, { data: [] }],
+      user_entitlements: [{ data: null, error: { message: 'down' } }],
+    })
+    await expect(takeBack('ref')).rejects.toThrow('down')
+    expect(h.db.calls.filter(c => c.table === 'payments' && c.method === 'update').at(-1).args[0].status).toBe('success')
   })
 })

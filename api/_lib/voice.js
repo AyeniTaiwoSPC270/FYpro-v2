@@ -1,6 +1,8 @@
 // The examiner voices (ElevenLabs): a switch to turn them off, and how much of the allowance is used.
 // Switched off, the defence still runs; the student's browser reads the questions.
+import { createHash } from 'node:crypto';
 import { supabaseAdmin } from './supabase-admin.js';
+import { redis } from './rate-limit.js';
 
 const KEY = 'elevenlabs_enabled';
 const NO_PERMISSION = 'The ElevenLabs key may not read usage. In ElevenLabs, edit the key and turn on User: Read.';
@@ -18,6 +20,28 @@ export async function getVoiceEnabled() {
 export async function setVoiceEnabled(enabled) {
   const { error } = await supabaseAdmin.from('app_config').upsert({ key: KEY, value: String(enabled), updated_at: new Date().toISOString() });
   if (error) throw error;
+}
+
+// ElevenLabs charges for every letter, so a voice only reads what the panel just said to that student, and once.
+const lineKey = (userId, text) => `voice:${userId}:${createHash('sha256').update(text.trim()).digest('hex')}`;
+
+/** Never throws. When it fails, the student's phone reads the question. */
+export async function allowVoice(userId, text) {
+  if (!text?.trim()) return;
+  try {
+    await redis.set(lineKey(userId, text), 1, { ex: 600 });
+  } catch (err) {
+    console.error('[voice] could not note the line:', err.message);
+  }
+}
+
+export async function mayVoice(userId, text) {
+  try {
+    return Boolean(await redis.getdel(lineKey(userId, text)));
+  } catch (err) {
+    console.error('[voice] could not check the line:', err.message);
+    return false;
+  }
 }
 
 /** Reading this costs no characters. */

@@ -146,7 +146,8 @@ fypro-v2/
 │   ├── research.js                # Semantic Scholar + OpenAlex + Claude. action=cite: paper search for the editor,
 │   │                              #   no AI, login needed, 100/user/day and 300/IP/day
 │   ├── send-nurture-email.ts      # Welcome + Day 3 + Day 7 email sequences
-│   ├── speak.js                   # ElevenLabs TTS proxy (gated on defense_pack)
+│   ├── speak.js                   # ElevenLabs TTS proxy (gated on defense_pack). Only reads a line the panel just said to that student, once
+│   │                              #   (allowVoice in voice.js). Otherwise it answers 409 and their phone reads the question
 │   ├── _lib/                      # Shared utilities (not Vercel functions)
 │   │   ├── cors.js                # setCorsHeaders() — used by every endpoint
 │   │   ├── supabase-admin.js      # Service-role Supabase client
@@ -401,6 +402,7 @@ All tables have RLS enabled. Zero tables with rowsecurity=false (verified).
 - key (text, PK)
 - value (text)
 - updated_at
+- Browsers can only read `founder_photo` (migration 0050). Anything else goes through the server.
   `daily_report_enabled` — mutes only the daily 9PM WAT Telegram report (not other
   Telegram alerts), toggled via the bot's /alerts command; defaults to enabled when
   the row is absent.
@@ -570,6 +572,8 @@ still be credited, because a bank transfer can arrive after the student closes t
 pending and Paystack tries again.
 Race condition: Both verify and webhook paths are safe due to idempotency guard.
 All payment actions are rate-limited.
+Refunds and disputes (handleMoneyBack in payments.js): the event only says which payment. We ask Paystack, and only a payment it calls 'reversed'
+loses its plan (takeBack in credit-user.js). A part refund or a new dispute only alerts the owner. Never take a plan away from the event alone.
 
 Helper codes (api/_lib/helpers.js): a student can enter the code of whoever told them about FYPro, or arrive by
 /?ref=CODE. It is optional, never changes the price and must never stop a payment, so nothing in it throws. A sale counts only
@@ -699,6 +703,7 @@ Rate limits (enforced via Upstash Redis):
 
 Daily spend cap: DAILY_CAP_USD env var ($10 default).
 Telegram alert fires at 80% and 100% of cap (deduplicated per UTC day via Redis).
+Free students stop at 70% of the cap, so the rest is there for paying ones (checkUserCap, third argument). Pass it from any new AI endpoint.
 
 Response caching (Upstash, TTL varies):
 - Topic Validator: 24h
