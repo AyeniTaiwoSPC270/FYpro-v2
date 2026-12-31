@@ -33,6 +33,14 @@ describe('tidyBlocks', () => {
       { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Conclusion' }] },
     ])
   })
+  it('keeps every letter of a heading that starts with a line break', () => {
+    const br = { type: 'hardBreak' }
+    const heading = content => ({ type: 'heading', attrs: { level: 3 }, content })
+    const words = content => tidyBlocks([heading(content)])[0].content
+    expect(words([br, { type: 'text', text: 'Time series' }])).toEqual([{ type: 'text', text: 'Time series' }])
+    expect(words([br, br, { type: 'text', text: '2.3 Time series' }])).toEqual([{ type: 'text', text: 'Time series' }])
+    expect(words([{ type: 'text', text: '2.3' }, br, { type: 'text', text: 'Time series' }])).toEqual([{ type: 'text', text: 'Time series' }])
+  })
   it('leaves bold sentences and plain text alone, and drops empty lines', () => {
     expect(tidyBlocks([p('This is an important point.', true), long, { type: 'paragraph' }])).toHaveLength(2)
     expect(tidyBlocks([p('This is an important point.', true)])[0].type).toBe('paragraph')
