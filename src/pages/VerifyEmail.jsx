@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { resolveRouteAfterLogin } from '../lib/routingCache'
 import AuthLayout from '../components/AuthLayout'
+import { useHumanCheck } from '../components/useHumanCheck'
 
 export default function VerifyEmail() {
   const navigate = useNavigate()
@@ -15,6 +16,8 @@ export default function VerifyEmail() {
   const [resendState, setResendState] = useState('idle')
   // resolved destination — used by success state and "Go now" button
   const [destination, setDestination] = useState('/dashboard')
+  const [resendError, setResendError] = useState('')
+  const { humanCheck, getHuman } = useHumanCheck()
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -106,8 +109,14 @@ export default function VerifyEmail() {
   async function handleResend() {
     if (resendState !== 'idle' || !email) return
     setResendState('sending')
+    setResendError('')
     try {
-      await supabase.auth.resend({ type: 'signup', email })
+      const { error } = await supabase.auth.resend({ type: 'signup', email, options: { captchaToken: await getHuman() } })
+      if (error?.code === 'captcha_failed') {
+        setResendError('We couldn’t confirm you’re a person. Refresh the page and try again.')
+        setResendState('idle')
+        return
+      }
     } catch {
       // swallow — never reveal if email is registered
     }
@@ -137,6 +146,8 @@ export default function VerifyEmail() {
         : <>We sent a link{email && <> to <strong style={{ color: 'var(--ink)' }}>{email}</strong></>}. Open it to finish creating your account.</>}
       below={<Link to="/signup" className="fy-link">Use a different email</Link>}
     >
+      {email && humanCheck}
+      {resendError && <p className="fy-note fy-note--bad" role="alert" style={{ marginBottom: 16 }}>{resendError}</p>}
       {email ? (
         <button type="button" className="fy-btn fy-btn--line fy-btn--wide" onClick={handleResend} disabled={resendState !== 'idle'}>{resendLabel}</button>
       ) : (

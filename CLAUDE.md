@@ -66,6 +66,7 @@ Email:       Resend via hello@fypro.com.ng (Day 0/3/7 nurture, payment receipt, 
 PWA:         vite-plugin-pwa + Workbox (injectManifest) — installable app, app-shell caching, offline snapshot, SW update toast
 Validation:  Zod schemas on api/ai, api/auth, api/payments + request trace IDs (X-Trace-Id → Sentry tag)
 Testing:     vitest (npm run test) + tsc typecheck (npm run typecheck) — coverage is partial, mainly lib/generateReport
+             Journeys in a real browser (npm run e2e): e2e/README.md. Nothing in them reaches a real service or costs money
 Monitoring:  Telegram bot (@fypro_admin_bot) — real-time alerts + admin commands; UptimeRobot pings /api/admin?action=ping; error-spike cron alert
 Staging:     separate Vercel project with VITE_APP_ENV=staging (visible banner + Sentry environment tag)
 DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng → ayenit381@gmail.com)
@@ -95,7 +96,7 @@ fypro-v2/
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
 │   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes, Mail.jsx = email one person,
-│   │                              #   TestAccounts.jsx = the owner ticks test accounts (app_config test_accounts, api/_lib/test-accounts.js).
+│   │                              #   SecondStep.jsx = the authenticator code, TestAccounts.jsx = the owner ticks test accounts (app_config test_accounts, api/_lib/test-accounts.js).
 │   │                              #   A new money, sign-up or project number must leave them out
 │   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
@@ -136,7 +137,7 @@ fypro-v2/
 │   ├── auth.js                    # Login/signup/forgot-password + rate limiting + ban enforcement
 │   │                              #   Per-IP (10/15min) + per-email (20/1hr, SHA-256 hashed) limiters on login
 │   │                              #   isNewUser guard: users table update + Telegram alert + welcome notification
-│   │                              #   + nurture email only fire for genuine new signups (not re-signup attempts)
+│   │                              #   only fire for genuine new signups. The welcome email waits until the address is confirmed
 │   ├── certificate.js             # Certificate record creation/verification (score >= 7/10)
 │   ├── notify.js                  # Telegram alerts + bot webhook + push subscribe/unsubscribe + send-nudges cron
 │   │                              #   + submit-report handler + /data command (query any of 31 tables)
@@ -159,11 +160,14 @@ fypro-v2/
 │   │   ├── cache.js               # Upstash response caching
 │   │   ├── rate-limit.js          # Upstash rate limiter helpers
 │   │   ├── client-ip.js           # The visitor's own address behind Cloudflare. Every per-address limit uses it, never the raw header
+│   │   ├── backup.js              # A locked copy of the database every night (with the daily report), kept 28 days in Cloudflare KV.
+│   │   │                          #   Open one: scripts/open-backup.mjs. Pictures, uploaded files and passwords are not in it
 │   │   ├── login-alert.js         # At most one login alert a day per address for one account
 │   │   ├── defence-rules.js       # Questions, answers and words in a defence (shared with the browser)
 │   │   ├── defence-talk.js        # The panel's prompts, and the seal that proves what was said was not changed
 │   │   ├── usage-tracker.js       # Daily token/cost tracking
 │   │   ├── emails.js              # Every email we send: layout, words, escaping
+│   │   ├── human-check.js         # Turnstile for our own forms. For sign-in, api/auth.js passes `human` on and Supabase checks it. New form: useHumanCheck.jsx
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
@@ -199,6 +203,7 @@ fypro-v2/
 │                                  #  0041_user_ratings (renumbered from 0034 2026-08-01 — collided
 │                                  #    with 0034_add_defense_brief_step_type; star ratings + RLS))
 ├── scripts/                       # Dev/ops scripts — NOT deployed
+│   ├── open-backup.mjs           # Unlocks a nightly backup and writes restore.sql
 │   ├── verify-rls-after-refactor.js  # RLS regression test
 │   ├── flush-reviewer-rate-limits.js
 │   ├── register-telegram-webhook.js
@@ -244,6 +249,7 @@ fypro-v2/
 - VITE_PAYSTACK_PUBLIC_KEY         ← LIVE key active
 - VITE_POSTHOG_KEY
 - VITE_ADMIN_EMAIL_HASH            ← SHA-256 hex of ADMIN_EMAIL; ProtectedRoute adminOnly convenience gate (no plaintext email in bundle)
+- VITE_TURNSTILE_SITE_KEY          ← human check on our forms (public). Off until set
 - VITE_SENTRY_DSN                  ← Sentry error reporting from frontend
 - VITE_APP_ENV                     ← "staging" on the staging Vercel project ONLY; unset in production
 
@@ -269,8 +275,10 @@ fypro-v2/
 - TELEGRAM_BOT_TOKEN               ← @fypro_admin_bot token
 - TELEGRAM_CHAT_ID                 ← Taiwo's personal Telegram chat ID
 - TELEGRAM_WEBHOOK_SECRET          ← bot rejects ALL inbound updates if unset (fails closed)
+- TURNSTILE_SECRET_KEY             ← same check, for the contact form. Supabase holds its own copy and checks logins, sign-ups and passwords
 - OPENALEX_API_KEY, SEMANTIC_SCHOLAR_API_KEY ← free, optional. Without the first, OpenAlex allows about 100 searches a
   day and refuses several at once, so drafts find fewer papers
+- BACKUP_PASSWORD, BACKUP_CF_ACCOUNT, BACKUP_CF_STORE, BACKUP_CF_TOKEN ← nightly backup. Nothing is saved until all four are set
 - GMAIL_USER                       ← unused, kept for future use
 - GMAIL_APP_PASSWORD               ← unused, kept for future use
 
@@ -816,7 +824,7 @@ admin, ai, auth, certificate, notify, payments, project-reviewer,
 research, send-nurture-email, speak (10 of 12)
 
 1 cron job limit — used by Vercel for heartbeat (actual cron via cron-job.org).
-cron-job.org handles: daily-report at 20:00 UTC, nurture emails at 09:00 UTC,
+cron-job.org handles: daily-report at 20:00 UTC, nurture emails every 5 minutes,
 and the error-spike check.
 UptimeRobot handles uptime pings (/api/admin?action=ping, accepts HEAD).
 
@@ -841,6 +849,7 @@ Current connect-src includes:
 - https://us-assets.i.posthog.com
 
 Current script-src includes:
+- https://challenges.cloudflare.com (also in frame-src)
 - https://js.paystack.co
 - https://us-assets.i.posthog.com
 - https://static.cloudflareinsights.com
@@ -888,6 +897,8 @@ Read design-system/fypro/MASTER.md before any UI work. In short:
 
 8. Admin route: /admin/health client-gated via ProtectedRoute adminOnly; real enforcement
    is server-side (ADMIN_EMAIL checks in api/ endpoints). Bans enforced at auth level.
+   It also needs a code from an authenticator app: SecondStep.jsx asks, and verifyAdmin() and is_admin() refuse a sign-in
+   without it (aal2). Lost the phone: delete the factor under Supabase → Authentication → Users, and the page sets up a new one.
 
 9. AI system prompts (defense + reviewer) resolved
    server-side from api/_lib/ai-prompts.js — never accept prompt text from the client.

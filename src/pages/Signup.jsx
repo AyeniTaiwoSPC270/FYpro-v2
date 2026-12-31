@@ -7,6 +7,7 @@ import { saveReviewFirstFrom } from '../lib/draftTopic'
 import { useUser } from '../hooks/useUser'
 import AuthLayout from '../components/AuthLayout'
 import { GoogleButton, OrLine, PasswordField } from '../components/AuthFields'
+import { useHumanCheck } from '../components/useHumanCheck'
 
 export default function Signup() {
   const { user, loading: authLoading } = useUser()
@@ -19,6 +20,7 @@ export default function Signup() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const googleClickedRef = useRef(false)
+  const { humanCheck, getHuman } = useHumanCheck()
 
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }))
 
@@ -79,6 +81,7 @@ export default function Signup() {
           email:      form.email,
           password:   form.password,
           full_name:  form.name,
+          human:      await getHuman(),
         }),
       })
       const data = await res.json()
@@ -139,6 +142,7 @@ export default function Signup() {
           </label>
           {consentError && <p role="alert" className="fy-small" style={{ color: 'var(--red)', marginTop: 6 }}>Tick the box to create an account.</p>}
         </div>
+        {humanCheck}
         {authError && <p className="fy-note fy-note--bad" role="alert">{authError}</p>}
         <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
       </form>
