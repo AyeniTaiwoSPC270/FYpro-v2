@@ -1,6 +1,12 @@
-// Vercel Routing Middleware — framework-agnostic, runs before every request.
-// Redirects to /maintenance when maintenance mode is active.
-// Uses Upstash REST API directly (no SDK) so it runs on the Edge Runtime.
+// Vercel Routing Middleware, runs before every request.
+// 1. On the live site, only lets in visits that came through Cloudflare to our own address.
+// 2. Redirects to /maintenance when maintenance mode is active.
+
+import { fromCloudflare } from './api/_lib/client-ip.js';
+
+export const config = { runtime: 'nodejs' };
+
+const SITE = 'www.fypro.com.ng';
 
 const REDIS_KEY = 'app:maintenance_mode';
 const CACHE_TTL = 30;
@@ -44,7 +50,27 @@ async function isMaintenanceActive() {
   }
 }
 
+// Cloudflare holds our protection, so nobody may walk round it by opening the site on Vercel directly.
+// When Cloudflare itself is down, turn its proxy off, set CLOUDFLARE_OFF=1 in Vercel and redeploy.
+// If Cloudflare adds a new address range, add it in client-ip.js or those visits are refused: https://www.cloudflare.com/ips
+function wrongDoor(request) {
+  if (process.env.VERCEL_ENV !== 'production' || process.env.VITE_APP_ENV === 'staging') return null;
+  const { hostname, pathname, search } = new URL(request.url);
+  if (pathname.startsWith('/.well-known/')) return null; // certificate renewals
+  if (hostname !== SITE) {
+    const isPage = ['GET', 'HEAD'].includes(request.method) && !pathname.startsWith('/api/');
+    return isPage ? Response.redirect(`https://${SITE}${pathname}${search}`, 308) : refuse();
+  }
+  const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim(); // Vercel writes this itself
+  return ip && process.env.CLOUDFLARE_OFF !== '1' && !fromCloudflare(ip) ? refuse() : null;
+}
+
+const refuse = () => new Response(`Please open https://${SITE}`, { status: 403 });
+
 export default async function middleware(request) {
+  const stop = wrongDoor(request);
+  if (stop) return stop;
+
   const { pathname } = new URL(request.url);
 
   // Always pass through: admin routes, all API calls, static assets
