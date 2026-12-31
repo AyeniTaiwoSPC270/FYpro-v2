@@ -950,7 +950,7 @@ export async function handleWorkspace(req, res) {
         return null;
       }
     };
-    const { papers, few } = writes ? await findPapers(body, { askIdeas: checker('search-words', SEARCH_WORDS_SYSTEM, 'searches', 'low', 600), askChoice: checker('paper-choice', PAPER_CHOICE_SYSTEM, 'papers', 'low', 2500) }) : { papers: [], few: null };
+    const { papers, few } = writes ? await findPapers(body, { askIdeas: checker('search-words', SEARCH_WORDS_SYSTEM, 'searches', 'low', 600), askChoice: checker('paper-choice', PAPER_CHOICE_SYSTEM, 'papers', 'low', 1200) }) : { papers: [], few: null };
     const reasoning = body.mode === 'review' ? checker('reasoning-check', REASONING_SYSTEM, 'comments', 'medium')(reviewMessage(body), REASONING_MS) : null;
     // The first time a chapter is read, a second reader looks for what must be fixed. Later checks keep to the list.
     const alsoRead = body.mode === 'review' && mostlyNew(body.text, body.last?.seen) ? secondReader({ userId: user.id, traceId, content: reviewMessage(body), text: body.text }) : null;

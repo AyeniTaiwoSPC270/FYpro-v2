@@ -348,7 +348,7 @@ describe('choosing the papers', () => {
     feature === 'search-words' ? { searches } : feature === 'paper-choice' ? { papers } : { blocks: [{ type: 'paragraph', text: 'Savings rose [P1].' }], check: [] }))
   it('never shows the writer a paper that does not help, and puts the closest first', async () => {
     h.papers = [1, 2, 3, 4, 5, 6].map(n => paper(n))
-    h.claude = choosing([{ n: 1, use: 'no' }, { n: 2, use: 'support' }, { n: 3, use: 'direct' }, { n: 4, use: 'direct' }, { n: 5, use: 'direct' }, { n: 6, use: 'direct' }])
+    h.claude = choosing(['1 no', '2 support', '3 direct', '4 direct', '5 direct', '6 direct'])
     const { out } = await call(draft)
     const sent = sentDraft().messages[0].content
     expect(sent).not.toContain('Paper 1 ')
@@ -358,7 +358,7 @@ describe('choosing the papers', () => {
   })
   it('asks for a shorter section and tells the student when little is left', async () => {
     h.papers = [1, 2, 3].map(n => paper(n))
-    h.claude = choosing([{ n: 1, use: 'no' }, { n: 2, use: 'no' }, { n: 3, use: 'direct' }])
+    h.claude = choosing(['1 no', '2 no', '3 direct'])
     const { out } = await call(draft)
     expect(sentDraft().messages[0].content).toMatch(/shorter/)
     expect(out.check[0]).toMatch(/only 1 paper close enough/)
