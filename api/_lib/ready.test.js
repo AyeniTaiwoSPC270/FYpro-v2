@@ -38,6 +38,13 @@ describe('joinChecks', () => {
     expect(out.comments.map(c => c.title)).toEqual(['Contradiction', 'Vague amount'])
   })
 
+  it('does not keep a "sign it off" summary when only the second reader found the fault', () => {
+    const second = point('Missing models', 'Most of them use mobile money', { added: true })
+    const out = joinChecks(fresh(second), {}, TEXT)
+    expect(out.summary).toBe('One thing must change before this chapter is ready. Start with “Missing models”.')
+    expect(out.comments[0]).not.toHaveProperty('added')
+  })
+
   it('shows what it missed the first time, without holding the chapter back for it', () => {
     const logic = point('Does not follow', 'This proves that trust causes saving', { logic: true })
     expect(joinChecks(fresh(logic), {}, TEXT)).toMatchObject({ ready: false, summary: 'One thing must change before this chapter is ready. Start with “Does not follow”.' })
