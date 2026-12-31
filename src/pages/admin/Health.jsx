@@ -7,6 +7,7 @@ import FeatureFeedbackWidget from './widgets/FeatureFeedbackWidget'
 import Visits from './Visits'
 import Helpers from './Helpers'
 import Mail from './Mail'
+import TestAccounts from './TestAccounts'
 import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
 import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
@@ -1297,6 +1298,7 @@ function AdminHealth() {
     { id: 'payments', label: 'Payments' },
     { id: 'helpers',  label: 'Helpers' },
     { id: 'mail',     label: 'Email' },
+    { id: 'tests',    label: 'Test accounts' },
     { id: 'vitals',   label: 'Health', count: health?.level ?? 0, bad: true },
     { id: 'logs',     label: 'Logs', count: unreadLogs },
     { id: 'reports',  label: 'Reports', count: openReportCount },
@@ -1444,6 +1446,7 @@ function AdminHealth() {
 
         {/* ═══════════ EMAIL ═══════════ */}
         {activeTab === 'mail' && <Mail token={session?.access_token} />}
+        {activeTab === 'tests' && <TestAccounts token={session?.access_token} />}
 
         {/* ═══════════ OVERVIEW ═══════════ */}
         {activeTab === 'overview' && (
@@ -1582,7 +1585,7 @@ function AdminHealth() {
                   )}>
                     {pageRows.map(u => (
                       <tr key={u.id}>
-                        <td className="is-main">{u.email}</td>
+                        <td className="is-main">{u.email}{u.test && <> <Tag>Test</Tag></>}</td>
                         <td><Tag tone={u.plan === 'Free' ? null : 'blue'}>{u.plan === 'Defense' ? 'Defence' : u.plan}</Tag></td>
                         <td><Tag tone={STATUS[u.status]?.tone}>{STATUS[u.status]?.label || 'Never used'}</Tag></td>
                         <td>{fmtDate(u.signup_date)}</td>
