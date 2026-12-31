@@ -39,6 +39,42 @@ describe('tidyBlocks', () => {
   })
 })
 
+describe('a project with no CHAPTER lines', () => {
+  const body = 'Words about the study that are long enough to count as writing under a heading.'
+  const titles = out => out.sections.map(s => `${s.key}: ${s.title}`)
+
+  it('splits at the main headings, numbered or not, bold or not', () => {
+    for (const bold of [false, true]) {
+      const out = splitProject(tidyBlocks([
+        p('UNIVERSITY OF LAGOS'), p('A study of pipes'),
+        p(' INTRODUCTION', bold), p('1.1 Background to the Study', bold), p(body),
+        p('2.0 LITERATURE REVIEW', bold), p('2.1 Conceptual Framework', bold), p(body),
+        p('3.0 METHODOLOGY', bold), p(body),
+        p('REFERENCES', bold), p('Ade, B. (2020). Pipes.'),
+      ]))
+      expect(titles(out)).toEqual(['chapter-1: INTRODUCTION', 'chapter-2: LITERATURE REVIEW', 'chapter-3: METHODOLOGY'])
+      expect(out.end.front).toHaveLength(2)
+      expect(out.end.references).toHaveLength(1)
+    }
+  })
+
+  it('takes a heading of its own when it is numbered like a chapter', () => {
+    const out = splitProject(tidyBlocks([p('1.0 Introduction', true), p(body), p('2.0 Literature Review', true), p(body), p('4.0 SYSTEM DESIGN'), p(body)]))
+    expect(titles(out)).toEqual(['chapter-1: Introduction', 'chapter-2: Literature Review', 'chapter-4: SYSTEM DESIGN'])
+  })
+
+  it('leaves a single chapter alone', () => {
+    expect(splitChapters([p('1.0 INTRODUCTION'), p(body), p('2.0 g of sample'), p(body)])).toEqual([])
+    expect(splitChapters([p('INTRODUCTION'), p(body), p('Literature review'), p(body)])).toEqual([])
+    expect(splitChapters([p('LITERATURE REVIEW'), p(body), p('METHODOLOGY'), p(body)])).toEqual([])
+  })
+
+  it('keeps to the CHAPTER lines when the file has them', () => {
+    const out = splitProject([p('CHAPTER ONE'), p('INTRODUCTION'), p(body), p('2.0 LITERATURE REVIEW'), p(body)])
+    expect(titles(out)).toEqual(['chapter-1: INTRODUCTION'])
+  })
+})
+
 describe('splitChapters', () => {
   it('skips the table of contents and the references', () => {
     const parts = splitChapters([
