@@ -241,7 +241,7 @@ async function trySemanticScholar(topic, count) {
     return json.data
       .filter(p => p && typeof p.title === 'string')
       .map(p => ({
-        title:         calmTitle(sanitizeString(p.title, 300)),
+        title:         cleanTitle(sanitizeString(p.title, 600))?.slice(0, 300),
         authors:       (p.authors || []).map(a => sanitizeString(a.name, 100)).filter(Boolean),
         year:          typeof p.year === 'number' ? p.year : null,
         abstract:      sanitizeString(p.abstract || p.tldr?.text || null, ABSTRACT_MAX),
@@ -363,7 +363,7 @@ const wholeIssue = paper => ISSUE_TITLE.test(paper.title ?? '');
 
 function fromOpenAlex(w) {
   if (w?.is_paratext) return null;
-  const title = typeof w?.title === 'string' ? calmTitle(sanitizeString(w.title, 300)) : null;
+  const title = typeof w?.title === 'string' ? cleanTitle(sanitizeString(w.title, 600))?.slice(0, 300) : null;
   if (!title) return null;
   const { volume, issue, first_page: first, last_page: last } = w.biblio ?? {};
   const abstract = sanitizeString(reconstructAbstract(w.abstract_inverted_index), ABSTRACT_MAX);
@@ -384,7 +384,7 @@ function fromOpenAlex(w) {
 }
 
 function fromCrossref(item) {
-  const title = typeof item?.title?.[0] === 'string' ? calmTitle(sanitizeString(item.title[0], 300)) : null;
+  const title = typeof item?.title?.[0] === 'string' ? cleanTitle(sanitizeString(item.title[0], 600))?.slice(0, 300) : null;
   if (!title) return null;
   const year = item.published?.['date-parts']?.[0]?.[0] ?? null;
   const kind = TYPES[item.type];
@@ -512,12 +512,26 @@ function sanitizeOutbound(topic) {
   return cleaned.length >= 5 ? cleaned : '';
 }
 
+// The indexes send some text as web codes, "&amp;" or "&#39;", and now and then coded twice.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '\u2013', mdash: '\u2014', rsquo: '\u2019', lsquo: '\u2018' };
+const decodeEntities = text => text.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (code, name) => {
+  if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? code;
+  const point = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+  return point <= 0x10ffff ? String.fromCodePoint(point) : code;
+});
+
+// A title lifted from a PDF can carry the repository's banner, with each line printed twice.
+const BANNER = /^DigitalCommons@University of Nebraska\s*-\s*Lincoln\s+/i;
+const printedTwice = /(^|\s)((?:\S+\s+){3,}\S+)\s+\2(?=\s|$)/g;
+const cleanTitle = title => title && calmTitle(title.replace(printedTwice, '$1$2').replace(BANNER, ''));
+
 function sanitizeString(value, maxLen) {
   if (value == null) return null;
-  // Loop until stable — handles nested/malformed tag patterns in API responses
+  // Loop until stable — handles nested/malformed tag patterns in API responses.
+  // Codes are turned back first, so one can't bring a tag in after the tags are gone.
   let str = String(value);
   let prev;
-  do { prev = str; str = str.replace(/<[^>]*>/g, ''); } while (str !== prev);
+  do { prev = str; str = decodeEntities(str).replace(/<[^>]*>/g, ''); } while (str !== prev);
   str = str
     .replace(/[\x00-\x1F\x7F]/g, ' ')
     .replace(/\s+/g, ' ')

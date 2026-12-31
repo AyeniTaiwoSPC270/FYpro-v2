@@ -23,6 +23,28 @@ describe('topicParts', () => {
   })
 })
 
+describe('how a paper is read', () => {
+  const read = async item => {
+    vi.stubGlobal('fetch', answer({ 'api.crossref.org': { message: { items: [item] } } }))
+    return (await fetchPapersForClaim('women market vendors'))[0]
+  }
+  it('turns web codes back into the letters they stand for', async () => {
+    const paper = await read({ title: ['Women&#39;s saving &amp;amp; credit'], 'container-title': ['Economy &amp; finance'], type: 'journal-article' })
+    expect(paper.title).toBe("Women's saving & credit")
+    expect(paper.venue).toBe('Economy & finance')
+  })
+  it('does not let a code bring a tag back', async () => {
+    expect((await read({ title: ['Saving &lt;script&gt;x&lt;/script&gt; habits'] })).title).toBe('Saving x habits')
+  })
+  it('drops a repository banner and lines printed twice', async () => {
+    const paper = await read({ title: ['DigitalCommons@University of Nebraska - Lincoln DigitalCommons@University of Nebraska - Lincoln Information Needs of Women Market Vendors in Kasangati Town Information Needs of Women Market Vendors in Kasangati Town Council, Wakiso District, Uganda Council, Wakiso District, Uganda'] })
+    expect(paper.title).toBe('Information Needs of Women Market Vendors in Kasangati Town Council, Wakiso District, Uganda')
+  })
+  it('keeps a title that repeats a few words on purpose', async () => {
+    expect((await read({ title: ['Step by step, day by day: how traders save'] })).title).toBe('Step by step, day by day: how traders save')
+  })
+})
+
 describe('fetchPapersForClaim', () => {
   const crossref = { message: { items: [{ title: ['Rust'], abstract: '<jats:title>Abstract</jats:title><jats:p>It rusts.</jats:p>', author: [{ family: 'Obi' }] }] } }
   it('uses the backup when OpenAlex refuses', async () => {
