@@ -10,6 +10,7 @@ import { setCorsHeaders }       from './_lib/cors.js';
 import { testAccounts, saveTestAccounts, realOnly, without } from './_lib/test-accounts.js';
 import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
+import { runBackup } from './_lib/backup.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
 import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText, voiceWarning } from './_lib/voice.js';
 import { verifyCronSecret } from './_lib/cron-auth.js';
@@ -1503,10 +1504,10 @@ async function sendOneNurtureEmail(resend, userId, email, name, emailType) {
 }
 
 // action: "dispatch-nurture-emails"
-// Called daily by cron-job.org at 09:00 UTC.
-// Sends defense_nudge (Day 3), urgency_reminder (Day 7), and welcome fallback (missed on signup).
+// Called every few minutes by cron-job.org.
+// Sends the welcome email, defense_nudge (Day 3) and urgency_reminder (Day 7), only to confirmed addresses.
 // Auth: x-cron-secret header or Authorization: Bearer CRON_SECRET.
-async function handleDispatchNurtureEmails(req, res) {
+export async function handleDispatchNurtureEmails(req, res) {
   if (!verifyCronSecret(req, res)) return;
 
   const now    = Date.now();
@@ -1550,9 +1551,14 @@ async function handleDispatchNurtureEmails(req, res) {
 
     const results = [];
 
-    // Welcome fallback — users who never received welcome
+    // Anyone can type someone else's address when signing up, so nothing goes out until it is confirmed.
+    const waiting = [[welcomeCands, 'welcome'], [nudgeUsers, 'defense_nudge'], [remindUsers, 'urgency_reminder']]
+      .some(([list, type]) => list.some(u => !sent.has(`${u.id}:${type}`)));
+    const confirmed = new Set(waiting ? (await listAllAuthUsers()).filter(u => u.email_confirmed_at).map(u => u.id) : []);
+
     for (const u of welcomeCands) {
       if (sent.has(`${u.id}:welcome`)) continue;
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'welcome', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.welcome_enabled === false) { results.push({ userId: u.id, emailType: 'welcome', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'welcome'));
@@ -1561,6 +1567,7 @@ async function handleDispatchNurtureEmails(req, res) {
     // Day-3 defense_nudge
     for (const u of nudgeUsers) {
       if (sent.has(`${u.id}:defense_nudge`)) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_duplicate' }); continue; }
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.defense_nudge_enabled === false) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'defense_nudge'));
@@ -1569,6 +1576,7 @@ async function handleDispatchNurtureEmails(req, res) {
     // Day-7 urgency_reminder
     for (const u of remindUsers) {
       if (sent.has(`${u.id}:urgency_reminder`)) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_duplicate' }); continue; }
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.urgency_reminder_enabled === false) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'urgency_reminder'));
@@ -1623,8 +1631,22 @@ async function handleVisits(req, res) {
   return res.status(200).json(await siteNumbers(req.query.days));
 }
 
+// Goes with the nightly report, but a muted report doesn't stop it. A failure always sends its own alert.
+async function nightlyBackup() {
+  try {
+    const done = await runBackup();
+    return done.saved ? `saved (${done.rows.toLocaleString()} rows, ${done.megabytes} MB)` : done.reason;
+  } catch (err) {
+    console.error('[admin/daily-report] backup failed:', err.message);
+    Sentry.captureException(err);
+    await sendTelegramAlert(`🔴 Tonight's backup failed: ${escapeTgHtml(err.message)}`);
+    return 'FAILED';
+  }
+}
+
 async function handleDailyReport(req, res) {
   if (!verifyCronSecret(req, res)) return;
+  const backup = await nightlyBackup();
 
   try {
     const today      = new Date().toISOString().slice(0, 10);
@@ -1735,6 +1757,8 @@ async function handleDailyReport(req, res) {
       `- ${voiceText(await voiceUsage())}`,
       ``,
       `📈 Top feature: ${topFeatureLabel}`,
+      ``,
+      `💾 Backup: ${backup}`,
       ...(visits.total ? [
         ``,
         `👀 Visits`,

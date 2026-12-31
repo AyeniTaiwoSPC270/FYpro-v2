@@ -8,6 +8,7 @@ import Visits from './Visits'
 import Helpers from './Helpers'
 import Mail from './Mail'
 import TestAccounts from './TestAccounts'
+import SecondStep from './SecondStep'
 import { Bars, DiagnoseResult, Empty, Failed, LiveFeed, Section, SortHead, SpendStat, Stat, Table, Tag, Trend, Waiting } from './parts'
 import { featureName, fmtDate, naira, plural, tierName, timeAgo, words } from './format'
 import { supabase } from '../../lib/supabase'
@@ -1963,4 +1964,8 @@ function AdminHealth() {
   )
 }
 
-export default memo(AdminHealth)
+const Admin = memo(AdminHealth)
+
+export default function ProtectedAdmin() {
+  return <SecondStep><Admin /></SecondStep>
+}
