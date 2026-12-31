@@ -1,10 +1,21 @@
 // Shared admin gate — verifies a Bearer JWT and timing-safe-compares the caller's
-// email against ADMIN_EMAIL. Fails CLOSED if ADMIN_EMAIL is unset.
+// email against ADMIN_EMAIL. Fails CLOSED if ADMIN_EMAIL is unset. The sign-in must also have
+// passed the second step (src/pages/admin/SecondStep.jsx).
 // This is the server-side source of truth for admin access (the client adminOnly
 // route guard is convenience only). Used by api/admin.js and api/notify.js.
 
 import crypto from 'crypto';
 import { supabaseAdmin } from './supabase-admin.js';
+
+// True once this sign-in also passed the code from the authenticator app. Supabase writes it into the token,
+// and getUser() has already checked the token is genuine by the time this is read.
+function passedSecondStep(token) {
+  try {
+    return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Returns the caller user object when they are the admin, or sends a 401/403 and
@@ -25,6 +36,9 @@ export async function verifyAdmin(req, res) {
     if (!adminEmail || callerBuf.length !== adminBuf.length ||
         !crypto.timingSafeEqual(callerBuf, adminBuf)) {
       res.status(403).json({ error: 'Forbidden' }); return null;
+    }
+    if (!passedSecondStep(token)) {
+      res.status(403).json({ error: 'Enter the code from your authenticator app first.', code: 'second_step' }); return null;
     }
     return caller;
   } catch {
