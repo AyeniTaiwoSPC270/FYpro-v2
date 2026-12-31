@@ -99,7 +99,7 @@ const BLANK = {
     centre(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase()),
   ],
   declaration: ({ topic, name }) => [
-    line(`I declare that this project, titled “${topic}”, is my own work, carried out under the supervision of [supervisor’s name]. Every source I used is acknowledged, and it has not been submitted for any other award.`),
+    line(`I declare that this project, titled “${topic}”, is my own work, carried out under the supervision of [insert your supervisor’s name]. Every source I used is acknowledged, and it has not been submitted for any other award.`),
     line(''), line(DOTS), line(`${name} (signature and date)`),
   ],
   certification: ({ topic, name, department, university }) => {
