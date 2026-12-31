@@ -188,3 +188,6 @@ export function frontForWord(front, cover, docs = {}) {
   })
   return { cover: hasWords(own) ? own : [], kept, added }
 }
+
+/** True while a page still shows what the imported file had: the student has not typed on it. */
+export const stillFromFile = (key, docs, end) => !docs[key]?.content && inImport(key, end)
