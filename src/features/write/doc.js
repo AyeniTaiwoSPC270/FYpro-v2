@@ -349,7 +349,7 @@ export function openDoubts(doc) {
     }
   }
   if (doc) walk(doc)
-  return found
+  return found.map(d => ({ ...d, text: d.text.replace(/\s+([.,;:?!])/g, '$1').replace(/\s+/g, ' ').trim() })) // without its citations
 }
 
 export function citedIds(doc) {

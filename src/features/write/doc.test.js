@@ -249,6 +249,7 @@ describe('lines to decide on', () => {
     expect(openDoubts(doc(...nodes)).map(d => d.why)).toEqual(['Not said.', 'Says who?'])
     expect(openDoubts(doc(...draftToNodes(blocks, ['a', 'b'])))).toEqual([])
     expect(openDoubts(undefined)).toEqual([])
+    expect(openDoubts(doc(...nodes))[0].text).toBe('Costs may fall.')
   })
   it('reads the same as a draft with no doubts', () => {
     expect(docText(doc(...nodes))).toBe(docText(doc(...draftToNodes(blocks, ['a', 'b']))))
