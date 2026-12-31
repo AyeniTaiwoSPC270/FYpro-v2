@@ -16,11 +16,14 @@ export function resolveFailurePayload(data, { tier, reference }) {
   return null
 }
 
+export const WAITING_MESSAGE = 'We have not received your payment yet. If you paid, your plan will switch on by itself once Paystack confirms it. If you did not pay, you can try again.'
+
 export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
   const navigate = useNavigate()
   const [paying, setPaying] = useState(null)
   const [verifying, setVerifying] = useState(false)
   const [payError, setPayError] = useState(null)
+  const [waiting, setWaiting] = useState(null)
   const [blockInfo, setBlockInfo] = useState(null)
   const [failedPayment, setFailedPayment] = useState(null)
   const pollingIntervalRef = useRef(null)
@@ -62,6 +65,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
     isInitiatingRef.current = true
     setPayError(null)
     setBlockInfo(null)
+    setWaiting(null)
 
     const [{ data: authData, error: authError }, { data: sessionData }] = await Promise.all([
       supabase.auth.getUser(),
@@ -139,7 +143,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
               body: JSON.stringify({ reference: transaction.reference }),
             })
             const vData = await vRes.json()
-            if (vRes.ok && (vData.status === 'success' || vData.status === 'already_processed')) {
+            if (vRes.ok && ['success', 'already_processed', 'pending'].includes(vData.status)) {
               navigate(`/payment-success?reference=${transaction.reference}`)
             } else {
               setPayError('Payment received but verification failed. Please contact support.')
@@ -176,7 +180,10 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
                 }
                 const failure = resolveFailurePayload(data, { tier, reference: pendingReference })
                 if (failure) declined(failure)
-                else trackEvent('payment_closed', { tier })
+                else {
+                  if (data.status === 'pending') setWaiting(WAITING_MESSAGE)
+                  trackEvent('payment_closed', { tier })
+                }
               })
               .catch(() => {})
             })
@@ -220,7 +227,7 @@ export function usePaystackCheckout({ loginReturnUrl = '/pricing' } = {}) {
   }, [failedPayment, handlePay])
 
   return {
-    handlePay, paying, verifying, payError, blockInfo, setBlockInfo,
+    handlePay, paying, verifying, payError, waiting, blockInfo, setBlockInfo,
     failedPayment, setFailedPayment, retryFailedPayment,
   }
 }

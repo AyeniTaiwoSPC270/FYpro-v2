@@ -1,6 +1,7 @@
 // Brings a Word file into the editor. Loaded only when a student imports one.
 // Most drafts don't use Word's heading styles, so bold numbered lines count as
-// headings, and "CHAPTER TWO" lines split a whole project into its chapters.
+// headings, and "CHAPTER TWO" lines split a whole project into its chapters. Without them, main headings
+// such as "2.0 LITERATURE REVIEW" do.
 import { countWords, PRELIM } from './doc.js'
 import { fitPictures, readPicture } from './pictures.js'
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
@@ -14,6 +15,15 @@ export function chapterIn(text) {
   const number = WORDS[word] ?? ROMAN[word] ?? Number(word)
   return number >= 1 && number <= 12 ? { number, title: m[2].trim() } : null
 }
+
+// The usual chapters, in order, for files that never say "CHAPTER".
+const USUAL = [
+  /^(?:general )?introduction$/i,
+  /^(?:literature review|review of (?:related )?literature)$/i,
+  /^(?:(?:research )?(?:methodology|methods)|materials and methods?|research design and methodology)$/i,
+  /^(?:results?(?: and (?:discussions?|analysis))?|data (?:presentation|analysis)\b.*)$/i,
+  /^(?:summary|conclusions?)(?:[ ,]+(?:and )?(?:summary|conclusions?|recommendations?))*$/i,
+]
 
 const plain = node => node.type === 'text' ? node.text : node.type === 'hardBreak' ? '\n' : node.type === 'equation' ? node.attrs.text : (node.content ?? []).map(plain).join('')
 // Needs some bold words: a line that is only an equation or a picture is not a heading.
@@ -55,9 +65,11 @@ export function tidyBlocks(blocks, keepEmpty = false) {
     const { newPage, textAlign } = node.attrs ?? {}
     const kept = { ...(newPage && { newPage }), ...(textAlign && { textAlign }) }
     if (chapterIn(text) || !/[a-z]/i.test(text)) return [{ type: 'paragraph', ...(Object.keys(kept).length && { attrs: kept }), content: [{ type: 'text', text }] }]
+    // "2.0" is a chapter's own number. It is remembered so a project without CHAPTER lines can still be split.
+    const main = typed && /^[1-9]\.0$/.test(typed[1]) && { chapterNumber: Number(typed[1][0]) }
     const level = typed ? Math.min(typed[1].split('.').length, 4) : Math.min(Math.max(node.attrs?.level ?? 2, 2), 4)
     const cut = raw.length - raw.trimStart().length + (typed ? text.length - typed[2].length : 0)
-    return [{ type: 'heading', attrs: { level, ...kept }, content: headingContent(node, cut) }]
+    return [{ type: 'heading', attrs: { level, ...kept }, content: headingContent(node, cut), ...main }]
   })
 }
 
@@ -101,9 +113,34 @@ function partOutside(node, text) {
 }
 
 /**
+ * The chapter headings of a file with no CHAPTER lines: "2.0 LITERATURE REVIEW", or a usual chapter name in capitals.
+ * Only trusted when there is an introduction and a literature review or method too, so one chapter is never cut up.
+ */
+function mainHeadings(blocks) {
+  const found = new Map()
+  const usual = new Set()
+  for (const node of blocks) {
+    if (!isText(node)) continue
+    const text = plain(node).trim()
+    if (chapterIn(text)) return new Map()
+    const typed = /^([1-9])\.0\.?\s+(?=\S)/.exec(text)
+    const title = typed ? text.slice(typed[0].length).trim() : text
+    if (title.length > 90 || !/[a-z]/i.test(title) || /[.;,:]$/.test(title)) continue
+    const name = USUAL.findIndex(r => r.test(title)) + 1
+    const own = typed ? Number(typed[1]) : node.chapterNumber
+    const capitals = title === title.toUpperCase()
+    const number = own && (name || capitals) ? own : capitals ? name : 0
+    if (!number) continue
+    found.set(node, { number, title })
+    if (name && number === name) usual.add(name)
+  }
+  return usual.has(1) && (usual.has(2) || usual.has(3)) ? found : new Map()
+}
+
+/**
  * Splits a whole project into sections. A table of contents names every chapter too,
  * so when a chapter number appears twice the one with more writing under it wins.
- * @returns {Array<{ key: string, title: string, content: object }>} empty when there are no chapter lines
+ * @returns {Array<{ key: string, title: string, content: object }>} empty when there are no chapters to tell apart
  */
 export function splitChapters(blocks) {
   return splitProject(blocks).sections
@@ -114,9 +151,10 @@ export function splitProject(blocks) {
   const parts = []
   const after = []
   let part = null
+  const headings = mainHeadings(blocks)
   blocks.forEach((node, i) => {
     const text = plain(node).trim()
-    const chapter = node.type === 'paragraph' || node.type === 'heading' ? chapterIn(text) : null
+    const chapter = node.type === 'paragraph' || node.type === 'heading' ? headings.get(node) ?? chapterIn(text) : null
     const front = node.type === 'paragraph' || node.type === 'heading' ? partOutside(node, text) : null
     if (chapter) {
       part = { key: `chapter-${chapter.number}`, title: chapter.title, blocks: [], start: i }
@@ -182,6 +220,7 @@ export async function fromWord(file, toJson) {
   )
   const all = tidyBlocks(restore(toJson(value).content ?? [], extras), true)
   const { sections, end } = splitProject(all)
+  all.forEach(b => delete b.chapterNumber)
   const blocks = all.filter(b => !isBlank(b))
   const whole = { type: 'doc', content: blocks.length ? blocks : [{ type: 'paragraph' }] }
   // One row in the database holds 3 MB, so very large pictures are made smaller.

@@ -16,7 +16,7 @@ const QUESTIONS = [
 ]
 
 export default function Pricing() {
-  const { handlePay, paying, payError, blockInfo, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout()
+  const { handlePay, paying, payError, waiting, blockInfo, failedPayment, retryFailedPayment, setFailedPayment } = usePaystackCheckout()
   const [isUpgrader, setIsUpgrader] = useState(false)
   const mainPlan = isUpgrader ? 'defense_pack' : 'student_pack'
 
@@ -59,6 +59,8 @@ export default function Pricing() {
               />
             </div>
           )}
+
+          {waiting && <p className="fy-note" role="status" style={{ marginBottom: 28 }}>{waiting}</p>}
 
           <HelperCode />
           <div className="lp-plans">

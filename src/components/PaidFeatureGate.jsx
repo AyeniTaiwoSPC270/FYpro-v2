@@ -29,7 +29,7 @@ function hasAccess(requiredPack, hasPaidFeature) {
 }
 
 function UpgradeCard({ requiredPack, isUpgrader, checkout }) {
-  const { handlePay, paying, verifying, payError, blockInfo, failedPayment, retryFailedPayment, setFailedPayment } = checkout
+  const { handlePay, paying, verifying, payError, waiting, blockInfo, failedPayment, retryFailedPayment, setFailedPayment } = checkout
   const { pathname } = useLocation()
 
   useEffect(() => {
@@ -58,6 +58,7 @@ function UpgradeCard({ requiredPack, isUpgrader, checkout }) {
         </p>
         <HelperCode />
         {payError && <p className="fy-note fy-note--bad" role="alert">{payError}</p>}
+        {waiting && <p className="fy-note" role="status">{waiting}</p>}
         {blockInfo
           ? <p className="fy-note">{blockInfo.message}</p>
           : (
