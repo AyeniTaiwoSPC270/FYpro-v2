@@ -5,7 +5,7 @@ const CLOUDFLARE = '172.70.1.1', STRANGER = '41.58.1.1'
 const visit = (url, ip, method = 'GET') => middleware(new Request(url, { method, headers: ip ? { 'x-forwarded-for': ip } : {} }))
 
 describe('one front door', () => {
-  beforeEach(() => { vi.stubEnv('VERCEL_ENV', 'production'); vi.stubEnv('UPSTASH_REDIS_REST_URL', ''); vi.stubEnv('CLOUDFLARE_OFF', '') })
+  beforeEach(() => { vi.stubEnv('VERCEL_ENV', 'production'); vi.stubEnv('VITE_APP_ENV', ''); vi.stubEnv('UPSTASH_REDIS_REST_URL', ''); vi.stubEnv('CLOUDFLARE_OFF', '') })
   afterEach(() => vi.unstubAllEnvs())
 
   it('lets visits through Cloudflare in', async () => {
