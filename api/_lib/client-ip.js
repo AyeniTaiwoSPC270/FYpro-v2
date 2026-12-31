@@ -20,7 +20,7 @@ for (const range of CLOUDFLARE) {
   cloudflare.addSubnet(address, Number(bits), net.isIPv6(address) ? 'ipv6' : 'ipv4');
 }
 
-const fromCloudflare = ip => net.isIP(ip) !== 0 && cloudflare.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4');
+export const fromCloudflare = ip => net.isIP(ip) !== 0 && cloudflare.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4');
 
 export function clientIp(req) {
   const seen = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();

@@ -817,6 +817,9 @@ UptimeRobot handles uptime pings (/api/admin?action=ping, accepts HEAD).
 
 If adding a new endpoint: must merge an existing one first.
 
+One front door: middleware.js sends the Vercel address to www, and refuses live visits that didn't come through Cloudflare.
+Previews and staging are left alone. If Cloudflare is down, turn its proxy off, set CLOUDFLARE_OFF=1 in Vercel and redeploy.
+
 Build script: `build:site`, set as buildCommand in vercel.json. Never name a script `vercel-build`: Vercel runs a script with
 that name again for every function, which made each build take 9 minutes instead of about 2.
 Safe merge candidates: supervisor-prep already merged into ai.js, notify.js handles both outbound alerts and inbound webhook.
