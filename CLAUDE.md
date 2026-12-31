@@ -66,6 +66,7 @@ Email:       Resend via hello@fypro.com.ng (Day 0/3/7 nurture, payment receipt, 
 PWA:         vite-plugin-pwa + Workbox (injectManifest) — installable app, app-shell caching, offline snapshot, SW update toast
 Validation:  Zod schemas on api/ai, api/auth, api/payments + request trace IDs (X-Trace-Id → Sentry tag)
 Testing:     vitest (npm run test) + tsc typecheck (npm run typecheck) — coverage is partial, mainly lib/generateReport
+             Journeys in a real browser (npm run e2e): e2e/README.md. Nothing in them reaches a real service or costs money
 Monitoring:  Telegram bot (@fypro_admin_bot) — real-time alerts + admin commands; UptimeRobot pings /api/admin?action=ping; error-spike cron alert
 Staging:     separate Vercel project with VITE_APP_ENV=staging (visible banner + Sentry environment tag)
 DNS/CDN:     Cloudflare (nameservers active, email routing hello@fypro.com.ng → ayenit381@gmail.com)
