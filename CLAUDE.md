@@ -94,7 +94,9 @@ fypro-v2/
 │   │   ├── VerifyCertificate.jsx  # Public, /verify/:certNumber
 │   │   ├── PaymentSuccess, MaintenancePage, NotFound
 │   │   └── admin/Health.jsx       # Mission Control (/admin goes here). parts.jsx = shared pieces, format.js = names and dates,
-│   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes, Mail.jsx = email one person
+│   │                              #   Visits.jsx = the Visits tab (PostHog), Helpers.jsx = helper codes, Mail.jsx = email one person,
+│   │                              #   TestAccounts.jsx = the owner ticks test accounts (app_config test_accounts, api/_lib/test-accounts.js).
+│   │                              #   A new money, sign-up or project number must leave them out
 │   │                              #   Same design as the rest. styles/admin.css loads with this page only
 │   ├── features/
 │   │   ├── shell/                 # AppShell (sidebar + frame), StepParts (shared parts of a step)

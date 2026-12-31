@@ -7,6 +7,7 @@ import { supabaseAdmin }       from './_lib/supabase-admin.js';
 import { writeSystemLog }      from './_lib/system-log.js';
 import { rateLimitCheck, redis, freeRunKey } from './_lib/rate-limit.js';
 import { setCorsHeaders }       from './_lib/cors.js';
+import { testAccounts, saveTestAccounts, realOnly, without } from './_lib/test-accounts.js';
 import { escapeTgHtml, sendTelegramAlert, sendTelegramAlertOnce } from './_lib/telegram.js';
 import { setMaintenanceMode as setMaintenanceModeLib } from './_lib/maintenance.js';
 import { getDailyReportEnabled } from './_lib/daily-report-pref.js';
@@ -16,7 +17,7 @@ import { verifyAdmin } from './_lib/admin-auth.js';
 import { siteNumbers } from './_lib/posthog.js';
 import { addHelper, listHelpers, setHelperActive, setHelpersEnabled, setSaleStatus } from './_lib/helpers.js';
 import { mergeRunCounts } from './_lib/run-counts.js';
-import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema, AdminEmailSchema } from './_lib/validate.js';
+import { validate, HelperSchema, HelperActiveSchema, HelperSaleSchema, AdminEmailSchema, TestAccountsSchema } from './_lib/validate.js';
 
 const ALLOWED_TABLES = new Set([
   'admin_users','ai_call_log','app_config','auth_attempts','daily_usage',
@@ -249,20 +250,23 @@ async function handleDashboard(req, res) {
     const threeDaysAgoISO = new Date(now - MS3).toISOString();
 
     // run_counts live in user_entitlements, not projects — fetch both
-    const [authUsers, paymentsRes, projectsRes, entitlementsRes, usageRes, aiReuse, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
+    const hidden = await testAccounts();
+    const [everyone, paymentsRes, projectsRes, entitlementsRes, usageRes, aiReuse, failedPaymentsRes, signupsYesterdayRes, recentStepsRes] = await Promise.all([
       listAllAuthUsers(),
-      supabaseAdmin.from('payments').select('user_id, amount_kobo, status, created_at, tier').eq('status', 'success'),
+      supabaseAdmin.from('payments').select('user_id, amount_kobo, status, created_at, tier, paystack_reference').eq('status', 'success'),
       supabaseAdmin.from('projects').select('user_id, created_at, mode'),
       supabaseAdmin.from('user_entitlements').select('user_id, run_counts, paid_features, banned_until'),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
       readAiReuse(),
-      supabaseAdmin.from('payments').select('*', { count: 'exact', head: true }).neq('status', 'success').gte('created_at', todayStart),
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', yesterdayStart).lt('created_at', todayStart),
+      without(supabaseAdmin.from('payments').select('*', { count: 'exact', head: true }).neq('status', 'success').gte('created_at', todayStart), 'user_id', hidden),
+      without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', yesterdayStart).lt('created_at', todayStart), 'id', hidden),
       supabaseAdmin.from('project_steps').select('user_id, step_type, updated_at').is('result_json->>skipped', null).order('updated_at', { ascending: false }).limit(20),
     ]);
 
-    const payments     = paymentsRes.data    || [];
-    const projects     = projectsRes.data    || [];
+    // Test accounts stay in the Students list, marked. They are left out of every number.
+    const authUsers    = realOnly(everyone, hidden, 'id');
+    const payments     = realOnly(paymentsRes.data, hidden);
+    const projects     = projectsRes.data || [];
     const entitlements = entitlementsRes.data || [];
 
     const usageRow   = usageRes.data;
@@ -299,8 +303,9 @@ async function handleDashboard(req, res) {
 
     // top 3 users by cumulative run count
     const userEmailMap = {};
-    for (const u of authUsers) userEmailMap[u.id] = u.email || '';
-    const topActiveUsers = Object.entries(runCountsByUser)
+    for (const u of everyone) userEmailMap[u.id] = u.email || '';
+    const realRunCounts  = Object.entries(runCountsByUser).filter(([id]) => !hidden.accounts.includes(id));
+    const topActiveUsers = realRunCounts
       .map(([userId, rc]) => {
         const total    = Object.values(rc).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0);
         const topEntry = Object.entries(rc).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
@@ -317,6 +322,10 @@ async function handleDashboard(req, res) {
 
     const paidByUser = {};
     let   totalRevNgn = 0;
+    const testPaid = {};
+    for (const p of paymentsRes.data || []) {
+      if (hidden.accounts.includes(p.user_id)) (testPaid[p.user_id] ??= { totalNgn: 0, tiers: [] }).tiers.push(p.tier), testPaid[p.user_id].totalNgn += Math.round((p.amount_kobo || 0) / 100);
+    }
     for (const p of payments) {
       const ngn = Math.round((p.amount_kobo || 0) / 100);
       totalRevNgn += ngn;
@@ -340,8 +349,8 @@ async function handleDashboard(req, res) {
     }
 
     // ── Users Table ───────────────────────────────────────────────
-    const users = authUsers.map(u => {
-      const paid      = paidByUser[u.id];
+    const users = everyone.map(u => {
+      const paid      = paidByUser[u.id] ?? testPaid[u.id];
       const projCount = projCountByUser[u.id] || 0;
       const lastActive = u.last_sign_in_at;
 
@@ -371,6 +380,7 @@ async function handleDashboard(req, res) {
         email:         u.email || '',
         signup_date:   u.created_at,
         last_active:   lastActive || null,
+        test:          hidden.accounts.includes(u.id),
         plan,
         project_count: projCount,
         status,
@@ -407,7 +417,7 @@ async function handleDashboard(req, res) {
       'red_flag_detector',
     ];
     const featureTotals = Object.fromEntries(FEATURE_KEYS.map(k => [k, 0]));
-    for (const rc of Object.values(runCountsByUser)) {
+    for (const [, rc] of realRunCounts) {
       for (const k of FEATURE_KEYS) featureTotals[k] += (rc[k] || 0);
     }
     const featureUsage = FEATURE_KEYS
@@ -420,7 +430,7 @@ async function handleDashboard(req, res) {
       'project_reviewer', 'defense_simulator',
     ];
     const stepUsers = Object.fromEntries(FUNNEL_STEPS.map(s => [s, new Set()]));
-    for (const [userId, rc] of Object.entries(runCountsByUser)) {
+    for (const [userId, rc] of realRunCounts) {
       for (const s of FUNNEL_STEPS) {
         if ((rc[s] || 0) > 0) stepUsers[s].add(userId);
       }
@@ -453,7 +463,7 @@ async function handleDashboard(req, res) {
       });
 
     // ── Recent Events for Live Activity Feed ─────────────────────────────
-    const recentSteps = recentStepsRes.data || [];
+    const recentSteps = realOnly(recentStepsRes.data, hidden);
     const recentEvents = [
       ...[...authUsers]
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
@@ -1621,8 +1631,9 @@ async function handleDailyReport(req, res) {
     const todayStart = `${today}T00:00:00.000Z`;
     const cap        = parseFloat(process.env.DAILY_CAP_USD || '10');
 
+    const hidden = await testAccounts();
     const [
-      authUsers,
+      everyone,
       paymentsAllRes,
       paymentsTodayRes,
       usageRes,
@@ -1637,16 +1648,16 @@ async function handleDailyReport(req, res) {
       visits,
     ] = await Promise.all([
       listAllAuthUsers(),
-      supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success'),
-      supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success').gte('created_at', todayStart),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success'),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success').gte('created_at', todayStart),
       supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
       supabaseAdmin.from('generation_failures').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('completed_at', todayStart),
-      supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('project_steps').select('step_type').is('result_json->>skipped', null).gte('updated_at', todayStart),
+      without(supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).gte('completed_at', todayStart), 'user_id', hidden),
+      without(supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayStart), 'user_id', hidden),
+      supabaseAdmin.from('project_steps').select('user_id, step_type').is('result_json->>skipped', null).gte('updated_at', todayStart),
       readAiReuse(),
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
+      without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart), 'id', hidden),
+      without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }), 'id', hidden),
       supabaseAdmin
         .from('payments')
         .select('paystack_reference, tier, created_at')
@@ -1657,12 +1668,12 @@ async function handleDailyReport(req, res) {
       siteNumbers(1),
     ]);
 
-    const activeToday = authUsers.filter(u => u.last_sign_in_at >= todayStart).length;
+    const activeToday = realOnly(everyone, hidden, 'id').filter(u => u.last_sign_in_at >= todayStart).length;
     const totalUsers  = totalUsersRes.count || 0;
     const newUsers    = newUsersRes.count   || 0;
 
-    const allPayments   = paymentsAllRes.data  || [];
-    const todayPayments = paymentsTodayRes.data || [];
+    const allPayments   = realOnly(paymentsAllRes.data, hidden);
+    const todayPayments = realOnly(paymentsTodayRes.data, hidden);
     const totalRevNgn   = allPayments.reduce((s, p)   => s + Math.round((p.amount_kobo || 0) / 100), 0);
     const todayRevNgn   = todayPayments.reduce((s, p) => s + Math.round((p.amount_kobo || 0) / 100), 0);
 
@@ -1675,7 +1686,7 @@ async function handleDailyReport(req, res) {
     const projectsToday = projectsRes.count || 0;
 
     // Top feature today from completed project_steps
-    const stepRows   = stepFeaturesRes.data || [];
+    const stepRows   = realOnly(stepFeaturesRes.data, hidden);
     const stepCounts = {};
     for (const row of stepRows) {
       if (row.step_type) stepCounts[row.step_type] = (stepCounts[row.step_type] || 0) + 1;
@@ -2064,6 +2075,8 @@ async function handleDataTab(req, res) {
     const sevenDaysAgo = new Date(Date.now() - 7  * 86400000).toISOString()
     const thirtyDaysAgo= new Date(Date.now() - 30 * 86400000).toISOString()
 
+    const hidden = await testAccounts()
+
     // ── Parallel data fetches ────────────────────────────────────────────────
     const [
       { count: totalUsers },
@@ -2081,25 +2094,25 @@ async function handleDataTab(req, res) {
       { data: referralRows },
       { data: failureRows },
     ] = await Promise.all([
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }),
-      supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart),
-      supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success'),
-      supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success').gte('created_at', todayStart),
-      supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }),
-      supabaseAdmin.from('defense_sessions').select('total_score').not('total_score', 'is', null),
-      supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }),
-      supabaseAdmin.from('users').select('created_at').gte('created_at', sevenDaysAgo),
-      supabaseAdmin.from('payments').select('tier, amount_kobo').eq('status', 'success'),
-      supabaseAdmin.from('projects').select('status, mode'),
-      supabaseAdmin.from('defense_certificates').select('issued_at').gte('issued_at', thirtyDaysAgo),
+      without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }), 'id', hidden),
+      without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayStart), 'id', hidden),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success'),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success').gte('created_at', todayStart),
+      without(supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }), 'user_id', hidden),
+      without(supabaseAdmin.from('defense_sessions').select('total_score').not('total_score', 'is', null), 'user_id', hidden),
+      without(supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }), 'user_id', hidden),
+      without(supabaseAdmin.from('users').select('created_at').gte('created_at', sevenDaysAgo), 'id', hidden),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, tier, amount_kobo').eq('status', 'success'),
+      without(supabaseAdmin.from('projects').select('status, mode'), 'user_id', hidden),
+      without(supabaseAdmin.from('defense_certificates').select('issued_at').gte('issued_at', thirtyDaysAgo), 'user_id', hidden),
       supabaseAdmin.from('user_achievements').select('achievement_key'),
       supabaseAdmin.from('referrals').select('created_at').gte('created_at', thirtyDaysAgo),
       supabaseAdmin.from('generation_failures').select('feature'),
     ])
 
     // ── KPIs ────────────────────────────────────────────────────────────────
-    const revenueNgn      = Math.round((successPayments || []).reduce((s, r) => s + (r.amount_kobo || 0), 0) / 100)
-    const revenueTodayNgn = Math.round((todayPayments  || []).reduce((s, r) => s + (r.amount_kobo || 0), 0) / 100)
+    const revenueNgn      = Math.round(realOnly(successPayments, hidden).reduce((s, r) => s + (r.amount_kobo || 0), 0) / 100)
+    const revenueTodayNgn = Math.round(realOnly(todayPayments, hidden).reduce((s, r) => s + (r.amount_kobo || 0), 0) / 100)
     const avgScore        = sessionScores?.length
       ? parseFloat((sessionScores.reduce((s, r) => s + (r.total_score || 0), 0) / sessionScores.length).toFixed(1))
       : 0
@@ -2109,7 +2122,7 @@ async function handleDataTab(req, res) {
 
     // ── Payment tier revenue (in ₦) ─────────────────────────────────────────
     const tierMap = {}
-    for (const r of paymentTierRows || []) {
+    for (const r of realOnly(paymentTierRows, hidden)) {
       const t = r.tier || 'unknown'
       tierMap[t] = (tierMap[t] || 0) + (r.amount_kobo || 0)
     }
@@ -2306,6 +2319,39 @@ async function handleHelpers(req, res) {
   }
 }
 
+// ─── action: test-accounts ──────────────────────────────────────────────────
+// The owner ticks their own accounts so they stop counting. Nothing is changed or deleted.
+
+export async function handleTestAccounts(req, res) {
+  if (!(await verifyAdmin(req, res))) return;
+  try {
+    if (req.method === 'POST') {
+      const v = validate(TestAccountsSchema, req.body || {});
+      if (!v.ok) return res.status(400).json({ error: v.error });
+      await saveTestAccounts(v.data);
+      return res.status(200).json({ ok: true });
+    }
+    const [authUsers, paid, hidden] = await Promise.all([
+      listAllAuthUsers(),
+      supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo, tier, created_at').eq('status', 'success').order('created_at', { ascending: false }),
+      testAccounts(),
+    ]);
+    if (paid.error) throw paid.error;
+    const naira = rows => Math.round(rows.reduce((n, p) => n + (p.amount_kobo || 0), 0) / 100);
+    return res.status(200).json({
+      chosen: hidden,
+      accounts: authUsers
+        .map(u => ({ id: u.id, email: u.email || '', joined: u.created_at, paid_ngn: naira(paid.data.filter(p => p.user_id === u.id)) }))
+        .sort((a, b) => b.joined.localeCompare(a.joined)),
+      ownerless: paid.data.filter(p => !p.user_id)
+        .map(p => ({ reference: p.paystack_reference, tier: p.tier, naira: naira([p]), date: p.created_at })),
+    });
+  } catch (err) {
+    console.error('[admin/test-accounts]', err.message);
+    return res.status(500).json({ error: 'Please try again.' });
+  }
+}
+
 // ─── action: send-email ───────────────────────────────────────────────────────
 // One email to one person, from hello@. Never a list: that is what /broadcast is for.
 
@@ -2397,6 +2443,7 @@ export default async function handler(req, res) {
   if (action === 'visits')      return handleVisits(req, res);
   if (action === 'helpers')     return handleHelpers(req, res);
   if (action === 'send-email')  return handleSendEmail(req, res);
+  if (action === 'test-accounts') return handleTestAccounts(req, res);
   if (action === 'data-tab')    return handleDataTab(req, res);
   if (action === 'data-browse') return handleDataBrowse(req, res);
   if (action === 'get-founder-photo-upload-url') return handleGetFounderPhotoUploadUrl(req, res)

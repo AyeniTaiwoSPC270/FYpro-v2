@@ -37,6 +37,11 @@ export const AdminEmailSchema = z.object({
   message: z.string().trim().min(1, 'Write a message.').max(5000, 'Keep the message under 5,000 characters.'),
 });
 
+export const TestAccountsSchema = z.object({
+  accounts: z.array(z.string().uuid()).max(1000),
+  payments: z.array(z.string().max(100)).max(1000),
+});
+
 export const HelperActiveSchema = z.object({ id: z.string().uuid(), active: z.boolean() });
 
 const saleStatus = z.enum(['owed', 'paid', 'cancelled']);

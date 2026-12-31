@@ -20,6 +20,7 @@ import { rateLimitCheck } from './_lib/rate-limit.js'
 import { clientIp } from './_lib/client-ip.js'
 import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js'
 import { siteNumbers, RANGES } from './_lib/posthog.js'
+import { testAccounts, realOnly, without } from './_lib/test-accounts.js'
 
 const UPSTASH_URL   = process.env.UPSTASH_REDIS_REST_URL
 const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -131,16 +132,18 @@ async function cmdStats() {
   const weekAgo  = new Date(Date.now() - 7 * 24 * 3600000).toISOString()
   const cap      = parseFloat(process.env.DAILY_CAP_USD || '10')
 
-  const [users, paymentsRes, usageRes] = await Promise.all([
+  const hidden = await testAccounts()
+  const [everyone, paymentsRes, usageRes] = await Promise.all([
     listAllUsers(),
-    supabaseAdmin.from('payments').select('user_id').eq('status', 'success'),
+    supabaseAdmin.from('payments').select('user_id, paystack_reference').eq('status', 'success'),
     supabaseAdmin.from('daily_usage').select('total_cost_usd').eq('date', today).maybeSingle(),
   ])
 
+  const users       = realOnly(everyone, hidden, 'id')
   const totalUsers  = users.length
   const activeToday = users.filter(u => u.last_sign_in_at >= todayISO).length
   const activeWeek  = users.filter(u => u.last_sign_in_at >= weekAgo).length
-  const paidIds     = new Set((paymentsRes.data || []).map(p => p.user_id))
+  const paidIds     = new Set(realOnly(paymentsRes.data, hidden).map(p => p.user_id))
   const totalPaid   = paidIds.size
   const conversion  = totalUsers > 0 ? ((totalPaid / totalUsers) * 100).toFixed(1) : '0.0'
   const spent       = parseFloat(usageRes.data?.total_cost_usd || 0)
@@ -157,9 +160,10 @@ async function cmdStats() {
 }
 
 async function cmdRevenue() {
+  const hidden = await testAccounts()
   const { data: payments } = await supabaseAdmin
     .from('payments')
-    .select('tier, amount_kobo')
+    .select('user_id, paystack_reference, tier, amount_kobo')
     .eq('status', 'success')
 
   const tiers = {
@@ -168,7 +172,7 @@ async function cmdRevenue() {
     project_reset: { count: 0, kobo: 0 },
   }
   let totalKobo = 0
-  for (const p of payments || []) {
+  for (const p of realOnly(payments, hidden)) {
     totalKobo += p.amount_kobo || 0
     if (tiers[p.tier]) {
       tiers[p.tier].count++
@@ -186,7 +190,7 @@ async function cmdRevenue() {
 }
 
 async function cmdUsers() {
-  const users  = await listAllUsers()
+  const users  = realOnly(await listAllUsers(), await testAccounts(), 'id')
   const latest = users
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .slice(0, 5)
@@ -350,6 +354,7 @@ async function cmdToday() {
   const todayISO = `${today}T00:00:00.000Z`
   const cap      = parseFloat(process.env.DAILY_CAP_USD || '10')
 
+  const hidden = await testAccounts()
   const [
     usageRes,
     signupsTodayRes,
@@ -361,20 +366,20 @@ async function cmdToday() {
     projectsTodayRes,
   ] = await Promise.all([
     supabaseAdmin.from('daily_usage').select('total_cost_usd, request_count').eq('date', today).maybeSingle(),
-    supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayISO),
-    supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success').gte('created_at', todayISO),
-    supabaseAdmin.from('payments').select('amount_kobo').eq('status', 'success'),
+    without(supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).gte('created_at', todayISO), 'id', hidden),
+    supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success').gte('created_at', todayISO),
+    supabaseAdmin.from('payments').select('user_id, paystack_reference, amount_kobo').eq('status', 'success'),
     supabaseAdmin.from('system_logs').select('*', { count: 'exact', head: true }).eq('severity', 'error').eq('resolved', false),
-    supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).not('completed_at', 'is', null).gte('completed_at', todayISO),
-    supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }).gte('issued_at', todayISO),
-    supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayISO),
+    without(supabaseAdmin.from('defense_sessions').select('*', { count: 'exact', head: true }).not('completed_at', 'is', null).gte('completed_at', todayISO), 'user_id', hidden),
+    without(supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }).gte('issued_at', todayISO), 'user_id', hidden),
+    without(supabaseAdmin.from('projects').select('*', { count: 'exact', head: true }).gte('created_at', todayISO), 'user_id', hidden),
   ])
 
   const spent       = parseFloat(usageRes.data?.total_cost_usd || 0)
   const capPct      = cap > 0 ? ((spent / cap) * 100).toFixed(1) : '0.0'
   const spendIcon   = spent / cap >= 1 ? '🔴' : spent / cap >= 0.8 ? '🔶' : '🟢'
-  const revToday    = (revTodayRes.data || []).reduce((s, p) => s + (p.amount_kobo || 0), 0)
-  const revTotal    = (revTotalRes.data || []).reduce((s, p) => s + (p.amount_kobo || 0), 0)
+  const revToday    = realOnly(revTodayRes.data, hidden).reduce((s, p) => s + (p.amount_kobo || 0), 0)
+  const revTotal    = realOnly(revTotalRes.data, hidden).reduce((s, p) => s + (p.amount_kobo || 0), 0)
   const errorCount  = errRes.count || 0
   const errorIcon   = errorCount > 0 ? '🔴' : '✅'
 
@@ -436,9 +441,10 @@ async function cmdCerts() {
   const today    = new Date().toISOString().slice(0, 10)
   const todayISO = `${today}T00:00:00.000Z`
 
+  const hidden = await testAccounts()
   const [totalRes, todayRes, lastRow] = await Promise.all([
-    supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }),
-    supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }).gte('issued_at', todayISO),
+    without(supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }), 'user_id', hidden),
+    without(supabaseAdmin.from('defense_certificates').select('*', { count: 'exact', head: true }).gte('issued_at', todayISO), 'user_id', hidden),
     supabaseAdmin.from('defense_certificates')
       .select('certificate_number, issued_at, user_id, score')
       .order('issued_at', { ascending: false })

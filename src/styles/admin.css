@@ -144,3 +144,8 @@
   .ad-main { padding-block: 24px 72px; }
   .ad-pages .fy-btn { flex: 1; }
 }
+
+.ad-ticks { display: grid; gap: 4px; margin-top: 12px; max-height: 60vh; overflow: auto; }
+.ad-tick { display: flex; gap: 12px; align-items: flex-start; padding: 10px 4px; cursor: pointer; overflow-wrap: anywhere; }
+.ad-tick input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--blue); }
+.ad-tick span span { display: block; font-size: 0.875rem; }
