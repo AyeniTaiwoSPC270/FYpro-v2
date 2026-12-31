@@ -129,9 +129,9 @@ const handler = async (req, res) => {
 
   // Per-user daily spend ceiling.
   // PDF reviews are the heaviest calls — this stops one account running up the bill.
-  const userCap = await checkUserCap(user.id, isPaid);
+  const userCap = await checkUserCap(user.id, isPaid, cap);
   if (!userCap.allowed) {
-    return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time." });
+    return res.status(429).json({ error: userCap.message || "You've reached today's usage limit. It resets at 1am, Nigerian time." });
   }
 
   let beat = null;           // keeps a streamed reply from going silent

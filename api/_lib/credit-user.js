@@ -115,6 +115,55 @@ export async function creditUser({ reference, paystackAmountKobo, paystackStatus
   return { status: 'success', reference, tier: payment.tier };
 }
 
+// What each payment gives.
+const FEATURE = { defense_pack_upgrade: 'defense_pack' };
+const featureOf = tier => FEATURE[tier] ?? tier;
+
+/**
+ * The money went back to the student, so the plan does too, unless another payment still covers it.
+ * Only call it once Paystack has said so. Returns whose it was, or null when there was nothing to take back.
+ */
+export async function takeBack(reference) {
+  const { data, error } = await supabaseAdmin
+    .from('payments')
+    .update({ status: 'refunded' })
+    .eq('paystack_reference', reference)
+    .eq('status', 'success')
+    .select('user_id, tier, amount_kobo');
+  if (error) throw new Error('Could not mark the payment as refunded: ' + error.message);
+  const payment = data?.[0];
+  if (!payment) return null;
+  if (payment.user_id) {
+    try {
+      await removeEntitlement(payment);
+    } catch (err) {
+      // Open it again, so that Paystack's next try finishes the job.
+      await supabaseAdmin.from('payments').update({ status: 'success' }).eq('paystack_reference', reference).eq('status', 'refunded');
+      throw err;
+    }
+  }
+  return { user_id: payment.user_id, tier: payment.tier };
+}
+
+async function removeEntitlement({ user_id, tier, amount_kobo }) {
+  const [paid, plan] = await Promise.all([
+    supabaseAdmin.from('payments').select('tier').eq('user_id', user_id).eq('status', 'success'),
+    supabaseAdmin.from('user_entitlements').select('paid_features, defense_packs_remaining, total_lifetime_paid_ngn').eq('user_id', user_id).maybeSingle(),
+  ]);
+  if (paid.error || plan.error) throw new Error('Could not read the plan: ' + (paid.error || plan.error).message);
+  if (!plan.data) return;
+  const feature = featureOf(tier);
+  const stillPaid = (paid.data ?? []).some(p => featureOf(p.tier) === feature);
+  const features = Array.isArray(plan.data.paid_features) ? plan.data.paid_features : [];
+  const { error } = await supabaseAdmin.from('user_entitlements').update({
+    paid_features: stillPaid ? features : features.filter(f => f !== feature),
+    defense_packs_remaining: Math.max(0, (plan.data.defense_packs_remaining ?? 0) - (feature === 'defense_pack' ? 1 : 0)),
+    total_lifetime_paid_ngn: Math.max(0, (plan.data.total_lifetime_paid_ngn ?? 0) - Math.floor(amount_kobo / 100)),
+    updated_at: new Date().toISOString(),
+  }).eq('user_id', user_id);
+  if (error) throw new Error('Could not save the plan: ' + error.message);
+}
+
 // Never touches a payment that is already paid.
 async function markFailed(reference) {
   await supabaseAdmin

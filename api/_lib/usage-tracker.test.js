@@ -106,6 +106,22 @@ describe('checkUserCap', () => {
   })
 })
 
+describe('the part of the day kept for paying students', () => {
+  const day = spent => ({ allowed: true, spent, cap: 10 })
+  it('stops free students at 70% of the day, and says why', async () => {
+    const r = await checkUserCap('user-1', false, day(7))
+    expect(r.allowed).toBe(false)
+    expect(r.message).toMatch(/free/i)
+  })
+  it('lets paying students use all of it', async () => {
+    expect((await checkUserCap('user-1', true, day(9.9))).allowed).toBe(true)
+  })
+  it('leaves free students alone before that, and when the day could not be read', async () => {
+    expect((await checkUserCap('user-1', false, day(6.9))).allowed).toBe(true)
+    expect((await checkUserCap('user-1', false, { allowed: true })).allowed).toBe(true)
+  })
+})
+
 describe('checkDailyCap', () => {
   it('allows when spent is under the cap', async () => {
     process.env.DAILY_CAP_USD = '10'

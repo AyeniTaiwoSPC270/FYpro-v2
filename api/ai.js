@@ -6,6 +6,7 @@
 import { CLAUDE_MODEL, REFUSAL_MESSAGE, isRefusal } from './_lib/claude-model.js';
 import { rateLimitCheck, extractUserId, redis, freeRunKey, leftToday } from './_lib/rate-limit.js';
 import { checkDailyCap, checkUserCap } from './_lib/usage-tracker.js';
+import { allowVoice } from './_lib/voice.js';
 import { getCached, setCached, buildCacheKey } from './_lib/cache.js';
 import { supabaseAdmin }  from './_lib/supabase-admin.js';
 import { writeSystemLog } from './_lib/system-log.js';
@@ -160,7 +161,8 @@ async function handleGeneral(req, res) {
   // global budget; free users are held lower than paid. Fails closed on
   // Redis/Supabase error — see
   // docs/architecture/2026-08-02-w2-failure-policy-decision-table.md.
-  const userCap = await checkUserCap(user.id, isPaid);
+  const userCap = await checkUserCap(user.id, isPaid, cap);
+  if (userCap.message) return res.status(429).json({ error: userCap.message });
   if (!userCap.allowed) {
     sendTelegramAlertOnce(
       `🧢 Per-user cap hit: ${user.id.slice(0, 8)} ($${userCap.spent.toFixed(2)}/$${userCap.cap.toFixed(2)}, ${isPaid ? 'paid' : 'free'})`,
@@ -593,7 +595,9 @@ async function handleDefense(req, res) {
   }
 
   // Per-user daily spend ceiling — applies to paid sessions and free-trial turns alike.
-  const userCap = await checkUserCap(user.id, hasPaidAccess);
+  // Someone on the Student Plan pays too, so the free share of the day is not for them.
+  const userCap = await checkUserCap(user.id, hasPaidAccess, paidFeatures.includes('student_pack') ? undefined : cap);
+  if (userCap.message) return res.status(429).json({ error: userCap.message });
   if (!userCap.allowed) {
     sendTelegramAlertOnce(
       `🧢 Per-user cap hit: ${user.id.slice(0, 8)} on defense ($${userCap.spent.toFixed(2)}/$${userCap.cap.toFixed(2)}, ${hasPaidAccess ? 'paid' : 'free'})`,
@@ -676,6 +680,7 @@ async function handleDefense(req, res) {
         question: nextQuestion(asked?.next_examiner_reaction, asked?.next_question ?? asked?.question),
       });
     }
+    if (hasPaidAccess) await allowVoice(user.id, nextQuestion(parsed.next_examiner_reaction, parsed.next_question ?? parsed.question));
     return res.status(200).json({ ...data, seal: sealTalk({ ...panel.talk, said }) });
   } catch (err) {
     await freeReply?.refund();

@@ -923,9 +923,9 @@ export async function handleWorkspace(req, res) {
   const isPaid = ['student_pack', 'defense_pack', 'express_defense'].some(f => paidFeatures.includes(f));
   const dbRunCounts = ent?.run_counts && typeof ent.run_counts === 'object' ? ent.run_counts : {};
 
-  const userCap = await checkUserCap(user.id, isPaid);
+  const userCap = await checkUserCap(user.id, isPaid, cap);
   if (!userCap.allowed) {
-    return res.status(429).json({ error: "You've reached today's usage limit. It resets at 1am, Nigerian time. Your writing is not affected." });
+    return res.status(429).json({ error: userCap.message || "You've reached today's usage limit. It resets at 1am, Nigerian time. Your writing is not affected." });
   }
 
   const limit = workspaceLimit(runKey, paidFeatures);
