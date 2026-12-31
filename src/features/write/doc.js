@@ -336,6 +336,22 @@ export function hasDraft(doc) {
   return (doc?.content ?? []).some(n => n.attrs?.draft)
 }
 
+/** The highlighted sentences the student has not decided on yet, in order: [{ text, why }]. */
+export function openDoubts(doc) {
+  const found = []
+  const walk = node => {
+    let last = null
+    for (const child of node.content ?? []) {
+      const why = child.marks?.find(m => m.type === 'doubt')?.attrs?.why
+      if (why === undefined) { last = null; walk(child); continue }
+      if (last?.why !== why) found.push(last = { why, text: '' })
+      last.text += child.text ?? ''
+    }
+  }
+  if (doc) walk(doc)
+  return found
+}
+
 export function citedIds(doc) {
   const ids = []
   const walk = node => {
@@ -358,21 +374,39 @@ const AFTER_BY = /\b(?:by|according to)\s+$/i
 // "[P1][P2]" becomes one citation; "[add a source]" and "[your figure: ...]" are highlighted.
 // In new wording for a passage, "[S1]" is a source it already cited.
 // `lines` holds the paper's words behind each [P1] in reading order. It is used up as the draft is read.
-export function draftInline(text, ids, cites = [], lines = []) {
+// `flags` are the sentences the student has to decide on, [{ quote, why }], with the quote as it stands in the text.
+export function draftInline(text, ids, cites = [], lines = [], flags = []) {
   const all = text.split(INLINE)
+  const doubted = flags.flatMap(({ quote, why }) => { const from = text.indexOf(quote); return quote && from >= 0 ? [{ from, to: from + quote.length, mark: { type: 'doubt', attrs: { why } } }] : [] })
+  let start = 0
   return all.flatMap((part, i) => {
     if (!part) return []
-    const old = /^\[S(\d+)\]$/.exec(part)
-    const kept = old && cites[old[1] - 1]
-    if (old) return kept ? [kept.node ?? { type: 'cite', attrs: kept }] : []
-    const found = [...part.matchAll(/\[P(\d+)\]/g)].map(m => [ids[Number(m[1]) - 1], lines.shift()])
-    const cited = [...new Set(found.map(([id]) => id).filter(Boolean))]
-    const proof = Object.fromEntries(found.filter(([id, line]) => id && line))
-    const named = IS_SUBJECT.test(all.slice(0, i).join('')) && DOES.test(`${/\s*$/.exec(part)[0]}${all[i + 1] ?? ''}`) || AFTER_BY.test(all.slice(0, i).join(''))
-    if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(','), ...(named && { named }), ...(Object.keys(proof).length && { lines: proof }) } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
-    if (/^\[P\d/.test(part)) return []
-    return [textNode(part, part.startsWith('[') && INLINE.test(part) ? [{ type: 'highlight' }] : undefined)]
+    const nodes = inlineNodes(part, i, all, ids, cites, lines)
+    const from = start
+    start += part.length
+    if (!doubted.length) return nodes
+    // Words from the draft are cut where a doubted sentence starts or ends. Anything else is in it or not.
+    if (nodes.length === 1 && nodes[0].text === part) {
+      const ends = [...new Set([0, ...doubted.flatMap(d => [d.from - from, d.to - from]), part.length])].filter(n => n >= 0 && n <= part.length).sort((a, b) => a - b)
+      return ends.slice(1).map((to, n) => withDoubt(textNode(part.slice(ends[n], to), nodes[0].marks), doubted.find(d => d.from <= from + ends[n] && d.to >= from + to)))
+    }
+    return nodes.map(n => withDoubt(n, doubted.find(d => d.from <= from && d.to > from)))
   })
+}
+
+const withDoubt = (node, found) => (found ? { ...node, marks: [...(node.marks ?? []), found.mark] } : node)
+
+const inlineNodes = (part, i, all, ids, cites, lines) => {
+  const old = /^\[S(\d+)\]$/.exec(part)
+  const kept = old && cites[old[1] - 1]
+  if (old) return kept ? [kept.node ?? { type: 'cite', attrs: kept }] : []
+  const found = [...part.matchAll(/\[P(\d+)\]/g)].map(m => [ids[Number(m[1]) - 1], lines.shift()])
+  const cited = [...new Set(found.map(([id]) => id).filter(Boolean))]
+  const proof = Object.fromEntries(found.filter(([id, line]) => id && line))
+  const named = IS_SUBJECT.test(all.slice(0, i).join('')) && DOES.test(`${/\s*$/.exec(part)[0]}${all[i + 1] ?? ''}`) || AFTER_BY.test(all.slice(0, i).join(''))
+  if (cited.length) return [{ type: 'cite', attrs: { ids: cited.join(','), ...(named && { named }), ...(Object.keys(proof).length && { lines: proof }) } }, ...(/\s$/.test(part) ? [textNode(' ')] : [])]
+  if (/^\[P\d/.test(part)) return []
+  return [textNode(part, part.startsWith('[') && INLINE.test(part) ? [{ type: 'highlight' }] : undefined)]
 }
 
 /**
@@ -380,8 +414,9 @@ export function draftInline(text, ids, cites = [], lines = []) {
  * @param {Array}  ids    - source id for [P1], [P2] ...
  * @param {number} level  - heading level for headings inside the draft
  * @param {Array}  lines  - the paper's words behind each citation, in reading order
+ * @param {Array}  flags  - sentences the student has to decide on, [{ quote, why }]
  */
-export function draftToNodes(blocks, ids, level = 3, lines = []) {
+export function draftToNodes(blocks, ids, level = 3, lines = [], flags = []) {
   const left = [...lines]
   const attrs = { draft: true }
   return blocks.map(b => {
@@ -389,10 +424,10 @@ export function draftToNodes(blocks, ids, level = 3, lines = []) {
     if (b.type === 'list') {
       return {
         type: b.ordered ? 'orderedList' : 'bulletList', attrs,
-        content: b.items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: draftInline(item, ids, [], left) }] })),
+        content: b.items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: draftInline(item, ids, [], left, flags) }] })),
       }
     }
-    return { type: 'paragraph', attrs, content: draftInline(b.text, ids, [], left) }
+    return { type: 'paragraph', attrs, content: draftInline(b.text, ids, [], left, flags) }
   })
 }
 
@@ -474,8 +509,8 @@ export function draftPlace(blocks, title, { replace = false, order = [] } = {}) 
 }
 
 /** Everything the draft adds, starting with its heading when the chapter doesn't have one. */
-export function draftSection(title, blocks, ids, { level, add }, lines) {
-  const nodes = draftToNodes(blocks, ids, Math.min((level ?? add) + 1, 4), lines)
+export function draftSection(title, blocks, ids, { level, add }, lines, flags) {
+  const nodes = draftToNodes(blocks, ids, Math.min((level ?? add) + 1, 4), lines, flags)
   return level === null ? [heading(title, add), ...nodes] : nodes
 }
 
@@ -487,7 +522,7 @@ export function addDraft(doc, title, blocks, ids, options) {
   const content = doc?.content ?? []
   const place = draftPlace(outline(doc), title, options)
   const { from, to } = place
-  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, place, options?.lines), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
+  return { type: 'doc', content: [...content.slice(0, from), ...draftSection(title, blocks, ids, place, options?.lines, options?.flags), ...content.slice(from, to).filter(n => isOwnFigure(n.type)), ...content.slice(to)] }
 }
 
 /** Paragraphs that are near copies of each other, as pairs of top-level block indexes. Needs no AI. */
@@ -534,6 +569,7 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
   // "(P13)" is a paper number an older draft left behind.
   const sources = count(/\[add a source[^\]]*\]|\(P\d{1,2}(?:[,;] ?P?\d{1,2})*\)/gi)
   const gaps = countGaps(text)
+  const doubts = openDoubts(doc).length
   const usual = countWords(doc) > 0 ? missingSections(doc, title) : []
   const empty = countWords(doc) > 0 ? docHeadings(doc).filter(h => sectionOf(doc, h.text).words === 0 && !usual.some(part => EXPECTED[part].test(h.text))) : []
   const missing = [...usual, ...empty.map(h => h.text)]
@@ -542,6 +578,7 @@ export function leftToDo(doc, name, title = '', reworded = 0, corrections = 0) {
     corrections > 0 && `${name}: ${corrections} ${corrections === 1 ? 'correction' : 'corrections'} from your supervisor not done yet`,
     missing.length > 0 && `${name}: nothing yet for ${missing.join(', ')}`,
     hasDraft(doc) && `${name}: an AI draft you have not checked yet`,
+    doubts > 0 && `${name}: ${doubts} highlighted ${doubts === 1 ? 'line' : 'lines'} to decide on`,
     repeats > 0 && `${name}: ${repeats} ${repeats === 1 ? 'paragraph says' : 'paragraphs say'} something you have already said`,
     sources > 0 && `${name}: ${sources} ${sources === 1 ? 'place needs' : 'places need'} a source`,
     gaps > 0 && `${name}: ${gaps} ${gaps === 1 ? 'gap' : 'gaps'} to fill in yourself`,
