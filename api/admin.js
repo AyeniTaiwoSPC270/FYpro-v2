@@ -1503,10 +1503,10 @@ async function sendOneNurtureEmail(resend, userId, email, name, emailType) {
 }
 
 // action: "dispatch-nurture-emails"
-// Called daily by cron-job.org at 09:00 UTC.
-// Sends defense_nudge (Day 3), urgency_reminder (Day 7), and welcome fallback (missed on signup).
+// Called every few minutes by cron-job.org.
+// Sends the welcome email, defense_nudge (Day 3) and urgency_reminder (Day 7), only to confirmed addresses.
 // Auth: x-cron-secret header or Authorization: Bearer CRON_SECRET.
-async function handleDispatchNurtureEmails(req, res) {
+export async function handleDispatchNurtureEmails(req, res) {
   if (!verifyCronSecret(req, res)) return;
 
   const now    = Date.now();
@@ -1550,9 +1550,14 @@ async function handleDispatchNurtureEmails(req, res) {
 
     const results = [];
 
-    // Welcome fallback — users who never received welcome
+    // Anyone can type someone else's address when signing up, so nothing goes out until it is confirmed.
+    const waiting = [[welcomeCands, 'welcome'], [nudgeUsers, 'defense_nudge'], [remindUsers, 'urgency_reminder']]
+      .some(([list, type]) => list.some(u => !sent.has(`${u.id}:${type}`)));
+    const confirmed = new Set(waiting ? (await listAllAuthUsers()).filter(u => u.email_confirmed_at).map(u => u.id) : []);
+
     for (const u of welcomeCands) {
       if (sent.has(`${u.id}:welcome`)) continue;
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'welcome', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.welcome_enabled === false) { results.push({ userId: u.id, emailType: 'welcome', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'welcome'));
@@ -1561,6 +1566,7 @@ async function handleDispatchNurtureEmails(req, res) {
     // Day-3 defense_nudge
     for (const u of nudgeUsers) {
       if (sent.has(`${u.id}:defense_nudge`)) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_duplicate' }); continue; }
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.defense_nudge_enabled === false) { results.push({ userId: u.id, emailType: 'defense_nudge', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'defense_nudge'));
@@ -1569,6 +1575,7 @@ async function handleDispatchNurtureEmails(req, res) {
     // Day-7 urgency_reminder
     for (const u of remindUsers) {
       if (sent.has(`${u.id}:urgency_reminder`)) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_duplicate' }); continue; }
+      if (!confirmed.has(u.id)) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_unconfirmed' }); continue; }
       const p = prefs[u.id];
       if (p?.unsubscribed_all || p?.urgency_reminder_enabled === false) { results.push({ userId: u.id, emailType: 'urgency_reminder', status: 'skipped_optout' }); continue; }
       results.push(await sendOneNurtureEmail(resend, u.id, u.email, u.full_name, 'urgency_reminder'));

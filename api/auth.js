@@ -9,10 +9,10 @@ import { Redis }     from '@upstash/redis';
 import { supabaseAdmin } from './_lib/supabase-admin.js';
 import { setCorsHeaders } from './_lib/cors.js';
 import { sendTelegramAlert, sendTelegramAlertOnce, escapeTgHtml } from './_lib/telegram.js';
-import { reliably } from './_lib/reliable-async.js';
 import { clientIp } from './_lib/client-ip.js';
 import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js';
 import { generateTraceId, traceLog } from './_lib/trace.js';
+import { HUMAN_CHECK_FAILED } from './_lib/human-check.js';
 import { validate, AuthLoginSchema, AuthSignupSchema, AuthForgotSchema } from './_lib/validate.js';
 
 const redis = new Redis({
@@ -42,6 +42,9 @@ function makeIpLimiter(requests, window, prefix) {
   });
 }
 
+// Supabase checks the token itself, and stops the request when it is missing or used.
+const withHumanCheck = (body, human) => JSON.stringify({ ...body, gotrue_meta_security: { captcha_token: human } });
+
 async function logAttempt(email, ip, action, success) {
   supabaseAdmin
     .from('auth_attempts')
@@ -60,6 +63,7 @@ async function handleLogin(req, res) {
   if (!v.ok) return res.status(400).json({ error: v.error });
 
   const { email, password } = req.body;
+  const { human } = v.data;
   const ip = clientIp(req);
   const emailHash = hashEmail(email);
 
@@ -93,13 +97,14 @@ async function handleLogin(req, res) {
     response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON },
-      body:    JSON.stringify({ email, password }),
+      body:    withHumanCheck({ email, password }, human),
     });
     data = await response.json();
   } catch (fetchErr) {
     traceLog(traceId, 'error', '[auth/login] GoTrue fetch failed:', fetchErr.message);
     return res.status(503).json({ error: 'Authentication service unavailable. Please try again.' });
   }
+  if (data.error_code === 'captcha_failed') return res.status(403).json(HUMAN_CHECK_FAILED);
   const success = response.ok && !!data.access_token;
 
   logAttempt(email, ip, 'login', success);
@@ -178,8 +183,10 @@ async function handleSignup(req, res) {
     options: {
       emailRedirectTo: `${APP_URL}/auth/confirm`,
       data: { full_name, university },
+      captchaToken: v.data.human,
     },
   });
+  if (error?.code === 'captcha_failed') return res.status(403).json(HUMAN_CHECK_FAILED);
 
   const userId  = data?.user?.id;
   // Supabase returns the existing user (no error) when the email is already registered,
@@ -214,20 +221,7 @@ async function handleSignup(req, res) {
         }
       })(),
     ]);
-    if (process.env.CRON_SECRET) {
-      // Retried + dead-lettered on failure (W2) rather than silently dropped —
-      // same bug class as the unawaited login alert fixed in be60a7b.
-      const nurturePayload = { userId, emailType: 'welcome', email, name: full_name || '' };
-      await reliably(async () => {
-        const res = await fetch(`${APP_URL}/api/send-nurture-email`, {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CRON_SECRET}` },
-          body:    JSON.stringify(nurturePayload),
-          signal:  AbortSignal.timeout(3000),
-        });
-        if (!res.ok) throw new Error(`send-nurture-email ${res.status}`);
-      }, { feature: 'nurture-email:welcome', payload: nurturePayload });
-    }
+    // The welcome email waits until they confirm their address: dispatch-nurture-emails (api/admin.js) sends it within minutes.
   }
 
   if (error) {
@@ -278,12 +272,15 @@ async function handleForgotPassword(req, res) {
   if (!rlEmail.success) return res.status(200).json({ ok: true });
 
   // Waited for: Vercel can stop a request that is still going once the answer is sent, and the email would be lost.
-  await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+  const answer = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON },
-    body:    JSON.stringify({ email, redirect_to: `${APP_URL}/auth/confirm` }),
+    body:    withHumanCheck({ email, redirect_to: `${APP_URL}/auth/confirm` }, v.data.human),
     signal:  AbortSignal.timeout(10000),
   }).catch(e => traceLog(traceId, 'error', '[auth/forgot] recover error:', e.message));
+  if (answer && !answer.ok && (await answer.json().catch(() => null))?.error_code === 'captcha_failed') {
+    return res.status(403).json(HUMAN_CHECK_FAILED);
+  }
 
   logAttempt(email, ip, 'forgot_password', true);
 

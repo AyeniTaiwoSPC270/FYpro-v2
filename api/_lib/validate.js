@@ -3,9 +3,13 @@ import { z } from 'zod';
 
 const emailField = z.string().max(254, 'Invalid email address.').email('Invalid email address.');
 
+// What the human check gave the browser. Anything odd counts as missing, and Supabase refuses that.
+const human = z.string().max(2048).optional().catch(undefined);
+
 export const AuthLoginSchema = z.object({
   email:    emailField,
   password: z.string().min(1, 'Password is required.').max(200, 'Invalid email or password'),
+  human,
 });
 
 export const AuthSignupSchema = z.object({
@@ -13,10 +17,12 @@ export const AuthSignupSchema = z.object({
   password:   z.string().min(8, 'Password must be at least 8 characters.').max(72, 'Keep your password under 72 characters.'),
   full_name:  z.string().max(100).optional(),
   university: z.string().max(200).optional(),
+  human,
 });
 
 export const AuthForgotSchema = z.object({
   email: emailField,
+  human,
 });
 
 export const PaymentInitiateSchema = z.object({

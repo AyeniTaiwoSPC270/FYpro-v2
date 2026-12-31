@@ -16,6 +16,7 @@ import { getDailyReportEnabled, setDailyReportEnabled } from './_lib/daily-repor
 import { getVoiceEnabled, setVoiceEnabled, voiceUsage, voiceText } from './_lib/voice.js'
 import { verifyCronSecret } from './_lib/cron-auth.js'
 import { verifyAdmin } from './_lib/admin-auth.js'
+import { HUMAN_CHECK_FAILED, passedHumanCheck } from './_lib/human-check.js'
 import { rateLimitCheck } from './_lib/rate-limit.js'
 import { clientIp } from './_lib/client-ip.js'
 import { deviceFor, rememberDevice, shouldAnnounceLogin } from './_lib/login-alert.js'
@@ -1297,7 +1298,7 @@ async function handleContact(req, res) {
     }
   }
 
-  const { name, email, subject, message } = req.body || {}
+  const { name, email, subject, message, human } = req.body || {}
 
   if (!name || typeof name !== 'string' || name.trim().length < 2) {
     return res.status(400).json({ error: 'Name is required (minimum 2 characters).' })
@@ -1308,6 +1309,8 @@ async function handleContact(req, res) {
   if (!message || typeof message !== 'string' || message.trim().length < 10) {
     return res.status(400).json({ error: 'Message is required (minimum 10 characters).' })
   }
+
+  if (!await passedHumanCheck(human, ip)) return res.status(403).json(HUMAN_CHECK_FAILED)
 
   const safeName    = name.trim().slice(0, 120)
   const safeEmail   = email.trim().slice(0, 254)

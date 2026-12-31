@@ -321,6 +321,53 @@ describe('forgot-password', () => {
   });
 });
 
+// ─── human check ──────────────────────────────────────────────────────────────
+
+describe('the human check, which Supabase does', () => {
+  const refused = { ok: false, json: async () => ({ error_code: 'captcha_failed', msg: 'captcha protection: request disallowed' }) };
+  const sentToSupabase = () => JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+
+  it('is passed on when logging in and resetting a password', async () => {
+    await handler(makeReq({ action: 'login', body: { email: 'a@b.com', password: 'pw', human: 'tok' } }), makeRes());
+    expect(sentToSupabase().gotrue_meta_security).toEqual({ captcha_token: 'tok' });
+    globalThis.fetch.mockClear();
+    await handler(makeReq({ action: 'forgot-password', body: { email: 'a@b.com', human: 'tok' } }), makeRes());
+    expect(sentToSupabase().gotrue_meta_security).toEqual({ captcha_token: 'tok' });
+  });
+  it('is passed on when signing up', async () => {
+    h.signUp.mockResolvedValue({ data: { user: { id: 'u1', identities: [] } }, error: null });
+    await handler(makeReq({ action: 'signup', body: { email: 'a@b.com', password: 'password123', human: 'tok' } }), makeRes());
+    expect(h.signUp.mock.calls[0][0].options.captchaToken).toBe('tok');
+  });
+  it('is not blamed on the password when it fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(refused));
+    for (const [action, body] of [['login', { password: 'pw' }], ['forgot-password', {}]]) {
+      const res = makeRes();
+      await handler(makeReq({ action, body: { email: 'a@b.com', ...body } }), res);
+      expect(res.statusCode).toBe(403);
+      expect(res.body.code).toBe('human_check');
+    }
+  });
+  it('stops a sign-up without an alert when it fails', async () => {
+    h.signUp.mockResolvedValue({ data: { user: null }, error: { code: 'captcha_failed', message: 'captcha protection: request disallowed' } });
+    const res = makeRes();
+    await handler(makeReq({ action: 'signup', body: { email: 'a@b.com', password: 'password123' } }), res);
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe('human_check');
+    expect(h.telegramAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('welcome email', () => {
+  it('is not sent before the email address is confirmed', async () => {
+    process.env.CRON_SECRET = 'x';
+    h.signUp.mockResolvedValue({ data: { user: { id: 'u1', identities: [{ id: 'x' }] } }, error: null });
+    await handler(makeReq({ action: 'signup', body: { email: 'new@b.com', password: 'password123' } }), makeRes());
+    delete process.env.CRON_SECRET;
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});
+
 // ─── router ─────────────────────────────────────────────────────────────────
 
 describe('router', () => {

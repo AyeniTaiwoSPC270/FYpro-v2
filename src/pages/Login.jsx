@@ -7,6 +7,7 @@ import { resolveRouteAfterLogin } from '../lib/routingCache'
 import { useUser } from '../hooks/useUser'
 import AuthLayout from '../components/AuthLayout'
 import { GoogleButton, OrLine, PasswordField } from '../components/AuthFields'
+import { useHumanCheck } from '../components/useHumanCheck'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -18,6 +19,7 @@ export default function Login() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [authError, setAuthError] = useState('')
   const googleClickedRef = useRef(false)
+  const { humanCheck, getHuman } = useHumanCheck()
 
   const set = (field) => (e) => setForm(f => ({ ...f, [field]: e.target.value }))
 
@@ -70,10 +72,10 @@ export default function Login() {
       const res  = await fetch('/api/auth?action=login', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ email: form.email, password: form.password }),
+        body:    JSON.stringify({ email: form.email, password: form.password, human: await getHuman() }),
       })
       const data = await res.json()
-      if (res.status === 429) {
+      if (res.status === 429 || data.code === 'human_check') {
         setAuthError(data.error)
         return
       }
@@ -127,6 +129,7 @@ export default function Login() {
           value={form.password} onChange={set('password')}
           action={<Link to="/forgot-password" className="fy-link fy-small">Forgot password?</Link>}
         />
+        {humanCheck}
         {authError && <p className="fy-note fy-note--bad" role="alert">{authError}</p>}
         <button type="submit" className="fy-btn fy-btn--blue fy-btn--wide" disabled={loading}>{loading ? 'Logging in…' : 'Log in'}</button>
       </form>
