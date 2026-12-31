@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PublicLayout from '../components/PublicLayout'
+import { useHumanCheck } from '../components/useHumanCheck'
 
 const SUBJECTS = ['General Question', 'Bug Report', 'Feature Request', 'Billing Issue', 'Partnership', 'Other']
 
@@ -13,6 +14,7 @@ export default function Contact() {
   const [sent, setSent] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const { humanCheck, getHuman } = useHumanCheck()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -23,7 +25,7 @@ export default function Contact() {
       const res = await fetch('/api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'contact', ...formData }),
+        body: JSON.stringify({ action: 'contact', ...formData, human: await getHuman() }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -69,6 +71,7 @@ export default function Contact() {
               <label htmlFor="contact-message">Message</label>
               <textarea id="contact-message" className="fy-input" rows={6} required value={formData.message} onChange={set('message')} />
             </div>
+            {humanCheck}
             {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
             {sent && <p className="fy-note fy-note--good" role="status">Message sent. We will reply to your email.</p>}
             <button type="submit" className="fy-btn fy-btn--blue" disabled={loading}>{loading ? 'Sending…' : 'Send message'}</button>

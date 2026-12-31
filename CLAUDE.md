@@ -137,7 +137,7 @@ fypro-v2/
 │   ├── auth.js                    # Login/signup/forgot-password + rate limiting + ban enforcement
 │   │                              #   Per-IP (10/15min) + per-email (20/1hr, SHA-256 hashed) limiters on login
 │   │                              #   isNewUser guard: users table update + Telegram alert + welcome notification
-│   │                              #   + nurture email only fire for genuine new signups (not re-signup attempts)
+│   │                              #   only fire for genuine new signups. The welcome email waits until the address is confirmed
 │   ├── certificate.js             # Certificate record creation/verification (score >= 7/10)
 │   ├── notify.js                  # Telegram alerts + bot webhook + push subscribe/unsubscribe + send-nudges cron
 │   │                              #   + submit-report handler + /data command (query any of 31 tables)
@@ -166,6 +166,7 @@ fypro-v2/
 │   │   ├── defence-talk.js        # The panel's prompts, and the seal that proves what was said was not changed
 │   │   ├── usage-tracker.js       # Daily token/cost tracking
 │   │   ├── emails.js              # Every email we send: layout, words, escaping
+│   │   ├── human-check.js         # Turnstile for our own forms. For sign-in, api/auth.js passes `human` on and Supabase checks it. New form: useHumanCheck.jsx
 │   │   ├── failure-policy.js      # W2: shared fail-open/fail-closed guardedCheck() — see docs/architecture decision table
 │   │   ├── reliable-async.js      # W2: retry + dead-letter for fire-and-forget side effects (reliably())
 │   │   ├── ai-cost-log.js         # W3: per-call Anthropic cost/token/cache/trace ledger (logAiCall)
@@ -247,6 +248,7 @@ fypro-v2/
 - VITE_PAYSTACK_PUBLIC_KEY         ← LIVE key active
 - VITE_POSTHOG_KEY
 - VITE_ADMIN_EMAIL_HASH            ← SHA-256 hex of ADMIN_EMAIL; ProtectedRoute adminOnly convenience gate (no plaintext email in bundle)
+- VITE_TURNSTILE_SITE_KEY          ← human check on our forms (public). Off until set
 - VITE_SENTRY_DSN                  ← Sentry error reporting from frontend
 - VITE_APP_ENV                     ← "staging" on the staging Vercel project ONLY; unset in production
 
@@ -272,6 +274,7 @@ fypro-v2/
 - TELEGRAM_BOT_TOKEN               ← @fypro_admin_bot token
 - TELEGRAM_CHAT_ID                 ← Taiwo's personal Telegram chat ID
 - TELEGRAM_WEBHOOK_SECRET          ← bot rejects ALL inbound updates if unset (fails closed)
+- TURNSTILE_SECRET_KEY             ← same check, for the contact form. Supabase holds its own copy and checks logins, sign-ups and passwords
 - OPENALEX_API_KEY, SEMANTIC_SCHOLAR_API_KEY ← free, optional. Without the first, OpenAlex allows about 100 searches a
   day and refuses several at once, so drafts find fewer papers
 - BACKUP_PASSWORD, BACKUP_CF_ACCOUNT, BACKUP_CF_STORE, BACKUP_CF_TOKEN ← nightly backup. Nothing is saved until all four are set
@@ -816,7 +819,7 @@ admin, ai, auth, certificate, notify, payments, project-reviewer,
 research, send-nurture-email, speak (10 of 12)
 
 1 cron job limit — used by Vercel for heartbeat (actual cron via cron-job.org).
-cron-job.org handles: daily-report at 20:00 UTC, nurture emails at 09:00 UTC,
+cron-job.org handles: daily-report at 20:00 UTC, nurture emails every 5 minutes,
 and the error-spike check.
 UptimeRobot handles uptime pings (/api/admin?action=ping, accepts HEAD).
 
@@ -841,6 +844,7 @@ Current connect-src includes:
 - https://us-assets.i.posthog.com
 
 Current script-src includes:
+- https://challenges.cloudflare.com (also in frame-src)
 - https://js.paystack.co
 - https://us-assets.i.posthog.com
 - https://static.cloudflareinsights.com

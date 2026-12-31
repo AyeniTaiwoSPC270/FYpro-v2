@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { resetUser } from '../lib/analytics'
 import { showToast } from '../components/Toast'
 import { PasswordField } from '../components/AuthFields'
+import { useHumanCheck } from '../components/useHumanCheck'
 import AccountLayout from '../features/account/AccountLayout'
 import EmailSettings from '../features/account/EmailSettings'
 import DeleteCards from '../features/account/DeleteCards'
@@ -17,6 +18,7 @@ function ChangePassword({ email }) {
   const [values, setValues] = useState(EMPTY)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const { humanCheck, getHuman } = useHumanCheck()
 
   async function submit(e) {
     e.preventDefault()
@@ -24,8 +26,8 @@ function ChangePassword({ email }) {
     setError(null)
     setBusy(true)
     try {
-      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: values.current })
-      if (wrong) { setError(wrong.status === 400 ? 'Your current password is not right.' : 'We could not check your password. Try again in a moment.'); return }
+      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: values.current, options: { captchaToken: await getHuman() } })
+      if (wrong) { setError(wrong.code === 'captcha_failed' ? 'We couldn’t confirm you’re a person. Refresh the page and try again.' : wrong.status === 400 ? 'Your current password is not right.' : 'We could not check your password. Try again in a moment.'); return }
       const { error: failed } = await supabase.auth.updateUser({ password: values.next })
       if (failed) { setError(failed.message || 'Your password did not change. Please try again.'); return }
       setValues(EMPTY)
@@ -39,6 +41,7 @@ function ChangePassword({ email }) {
     <form className="ac-form" onSubmit={submit}>
       <PasswordField label="Current password" id="current-password" autoComplete="current-password" value={values.current} onChange={e => setValues(v => ({ ...v, current: e.target.value }))} />
       <PasswordField label="New password" id="new-password" autoComplete="new-password" hint="At least 8 characters" value={values.next} onChange={e => setValues(v => ({ ...v, next: e.target.value }))} />
+      {humanCheck}
       {error && <p className="fy-note fy-note--bad" role="alert">{error}</p>}
       <button type="submit" className="fy-btn fy-btn--blue" disabled={busy || !values.current || !values.next}>{busy ? 'Changing…' : 'Change password'}</button>
     </form>
