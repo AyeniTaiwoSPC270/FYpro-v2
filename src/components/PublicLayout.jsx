@@ -58,6 +58,7 @@ function PublicFooter() {
           <a href="/cookie-policy">Cookies</a>
           <a href="https://www.instagram.com/fyproapp" target="_blank" rel="me noopener">Instagram</a>
           <a href="https://x.com/fypro_app" target="_blank" rel="me noopener">X</a>
+          <a href="https://www.tiktok.com/@fyproapp" target="_blank" rel="me noopener">TikTok</a>
           <a href="https://whatsapp.com/channel/0029VbCzsDVISTkPF0JrxO14" target="_blank" rel="me noopener">WhatsApp channel</a>
         </nav>
       </div>
