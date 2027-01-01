@@ -129,6 +129,18 @@ describe('sharingTopic', () => {
     expect(sharingTopic([good, paper('Banking crisis in Europe'), paper('Malaria in children')], topic)).toEqual([good])
     expect(sharingTopic([paper('Malaria in children')], topic)).toEqual([])
   })
+  it('wants at least one word that says what the topic is about, not just "app" and "students"', () => {
+    const topic = 'an app that helps students report faults in university hostels'
+    const good = paper('Staysmart: A Web-Based Hostel Management System for Student Accommodation')
+    const off = paper('Use of Social Media Apps for Cyberstalking during Pandemic COVID-19 Lockdown: A Cross-Sectional Survey at University Students of Lahore')
+    expect(sharingTopic([good, off], topic)).toEqual([good])
+  })
+  it('does not find a short word inside a longer one', () => {
+    expect(sharingTopic([paper('Washing of concrete mixers'), paper('Ash in concrete')], 'ash concrete')).toEqual([paper('Ash in concrete')])
+  })
+  it('still works when every word of the topic is a common one', () => {
+    expect(sharingTopic([paper('A mobile app for students')], 'mobile app for students')).toHaveLength(1)
+  })
   it('asks a one-word topic for that word only', () => {
     expect(sharingTopic([paper('Inflation and growth')], 'inflation in Nigeria')).toHaveLength(1)
   })

@@ -735,6 +735,7 @@ fallback — broadens search and returns more results. Sparse local literature i
 as an originality opportunity in the UI, not a failure.
 
 onTopic() leaves out papers that share only the topic's common words (never below 8). It is not used in the Sources panel.
+The topic check also needs one word that says what the topic is about (sharingTopic). Sharing "app" and "students" is not enough.
 A paper with no journal is looked up by title (sameWork). If that fails, the student is told to add the journal.
 
 Used in:

@@ -454,15 +454,28 @@ const ON_TOPIC = 0.45;
 const stem = w => (w.length > 5 ? w.replace(/(?:ations?|ings?|ies|es|s|ed|e)$/, '') : w);
 const topicWords = topic => [...new Set((String(topic ?? '').toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(w => !FRAMING.has(w)).map(stem))];
 
+// Words that fit almost any project. Two papers that both say "app" and "students" can be about anything.
+const COMMON = new Set(('app application mobile phone smartphone android web website online digital computer software platform internet tool technology management '
+  + 'student undergraduate learner pupil teacher lecturer staff people school college education campus help build make create take give provide report record improve performance '
+  + 'selected small large new factor problem challenge knowledge perception attitude').split(' ').map(stem));
+
+// A short word has to stand alone, or "ash" is found in "washing" and "app" in "approach".
+const mentions = (text, word) => (word.length > 3 ? text.includes(word) : new RegExp(`(?<!\\p{L})${word}(?:e?s)?(?!\\p{L})`, 'u').test(text));
+
 /**
  * For the topic check, where a short honest list beats a full one: a paper stays only if it has two of the
- * topic's own words, or the one word a very short topic has.
+ * topic's own words, or the one word a very short topic has. One of them has to say what the topic is about.
  */
 export function sharingTopic(papers, topic) {
   const words = topicWords(topic);
   if (!words.length) return papers;
   const need = Math.min(2, words.length);
-  return papers.filter(p => { const text = `${p.title} ${p.abstract ?? ''}`.toLowerCase(); return words.filter(w => text.includes(w)).length >= need; });
+  const telling = words.filter(w => !COMMON.has(w) && !COMMON.has(w.replace(/s$/, '')));
+  return papers.filter(p => {
+    const text = `${p.title} ${p.abstract ?? ''}`.toLowerCase();
+    const found = words.filter(w => mentions(text, w));
+    return found.length >= need && (!telling.length || found.some(w => telling.includes(w)));
+  });
 }
 
 /**
