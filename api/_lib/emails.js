@@ -41,6 +41,7 @@ const cards = (items, numbered) => table(items.map((item, i) => `<tr><td style="
 const SOCIALS = [
   ['Instagram', 'https://www.instagram.com/fyproapp'],
   ['X', 'https://x.com/fypro_app'],
+  ['TikTok', 'https://www.tiktok.com/@fyproapp'],
   ['WhatsApp channel', 'https://whatsapp.com/channel/0029VbCzsDVISTkPF0JrxO14'],
 ]
 const socials = `<p style="${FONT}font-size:14px;line-height:1.6;margin:0 0 10px;">${SOCIALS.map(([name, href]) => `<a href="${href}" style="color:${BLUE};font-weight:600;text-decoration:none;">${name}</a>`).join(' &nbsp;&middot;&nbsp; ')}</p>`
