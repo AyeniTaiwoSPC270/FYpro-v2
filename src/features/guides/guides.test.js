@@ -13,17 +13,32 @@ describe('guideFor', () => {
     ['Faculty of Social Sciences', 'Economics', 'social-and-management-sciences'],
     ['Faculty of Management Sciences', 'Accounting', 'social-and-management-sciences'],
     ['Faculty of Agriculture', 'Agricultural Economics & Extension', 'social-and-management-sciences'],
-    ['Faculty of Education', 'Science Education', 'social-and-management-sciences'],
+    ['Faculty of Education', 'Science Education', 'education'],
+    ['Faculty of Education', 'Guidance and Counselling', 'education'],
+    ['Faculty of Clinical Sciences', 'Nursing Science', 'health-sciences'],
+    ['Faculty of Basic Medical Sciences', 'Physiology', 'health-sciences'],
+    ['Faculty of Pharmacy', 'Pharmacy', 'health-sciences'],
+    ['College of Medicine', 'Public Health', 'health-sciences'],
+    ['Faculty of Science', 'Biochemistry', 'science-and-engineering'],
+    ['Faculty of Science', 'Animal and Environmental Biology', 'science-and-engineering'],
+    ['Faculty of Agriculture', 'Crop Science', 'agriculture'],
+    ['Faculty of Agriculture', 'Soil Science & Land Management', 'agriculture'],
+    ['Faculty of Agriculture', 'Agricultural Economics & Farm Management', 'social-and-management-sciences'],
+    ['Faculty of Agriculture', 'Animal Science', 'agriculture'],
+    ['Faculty of Engineering', 'Agricultural Engineering', 'science-and-engineering'],
+    ['Faculty of Arts', 'English', 'arts-and-humanities'],
+    ['Faculty of Arts', 'History and Strategic Studies', 'arts-and-humanities'],
+    ['Faculty of Arts', 'Communication and Language Arts', 'social-and-management-sciences'],
     ['Faculty of Science', 'Marine Sciences', 'science-and-engineering'],
     ['Faculty of Law', 'Law', null],
-    ['Faculty of Arts', 'Philosophy', null],
+    ['Faculty of Arts', 'Philosophy', 'arts-and-humanities'],
     ['Faculty of Environmental Sciences', 'Architecture', null],
   ])('%s, %s', (faculty, department, slug) => expect(guideFor({ faculty, department })).toBe(slug))
 
   it('copes with nothing filled in', () => expect(guideFor({ faculty: null, department: undefined })).toBeNull())
   it('only points at guides and parts that exist', () => {
     const slugs = GUIDES.map(g => g.slug)
-    expect(slugs).toEqual(expect.arrayContaining(['computing', 'social-and-management-sciences', 'science-and-engineering']))
+    expect(slugs).toEqual(expect.arrayContaining(['computing', 'social-and-management-sciences', 'science-and-engineering', 'education', 'health-sciences', 'agriculture', 'arts-and-humanities']))
     for (const g of GUIDES) {
       const ids = g.parts.map(p => p.id)
       expect(new Set(ids).size).toBe(ids.length)
