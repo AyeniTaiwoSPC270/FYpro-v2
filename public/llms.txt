@@ -56,6 +56,10 @@ No account needed. Last updated 27 December 2026.
 - [How to write a final year project in social and management sciences](https://www.fypro.com.ng/guides/social-and-management-sciences): Questionnaires, interviews and published figures: how to choose, how many people you need and which test to run.
 - [How to write a computer science final year project](https://www.fypro.com.ng/guides/computing): Building a system or training a model: what to document, which diagrams to draw and how to show that it works.
 - [How to write a science or engineering final year project](https://www.fypro.com.ng/guides/science-and-engineering): Laboratory work, field samples and designs: planning the experiment, keeping records and reporting results honestly.
+- [How to write a final year project in education](https://www.fypro.com.ng/guides/education): School surveys and classroom experiments: choosing a design, getting into schools, checking your instrument and reporting results.
+- [How to write a final year project in nursing and health sciences](https://www.fypro.com.ng/guides/health-sciences): Surveys, hospital records and laboratory studies: ethics approval, consent, scoring and what your design can show.
+- [How to write a final year project in agriculture](https://www.fypro.com.ng/guides/agriculture): Field trials, feeding trials and farmer surveys: layout, replication, record keeping and honest results.
+- [How to write an arts or humanities final year project](https://www.fypro.com.ng/guides/arts-and-humanities): Texts, archives, interviews and performances: framing a question, building an argument and using sources well.
 
 ## Pages
 
@@ -158,3 +162,27 @@ Full guide: https://www.fypro.com.ng/guides/computing
 Confirm that the equipment works before you submit the topic. Change one or two things, keep the rest constant, and include a control. Repeat each test at least three times where you can. Record source, amounts, temperatures and standards in Chapter Three, and report averages with their standard deviation in Chapter Four.
 
 Full guide: https://www.fypro.com.ng/guides/science-and-engineering
+
+### How to write a final year project in education
+
+Pick a classroom or school problem you can study with people you can reach. Decide early whether you are surveying opinions or testing a teaching method. Get the school’s permission, check your questionnaire or test before you use it, and make every recommendation follow from a result.
+
+Full guide: https://www.fypro.com.ng/guides/education
+
+### How to write a final year project in nursing and health sciences
+
+Choose a question you can study without harming or exposing anyone. Get ethics approval before you collect any data, ask for consent, and leave out names. State how you chose participants and scored their answers, report what you found with tables, and claim no more than your design can show.
+
+Full guide: https://www.fypro.com.ng/guides/health-sciences
+
+### How to write a final year project in agriculture
+
+Match your topic to the season, land, animals and money you have. For an experiment, fix the treatments, replicates and layout before you plant or stock. For a farmer survey, say how you picked farmers. Record every reading with its date, and test differences before you say one treatment is better.
+
+Full guide: https://www.fypro.com.ng/guides/agriculture
+
+### How to write an arts or humanities final year project
+
+Choose a clear question about texts, events, language, belief or performance that you have sources for. Say which theory or approach you are using and why. Build each chapter around an argument, quote your evidence exactly, cite every source, and end by answering the question you asked.
+
+Full guide: https://www.fypro.com.ng/guides/arts-and-humanities
