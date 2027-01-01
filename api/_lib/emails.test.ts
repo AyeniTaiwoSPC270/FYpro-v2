@@ -81,3 +81,9 @@ describe('sign-up and password emails', () => {
     }
   })
 })
+
+describe('social links', () => {
+  it('include TikTok in the footer of our emails', () => {
+    expect(receiptHtml({ plan: 'Student Plan', amount: 2000, reference: 'FYP_1' })).toContain('https://www.tiktok.com/@fyproapp')
+  })
+})
