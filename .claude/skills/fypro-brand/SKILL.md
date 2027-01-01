@@ -9,7 +9,7 @@ For app screens, `design-system/fypro/MASTER.md` comes first. This page is for e
 
 ## Always on a flyer or post
 
-1. **The social accounts**, with their icons: Instagram @fyproapp, X @fypro_app, TikTok @fyproapp, WhatsApp "FYPro channel". This is a rule, not an option.
+1. **The social accounts**, with their icons and names: Instagram @fyproapp, X @fypro_app, TikTok @fyproapp. These three only, in one row. This is a rule, not an option.
 2. **The logo**, with clear space around it.
 3. **fypro.com.ng**.
 
