@@ -81,6 +81,7 @@ export default function Contact() {
             <div><dt>Email</dt><dd><a className="fy-link" href="mailto:hello@fypro.com.ng">hello@fypro.com.ng</a></dd></div>
             <div><dt>WhatsApp channel</dt><dd><a className="fy-link" href="https://whatsapp.com/channel/0029VbCzsDVISTkPF0JrxO14" target="_blank" rel="noopener noreferrer">FYPro Student Community</a></dd></div>
             <div><dt>X</dt><dd><a className="fy-link" href="https://x.com/fypro_app" target="_blank" rel="noopener noreferrer">@fypro_app</a></dd></div>
+            <div><dt>TikTok</dt><dd><a className="fy-link" href="https://www.tiktok.com/@fyproapp" target="_blank" rel="noopener noreferrer">@fyproapp</a></dd></div>
           </dl>
         </div>
       </section>
