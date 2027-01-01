@@ -610,6 +610,7 @@ Actions handled by /api/ai:
   section may cite, and code drops the rest. Fewer than 4 left means a shorter section and a note to the student.
   A claim with no source is searched for after the draft is written (fillGaps). It is cited only when a paper's own words,
   checked in code, back it up. Otherwise it is cut and listed under "Left out". If the search was refused, the gap stays.
+  A sentence the next one points back at ("this sector") is never cut. It stays with its gap or highlight (leansBack).
   Claims that something "has not been studied" are cut too (dropNotStudied). Redrafting a section replaces it by default.
   Every draft is then read a second time only to find mistakes (secondRead): claims their paper doesn't make and
   conclusions that don't follow. Sure ones are corrected or cut, and code rejects a correction that adds a number or a

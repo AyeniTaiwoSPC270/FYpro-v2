@@ -567,6 +567,27 @@ function rewrite(blocks, change) {
   return full.filter((b, i) => b.type !== 'heading' || (full[i + 1] && full[i + 1].type !== 'heading'));
 }
 
+const LEANS = /^\s*(?:this|these|those|that|such|it|they|its|their|he|she|however|therefore|thus|hence)\b/i;
+// "…suggests that this sector" leans too. "This study" does not: it means the project itself.
+const POINTS_BACK = /\b(?:this|these|such)\s+(?!(?:study|research|review|chapter|section|project|paper|work|investigation|as)\b)\p{L}+/iu;
+const leansBack = sentence => LEANS.test(sentence) || POINTS_BACK.test(sentence);
+
+// Visits each sentence from the last to the first. next(changes) is the first sentence after it that is still there.
+function eachWithNext(blocks, visit) {
+  const all = blocks.flatMap(b => (b?.type === 'heading' ? [null] : parts(b).flatMap(sentences)));
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i] === null) continue;
+    visit(all[i], changes => {
+      for (const s of all.slice(i + 1)) {
+        if (s === null) return '';
+        const now = changes.get(s) ?? s;
+        if (now.trim()) return now;
+      }
+      return '';
+    });
+  }
+}
+
 /**
  * Searches for every claim a draft left without a source. A claim is cited when a paper really says it, and
  * comes out of the draft when none does. If there is no time, or the search is down, the gaps stay for the student.
@@ -609,6 +630,8 @@ export async function fillGaps(blocks, papers, { ask, timeLeft, topic = '' }) {
     if (text.includes(`[P${n}]`) && !GAP.test(text)) return keep(`${text} `);
     return claim.match(GAPS).length === 1 ? keep(claim.replace(GAP, `[P${n}]`)) : [claim, ''];
   }));
+  // A claim the next sentence points back at stays, with its gap, so that sentence still makes sense.
+  eachWithNext(blocks, (s, next) => { if (changes.get(s) === '' && leansBack(next(changes))) changes.set(s, s); });
   const size = list => list.flatMap(parts).reduce((sum, t) => sum + wordCount(t), 0);
   let out = rewrite(blocks, s => changes.get(s) ?? s);
   // Better a draft with gaps than half a draft.
@@ -655,11 +678,7 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft, lines: 
   const asItWas = { blocks, corrected: [], cut: [], doubts: [], read: false };
   if (timeLeft() < SECOND_READ_NEEDS_MS) return asItWas;
   const lines = [];
-  const leanedOn = new Set(); // sentences the next one needs
-  const draft = blocks.map(b => (b.type === 'heading' ? `HEADING: ${b.text}` : parts(b).map(t => sentences(t).map((s, i, all) => {
-    if (LEANS.test(all[i + 1] ?? '')) leanedOn.add(s);
-    return `${lines.push(s)}. ${s.trim()}`;
-  }).join('\n')).join('\n'))).join('\n\n');
+  const draft = blocks.map(b => (b.type === 'heading' ? `HEADING: ${b.text}` : parts(b).map(t => sentences(t).map(s => `${lines.push(s)}. ${s.trim()}`).join('\n')).join('\n'))).join('\n\n');
   const cited = citedIn(lines.join(' ')).filter(n => papers[n - 1]);
   const problems = await ask(`THE STUDENT'S OWN FACTS\n${facts || 'None given.'}\n\nPAPERS THE DRAFT CITES\n${cited.map(n => `[P${n}] ${paperBlock(papers[n - 1])}`).join('\n\n') || 'None.'}\n\nTHE DRAFT, one numbered sentence to a line\n${draft}`, Math.min(SECOND_READ_MS, timeLeft()));
   if (!problems) return asItWas;
@@ -671,6 +690,7 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft, lines: 
   const cut = [];
   const doubts = [];
   const doubt = (line, why) => doubts.push({ line: line.trim(), why });
+  const toCut = new Map(); // decided last, once every new wording is known
   for (const p of problems.slice(0, MAX_PROBLEMS)) {
     const line = lines[Number(p?.n) - 1];
     const why = whole(p?.why, 300);
@@ -680,12 +700,17 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft, lines: 
     const known = [facts, draft, ...citedIn(line).map(n => paperBlock(papers[n - 1] ?? {}))].join('\n');
     const safe = citedIn(text).every(n => cited.includes(n)) && (GAP.test(line) || !GAP.test(text)) && cleanNumbers(text, known) === text && wordCount(text) <= wordCount(line) * 2 + 10;
     if (p.sure !== true || !safe || text === line.trim()) {
-      if (p.unbacked === true && !shown.has(line.trim()) && !leanedOn.has(line)) { changes.set(line, ''); cut.push(line); } else doubt(line, why);
+      if (p.unbacked === true && !shown.has(line.trim())) toCut.set(line, why); else doubt(line, why);
       continue;
     }
     changes.set(line, text && `${text} `);
     corrected.push(why);
   }
+  // A sentence the next one points back at is never taken out. The student decides on it.
+  eachWithNext(blocks, (s, next) => {
+    if (!toCut.has(s)) return;
+    if (leansBack(next(changes))) doubt(s, toCut.get(s)); else { changes.set(s, ''); cut.unshift(s); }
+  });
   const out = rewrite(blocks, s => changes.get(s) ?? s);
   const size = list => list.flatMap(parts).reduce((sum, t) => sum + wordCount(t), 0);
   if (size(out) < size(blocks) / 2) {
@@ -694,7 +719,6 @@ export async function secondRead(blocks, papers, facts, { ask, timeLeft, lines: 
   return { blocks: out, corrected, cut: cut.map(plainLine), doubts, read: true };
 }
 
-const LEANS = /^\s*(?:this|these|those|that|such|it|they|its|their|he|she|however|therefore|thus|hence)\b/i;
 const plainLine = line => tidy(line.replace(/\s*\[[^\]]*\]/g, ''));
 const sameWords = line => plainLine(line).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 

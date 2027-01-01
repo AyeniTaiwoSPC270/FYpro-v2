@@ -240,6 +240,14 @@ describe('claims without a source', () => {
     expect(out.leftOut).toEqual([])
   })
 
+  it('keeps a claim as a gap when the next sentence points back at it', async () => {
+    const said = 'Shops are a large part of the city economy [add a source]. Evidence suggests that this sector pays little [P1]. Savings rose [P1]. Records were kept by hand in most of the shops that were visited. Cast engines crack early [add a source].'
+    h.claude = vi.fn(async a => reply(a.feature === 'claim-check' ? { claims: [] } : { blocks: [{ type: 'paragraph', text: said }], check: [] }))
+    const { out } = await call(draft)
+    expect(out.blocks[0].text).toBe('Shops are a large part of the city economy [add a source]. Evidence suggests that this sector pays little [P1]. Savings rose [P1]. Records were kept by hand in most of the shops that were visited.')
+    expect(out.leftOut).toEqual(['Cast engines crack early.'])
+  })
+
   it('does not cut a draft down to nothing', async () => {
     h.claude = vi.fn(async a => reply(a.feature === 'claim-check' ? { claims: [] } : { blocks: [{ type: 'paragraph', text: 'All engines crack [add a source: engine cracks].' }], check: [] }))
     expect((await call(draft)).out.blocks[0].text).toBe('All engines crack [add a source].')
@@ -305,6 +313,19 @@ describe('the second read', () => {
     const leaning = [{ type: 'paragraph', text: 'Income is irregular. This makes saving hard. Traders were asked about it. They answered in Yoruba.' }]
     const out = await secondRead(leaning, papers, '', { ask: async () => [{ n: 1, why: 'Not said.', unbacked: true }], timeLeft: () => 30000 })
     expect([out.blocks, out.doubts.length]).toEqual([leaning, 1])
+  })
+  it('does not cut a fact that a later part of the next sentence points back to, even in a new paragraph', async () => {
+    const cut = async (first, second) => secondRead([{ type: 'paragraph', text: first }, { type: 'paragraph', text: second }], papers, '', { ask: async () => [{ n: 2, why: 'Not said.', unbacked: true }], timeLeft: () => 30000 })
+    const leaning = await cut('Tax is collected by the state. Small shops are a large part of the economy.', 'Evidence suggests that this sector pays little. Income is irregular. Records are few.')
+    expect([leaning.cut, leaning.doubts.length]).toEqual([[], 1])
+    for (const next of ['Evidence for this study comes from traders.', 'Costs such as these vary.'.replace('these', 'rent')]) {
+      expect((await cut('Tax is collected by the state. Small shops are a large part of the economy.', `${next} Income is irregular. Records are few.`)).cut).toHaveLength(1)
+    }
+  })
+  it('keeps a fact when the sentence after it is only reworded to point back', async () => {
+    const out = await secondRead([{ type: 'paragraph', text: 'Small shops are many. Owners pay little. Income is irregular. Records are few. Sales are cash.' }], papers, '', { ask: async () => [{ n: 1, why: 'Not said.', unbacked: true }, { n: 2, why: 'Too strong.', sure: true, text: 'These shops may pay little.' }], timeLeft: () => 30000 })
+    expect(out.cut).toEqual([])
+    expect(out.blocks[0].text).toContain('Small shops are many. These shops may pay little.')
   })
   it('is part of every draft, and says so when it could not happen', async () => {
     h.papers = papers
