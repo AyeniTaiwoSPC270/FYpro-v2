@@ -6,8 +6,8 @@ import { featureName, tierName, naira, fmtChartDate, timeAgo } from './format'
 // One number. tone puts a coloured dot beside the label: good, warn, bad or none.
 export function Stat({ label, value, sub, tone, children }) {
   return (
-    <div className="fy-card ad-stat">
-      <h3 className={tone ? `ad-dot ad-dot--${tone}` : undefined}>{label}</h3>
+    <div className="fy-card adm-stat">
+      <h3 className={tone ? `adm-dot adm-dot--${tone}` : undefined}>{label}</h3>
       <strong>{value}</strong>
       {children}
       {sub && <p>{sub}</p>}
@@ -30,17 +30,17 @@ export function SpendStat({ spend }) {
 }
 
 export function Meter({ pct, tone }) {
-  return <span className={`ad-meter${tone ? ` ad-meter--${tone}` : ''}`} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
+  return <span className={`adm-meter${tone ? ` adm-meter--${tone}` : ''}`} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
 }
 
 export function Tag({ tone, children }) {
-  return <span className={`ad-tag${tone ? ` ad-tag--${tone}` : ''}`}>{children}</span>
+  return <span className={`adm-tag${tone ? ` adm-tag--${tone}` : ''}`}>{children}</span>
 }
 
 export function Section({ title, note, action, children }) {
   return (
-    <section className="ad-section">
-      <div className="ad-section__head">
+    <section className="adm-section">
+      <div className="adm-section__head">
         <div>
           <h2 className="fy-h3">{title}</h2>
           {note && <p className="fy-muted">{note}</p>}
@@ -53,13 +53,13 @@ export function Section({ title, note, action, children }) {
 }
 
 export function Empty({ children }) {
-  return <p className="ad-empty">{children}</p>
+  return <p className="adm-empty">{children}</p>
 }
 
 export function Waiting({ rows = 3, label = 'Loading' }) {
   return (
-    <div className="ad-list" role="status" aria-label={label}>
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="skeleton-shimmer ad-wait" />)}
+    <div className="adm-list" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="skeleton-shimmer adm-wait" />)}
     </div>
   )
 }
@@ -75,7 +75,7 @@ export function Failed({ what, error, onRetry }) {
 
 export function Table({ head, children }) {
   return (
-    <div className="fy-card ad-table" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
+    <div className="fy-card adm-table" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
       <table>
         <thead><tr>{head}</tr></thead>
         <tbody>{children}</tbody>
@@ -127,7 +127,7 @@ export function Bars({ rows, tone, empty = 'Nothing yet' }) {
   if (!rows?.length || rows.every((r) => !r.value)) return <Empty>{empty}</Empty>
   const most = Math.max(...rows.map((r) => r.value), 1)
   return (
-    <ul className="ad-bars">
+    <ul className="adm-bars">
       {rows.map((r) => (
         <li key={r.name}>
           <span>{r.name}</span>
@@ -150,7 +150,7 @@ const EVENTS = {
 export function LiveFeed({ events }) {
   if (!events?.length) return <Empty>No recent activity</Empty>
   return (
-    <ul className="ad-feed" tabIndex={0} aria-label="Recent activity">
+    <ul className="adm-feed" tabIndex={0} aria-label="Recent activity">
       {events.slice(0, 20).map((e, i) => {
         const kind = EVENTS[e.type] || { tone: null, tag: e.type }
         return (
@@ -188,11 +188,11 @@ export function DiagnoseResult({ result }) {
   const { user_rl_keys = [], ip_rl_keys = [], last_ip, cap_hit, cap_pct, spent_usd, cap_usd, is_blocked, block_reasons = [] } = result
   return (
     <>
-      <div className={`fy-note ${is_blocked ? 'fy-note--bad' : 'fy-note--good'} ad-gap`}>
+      <div className={`fy-note ${is_blocked ? 'fy-note--bad' : 'fy-note--good'} adm-gap`}>
         <b>{is_blocked ? 'This student is blocked.' : 'This student is not blocked.'}</b>
         {block_reasons.length > 0 && <ul>{block_reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       </div>
-      <dl className="ad-facts">
+      <dl className="adm-facts">
         <div><dt>Daily AI limit reached (whole site)</dt><dd>{cap_hit ? 'Yes' : 'No'}</dd></div>
         <div><dt>AI spend today (whole site)</dt><dd>${(spent_usd || 0).toFixed(2)} of ${(cap_usd || 0).toFixed(2)} ({cap_pct ?? 0}%)</dd></div>
         <div><dt>Last IP address</dt><dd>{last_ip || 'Not known'}</dd></div>
@@ -206,10 +206,10 @@ export function DiagnoseResult({ result }) {
 function LimitList({ title, limits }) {
   return (
     <>
-      <h3 className="fy-label ad-gap">{title}</h3>
+      <h3 className="fy-label adm-gap">{title}</h3>
       {limits.length === 0
         ? <p className="fy-muted">None active</p>
-        : <dl className="ad-facts">{limits.map((k) => <LimitRow key={k} limit={k} />)}</dl>}
+        : <dl className="adm-facts">{limits.map((k) => <LimitRow key={k} limit={k} />)}</dl>}
     </>
   )
 }

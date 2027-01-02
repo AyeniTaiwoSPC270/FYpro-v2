@@ -965,7 +965,7 @@ Session discipline:
 
 CSS naming prefixes (one per file, never mix):
 fy- site.css (shared) · lp- landing.css · hm- home.css · ws- workspace.css · st- steps.css ·
-wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css · ad- admin.css (imported by Health.jsx, so students never download it)
+wr- write.css · sl- slides.css · gd- guides.css · dr- defence-room.css · ac- and av- account.css · adm- admin.css (imported by Health.jsx, so students never download it; never `ad-`, ad blockers hide it)
 
 index.css MUST keep its @imports as CSS, not JS imports (Tailwind v3 puts variants at the end
 of the stylesheet).
