@@ -13,6 +13,8 @@ For app screens, `design-system/fypro/MASTER.md` comes first. This page is for e
 2. **The logo**, with clear space around it.
 3. **fypro.com.ng**.
 
+Every flyer is also handed over with its own caption.
+
 ## Logo
 
 - The files are in `marketing/logos/`.
