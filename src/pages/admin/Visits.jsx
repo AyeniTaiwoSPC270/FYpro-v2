@@ -10,7 +10,7 @@ const views = r => ({ name: r.name, value: r.views, note: plural(r.visitors, 'vi
 const people = r => ({ name: r.name, value: r.visitors, note: r.views > r.visitors ? `${r.views.toLocaleString()} times` : undefined })
 
 function Box({ title, children }) {
-  return <div className="fy-card ad-box"><h3>{title}</h3>{children}</div>
+  return <div className="fy-card adm-box"><h3>{title}</h3>{children}</div>
 }
 
 // Who comes to the site and what they use, from PostHog through /api/admin?action=visits.
@@ -34,9 +34,9 @@ export default function Visits({ token }) {
 
   if (now?.data && !now.data.ready) return (
     <Section title="Not set up yet">
-      <div className="fy-card ad-box">
+      <div className="fy-card adm-box">
         <p>This page needs a key from PostHog before it can show visits.</p>
-        <ol className="ad-steps">
+        <ol className="adm-steps">
           <li>In PostHog, open Settings, then Personal API keys, and create a key for this project. Give it one permission: Endpoint, Read.</li>
           <li>In Vercel, add it to the project as <code>POSTHOG_PERSONAL_API_KEY</code>.</li>
           <li>Redeploy, then come back here.</li>
@@ -47,16 +47,16 @@ export default function Visits({ token }) {
 
   return (
     <>
-      <div className="fy-choices ad-gap" role="radiogroup" aria-label="Which days to show">
+      <div className="fy-choices adm-gap" role="radiogroup" aria-label="Which days to show">
         {RANGES.map(([n, label]) => (
           <label key={n} className="fy-choice">
-            <input type="radio" name="ad-days" checked={days === n} onChange={() => setDays(n)} />
+            <input type="radio" name="adm-days" checked={days === n} onChange={() => setDays(n)} />
             <span>{label}</span>
           </label>
         ))}
       </div>
-      {!now ? <div className="ad-gap"><Waiting rows={5} /></div>
-        : now.error ? <div className="ad-gap"><Failed what="Visits" error={now.error} onRetry={retry} /></div>
+      {!now ? <div className="adm-gap"><Waiting rows={5} /></div>
+        : now.error ? <div className="adm-gap"><Failed what="Visits" error={now.error} onRetry={retry} /></div>
           : <Numbers n={now.data} />}
     </>
   )
@@ -70,13 +70,13 @@ function Numbers({ n }) {
         title="Visits" note={`Only people who allowed cookies, since the relaunch on 23 December 2026. Our own devices are left out. Updated ${timeAgo(n.as_of).toLowerCase()}.`}
         action={<a className="fy-btn fy-btn--line fy-btn--small" href={DASHBOARD} target="_blank" rel="noreferrer">Open PostHog</a>}
       >
-        <div className="ad-stats">
+        <div className="adm-stats">
           <Stat label="Visitors" value={total.visitors.toLocaleString()} sub="Different people" />
           <Stat label="Visits" value={total.visits.toLocaleString()} sub="Also called sessions" />
           <Stat label="Page views" value={total.views.toLocaleString()} sub={total.visits > 0 ? `${(total.views / total.visits).toFixed(1)} each visit` : undefined} />
         </div>
         {n.by_day.length > 1 && (
-          <div className="ad-two ad-gap">
+          <div className="adm-two adm-gap">
             <Box title="Visits by day"><Trend data={n.by_day} field="visits" name="Visits" bars={n.by_day.length < 15} /></Box>
             <Box title="Page views by day"><Trend data={n.by_day} field="views" name="Page views" bars={n.by_day.length < 15} /></Box>
           </div>
@@ -84,16 +84,16 @@ function Numbers({ n }) {
       </Section>
 
       <Section title="Where they come from and what they read">
-        <div className="ad-two">
+        <div className="adm-two">
           <Box title="Where visits come from"><Bars rows={n.sources.slice(0, 8).map(visits)} /></Box>
           <Box title="Most seen pages"><Bars rows={n.pages.slice(0, 8).map(views)} /></Box>
         </div>
       </Section>
 
       <Section title="What students use" note="Counted by people, so one busy student does not hide the rest.">
-        <div className="ad-two">
+        <div className="adm-two">
           <Box title="Tools"><Bars rows={n.tools.map(people)} /></Box>
-          <div className="ad-stack">
+          <div className="adm-stack">
             <Box title="Tools that failed"><Bars rows={n.failed.map(r => ({ ...views(r), note: plural(r.visitors, 'person', 'people') }))} tone="bad" empty="No failures" /></Box>
             <Box title="Phone or computer"><Bars rows={n.devices.map(r => ({ name: r.name, value: r.visitors }))} /></Box>
           </div>
@@ -102,7 +102,7 @@ function Numbers({ n }) {
 
       <Section title="On the way to paying" note="People who did each of these. The Payments tab has the real money.">
         <Box title="From visiting to paying"><Bars rows={path.map(r => ({ name: r.name, value: r.visitors }))} /></Box>
-        <div className="ad-stats ad-gap">
+        <div className="adm-stats adm-gap">
           <Stat label="Closed Paystack without paying" value={left.closed.toLocaleString()} />
           <Stat label="Payment declined" value={left.declined.toLocaleString()} />
           <Stat label="Left a defence early" value={left.defence.toLocaleString()} />

@@ -76,7 +76,7 @@ function cellText(value) {
 
 function Gate({ title, children, onRetry }) {
   return (
-    <div className="ad-page ad-gate" role="status">
+    <div className="adm-page adm-gate" role="status">
       <FyproLogo height={32} />
       {title && <h1 className="fy-h3">{title}</h1>}
       <p>{children}</p>
@@ -86,25 +86,25 @@ function Gate({ title, children, onRetry }) {
 }
 
 function Result({ toast }) {
-  return <div className={`fy-note ${toast.type === 'success' ? 'fy-note--good' : 'fy-note--bad'} ad-gap`} role="status">{toast.message}</div>
+  return <div className={`fy-note ${toast.type === 'success' ? 'fy-note--good' : 'fy-note--bad'} adm-gap`} role="status">{toast.message}</div>
 }
 
 function ChartBox({ title, children }) {
-  return <div className="fy-card ad-box"><h3>{title}</h3>{children}</div>
+  return <div className="fy-card adm-box"><h3>{title}</h3>{children}</div>
 }
 
 // One log, failure, payment problem or report, with its buttons on the right.
 function Item({ tag, title, text, note, time, more, children }) {
   return (
-    <article className="fy-card ad-item">
-      <div className="ad-item__row">
+    <article className="fy-card adm-item">
+      <div className="adm-item__row">
         {tag && <Tag tone={tag.tone}>{tag.label}</Tag>}
-        <div className="ad-item__text">
+        <div className="adm-item__text">
           {title && <b>{title}</b>}
           {text && <p>{text}</p>}
           <small>{[note, timeAgo(time)].filter(Boolean).join(' · ')}</small>
         </div>
-        <div className="ad-row">{children}</div>
+        <div className="adm-row">{children}</div>
       </div>
       {more}
     </article>
@@ -113,10 +113,10 @@ function Item({ tag, title, text, note, time, more, children }) {
 
 function Pages({ page, pages, total, size, noun, onPage }) {
   return (
-    <div className="ad-pages">
+    <div className="adm-pages">
       <span>{pages > 1 ? `${(page - 1) * size + 1} to ${Math.min(page * size, total)} of ${plural(total, noun)}` : plural(total, noun)}</span>
       {pages > 1 && (
-        <div className="ad-row">
+        <div className="adm-row">
           <button className="fy-btn fy-btn--line fy-btn--small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
           <span>Page {page} of {pages}</span>
           <button className="fy-btn fy-btn--line fy-btn--small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
@@ -1394,41 +1394,41 @@ function AdminHealth() {
     <Stat label="Failed payments today" value={failed_payments_today ?? 0} tone={failed_payments_today > 0 ? 'bad' : 'good'} />
   )
   const revenueTrend = (
-    <div className="fy-card ad-box">
+    <div className="fy-card adm-box">
       <h3>Revenue by day, last 30 days</h3>
       <Trend data={revenue_chart} field="amount" name="Revenue" money empty="No revenue yet" />
     </div>
   )
 
   return (
-    <div className="ad-page">
-      <header className="ad-head">
-        <div className="ad-wrap">
-          <div className="ad-head__row">
-            <Link to="/dashboard" className="ad-head__logo" aria-label="Back to FYPro"><FyproLogo height={28} /></Link>
+    <div className="adm-page">
+      <header className="adm-head">
+        <div className="adm-wrap">
+          <div className="adm-head__row">
+            <Link to="/dashboard" className="adm-head__logo" aria-label="Back to FYPro"><FyproLogo height={28} /></Link>
             <Tag>Admin</Tag>
             {secondsAgo !== null && (
-              <span className="ad-head__time">
+              <span className="adm-head__time">
                 {secondsAgo < 5 ? 'Updated just now' : secondsAgo < 60 ? `Updated ${secondsAgo}s ago` : `Updated ${Math.floor(secondsAgo / 60)}m ago`}
               </span>
             )}
             <button className="fy-btn fy-btn--line fy-btn--small" onClick={handleRefresh} disabled={refreshing}>{refreshing ? 'Refreshing' : 'Refresh'}</button>
             <button
-              className="ad-photo" aria-label="Change the founder photo"
+              className="adm-photo" aria-label="Change the founder photo"
               onClick={() => { setShowPhotoModal(true); setPhotoFile(null); setPhotoError(null); setPhotoSuccess(false) }}
             >
               {founderPhotoUrl ? <img src={founderPhotoUrl} alt="" /> : userInitials}
             </button>
           </div>
-          <nav className="ad-tabs" aria-label="Admin sections">
+          <nav className="adm-tabs" aria-label="Admin sections">
             {TAB_ITEMS.map(t => (
               <button key={t.id} onClick={() => switchTab(t.id)} aria-current={activeTab === t.id ? 'page' : undefined}>
                 {t.label}
-                {t.count > 0 && <span className={`ad-count${t.bad ? ' ad-count--bad' : ''}`}>{t.count}</span>}
+                {t.count > 0 && <span className={`adm-count${t.bad ? ' adm-count--bad' : ''}`}>{t.count}</span>}
               </button>
             ))}
           </nav>
-          <div className="ad-tabselect">
+          <div className="adm-tabselect">
             <select className="fy-input" aria-label="Admin section" value={activeTab} onChange={e => switchTab(e.target.value)}>
               {TAB_ITEMS.map(t => <option key={t.id} value={t.id}>{t.label}{t.count > 0 ? ` (${t.count})` : ''}</option>)}
             </select>
@@ -1436,7 +1436,7 @@ function AdminHealth() {
         </div>
       </header>
 
-      <main className="ad-wrap ad-main">
+      <main className="adm-wrap adm-main">
         <h1 className="fy-h2">{tabTitle}</h1>
 
         {/* ═══════════ VISITS ═══════════ */}
@@ -1453,7 +1453,7 @@ function AdminHealth() {
         {activeTab === 'overview' && (
           <>
             <Section title="So far">
-              <div className="ad-stats">
+              <div className="adm-stats">
                 <Stat label="Students" value={(overview?.total_users || 0).toLocaleString()} sub={`${overview?.signups_today || 0} joined today`} />
                 <Stat label="Paying students" value={(overview?.total_paid || 0).toLocaleString()} sub={`${overview?.conversion_rate || 0}% of all students`} />
                 <Stat label="Revenue" value={naira(overview?.total_revenue_ngn)} sub={overview?.total_users > 0 ? `${naira(Math.round((overview.total_revenue_ngn || 0) / overview.total_users))} for each student` : undefined} />
@@ -1462,7 +1462,7 @@ function AdminHealth() {
             </Section>
 
             <Section title="Today">
-              <div className="ad-stats">
+              <div className="adm-stats">
                 <Stat label="Sign-ups today" value={overview?.signups_today ?? 0} sub={`${signups_yesterday ?? 0} yesterday`} />
                 {revenueToday}
                 {failedPayments}
@@ -1471,26 +1471,26 @@ function AdminHealth() {
             </Section>
 
             <Section title="What is happening">
-              <div className="ad-two ad-two--wide">
-                <div className="fy-card ad-box">
+              <div className="adm-two adm-two--wide">
+                <div className="fy-card adm-box">
                   <h3>Sign-ups by day, last 14 days</h3>
                   <Trend data={signups_chart?.slice(-14)} name="Sign-ups" bars height={280} empty="No sign-ups yet" />
                 </div>
-                <div className="fy-card ad-box">
+                <div className="fy-card adm-box">
                   <h3>Latest activity</h3>
                   <LiveFeed events={liveEvents} />
                 </div>
               </div>
-              <div className="ad-gap">{revenueTrend}</div>
+              <div className="adm-gap">{revenueTrend}</div>
             </Section>
 
             <Section title="How students use it">
-              <div className="ad-two">
-                <div className="fy-card ad-box">
+              <div className="adm-two">
+                <div className="fy-card adm-box">
                   <h3>Most used features</h3>
                   <Bars rows={feature_usage?.slice(0, 8).map(f => ({ name: featureName(f.feature), value: f.count }))} />
                 </div>
-                <div className="fy-card ad-box">
+                <div className="fy-card adm-box">
                   <h3>How far students get</h3>
                   <Bars rows={funnel?.map((f, i) => {
                     const first = funnel[0]?.count || 0
@@ -1507,56 +1507,56 @@ function AdminHealth() {
             </Section>
 
             <Section title="Running costs">
-              <div className="ad-stats">
+              <div className="adm-stats">
                 <Stat label="Answers reused, not paid for again" value={cache_hit_rate?.hit_rate_pct != null ? `${Number(cache_hit_rate.hit_rate_pct).toFixed(1)}%` : 'Not known'} sub={cache_hit_rate?.answers_total != null ? `${cache_hit_rate.hits_total} of ${plural(cache_hit_rate.answers_total, 'AI answer')} today` : undefined} />
                 {ngn_per_usd && <Stat label="Exchange rate used" value={`${naira(ngn_per_usd)} to $1`} />}
               </div>
             </Section>
 
             <Section title="Controls">
-              <div className="ad-two">
-                <div className="fy-card ad-box">
+              <div className="adm-two">
+                <div className="fy-card adm-box">
                   <h3>Maintenance mode</h3>
-                  <div className="ad-row">
+                  <div className="adm-row">
                     <Tag tone={maintenanceLoading ? null : maintenanceMode ? 'warn' : 'good'}>{maintenanceLoading ? 'Checking' : maintenanceMode ? 'Site is closed' : 'Site is open'}</Tag>
                     {maintenanceUpdatedAt && <span className="fy-small fy-muted">Changed {timeAgo(maintenanceUpdatedAt).toLowerCase()}</span>}
                   </div>
-                  <div className="fy-field ad-gap">
-                    <label htmlFor="ad-message">Message students see while it is closed</label>
-                    <div className="ad-row">
-                      <input id="ad-message" className="fy-input" value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} />
+                  <div className="fy-field adm-gap">
+                    <label htmlFor="adm-message">Message students see while it is closed</label>
+                    <div className="adm-row">
+                      <input id="adm-message" className="fy-input" value={maintenanceMessage} onChange={e => setMaintenanceMessage(e.target.value)} />
                       <button className="fy-btn fy-btn--line" onClick={handleSaveMaintenanceMessage} disabled={maintenanceBusy}>Save message</button>
                     </div>
                   </div>
-                  <button className={`fy-btn ${maintenanceMode ? 'fy-btn--blue' : 'fy-btn--line'} ad-gap`} onClick={handleToggleMaintenance} disabled={maintenanceBusy || maintenanceLoading}>
+                  <button className={`fy-btn ${maintenanceMode ? 'fy-btn--blue' : 'fy-btn--line'} adm-gap`} onClick={handleToggleMaintenance} disabled={maintenanceBusy || maintenanceLoading}>
                     {maintenanceMode ? 'Open the site again' : 'Close the site'}
                   </button>
                   {maintenanceToast && <Result toast={maintenanceToast} />}
                 </div>
-                <div className="fy-card ad-box">
+                <div className="fy-card adm-box">
                   <h3>Examiner voices</h3>
-                  <div className="ad-row">
+                  <div className="adm-row">
                     <Tag tone={voices?.enabled === undefined ? null : voices.enabled ? 'good' : 'warn'}>{voices?.enabled === undefined ? 'Checking' : voices.enabled ? 'ElevenLabs is on' : 'Browser voice only'}</Tag>
                   </div>
-                  <p className="fy-muted ad-gap">{voices?.error ?? voices?.usage ?? 'Reading the usage'}</p>
+                  <p className="fy-muted adm-gap">{voices?.error ?? voices?.usage ?? 'Reading the usage'}</p>
                   <button
-                    className={`fy-btn ${voices?.enabled === false ? 'fy-btn--blue' : 'fy-btn--line'} ad-gap`}
+                    className={`fy-btn ${voices?.enabled === false ? 'fy-btn--blue' : 'fy-btn--line'} adm-gap`}
                     disabled={voiceBusy || voices?.enabled === undefined}
                     onClick={() => { setVoiceBusy(true); callVoices({ enabled: !voices.enabled }).finally(() => setVoiceBusy(false)) }}
                   >
                     {voices?.enabled === false ? 'Turn ElevenLabs back on' : 'Turn ElevenLabs off'}
                   </button>
                 </div>
-                <div className="fy-card ad-box">
+                <div className="fy-card adm-box">
                   <h3>Test the alerts</h3>
                   <p className="fy-muted">Sends one of every Telegram alert, marked as a test, or one test error to Sentry.</p>
-                  <div className="ad-row ad-gap">
+                  <div className="adm-row adm-gap">
                     <button className="fy-btn fy-btn--line" onClick={handleTestAlerts} disabled={testAlertsBusy}>{testAlertsBusy ? 'Sending' : 'Test Telegram alerts'}</button>
                     <button className="fy-btn fy-btn--line" onClick={handleSentryTest} disabled={sentrySending}>{sentrySending ? 'Sending' : 'Test Sentry'}</button>
                   </div>
                   {sentryResult && <Result toast={sentryResult === 'ok' ? { type: 'success', message: 'Test error sent to Sentry.' } : { type: 'error', message: 'The test error was not sent.' }} />}
                   {testAlertsResult && (
-                    <div className={`fy-note ${testAlertsResult.all_ok ? 'fy-note--good' : 'fy-note--bad'} ad-gap`} role="status">
+                    <div className={`fy-note ${testAlertsResult.all_ok ? 'fy-note--good' : 'fy-note--bad'} adm-gap`} role="status">
                       {testAlertsResult.error ? `The alerts were not sent. ${testAlertsResult.error}`
                         : testAlertsResult.all_ok ? `All ${testAlertsResult.sent} alerts sent.`
                         : `${plural(testAlertsResult.failures, 'alert')} failed: ${(testAlertsResult.results || []).filter(r => !r.ok).map(r => words(r.key)).join(', ')}`}
@@ -1573,10 +1573,10 @@ function AdminHealth() {
           <>
             {userActionToast && <Result toast={userActionToast} />}
             <Section title="Everyone">
-              <div className="ad-row">
+              <div className="adm-row">
                 <input type="search" className="fy-input" aria-label="Search students by email" value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} placeholder="Search by email" />
               </div>
-              <div className="ad-gap">
+              <div className="adm-gap">
                 {filteredUsers.length === 0 ? <Empty>{data.users.length === 0 ? 'No students yet' : 'Nobody matches that search'}</Empty> : (
                   <Table head={(
                     <>
@@ -1643,13 +1643,13 @@ function AdminHealth() {
         {activeTab === 'payments' && (
           <>
             <Section title="Revenue">
-              <div className="ad-stats">
+              <div className="adm-stats">
                 <Stat label="Revenue so far" value={naira(overview?.total_revenue_ngn)} sub={plural(overview?.total_paid, 'paying student')} />
                 {revenueToday}
                 {failedPayments}
                 <SpendStat spend={daily_spend} />
               </div>
-              <div className="ad-gap">{revenueTrend}</div>
+              <div className="adm-gap">{revenueTrend}</div>
             </Section>
 
             <Section title="Payment problems">
@@ -1657,7 +1657,7 @@ function AdminHealth() {
                 : paymentIssuesError ? <Failed what="Payment problems" error={paymentIssuesError} onRetry={loadPaymentIssues} />
                 : !paymentIssues?.length ? <Empty>No payment problems reported</Empty>
                 : (
-                  <div className="ad-list">
+                  <div className="adm-list">
                     {paymentIssues.map(issue => (
                       <Item key={issue.id} title={issue.user_email} text={issue.description || issue.transaction_ref} time={issue.created_at}>
                         <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingIssueId === issue.id} onClick={() => handleResolvePaymentIssue(issue.id)}>Mark as sorted</button>
@@ -1683,7 +1683,7 @@ function AdminHealth() {
                   const requests = displayVitals.requests_today ?? 0
                   const status   = health || (requests > 0 ? QUIET : { label: 'No data yet' })
                   return (
-                    <div className="ad-stats ad-stats--three">
+                    <div className="adm-stats adm-stats--three">
                       <Stat label="Overall" value={status.label} tone={status.tone || 'none'} />
                       <Stat label="Average answer time" value={avgMs !== null ? `${(avgMs / 1000).toFixed(1)} s` : 'Not known'} tone={avgMs === null ? 'none' : avgMs <= 3000 ? 'good' : avgMs <= 8000 ? 'warn' : 'bad'} />
                       <Stat label="Failed today" value={failed} tone={failed === 0 ? 'good' : failed < 6 ? 'warn' : 'bad'} />
@@ -1724,13 +1724,13 @@ function AdminHealth() {
                 : systemLogsError ? <Failed what="System logs" error={systemLogsError} onRetry={loadSystemLogs} />
                 : !systemLogs?.length ? <Empty>No system logs</Empty>
                 : (
-                  <div className="ad-list">
+                  <div className="adm-list">
                     {systemLogs.map(log => {
                       const isExpanded = expandedLogIds.has(log.id)
                       return (
                         <Item
                           key={log.id} tag={LEVELS[log.severity] || LEVELS.info} text={log.plain_message} time={log.created_at}
-                          more={isExpanded && log.raw_detail && <pre className="ad-code">{JSON.stringify(log.raw_detail, null, 2)}</pre>}
+                          more={isExpanded && log.raw_detail && <pre className="adm-code">{JSON.stringify(log.raw_detail, null, 2)}</pre>}
                         >
                           {log.raw_detail && <button className="fy-btn fy-btn--quiet fy-btn--small" aria-expanded={isExpanded} onClick={() => toggleLogExpanded(log.id)}>{isExpanded ? 'Hide details' : 'Details'}</button>}
                           <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingLogId === log.id} onClick={() => handleResolveLog(log.id)}>Mark as sorted</button>
@@ -1741,13 +1741,13 @@ function AdminHealth() {
                 )}
             </Section>
 
-            {sentryResolveError && <div className="fy-note fy-note--bad ad-gap" role="alert">The Sentry errors were not marked as sorted. {sentryResolveError}</div>}
+            {sentryResolveError && <div className="fy-note fy-note--bad adm-gap" role="alert">The Sentry errors were not marked as sorted. {sentryResolveError}</div>}
             {!systemLogsLoading && sentryIssues.length > 0 && (
               <Section
                 title={`Sentry errors (${sentryIssues.length})`}
                 action={<button className="fy-btn fy-btn--line fy-btn--small" onClick={handleResolveAllSentryIssues} disabled={resolvingAllSentry}>Mark all as sorted</button>}
               >
-                <div className="ad-list">
+                <div className="adm-list">
                   {sentryIssues.map(issue => (
                     <Item key={issue.id} tag={LEVELS[issue.level] || LEVELS.info} text={issue.title} time={issue.last_seen} note={plural(issue.count, 'time')}>
                       <a href={issue.permalink} target="_blank" rel="noreferrer" className="fy-btn fy-btn--line fy-btn--small">Open in Sentry</a>
@@ -1762,7 +1762,7 @@ function AdminHealth() {
                 : failuresError ? <Failed what="AI failures" error={failuresError} onRetry={loadFailures} />
                 : openFailures.length === 0 ? <Empty>No AI failures to look at</Empty>
                 : (
-                  <div className="ad-list">
+                  <div className="adm-list">
                     {openFailures.map(r => (
                       <Item key={r.id} title={featureName(r.feature)} text={r.error_message || 'Unknown error'} time={r.created_at}>
                         <button className="fy-btn fy-btn--line fy-btn--small" disabled={resolvingId === r.id} onClick={() => handleResolveFailure(r.id)}>Mark as sorted</button>
@@ -1780,16 +1780,16 @@ function AdminHealth() {
             <div className="fy-choices" role="radiogroup" aria-label="Which reports to show">
               {REPORT_FILTERS.map(([id, label]) => (
                 <label key={id} className="fy-choice">
-                  <input type="radio" name="ad-reports" checked={reportFilter === id} onChange={() => setReportFilter(id)} />
+                  <input type="radio" name="adm-reports" checked={reportFilter === id} onChange={() => setReportFilter(id)} />
                   <span>{label}</span>
                 </label>
               ))}
             </div>
-            <div className="ad-gap">
+            <div className="adm-gap">
               {reportsLoading && reports.length === 0 ? <Waiting />
                 : shownReports.length === 0 ? <Empty>{reportFilter === 'open' ? 'No open reports' : 'No reports here'}</Empty>
                 : (
-                  <div className="ad-list">
+                  <div className="adm-list">
                     {shownReports.map(r => {
                       const isExpanded = expandedReport === r.id
                       const long = (r.description || '').length > 140
@@ -1799,9 +1799,9 @@ function AdminHealth() {
                           text={`${(r.description || '').slice(0, 140)}${long ? '…' : ''}`}
                           note={[r.type === 'error' ? 'Error' : 'General', r.context?.step_name || r.context?.url].filter(Boolean).join(', ')}
                           more={isExpanded && (
-                            <div className="ad-more">
+                            <div className="adm-more">
                               <p>{r.description}</p>
-                              <pre className="ad-code">{JSON.stringify(r.context, null, 2)}</pre>
+                              <pre className="adm-code">{JSON.stringify(r.context, null, 2)}</pre>
                             </div>
                           )}
                         >
@@ -1824,7 +1824,7 @@ function AdminHealth() {
               {dataTabError && <Failed what="The numbers" error={dataTabError} onRetry={loadDataTab} />}
               {!dataTabData && !dataTabError && <Waiting />}
               {kpis && (
-                <div className="ad-stats">
+                <div className="adm-stats">
                   <Stat label="Students" value={kpis.total_users ?? 'Not known'} sub={`${kpis.users_today ?? 0} joined today`} />
                   <Stat label="Revenue" value={naira(kpis.revenue_ngn)} sub={`${naira(kpis.revenue_today_ngn)} today`} />
                   <Stat label="Defence sessions" value={kpis.defense_sessions ?? 'Not known'} sub={`Average score ${Number(kpis.avg_score ?? 0).toFixed(1)} out of 10`} />
@@ -1835,13 +1835,13 @@ function AdminHealth() {
 
             {charts && (
               <Section title="Charts">
-                <div className="ad-two">
+                <div className="adm-two">
                   <ChartBox title="Sign-ups, last 7 days"><Trend data={charts.users_by_day} name="Sign-ups" /></ChartBox>
                   <ChartBox title="Certificates, last 30 days"><Trend data={charts.certs_by_day} name="Certificates" /></ChartBox>
                   <ChartBox title="Revenue by plan"><Bars rows={charts.payments_by_tier?.map(t => ({ name: tierName(t.name), value: t.value, text: naira(t.value) }))} /></ChartBox>
                   <ChartBox title="Projects by status">
                     <Bars rows={charts.projects_by_status?.map(s => ({ name: words(s.name), value: s.value }))} />
-                    {charts.projects_by_mode?.length > 0 && <p className="fy-small fy-muted ad-gap">{charts.projects_by_mode.map(m => `${words(m.name)}: ${m.value}`).join(', ')}</p>}
+                    {charts.projects_by_mode?.length > 0 && <p className="fy-small fy-muted adm-gap">{charts.projects_by_mode.map(m => `${words(m.name)}: ${m.value}`).join(', ')}</p>}
                   </ChartBox>
                   <ChartBox title="Defence scores, 7 and above gets a certificate"><Trend data={charts.defense_score_histogram?.map(d => ({ day: String(d.bucket), count: d.count }))} name="Sessions" bars /></ChartBox>
                   <ChartBox title="AI failures by feature"><Bars tone="bad" rows={charts.failures_by_feature?.map(f => ({ name: featureName(f.name), value: f.value }))} /></ChartBox>
@@ -1852,7 +1852,7 @@ function AdminHealth() {
             )}
 
             <Section title="Look inside a table">
-              <div className="ad-row">
+              <div className="adm-row">
                 <select className="fy-input" aria-label="Table" value={browserTable} onChange={e => { setBrowserTable(e.target.value); setBrowserPage(1); setBrowserSearch('') }}>
                   {BROWSER_TABLES.map(t => (
                     <option key={t} value={t}>{t}{dataTabData?.table_counts?.[t] != null ? ` (${dataTabData.table_counts[t]})` : ''}</option>
@@ -1863,7 +1863,7 @@ function AdminHealth() {
                   {[10, 20, 50, 100].map(n => <option key={n} value={n}>{n} rows</option>)}
                 </select>
               </div>
-              <div className="ad-gap" aria-busy={browserLoading}>
+              <div className="adm-gap" aria-busy={browserLoading}>
                 {browserError && <Failed what="The table" error={browserError} onRetry={() => loadTableBrowser(browserTable, browserSearch, browserPage, browserLimit, browserSort, browserDir)} />}
                 {!browserData && !browserError && <Waiting />}
                 {browserData && !browserError && (browserData.rows.length === 0 ? <Empty>No rows found</Empty> : (
@@ -1896,7 +1896,7 @@ function AdminHealth() {
       {managed && (
         <Dialog title="Manage this student" onClose={() => setManageId(null)}>
           <p>{managed.email}</p>
-          <div className="ad-actions">
+          <div className="adm-actions">
             <button className="fy-btn fy-btn--line" onClick={() => manage((id, email) => handleGrantPlan(id, email, 'student'))}>Give the Student Plan</button>
             <button className="fy-btn fy-btn--line" onClick={() => manage((id, email) => handleGrantPlan(id, email, 'defense'))}>Give the Defence Plan</button>
             <button className="fy-btn fy-btn--line" onClick={() => manage(handleResetUsage)}>Clear their hourly and daily limits</button>
@@ -1904,8 +1904,8 @@ function AdminHealth() {
             <button className="fy-btn fy-btn--line" onClick={() => manage(handleDiagnose)}>Check why they are stuck</button>
             {managed.status === 'banned'
               ? <button className="fy-btn fy-btn--line" onClick={() => manage(handleUnbanUser)}>Let them back in</button>
-              : <button className="fy-btn fy-btn--line ad-remove" onClick={() => manage(handleBanUser)}>Ban them</button>}
-            <button className="fy-btn fy-btn--line ad-remove" onClick={() => manage(handleDeleteUser)}>Delete the account</button>
+              : <button className="fy-btn fy-btn--line adm-remove" onClick={() => manage(handleBanUser)}>Ban them</button>}
+            <button className="fy-btn fy-btn--line adm-remove" onClick={() => manage(handleDeleteUser)}>Delete the account</button>
             <button className="fy-btn fy-btn--quiet" onClick={() => setManageId(null)}>Close</button>
           </div>
         </Dialog>
@@ -1924,7 +1924,7 @@ function AdminHealth() {
       {diagnoseModal && (
         <Dialog title="Why they are stuck" onClose={() => setDiagnoseModal(null)}>
           <p>{diagnoseModal.email}</p>
-          <div className="ad-gap">
+          <div className="adm-gap">
             {diagnoseModal.loading ? <Waiting label="Checking" />
               : diagnoseModal.error ? <div className="fy-note fy-note--bad" role="alert">The check did not work. {diagnoseModal.error}</div>
               : diagnoseModal.result ? <DiagnoseResult result={diagnoseModal.result} />
@@ -1937,8 +1937,8 @@ function AdminHealth() {
       {showPhotoModal && (
         <Dialog title="Change the founder photo" onClose={() => setShowPhotoModal(false)}>
           <p>This is the photo on the About page.</p>
-          {(photoPreview || founderPhotoUrl) && <img src={photoPreview || founderPhotoUrl} alt="How it will look" className="ad-dialog-photo" />}
-          <label className="ad-file">
+          {(photoPreview || founderPhotoUrl) && <img src={photoPreview || founderPhotoUrl} alt="How it will look" className="adm-dialog-photo" />}
+          <label className="adm-file">
             <input
               type="file"
               accept="image/*"
@@ -1952,8 +1952,8 @@ function AdminHealth() {
             />
             {photoFile ? photoFile.name : 'Choose a picture, up to 2 MB'}
           </label>
-          {photoError && <div className="fy-note fy-note--bad ad-gap" role="alert">{photoError}</div>}
-          {photoSuccess && <div className="fy-note fy-note--good ad-gap" role="status">Photo changed.</div>}
+          {photoError && <div className="fy-note fy-note--bad adm-gap" role="alert">{photoError}</div>}
+          {photoSuccess && <div className="fy-note fy-note--good adm-gap" role="status">Photo changed.</div>}
           <div className="fy-dialog__row">
             <button className="fy-btn fy-btn--line" onClick={() => setShowPhotoModal(false)}>Cancel</button>
             <button className="fy-btn fy-btn--blue" onClick={handlePhotoUpload} disabled={!photoFile || photoUploading}>{photoUploading ? 'Uploading' : 'Use this photo'}</button>

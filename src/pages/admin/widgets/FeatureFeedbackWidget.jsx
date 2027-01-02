@@ -19,7 +19,7 @@ export default function FeatureFeedbackWidget({ data, loading, error, onRetry })
                 <td>{row.down}</td>
                 <td>
                   {row.score == null ? 'No score' : (
-                    <span className="ad-score"><Meter pct={((row.score + 1) / 2) * 100} tone={tone(row.score)} />{row.score.toFixed(2)}</span>
+                    <span className="adm-score"><Meter pct={((row.score + 1) / 2) * 100} tone={tone(row.score)} />{row.score.toFixed(2)}</span>
                   )}
                 </td>
                 <td>{row.total}</td>

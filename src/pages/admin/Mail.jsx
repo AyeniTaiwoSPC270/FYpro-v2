@@ -64,7 +64,7 @@ export default function Mail({ token }) {
 
   return (
     <Section title="Write to one person" note="It goes from hello@fypro.com.ng in the FYPro email design. To email everyone, use /broadcast in your Telegram bot.">
-      <form className="ad-actions" onSubmit={submit}>
+      <form className="adm-actions" onSubmit={submit}>
         <div className="fy-field"><label htmlFor="mail-to">To</label><input {...field('to')} type="email" maxLength={200} autoComplete="off" /></div>
         <div className="fy-field">
           <label htmlFor="mail-start">Start from</label>

@@ -49,7 +49,7 @@ export default function Helpers({ token }) {
 
   return (
     <>
-      {problem && <p className="fy-note fy-note--bad ad-gap" role="alert">{problem}</p>}
+      {problem && <p className="fy-note fy-note--bad adm-gap" role="alert">{problem}</p>}
       <Section
         title={<>Helper codes are {enabled ? 'on' : 'off'}</>}
         note={enabled ? 'Students see a box for a code beside the plans.' : 'Students don’t see the box and codes don’t count. What you already owe stays here.'}
@@ -59,7 +59,7 @@ export default function Helpers({ token }) {
           </button>
         )}
       >
-        <div className="ad-stats">
+        <div className="adm-stats">
           <Stat label="Sales from helpers" value={total('sales').toLocaleString()} />
           <Stat label="You owe helpers" value={naira(total('owed_ngn'))} sub={`${share * 100}% of what each student paid`} />
           <Stat label="Paid to helpers" value={naira(total('paid_ngn'))} sub="You send the money yourself" />
@@ -101,7 +101,7 @@ export default function Helpers({ token }) {
                   <td>{naira(s.owed_ngn)}</td>
                   <td><Tag tone={tone}>{label}</Tag></td>
                   <td className="is-action">
-                    <span className="ad-row ad-row--tight">
+                    <span className="adm-row adm-row--tight">
                       {s.status !== 'owed' && <button className="fy-btn fy-btn--line fy-btn--small" disabled={busy} onClick={() => mark('owed')}>Undo</button>}
                       {s.status === 'owed' && !s.refunded && <button className="fy-btn fy-btn--line fy-btn--small" disabled={busy} onClick={() => mark('paid')}>Mark as paid</button>}
                       {s.status === 'owed' && !s.refunded && <button className="fy-btn fy-btn--quiet fy-btn--small" disabled={busy} onClick={() => mark('cancelled')}>Don’t pay</button>}
@@ -134,7 +134,7 @@ function AddHelper({ call, onClose, onDone }) {
 
   return (
     <Dialog title="Add a helper" onClose={onClose}>
-      <form className="ad-actions" onSubmit={save}>
+      <form className="adm-actions" onSubmit={save}>
         <div className="fy-field"><label htmlFor="helper-name">Name</label><input {...field('name')} required maxLength={80} /></div>
         <div className="fy-field"><label htmlFor="helper-code">Code, 3 to 12 letters or numbers</label><input {...field('code')} required minLength={3} maxLength={12} placeholder="TOBI" autoComplete="off" /></div>
         <div className="fy-field"><label htmlFor="helper-whatsapp">WhatsApp number (optional)</label><input {...field('whatsapp')} type="tel" maxLength={30} /></div>

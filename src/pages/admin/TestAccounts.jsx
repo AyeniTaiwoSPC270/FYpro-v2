@@ -53,7 +53,7 @@ export default function TestAccounts({ token }) {
   }
 
   const box = (kind, id, main, sub) => (
-    <label key={id} className="ad-tick">
+    <label key={id} className="adm-tick">
       <input type="checkbox" checked={ticked[kind].has(id)} disabled={busy} onChange={() => tick(kind, id)} />
       <span><b>{main}</b><span className="fy-muted">{sub}</span></span>
     </label>
@@ -70,14 +70,14 @@ export default function TestAccounts({ token }) {
         {note && <p className={`fy-note${note.good ? '' : ' fy-note--bad'}`} role={note.good ? 'status' : 'alert'}>{note.text}</p>}
         <p className="fy-muted">{plural(ticked.accounts.size, 'account')} ticked</p>
         <input className="fy-input" type="search" placeholder="Find by email" aria-label="Find by email" value={find} onChange={e => setFind(e.target.value)} />
-        <div className="ad-ticks">
+        <div className="adm-ticks">
           {shown.map(a => box('accounts', a.id, a.email, `Joined ${fmtDate(a.joined)}${a.paid_ngn ? `, paid ${naira(a.paid_ngn)}` : ''}`))}
           {shown.length === 0 && <Empty>No account matches.</Empty>}
         </div>
       </Section>
       {data.ownerless.length > 0 && (
         <Section title="Payments from deleted accounts" note="The account is gone, so tick each test payment. Check Paystack if you are not sure. Then press Save above.">
-          <div className="ad-ticks">
+          <div className="adm-ticks">
             {data.ownerless.map(p => box('payments', p.reference, `${naira(p.naira)} ${tierName(p.tier)}`, `${fmtDate(p.date)}, ${p.reference}`))}
           </div>
         </Section>
